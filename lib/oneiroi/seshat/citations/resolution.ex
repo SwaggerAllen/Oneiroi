@@ -383,12 +383,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp day_row(r, kind, day, n) do
     ref = "#{day}/#{n}"
 
-    rows =
-      Scope.resident(r.id, fn ->
-        if kind == "journal", do: Tables.journal_entries(day), else: Tables.scenes(day)
-      end)
-
-    case Enum.find(rows, &(to_string(&1.number) == n)) do
+    case Enum.find(day_rows(r, kind, day, n), &(to_string(&1.number) == n)) do
       nil ->
         unnamed(:missing_row, kind: kind, ref: ref)
 
@@ -408,6 +403,18 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
         )
     end
   end
+
+  # The one row by its day and number, never the day whole: a day's
+  # rows grow with the corpus (kumbukumbu/retrieval#7).
+  defp day_rows(r, kind, day, n) do
+    case Integer.parse(n) do
+      {number, ""} -> Scope.resident(r.id, fn -> rows_at(r.id, kind, [{day, number}]) end)
+      _ -> []
+    end
+  end
+
+  defp rows_at(id, "journal", keys), do: Tables.journal_entries_at(id, keys)
+  defp rows_at(id, _scenes, keys), do: Tables.scenes_at(id, keys)
 
   defp day_labels(id, "scenes", row) do
     Kumbukumbu.common_recall_scene_labels(id, [row])[{row.from_turn, row.to_turn}]

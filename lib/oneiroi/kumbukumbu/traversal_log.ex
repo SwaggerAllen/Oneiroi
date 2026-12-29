@@ -27,5 +27,9 @@ defmodule Oneiroi.Kumbukumbu.TraversalLog do
       record: c.record
     }
 
+  def execute(%__MODULE__{}, %Commands.SetSplatDefault{} = c),
+    do: %Events.SplatDefaultSet{actor: c.actor, at: c.at, id: c.id, branches: c.branches}
+
   def apply(%__MODULE__{} = s, %Events.TraversalRecorded{number: n}), do: %{s | next: n + 1}
+  def apply(%__MODULE__{} = s, %Events.SplatDefaultSet{}), do: s
 end

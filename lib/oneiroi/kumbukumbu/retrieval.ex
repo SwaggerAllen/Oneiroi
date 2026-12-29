@@ -35,6 +35,10 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
   alias Oneiroi.Kumbukumbu.Retrieval.RecordChunks
 
   defexport(common_recall_admit(arg1, arg2, arg3), do: CommonRecall.admit(arg1, arg2, arg3))
+  defexport(common_recall_admits_kind?(arg1), span: false, do: CommonRecall.admits_kind?(arg1))
+  defexport(common_recall_chunked_kinds, span: false, do: CommonRecall.chunked_kinds())
+  defexport(common_recall_noun_part_kinds, span: false, do: CommonRecall.noun_part_kinds())
+  defexport(common_recall_separate_folders, span: false, do: CommonRecall.separate_folders())
 
   defexport(common_recall_bookmarks(arg1, arg2, arg3, arg4),
     do: CommonRecall.bookmarks(arg1, arg2, arg3, arg4)
@@ -267,13 +271,15 @@ defmodule Oneiroi.Kumbukumbu.Retrieval do
       {:common_memory_lines, "KUMBUKUMBU_COMMON_MEMORY_LINES",
        cast: :integer,
        tag: :bound,
-       default: "8",
-       usage: "maximum selected lines within the existing index"},
+       default: "6",
+       usage:
+         "K: how many anchors default context's splat places, the most selected lines within the existing index (kumbukumbu/retrieval#11, #12); a guess"},
       {:common_memory_tokens, "KUMBUKUMBU_COMMON_MEMORY_TOKENS",
        cast: :integer,
        tag: :bound,
-       default: "1500",
-       usage: "estimated token cap within the existing index"},
+       default: "1100",
+       usage:
+         "the anchors' estimated token cap within the existing index (kumbukumbu/retrieval#11, #12); a guess"},
       {:common_memory_relevance_threshold, "KUMBUKUMBU_COMMON_MEMORY_RELEVANCE_THRESHOLD",
        cast: :integer,
        tag: :bound,

@@ -768,7 +768,7 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.report_matches_bookmarks_many(id, current, vectors, floor, mode, numbers)
   )
 
-  @spec annotation_room(map()) :: list() | :outside
+  @spec annotation_room(map()) :: list() | :all | :outside
   defexport(annotation_room(turn), do: MemoryReports.report_matches_room(turn))
 
   @spec transcript_corrections(map()) :: [map()]
@@ -1680,6 +1680,22 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata(id, target), do: Citations.record_targets_metadata(id, target))
 
+  @doc "Memory's records port: the nouns of `nouns` some name of which reaches `audience` (kumbukumbu/memory#3), read part by part."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  @spec nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
+  defexport(nouns_reaching(id, nouns, audience),
+    do:
+      id
+      |> Library.noun_book_read_named(audience, :outside, nouns, false)
+      |> elem(0)
+      |> Enum.map(& &1.noun)
+      |> Enum.filter(&(&1 in nouns))
+  )
+
+  @doc "Memory's records port: each citation's identifying line as she can open it now (kumbukumbu/edges#2)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(record_lines(id, citations), do: Citations.record_lines(id, citations))
+
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata_many(id, targets),
@@ -1716,6 +1732,18 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(check_citations(writer, fields, keys),
     do: Citations.at_write_check_fields(writer, fields, keys)
+  )
+
+  @doc "Memory's records port: house targets' metadata read from the named units alone, for a traversal's hops (kumbukumbu/retrieval#14)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(house_metadata_named(id, targets),
+    do: Citations.HouseholdPort.impl().unit_metadata_named(id, targets)
+  )
+
+  @doc "Memory's records port: her authored citations out of `targets` or into them, for a traversal (kumbukumbu/traversal#5)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(citation_links(resident_id, targets, side),
+    do: Citations.links(resident_id, targets, side)
   )
 
   @doc "Every written citation in order, each with its own position."

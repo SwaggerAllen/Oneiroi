@@ -57,6 +57,8 @@ defmodule Oneiroi.Sunna.Store.Queue do
       # backlog, or in its batch), and whether it is open, alone.
       field(:batch, :integer)
       field(:labels, {:array, :string}, default: [])
+      # Its one priority, 1 to 5, or nil for none (sunna/queue#16).
+      field(:priority, :integer)
       field(:retired_labels, {:array, :string}, virtual: true, default: [])
       field(:mark, :map)
       field(:batch_rule, :string)
@@ -463,6 +465,10 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:backlog_revision, :string, default: "")
       field(:label_set, :map)
       field(:input_revisions, :map, default: %{})
+      # The open tasks a resident's own move scheduled, by task number:
+      # who and from which batch, until anyone else moves them
+      # (sunna/backlog#5's own scheduling).
+      field(:scheduled, :map, default: %{})
       # The household's M (sunna#265, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
       # Its activity plugins enabled (sunna/queue#34): key → %{version,

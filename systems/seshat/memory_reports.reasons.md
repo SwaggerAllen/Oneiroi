@@ -47,3 +47,7 @@ Text until PR #462.
 
 ## #2
 An effect's confinement to its domain is a rule of the record, and stays. The clause that withheld from her compositions pointed at the soft mode, which is retired (kumbukumbu/domains#13).
+
+## #3
+
+The not-found door is where she says what should have come; with the splat building default context, the place she looked is the splat's run, and naming it exactly lets the filing be checked against what ran. It runs nothing again because the filing is a statement, not a search.

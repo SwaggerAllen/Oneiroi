@@ -1343,7 +1343,12 @@ defmodule Oneiroi.Sunna do
     do: Queue.apply_sort(household_id, batch, inputs, actor)
   )
 
-  @doc "The workspace's label, mark and batch actions (brain#219)."
+  @doc "Whether a dropped task's page offers Restore, and why not (client#45, sunna/queue#19)."
+  @spec queue_restore_offer(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
+          %{offered: boolean(), reason: String.t() | nil} | nil
+  defexport(queue_restore_offer(h, n, actor), do: Queue.restore_offer(h, n, actor))
+
+  @doc "The workspace's label, mark and batch actions (brain/queue#2)."
   @spec queue_action(String.t(), String.t(), map(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, map()} | {:error, Error.t()}
   defexport(queue_action(h, action, args, actor, opts \\ []),

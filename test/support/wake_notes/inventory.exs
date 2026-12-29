@@ -23,6 +23,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
   @doc "Every entry, as a map with file, unit, kind and reason."
   def entries do
     [
+      # oneiroi/kumbukumbu/traversal/service.ex
+      other("lib/oneiroi/kumbukumbu/traversal/service.ex", "fetch/2", @tools),
+
       # oneiroi/agathos_daimon/agreements.ex
       other(
         "lib/oneiroi/agathos_daimon/agreements.ex",
@@ -287,6 +290,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/brain/succession_wake.ex
       forwards("lib/oneiroi/brain/succession/succession_wake.ex", "wake/4", @plumbing),
       forwards("lib/oneiroi/brain/succession/succession_wake.ex", "admitted/4", @plumbing),
+
+      # oneiroi/kumbukumbu/conversations/tool_calls.ex
+      other(
+        "lib/oneiroi/kumbukumbu/conversations/tool_calls.ex",
+        "splat_call?/1",
+        "matches a recorded call by its tool's name, for the witness's raw view; no words of its own"
+      ),
 
       # oneiroi/brain/tool_call_view.ex
       other(
@@ -665,6 +675,13 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "recorded tool names matched as keys"
       ),
 
+      # oneiroi/kumbukumbu/traversal/splat.ex
+      other(
+        "lib/oneiroi/kumbukumbu/traversal/splat.ex",
+        "cut_line/3",
+        "the splat's cut line, naming the call that continues it (kumbukumbu/retrieval#11)"
+      ),
+
       # oneiroi/kumbukumbu/traversal/view.ex
       other(
         "lib/oneiroi/kumbukumbu/traversal/view.ex",
@@ -998,6 +1015,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # oneiroi/sunna/queue_task/guards.ex
       other("lib/oneiroi/sunna/queue/task/guards.ex", "close_waits/2", "a queue refusal (#251)"),
 
+      # oneiroi/sunna/queue/triage.ex
+      other("lib/oneiroi/sunna/queue/triage.ex", "not_triage/2", "a queue refusal (#251)"),
+
       # oneiroi/sunna/queue_task/layers.ex
       other(
         "lib/oneiroi/sunna/queue/task/layers.ex",
@@ -1179,7 +1199,8 @@ defmodule Oneiroi.WakeNotes.Inventory do
       # The verb grammar's mapping and its spelling of calls (brain/tools#7, #9).
       whole_file("lib/oneiroi/brain/tools/verbs.ex"),
       whole_file("lib/oneiroi/brain/tools/verbs/mapping.ex"),
-      whole_file("lib/oneiroi/brain/bookmarks/traversal.ex")
+      whole_file("lib/oneiroi/brain/bookmarks/traversal.ex"),
+      whole_file("lib/oneiroi/brain/plugins/splat_tool.ex")
     ]
   end
 
@@ -1218,6 +1239,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       "lib/oneiroi/brain/library/source.ex",
       "lib/oneiroi/brain/plugins/contract.ex",
       "lib/oneiroi/brain/plugins/plugins.ex",
+      "lib/oneiroi/brain/plugins/splat_tool.ex",
       "lib/oneiroi/brain/queue/sessions.ex",
       "lib/oneiroi/brain/turn/oracle_tools.ex"
     ]

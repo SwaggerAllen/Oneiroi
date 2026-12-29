@@ -64,6 +64,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Citations.Lineage
   alias Oneiroi.Seshat.Citations.Lineages
+  alias Oneiroi.Seshat.Citations.Links
   alias Oneiroi.Seshat.Citations.Occurrences
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.Reasons
@@ -150,6 +151,9 @@ defmodule Oneiroi.Seshat.Citations do
   defexport(binding_resident_segments(ctx, lineage, path),
     do: Binding.resident_segments(ctx, lineage, path)
   )
+
+  @doc "Her authored links out of `targets` (`:from`) or into them (`:to`), for a traversal (kumbukumbu/traversal#5; `Links.links/3`)."
+  defexport(links(resident_id, targets, side), do: Links.links(resident_id, targets, side))
 
   @doc "Every appearance of a citation in `text`, ungrouped, each with its byte offset (`Ref.spans/3`)."
   defexport(canonical_spans(text), do: Canonical.spans(text))
@@ -245,8 +249,20 @@ defmodule Oneiroi.Seshat.Citations do
   @doc "Every citation in a text, in order of first appearance, each distinct string once with its count (apsu#63): slug, kind, ref, pin, anchor and the target as written."
   defexport(extract(text), span: false, do: Service.extract(text))
 
+  @doc "Every citation in a resident's own file (seshat/citations#3): as `extract/1`, a house task's short form `T<n>` under her house's name, with no scope while she has no named house."
+  defexport(extract_hers(text, resident_id),
+    span: false,
+    do: Service.extract_hers(text, resident_id)
+  )
+
+  @doc "Every appearance of a citation in `text`, ungrouped, with its byte offset (`Canonical.spans/1`)."
+  defexport(spans(text), span: false, do: Canonical.spans(text))
+
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text), do: Service.follow(reader, text))
+
+  @doc "Each citation's identifying line as she can open it now (memory's records port, kumbukumbu/edges#2): `Service.record_lines/2`."
+  defexport(record_lines(id, citations), do: Service.record_lines(id, citations))
 
   @doc "Follows one citation string for a reader (seshat#146, #147): the string read through the grammar, with the stored occurrence's binding and moment when `from: {resident_id, path}` names the citing document that holds it. `pinned: true` is the explicit read at the pin, the only read that gives old bytes (`content`). `Resolution.follow/3`'s answer, or `{:unresolved, %{reason: nil, words}}` for a string that is not one citation."
   defexport(follow(reader, text, opts), do: Service.follow(reader, text, opts))

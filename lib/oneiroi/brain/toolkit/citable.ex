@@ -151,6 +151,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"memory", "report_answer"} => [note: ~w(note)],
     {"memory", "report_effect"} => [name: ~w(confirm), choice: ~w(move)],
     {"memory", "report_found"} => [name: ~w(confirm found)],
+    {"memory", "splat_default"} => [statement: ~w(expression)],
     {"memory", "tag_apply"} => [name: ~w(slug target_id), choice: ~w(target_kind)],
     {"memory", "tag_propose"} => [note: ~w(note), name: ~w(slug)],
     {"oracle", "ask"} => [choice: ~w(audience), name: ~w(to)],
@@ -204,6 +205,17 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"queue", "batch_open"} => [name: ~w(resident), choice: ~w(space)],
     {"queue", "batch_close"} => [name: ~w(resident), choice: ~w(space)],
     {"queue", "batch_delete"} => [name: ~w(resident), choice: ~w(space), decision: ~w(note)],
+    {"queue", "task_priority"} => [name: ~w(resident), choice: ~w(space priority)],
+    {"queue", "batch_place"} => [name: ~w(resident), choice: ~w(space at)],
+    {"queue", "batch_unplace"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "backlog_move"} => [name: ~w(resident), choice: ~w(space to)],
+    {"queue", "bulk"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "restore"} => [name: ~w(resident), choice: ~w(space)],
+    {"queue", "task_reset"} => [
+      name: ~w(resident template),
+      choice: ~w(space),
+      decision: ~w(reason)
+    ],
     {"queue", "answer"} => [decision: ~w(answer), name: ~w(question resident), choice: ~w(space)],
     {"queue", "archive"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "decide"} => [

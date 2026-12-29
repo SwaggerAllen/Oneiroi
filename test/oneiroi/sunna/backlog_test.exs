@@ -610,7 +610,13 @@ defmodule Oneiroi.Sunna.BacklogTest do
         c.andrew
       )
 
-    assert {:error, e} = action(c, "task_labels", [task: n, add: ["bug"]], c.me)
+    # Any resident labels a live task (sunna/queue#17); her coder gains
+    # nothing by that, and is held to the holder's check.
+    assert {:error, e} =
+             Sunna.queue_action(c.h, "task_labels", %{"task" => n, "add" => ["bug"]}, c.me,
+               coder: true
+             )
+
     assert e.details[:named] =~ "holder"
     ok(c, "mark", task: n, question: "Why?", answerer: "resident:#{c.id}")
 

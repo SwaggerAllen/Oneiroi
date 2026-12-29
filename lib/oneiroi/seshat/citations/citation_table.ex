@@ -56,6 +56,27 @@ defmodule Oneiroi.Seshat.Citations.CitationTable do
 
   @doc "Every citation in a text, as `Citations.extract/1` gives them."
   @spec extract(String.t()) :: [map()]
-  def extract(text) when is_binary(text),
-    do: Ref.extract(text, table(), pulls_repo: Oneiroi.Config.fetch!(:seshat, :code).pulls_repo())
+  def extract(text) when is_binary(text), do: Ref.extract(text, table(), pulls_repo: pulls_repo())
+
+  @doc """
+  Every citation in a citing scope's text (seshat/citations#3): as `extract/1`,
+  a house task's short form `T<n>` (apsu#92) under the house `house`
+  names, a function asked only when the text holds one; nil leaves the
+  short form with no scope.
+  """
+  @spec extract(String.t(), (-> String.t() | nil)) :: [map()]
+  def extract(text, house) when is_binary(text) and is_function(house, 0) do
+    occurrences = extract(text)
+
+    with true <- Enum.any?(occurrences, &unhoused_task?/1),
+         name when is_binary(name) <- house.() do
+      Ref.extract(text, table(), pulls_repo: pulls_repo(), house: name)
+    else
+      _none -> occurrences
+    end
+  end
+
+  defp unhoused_task?(occ), do: occ[:spelling] == :short_task and is_nil(occ.scope)
+
+  defp pulls_repo, do: Oneiroi.Config.fetch!(:seshat, :code).pulls_repo()
 end

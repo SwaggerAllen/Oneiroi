@@ -1001,6 +1001,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
        )}
     end)
     |> history(e, nil, "joined batch #{e.batch}", nil, nil, "accepted from triage")
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   defp plain_map(nil), do: nil
@@ -1476,6 +1477,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "completed", nil, nil, nil)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.TaskDropped{} = e, _metadata, fn multi ->
@@ -1488,6 +1490,36 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "status")
     |> history(e, nil, "dropped", nil, nil, e.note)
+    |> Backlog.board_projection_scheduled(e)
+  end)
+
+  # A dropped task restored (sunna/queue#19): live again, loose at the
+  # bottom, closed, never arranged, a rule batch free to claim it; or,
+  # dropped from triage, in triage again, attached to nothing, its old
+  # decision left on its history. Its history names what its drop
+  # released and its own waits.
+  fold(%E.TaskRestored{} = e, _metadata, fn multi ->
+    multi
+    |> back_to_triage(e)
+    |> Multi.update_all(
+      :reopened_task,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task,
+        where: t.household_id == ^e.id and t.number == ^e.task and t.status == "dropped"
+      ),
+      set: [
+        status: "open",
+        completed_at: nil,
+        note: nil,
+        batch: nil,
+        batch_rule: nil,
+        rank: nil,
+        open: false
+      ]
+    )
+    |> history(e, nil, "restored", nil, nil, restored_note(e))
+    |> refresh(e.id, e.task, e.at)
+    |> Backlog.board_projection_refresh(e, "task restored")
   end)
 
   fold(%E.TaskArchived{} = e, _metadata, fn multi ->
@@ -1500,6 +1532,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     )
     |> Backlog.board_projection_advance(e.id, "archive")
     |> history(e, nil, "archived", nil, nil, e.note)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   # A task waiting on whole tasks (sunna#144): a row a wait, and its
@@ -1629,7 +1662,17 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.TaskLabelsChanged{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
+  end)
+
+  fold(%E.TaskPriorityChanged{} = e, _metadata, fn multi ->
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchCreated{} = e, _metadata, fn multi ->
@@ -1641,19 +1684,31 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.BatchRuleSaved{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchOpened{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchClosed{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchDeleted{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchOrderMigrated{} = e, _metadata, fn multi ->
@@ -1682,6 +1737,23 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> Enum.with_index()
     |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
     |> Backlog.board_projection_arranged(e)
+    |> Backlog.board_projection_scheduled(e)
+  end)
+
+  # A move that names only what moves (sunna/backlog#5): the order after
+  # it, as an arrangement's, each explicit move on its history, and a
+  # resident's own scheduling recorded hers.
+  fold(%E.BacklogMoved{} = e, _metadata, fn multi ->
+    multi = state(multi, e.id, backlog_revision: e.revision)
+    multi = Backlog.board_projection_before_arrangement(multi, e.id)
+
+    e.entries
+    |> Enum.map(&plain/1)
+    |> Enum.with_index()
+    |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
+    |> Backlog.board_projection_arranged(e)
+    |> Backlog.board_projection_moves(e)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.BatchSorted{} = e, _metadata, fn multi ->
@@ -1724,6 +1796,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         )
       end
     end)
+    |> Backlog.board_projection_scheduled(e)
   end)
 
   fold(%E.QueuePaused{} = e, _metadata, fn multi ->
@@ -2355,6 +2428,56 @@ defmodule Oneiroi.Sunna.Queue.Projector do
        )}
     end)
   end
+
+  defp back_to_triage(multi, %E.TaskRestored{into: "triage"} = e) do
+    Multi.run(multi, :back_to_triage, fn repo, _ ->
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      query = from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task)
+      filing = Map.put((repo.one(query) || %{filing: nil}).filing || %{}, "attached", nil)
+
+      {:ok,
+       repo.update_all(query,
+         set: [triage: "open", triage_decision: nil, triage_decided_at: nil, filing: filing]
+       )}
+    end)
+  end
+
+  defp back_to_triage(multi, _e), do: multi
+
+  # What a restore says (sunna/queue#19): where it came back, what its
+  # drop released, which stays released, and its own waits that stand,
+  # were cleared and were moved.
+  defp restored_note(e) do
+    stood =
+      for w <- e.stood || [], w = plain(w), do: "still waits on T#{w["on"]} (#{w["reason"]})"
+
+    cleared =
+      for w <- e.cleared || [], w = plain(w), do: "no longer waits on T#{w["on"]}: #{w["why"]}"
+
+    moved =
+      for w <- e.moved || [],
+          w = plain(w),
+          do: "waits on T#{w["to"]} in place of T#{w["on"]}, folded into it"
+
+    Enum.join(
+      Enum.reject(
+        [into_words(e.into), released_words(e.released), waits_words(stood ++ cleared ++ moved)],
+        &is_nil/1
+      ),
+      " "
+    )
+  end
+
+  defp into_words("triage"), do: "Back in triage, attached to nothing."
+  defp into_words(_backlog), do: nil
+
+  defp released_words(none) when none in [nil, []], do: nil
+
+  defp released_words(ns),
+    do: "Its drop released #{Enum.map_join(ns, ", ", &"T#{&1}")}, which stay released."
+
+  defp waits_words([]), do: nil
+  defp waits_words(lines), do: "It " <> Enum.join(lines, "; it ") <> "."
 
   defp imported_note(0), do: nil
   defp imported_note(start), do: "Imported with layers 1–#{start} done, carrying no approvals."

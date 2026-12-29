@@ -294,6 +294,8 @@ A task can look ready while a closed batch or a full coder class keeps it off th
 
 Some work is too long for a chat turn and is no activity anyone queued: bulk queue operations above all, such as triaging a backlog of spin-offs, setting waits across many tasks or closing out a thread's follow-ups. Done in chat it crowds the chat and meets the turn's limits; opened as a task with the full review template it carries layers the work does not need. A task of one step keeps the queue the one record of what ran and when, with no shadow queue beside it. A project of its own, opened only by the fire, keeps sessions apart from the house's planned work and makes the fixed contract checkable. Opening it open is the point of ad-hoc work: it is visible on the task, and the witness's levers over entries and steps stay as they are. The backlog's rule is restated whole here because an entry opened open by a resident's act changes it; the rest of it stands for sunna#103's reasons.
 
+*The backlog, whole*: text until PR #483.
+
 ## sunna#266
 
 The session is her own run and holds no authority she lacks, but it works under its task's name: a session taking, finishing or blocking another task's step would be a second run working that task, which sunna#163 forbids, under the wrong task's name. The owner's own moves on a task in scope are the bulk operations the session exists for. Questions and finds keep their existing routes so nothing a session meets widens what it was fired to do. Stopping on an issue, without improvising and without rollback, leaves the reader the record of what ran and the choice of whether to reverse it.

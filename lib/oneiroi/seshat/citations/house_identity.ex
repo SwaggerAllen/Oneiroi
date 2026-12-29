@@ -172,6 +172,17 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
     end
   end
 
+  # A house's own file names its own queue by a task's short form
+  # (seshat/citations#3); a succession's names none.
+  defp house_name("household", id) do
+    case workspace().house(id) do
+      %{slug: slug} when is_binary(slug) -> slug
+      _other -> nil
+    end
+  end
+
+  defp house_name(_kind, _id), do: nil
+
   defp put({:create, path, words}), do: {path, words}
   defp put({:put, path, words, _base}), do: {path, words}
 
@@ -284,7 +295,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   @spec occurrences(tuple(), String.t(), String.t(), String.t(), DateTime.t()) :: [map()]
   def occurrences({kind, id}, path, words, commit, now) do
     words
-    |> CitationTable.extract()
+    |> CitationTable.extract(fn -> house_name(kind, id) end)
     |> Enum.map(fn occ ->
       occ
       |> Occurrences.fields()

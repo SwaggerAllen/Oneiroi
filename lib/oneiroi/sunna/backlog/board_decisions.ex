@@ -19,6 +19,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
     deletions ++ [event(c, E.BatchOrderMigrated, empty: c.empty)]
   end
 
+  @levels "Priority is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it"
+
   def execute(s, %{action: "task_labels", data: a} = c) do
     add = a["add"] || []
     remove = a["remove"] || []
@@ -28,7 +30,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
         refuse(:task, "Unknown task #{a["task"]}")
 
       !authorized?(c) ->
-        refuse(:holder, "Only the task owner, an activity holder or a witness may change labels")
+        refuse(:holder, labellers(c))
 
       add ++ remove == [] ->
         refuse(:labels, "Supply add or remove")
@@ -41,11 +43,42 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
     end
   end
 
-  def execute(_, %{actor: %{kind: kind}} = c) when kind != :witness,
-    do:
-      refuse(:witness, "Only a witness such as #{c.witness || "witness:#{c.id}"} may #{c.action}")
+  # A task's one priority (sunna/queue#16): a witness's or any resident's
+  # on a live task of the house queue; never a coder's.
+  def execute(s, %{action: "task_priority", data: a} = c) do
+    ctx = c.context || %{}
 
-  def execute(s, %{action: "label_" <> _ = action, data: a} = c) do
+    with :ok <- prioritizer(s, a, c, ctx), do: prioritize(a, c, ctx)
+  end
+
+  # A resident makes, edits and deletes batches on the house queue
+  # (sunna/backlog#5, #8): the service has already held her change to
+  # never unscheduling; a deletion only of a batch with no live task.
+  def execute(s, %{actor: %{kind: :resident}, action: action, context: %{house: true} = ctx} = c)
+      when action in ~w(batch_make batch_edit batch_delete) do
+    members = ctx[:members] || []
+
+    cond do
+      ctx[:coder] == true ->
+        refuse(:witness, "Only a witness such as #{witness(c)} or a resident may #{action}")
+
+      action == "batch_delete" and members != [] ->
+        refuse(
+          :live_tasks,
+          "Batch #{c.data["batch"]} holds live tasks #{Enum.map_join(members, ", ", &"T#{&1}")}; only a witness such as #{witness(c)} deletes a batch that holds work"
+        )
+
+      true ->
+        decide(s, c)
+    end
+  end
+
+  def execute(_, %{actor: %{kind: kind}} = c) when kind != :witness,
+    do: refuse(:witness, "Only a witness such as #{witness(c)} may #{c.action}")
+
+  def execute(s, c), do: decide(s, c)
+
+  defp decide(s, %{action: "label_" <> _ = action, data: a} = c) do
     name = a["name"]
 
     cond do
@@ -75,7 +108,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
     end
   end
 
-  def execute(s, %{data: a} = c) do
+  defp decide(s, %{data: a} = c) do
     n = a["batch"]
     b = s.batches[n]
 
@@ -97,6 +130,28 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
     end
   end
 
+  defp priority(n) when n in 1..5, do: n
+  defp priority(none) when none in [nil, "none"], do: nil
+  defp priority(_), do: :invalid
+
+  defp witness(c), do: c.witness || "witness:#{c.id}"
+
+  @doc "The refusal of an act that is the house queue's alone (sunna/queue#20)."
+  def house_only(action),
+    do:
+      {:error,
+       Error.new(:sunna_queue_house_only, :sunna_board_house_only,
+         check: :house,
+         named:
+           "#{action} is for the house queue only; a succession workspace's queue is as it was"
+       )}
+
+  defp labellers(%{context: %{house: true, coder: false}}),
+    do:
+      "Only the task owner, an activity holder, a witness, or a resident on a live task may change labels"
+
+  defp labellers(_), do: "Only the task owner, an activity holder or a witness may change labels"
+
   defp batch_action("batch_open", c, n), do: event(c, E.BatchOpened, number: n)
   defp batch_action("batch_close", c, n), do: event(c, E.BatchClosed, number: n)
 
@@ -113,7 +168,12 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
 
   defp authorized?(c) do
     me = Rules.assignee_of_actor(c.actor)
-    is_binary(me) and (me == c.owner or holder?(me, c.holders))
+    ctx = c.context || %{}
+
+    is_binary(me) and
+      (me == c.owner or holder?(me, c.holders) or
+         (c.actor.kind == :resident and ctx[:house] == true and ctx[:coder] == false and
+            ctx[:live] == true))
   end
 
   defp unknown_retirement?(action, entry), do: action == "label_retire" and is_nil(entry)
@@ -252,4 +312,45 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
 
   def refuse(check, msg),
     do: {:error, Error.new(:sunna_queue_invalid, :sunna_board_refused, check: check, named: msg)}
+
+  defp prioritizer(s, a, c, ctx) do
+    cond do
+      ctx[:house] != true ->
+        house_only("task_priority")
+
+      !Map.has_key?(s.tasks, a["task"]) ->
+        refuse(:task, "Unknown task #{a["task"]}")
+
+      c.actor.kind not in [:witness, :resident] or ctx[:coder] == true ->
+        refuse(:who, "Only a witness or a resident sets a task's priority")
+
+      true ->
+        :ok
+    end
+  end
+
+  defp prioritize(a, c, ctx) do
+    value = priority(a["priority"])
+
+    cond do
+      ctx[:live] != true ->
+        refuse(
+          :live,
+          "Task #{a["task"]} is finished, and a finished task's priority is set no more"
+        )
+
+      value == :invalid ->
+        refuse(:priority, @levels)
+
+      value == ctx[:previous] ->
+        []
+
+      true ->
+        event(c, E.TaskPriorityChanged,
+          task: a["task"],
+          priority: value,
+          previous: ctx[:previous]
+        )
+    end
+  end
 end

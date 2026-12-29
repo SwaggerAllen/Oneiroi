@@ -90,6 +90,7 @@ conversation, never a silent reweighting.
 
 ## kumbukumbu#46
 Text until PR #419.
+Text until PR #484.
 
 ## kumbukumbu#52
 A miss is something offered that was not taken. A promise in front of
@@ -175,6 +176,7 @@ The record is the evidence the fixtures read, and what she and her witness read 
 
 ## kumbukumbu#236
 A large corpus can crowd out precise recall and a plausible-looking guess can hide missing evidence. Bounded opportunities, explicit rejection and recorded routes make those outcomes measurable against the established budget. Word matching is gone because it no longer earned its cost. Since each paragraph's query reaches turn and document chunks (kumbukumbu#229 to kumbukumbu#231), matching the opening's words finds no turn or document the vectors cannot, and its candidate set had no bound: every word of two letters or more in each paragraph became a substring pattern over every message of hers, on every turn, which no index can serve under the row policy. On a seeded transcript the size of a long-lived resident's, 67,000 turns, it returned about 211 MB of words per paragraph per turn. Coverage of the turn's words as a score is a tokenizer's signal rather than a judgement of relevance, and default context does not take one. Journal rows, scenes, positions, open letters and noun parts had no vectors, and word matching had been their only automatic reach; they take one from chunks of their own (kumbukumbu#238), so cutting it leaves no family reached only when something names it.
+Text until PR #484.
 
 ## kumbukumbu#237
 A derived cache can be lost, and an ambiguous historic count cannot recover precision it never recorded. A replay and a reversible cutover protect source records and evidence as coverage grows. The rule is kumbukumbu#221's with its shipping clause naming the evidence common recall now takes (kumbukumbu#236), which no longer includes word matching.
@@ -256,6 +258,7 @@ rewrite, which locks the table.
 ## kumbukumbu#251
 
 A work turn's recall carries the feedback on its task, and a task that came back from review three times carried three long rounds of it. Every paragraph of every round was read and then ranked in one transaction, which held its pooled connection past the pool's fifteen-second checkout; the connection was dropped, the transaction rolled back and the turn crashed at its start, four times in a row, with no turn of the run getting through. A cap on the paragraphs would have recalled from a cut text and said nothing of which part was cut. Reading each part as its own batch, each transaction bounded by the batch's own fifteen seconds, means no single checkout spans them all, and a part that still runs long fails alone and is said so in the record while the rest of the turn's memory arrives. Earlier rounds were left out before, since a return writes the newest review's note over the step's; they are the same task's feedback, and they come back on every later round, which is what makes them worth holding (kumbukumbu#252) rather than costly. The turn's budget stays the one ceiling on fresh reads: it bounds when reads start across every batch together, a held batch spends none of it, and the batch bound bounds how long any one batch holds a connection, so the two never stand in for each other. The task's own words are read first and the rounds newest first, so when the budget runs out on a cold first turn it is the oldest round that goes without passages, and that round, not being whole, is read again on the next turn until it is.
+Text until PR #484.
 
 ## kumbukumbu#252
 
@@ -292,3 +295,27 @@ The house's units and the noun book were the last parts of a turn's recall read 
 ## #10
 
 The admitted reads were the one part of a paragraph's reads with no bound of their own: each ran in the paragraph's transaction beside the bounded nearest reads, so a slow one held the checkout until the pool dropped it, and production dropped one there after PR #478. Bounded like her bookmarks' reads, a slow kind costs the turn that kind's records and says so, while the checkout ends in time for the rest. Admitting none is the safe direction: the read is the admission, so cutting it can only leave records out, never let in one the room would refuse.
+
+## #11
+
+Default context was several separate mechanisms: the ranked recall, the one-hop citation arrivals and the random draw, each answering part of what around a turn is worth having in front of her. A memory two connections from the best match never arrived however strong the connections, and a noun document gathering everything about a person was found only if its own words matched. Finding a few anchors by similarity and spreading from them along the connections memory already holds makes it one mechanism, and the same mechanism as a tool lets her spread around any string. Learned connections stop moving an anchor's place because in the splat they bring records in by being followed; pulling a similar record up and also following it would count the same connection twice. The anchors take 1,100 tokens so that anchors and reached records together stay at the 1,700 the ranked recall and citation arrivals take now: the token ceiling does not rise. The recency list goes because it answered a different question (what is new) under the name of recall; the turns with no recall text are where she chooses her own direction, her bookmark list shows the recent ones, and the tool splats around whatever she picks. The numbers are guesses the build measures.
+
+## #12
+
+The anchors are what common recall's selection was, with the learned pull taken out (the splat follows learned connections instead of adding them to a score) and the first-chance window cut to six, since seven distinct kinds cannot fit in six anchors. The rest of the rule, its evidence, its refusal to match words and its ceilings, stands for kumbukumbu#236's reasons.
+
+## #13
+
+The paragraph queries stand as kumbukumbu#251 has them, for its reasons; what changes is what they feed (anchors, not a ranked room) and the fallback. The recency list ran whenever there was no vector, which since kumbukumbu#251 includes every turn with no recall text; with the splat there is nothing it stands in for, and an honest line saying why no anchor was found tells her more than a list of whatever was newest.
+
+## #14
+
+Filtering before expanding keeps a withheld record from shaping what arrives: a route through a door would show the door's shape even with its words hidden. Only a near-anchor becomes a door, because that is the one place today's room already names another domain's memory, and naming a record met only by a connection would disclose a route.
+
+## #15
+
+The audience lets her shape a splat for what she means to write, so nothing the audience may not hear enters her context through it. It is not permission, because what she writes is decided with everything else the turn read; the withheld line is hers so she knows what was held back and can open it on purpose.
+
+## #16
+
+The examples are the approved proposal's, restated in this file's voice, so the build is checked against the same cases the reviews approved.

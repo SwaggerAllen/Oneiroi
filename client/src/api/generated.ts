@@ -1345,6 +1345,8 @@ export interface QueueCard {
   /** Its plugin, `<key>@<version>` (sunna/queue#27). */
   plugin?: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1439,6 +1441,8 @@ export interface QueueLaterCard {
   /** Its plugin, `<key>@<version>` (sunna/queue#27). */
   plugin?: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1625,6 +1629,8 @@ export interface QueueQuestionListed {
   open_for: number | null;
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
@@ -1652,7 +1658,7 @@ export interface QueueRangeDiff {
 
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
-  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; title: string; })[];
+  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; priority?: number | null; title: string; })[];
 }
 
 /** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
@@ -1737,6 +1743,8 @@ export interface QueueTask {
   /** The folded work its steps owe (sunna/queue#10): step to the filings it owes. */
   owes?: unknown | null;
   owner: string;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
   resolve_conflicts: boolean;
@@ -1778,6 +1786,8 @@ export interface QueueTaskPage {
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
+  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
@@ -1794,6 +1804,8 @@ export interface QueueTaskRef {
   labels?: string[];
   mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   number: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   status: string;
   title: string;
@@ -2815,7 +2827,7 @@ export interface TraversalHop {
 /** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
 export interface TraversalItem {
   citation: string;
-  kind: 'bookmark' | 'turn';
+  kind: 'bookmark' | 'turn' | 'journal' | 'scenes' | 'position' | 'letter' | 'noun' | 'observation' | 'alias' | 'house' | 'document';
   line: string | null;
   private: boolean;
   rating: number | null;
@@ -2845,12 +2857,20 @@ export interface TraversalRun {
   reached: number;
   refused: string | null;
   revisits: number;
+  splat: TraversalSplat | null;
   turn_ref: string | null;
 }
 
 /** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
 export interface TraversalRuns {
   runs: TraversalRun[];
+}
+
+/** A splat's run (kumbukumbu/retrieval#11, kumbukumbu/traversal#6): whose expression ran (hers or the platform's), the audience a tool splat named (null for none), and its withheld line as this reader may read it, each entry sealed from him left out; null for any other run. */
+export interface TraversalSplat {
+  audience: string | null;
+  whose: 'hers' | 'platform';
+  withheld: TraversalWithheld[];
 }
 
 /** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
@@ -2861,6 +2881,13 @@ export interface TraversalStep {
   to: string;
   type: 'citation' | 'memory';
   via: string | null;
+}
+
+/** A record the audience's decision withheld (kumbukumbu/retrieval#15): its citation, the domains in conflict and the decision's id, never its words or a route. */
+export interface TraversalWithheld {
+  citation: string;
+  decision: string | null;
+  domains: string[];
 }
 
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */

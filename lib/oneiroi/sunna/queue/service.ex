@@ -29,6 +29,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
+  alias Oneiroi.Sunna.Queue.Triage
   alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Rules.Assignee
@@ -57,16 +58,64 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   def action(h, action, args, actor, opts) do
-    result = QueueActions.run(h, action, args, actor, &mark(&1, &2, &3, &4, opts))
+    acts = acts(h, actor)
+
+    result =
+      QueueActions.run(
+        h,
+        action,
+        args,
+        actor,
+        &mark(&1, &2, &3, &4, opts),
+        Keyword.put(opts, :acts, acts)
+      )
 
     if match?({:ok, %{ok: true}}, result) and
-         action in ~w(batch_make batch_edit batch_delete batch_open batch_close task_labels mark_answer mark_withdraw) do
+         action in ~w(batch_make batch_edit batch_delete batch_open batch_close task_labels mark_answer mark_withdraw task_priority batch_place batch_unplace backlog_move bulk restore task_reset) do
       for %{kind: "resident", id: id} <- Reads.members(h),
           do: Ports.impl!(:work_check).enqueue_check(id)
     end
 
     result
   end
+
+  # The single acts the bulk call, restore and a resident's reset run
+  # through, each as its own act runs it (sunna/queue#18 to #20).
+  defp acts(h, actor) do
+    %{
+      drop: fn n, note ->
+        on_task(h, actor, %C.DropTask{
+          actor: actor,
+          at: Clock.now(),
+          id: h,
+          task: n,
+          note: note,
+          unstarted: true
+        })
+      end,
+      reset: fn n, onto, ctx, actor ->
+        reset_template(h, n, nil, onto, actor, house: ctx.house)
+      end,
+      edited: fn n -> match?(%{task: %{forked: true}}, Reads.task(h, n)) end,
+      version: fn name ->
+        case Reads.template(h, name) do
+          %{version: v} -> v
+          _none -> nil
+        end
+      end,
+      restore: fn command ->
+        with :ok <- member(h, actor),
+             :ok <- Restream.ensure(h),
+             {:ok, events} <- TaskMoves.dispatch_move(command) do
+          lifted_check(h, events)
+          {:ok, events}
+        end
+      end
+    }
+  end
+
+  @doc "See `Triage.restore_offer/3`."
+  def restore_offer(h, n, actor), do: Triage.restore_offer(h, n, actor)
 
   defp mark(h, action, args, actor, opts) do
     members = Reads.members(h)
@@ -1104,7 +1153,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   a template of the house's to reset it onto in place of its own, which
   becomes its template, or nil for its own.
   """
-  def reset_template(household_id, task, reason, template, %Actor{} = actor) do
+  def reset_template(household_id, task, reason, template, %Actor{} = actor, opts \\ []) do
     with :ok <- member(household_id, actor) do
       {layers, version} = current_template(household_id, task, template)
 
@@ -1120,7 +1169,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         documents: [],
         reason: reason,
         builders: Reads.builders(household_id),
-        bound: QueuePlugins.bound(household_id)
+        bound: QueuePlugins.bound(household_id),
+        house: opts[:house] == true
       })
     end
   end
@@ -1727,7 +1777,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   def apply_sort(id, batch, inputs, actor) do
     with :ok <- member(id, actor),
-         :ok <- Household.may_arrange(actor),
+         :ok <- Household.may_sort(actor),
          {:ok, read} <- BatchSort.prepare(id, batch, inputs),
          {:ok, events} <- TaskMoves.locked(id, fn -> BatchSort.commit(read, actor) end) do
       if events == [], do: :ok, else: check_lines(id)

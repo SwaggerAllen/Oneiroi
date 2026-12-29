@@ -78,21 +78,33 @@ Authorship supplies an intentional connection even when the learned graph
 has yet to find it. Only following from retrieved sources keeps carried
 material from filling the section on every turn. The target's own doors
 protect it on every build.
+Text until PR #484.
 
 ## kumbukumbu#181
 A fixed walk and an independent budget keep ranking and citation arrivals
 from displacing each other. The disclosure lets her pick up a cut path
 deliberately without revealing a target the current context cannot read.
+Text until PR #484.
 
 ## kumbukumbu#182
 One return with all its actual routes preserves why the record appeared
 without counting a use twice. Keeping the authored hop distinct lets
 learning act on actual use and learned connections.
+Text until PR #484.
 
 ## kumbukumbu#183
 A turn's recorded context is evidence of what she received. Projecting
 those routes under the reader's own rights preserves that evidence without
 using it to reveal withheld records or teach the graph.
+Text until PR #484.
 
 ## kumbukumbu#220
 Only the resident's account and what she deliberately cites establish influence. Recorded walk opportunities can teach without inferring connections from an open or an accidental co-return.
+
+## #2
+
+The citation arrivals promised that a record she cited arrives whatever the learned graph says. In the splat they are the first branch, and a learned connection can score far higher than a citation, so without a share of their own the citations would be crowded out; the share keeps that promise inside one room. The per-source cap stays because the share takes kumbukumbu#181's order and limits, and with six anchors and four share lines one busy source could otherwise fill it. A citation the share does not place is not dropped, because the share only guarantees citations a first chance; past it they are reached records like any other, judged by the language's rating, under the same per-anchor limit. A line's words are read when it is shown and never kept on the run, so a readback shows what she may open then, and a record since moved or sealed reads as it now stands; they are read as the room needs them because reading every record reached would grow with her memory.
+
+## #3
+
+One learning rule for both doors: a tool splat's finds are as much evidence of what connects as default context's, and a second rule would mean two ways a connection could be judged. The downward half follows because a connection that brought only unused results has been tried and found wanting, from either door; it is taken once a turn and only when she gave a list, as in default context. Returns from another domain teach because memories in different domains can be connected: a connection is what she found worth having together, wherever each lives. What a domain governs is where words go, so a record's domain moves only to the turn that read it, through its ledger, and a citation of it is the turn's alone; a connection carries neither, so it never moves one memory's domain onto another. The continuation teaches because the rest of a cut room is as much a find as its first page, and learning from it is what lets a record a limit left out rank higher the next time.

@@ -757,6 +757,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
     end
   end
 
+  defp return_provenance("splat", target, paths), do: return_provenance("index", target, paths)
   defp return_provenance(via, _target, _paths), do: %{origin: via}
 
   defp add_counts(_repo, _resident_id, _party, []), do: 0

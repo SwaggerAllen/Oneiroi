@@ -270,6 +270,8 @@ Many tasks ran on older doc-to-pr versions, and bringing one up to date meant ha
 
 Onto another template: a task opened from no template, or from the wrong one, had no way into a template's flow but to be archived and opened again under a new number, losing its thread and its waits. Naming the template at the reset brings it in on the same terms as the reset onto its own, the same not-started check guarding it. The roles resolve from the task's owner because that is how the reset onto its own template already resolves them, and the owner is the one fact every task has, template or not.
 
+Text until PR #483.
+
 ## sunna#206
 A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
 
@@ -300,10 +302,36 @@ Filing what a reviewer or the witness asked for as a new task put it at the back
 ## sunna#223
 Task, activity and question ids are written into notes, results and letters constantly and followed by nobody. The queue already gives each one once and never again (sunna#85's numbering on from the highest, the resets' too), so the id is a sound identity and the layer a step sits in is not, since an edit or an own-layer move changes it. A removed id is said as removed, from the edit's or the reset's own record, because "no such step" for a step a reader saw yesterday reads as data loss, and the reset's inventory exists precisely so a later reader can see what stood. A reset is its own case because it removes every step at once, cancelling or replacing each, and folding it into a layer edit would lose how. A question takes its task page's read rather than its answerer's filter because the filter only chooses which list a question appears on; making it the reader rule would hide a question from members who can read it on the page already, and a citation that showed more than the page would be a credential (seshat#147). The tools' arguments stay as they are because accepting a citation there is its own design, with its own checks.
 
+## #16
+About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
+
+## #17
+Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
+
+## #18
+Residents can change an unstarted task's template on the same rules as the witness's button, so that triage can move a task onto the flow it needs without his doing it by hand. Keeping it to a task she owns keeps the choice of how another's task runs with that task's owner or a witness. One check decides whether a task has started, for the reset, a bulk drop and a restore alike, so that started means one thing. The rest stands for sunna#205's reasons.
+
+## #19
+Nothing brought a dropped task back, so a drop made in triage by mistake could only be undone by opening a new task under a new number, losing the old one's thread and history. Restoring only a task that never started keeps the act safe: no work, approval or pull request comes back half done. Released tasks stay released because their owners may have acted on the release. It comes back loose and closed at the bottom so that a restore schedules nothing by itself.
+
+Its own waits come back because a wait records a real dependency that dropping the task did not satisfy; losing it silently could let work start too early. A wait whose task closed meanwhile stays cleared, as the tasks a drop released stay released, and it is read from the other task's state rather than from releases, since no release is written on a dropped waiter. Archiving is the deliberate putting away for good, so an archived task is never restored by any route, and the check reads the archive apart from the drop because an archived task also reads dropped. A check-in's or a session's task belongs to one occurrence or one session with its own lifecycle; restoring one would leave a loose task in the backlog for something started its own way. Each refusal names its reason so the person knows which limit applied.
+
+A task dropped from triage was never accepted, so a restore that put it in the backlog would schedule work nobody accepted; it goes back to triage for a new decision instead, unattached because the step it was filed from has moved on, and its old hold and held close stay ended because the source's close was already decided without it. A wait moves with a fold for the same reason a live waiter's does: the work it waited on is now the source's, so clearing it would let work start early and keeping it on the folded task would wait on nothing. A folded task is refused by name because its work lives on in the source, and "not dropped" alone would not say where to look.
+
+## #20
+Sorting a hundred tasks one call at a time meets every turn's limits, so one call carries many; answering each task and each change on its own lets a resident see exactly what landed and repeat the call safely. One set of checks means the call can do nothing the single acts and the screen could not. A bulk drop is kept to unstarted tasks because a drop in bulk is easy to make by mistake and only an unstarted drop can be restored. The witness asked that triage apply at once and that his review be looking at the backlog itself, correcting what he likes; adding a review pass or summary would put him back in the relay this removes. A task in triage takes labels and a priority because classifying it schedules nothing (sunna/backlog#6) and helps its decision; every act that would put it on the backlog is refused, single or bulk, a witness's too, since a task leaves triage only by its decision and with what the accept requires. A bulk reset or drop of one is refused because those are triage's own decision to make, while the single drop stays its owner's withdrawal and the single reset whoever's it was.
+
+The new acts are the house queue's alone because the work is sorting the house's backlog; a succession's queue is short-lived, its members are its roster, and nobody asked for triage there. Because the checks are shared, widening them for everyone would open a succession's queue by accident, and a call there falling back to the house task of the same number would act on the wrong task.
+
+## #21
+The examples are the proposal's acceptance cases, carried as tests so the build is checked against what was approved rather than against a reading of the prose.
+
 ## sunna#229
 The house had one way to classify a task, its project, and no way to say what kind of work it is across projects. A short set read by everyone keeps the words shared, and a retired label that stays on its tasks keeps the history true. Labelling is given to the people already working the task, because the witness alone would make him the bottleneck for classification; it stays attributed on the history because a label can move a task in the order. A label grants nothing so that classifying a task never becomes a way to change who may act or which gate applies.
 
 A label's name takes the slug rule the queue already holds projects to, so a rule's terms read alike whichever they name. A name in another form is refused rather than rewritten because a rule batch's membership must follow from the rule's text as saved; a silent rewrite would let the text and what it matches differ. A retired name is never defined again because a saved rule keeps a retired label's meaning: a new label under the old name would change what old rules match without anyone editing them.
+
+Text until PR #483.
 
 ## #5
 A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
@@ -328,6 +356,8 @@ Sometimes the find is something the source cannot rightly go on without. An ordi
 
 ## #12
 Triage is a second look, so the conversation that filed cannot give it, and a session it fires cannot either, or firing would be a way round. The witness decides by default; a resident's main conversation and her delegated sessions may decide because they are where she plans and arranges, while work runs, rounds, free time, check-ins and coders' conversations are where finds are made. A fold changes an outcome, which only a task's owner or a witness may do, so a resident folds only into her own. Accepting needs a batch, so a resident who may accept must be able to place a task in one.
+
+Text until PR #483.
 
 ## #13
 An attached filing holds a step's close, so someone has to be told, as a question's answerer is. An unattached one holds nothing and only counts, unless its source waits on it, when a whole task is paused for it and waiting for the witness to look would leave it paused unseen.
@@ -407,3 +437,6 @@ A run that writes many documents needs one thing to cite. A folder at a commit i
 ## #41
 
 The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms rather than a paraphrase of them.
+
+## #43
+Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.

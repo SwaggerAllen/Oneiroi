@@ -125,6 +125,42 @@ defmodule Oneiroi.Seshat.Household.Units do
     metadata_from(lookup(rows), targets)
   end
 
+  @doc """
+  `metadata/2` read from the named units' rows alone (seshat/household#5),
+  never the house whole, for a traversal's hops (kumbukumbu/retrieval#7):
+  a unit not current, not named or in a house she cannot read answers
+  unlabelled.
+  """
+  def metadata_named(id, targets), do: metadata_from(lookup(named_rows(id, targets)), targets)
+
+  @doc """
+  The current units `targets` name, for the citations a traversal
+  follows out of them (kumbukumbu/traversal#5): `names`, each target
+  naming a current unit, to its citation; `texts`, each such unit's
+  words by its citation. Read from their rows (seshat/household#5),
+  never the house whole; nothing once she cannot read the house.
+  """
+  def texts(id, targets) do
+    rows = for r <- named_rows(id, targets), is_binary(r.citation), do: r
+    look = lookup(rows)
+    names = for t <- targets, r = look[t], r != nil, into: %{}, do: {t, r.citation}
+    %{names: names, texts: Map.new(rows, &{&1.citation, &1.text || ""})}
+  end
+
+  # The current units `targets` name, each with its citation, read from
+  # their rows for a member: none for one who cannot read the house.
+  defp named_rows(_id, []), do: []
+
+  defp named_rows(id, targets) do
+    case Workspace.reading(Actor.new(:resident, id), &{:ok, &1}) do
+      {:ok, w} ->
+        Enum.map(Workspace.house_units_named(w, targets), &Workspace.house_unit_cite(&1, w.slug))
+
+      _none ->
+        []
+    end
+  end
+
   @doc "The current units by every name a target may give them."
   def lookup(rows), do: for(row <- rows, row.current, key <- keys(row), into: %{}, do: {key, row})
 
