@@ -259,7 +259,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"queue", "triage_accept"} => [
       decision: ~w(note),
       name: ~w(resident template),
-      choice: ~w(space)
+      choice: ~w(space priority)
     ],
     {"queue", "triage_drop"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "triage_fold"} => [

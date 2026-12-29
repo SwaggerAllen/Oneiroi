@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
     guarded_by: nil,
     # %{reopen: :allowed | {:refused, words}, retry: atom}; a refusal is
     # of a done step, and of each status `reopen_refused_from` names
-    # (["done", "skipped"]) where it names one (sunna/queue#46)
+    # (["done", "skipped"]) where it names one (sunna/queue#47)
     returns: %{reopen: :allowed},
     # advice only (sunna/queue#29): [%{after: true, name: words}]
     suggested_reviews: [],

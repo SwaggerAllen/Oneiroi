@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   alias Oneiroi.Sunna.Backlog
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Queue.Plugins
   alias Oneiroi.Sunna.Queue.Reads
@@ -54,14 +55,12 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       n = a["task"]
       t = Enum.find(board.live, &(&1.number == n))
       value = level(a["priority"])
-      %{previous: previous} = known = priority_context(h, n, board)
+      context = priority_context(h, n, board, ctx)
 
       checked =
-        if t && value != :invalid && value != previous,
+        if t && value != :invalid && value != context.previous,
           do: unscheduled(h, actor, board, Backlog.schedule_task(board, n, %{priority: value})),
           else: :ok
-
-      context = Map.merge(ctx, known)
 
       with :ok <- checked,
            {:ok, events} <- dispatch(h, "task_priority", a, actor, board, context) do
@@ -73,16 +72,80 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   @doc """
   What a priority change on task `n` is decided with: whether it is live
   (a task in triage takes a priority as a live one does, sunna/queue#20)
-  and the priority it has. The one check reads it too (sunna/queue#22).
+  and the priority it has. The task page's one check reads it too
+  (sunna/queue#22).
   """
-  def priority_context(h, n, board \\ nil) do
-    board = board || live(h)
-    t = Enum.find(board.live, &(&1.number == n))
+  def priority_context(h, n), do: priority_context(h, n, live(h), %{})
 
-    %{
-      live: not is_nil(t) or triage?(h, n),
-      previous: if(t, do: t.priority, else: priority_of(h, n))
+  # What the household's decision is told beside a priority: whether the
+  # task is live, a task in triage taking one as a live one does
+  # (sunna/queue#20), and its priority before.
+  defp priority_context(h, n, board, ctx) do
+    t = Enum.find(board.live, &(&1.number == n))
+    previous = if t, do: t.priority, else: priority_of(h, n)
+    Map.merge(ctx, %{live: not is_nil(t) or triage?(h, n), previous: previous})
+  end
+
+  @doc """
+  Whether `actor` may set task `n`'s priority to `value` now
+  (sunna/queue#46): the household's own decision on it, asked without
+  dispatching, `:ok` or its refusal. An accept asks it before it
+  writes anything (sunna/backlog#12).
+  """
+  def priority_check(h, n, value, actor, ctx) do
+    state = household(h)
+    ask_priority(h, state, live(h), n, value, actor, ctx)
+  end
+
+  @doc """
+  Whether the task page offers the priority control to `actor`
+  (sunna/queue#46, client#59): nil on a succession's queue; otherwise
+  the household's own decision on leaving the priority as it is, asked
+  without dispatching, offered or refused with its words.
+  """
+  def priority_offer(h, n, actor, opts \\ []) do
+    case priority_offers(h, [n], actor, opts) do
+      nil -> nil
+      offers -> Map.fetch!(offers, n)
+    end
+  end
+
+  @doc "`priority_offer/4` for several tasks, the household read once: each number to its offer."
+  def priority_offers(h, numbers, actor, opts \\ []) do
+    ctx = context(h, opts)
+
+    if ctx.house do
+      state = household(h)
+      board = live(h)
+      Map.new(numbers, &{&1, offer(ask_priority(h, state, board, &1, :keep, actor, ctx))})
+    end
+  end
+
+  defp offer(:ok), do: %{offered: true, reason: nil}
+  defp offer({:error, e}), do: %{offered: false, reason: reason(e)}
+
+  defp household(h),
+    do: Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
+
+  defp ask_priority(h, state, board, n, value, actor, ctx) do
+    context = priority_context(h, n, board, ctx)
+
+    command = %C.ChangeBoard{
+      id: h,
+      actor: actor,
+      at: Clock.now(),
+      data: %{"task" => n, "priority" => if(value == :keep, do: context.previous, else: value)},
+      action: "task_priority",
+      revision: Ecto.UUID.generate(),
+      expected_revision: state.backlog_revision,
+      witness: nil,
+      context: context
     }
+
+    case Household.execute(state, command) do
+      {:error, _} = refused -> refused
+      _events -> :ok
+    end
   end
 
   defp level(n) when n in 1..5, do: n
@@ -793,7 +856,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp closed_words("dropped"), do: "was dropped"
 
   @doc """
-  Whether the task page offers Restore (client#45, sunna/queue#19): nil
+  Whether the task page offers Restore (client#59, sunna/queue#19): nil
   for a task not dropped or a succession's; otherwise its task's own
   decision, asked without dispatching, offered or refused with its words.
   """
@@ -855,12 +918,16 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   the hand batch it joins, or nil for the rule batch its labels match.
   A witness's accept is never held.
   """
-  def accept_guard(_h, _n, _batch, _labels, %{kind: kind}) when kind != :resident, do: :ok
+  def accept_guard(h, n, batch, labels, actor, priority \\ :keep)
 
-  def accept_guard(h, n, batch, labels, actor) do
+  def accept_guard(_h, _n, _batch, _labels, %{kind: kind}, _priority) when kind != :resident,
+    do: :ok
+
+  def accept_guard(h, n, batch, labels, actor, priority) do
     board = live(h)
     t = Scope.platform(fn -> Repo.get_by(S.Task, household_id: h, number: n) end)
     back = Map.take(t, [:number, :project, :priority, :title, :owner])
+    back = if priority == :keep, do: back, else: %{back | priority: priority}
     later = Backlog.schedule_add(board, Map.merge(back, %{labels: labels, batch: batch}))
     unscheduled(h, actor, board, later)
   end

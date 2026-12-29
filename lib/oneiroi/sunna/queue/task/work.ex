@@ -490,7 +490,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   # A done activity whose plugin refuses a reopen, or one skipped for
   # having nothing to do, refuses it, saying why (sunna/queue#33), by the
-  # one check a retry and a review's return ask too (sunna/queue#46).
+  # one check a retry and a review's return ask too (sunna/queue#47).
   defp plugin_reopens(act) do
     case Rules.gates_reopen_refusal(act) do
       nil -> :ok

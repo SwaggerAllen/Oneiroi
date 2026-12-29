@@ -3,14 +3,19 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { nameOf, REORDER_REASON, type Names } from './queueText';
+import { nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
 import { ActionButton, ConfirmButton, MoveConsequences, Reasons } from './actions';
 import { actionOf, firstMissing, reasonLines, taskList } from './actionList';
 import { useQueueSpace } from './queueSpace';
 
-/** A priority's level, by its number and name (sunna/queue#16, client#45). */
-const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
-const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
+
+/** The levels as a priority control's options, after its first, No priority. */
+export function PriorityOptions() {
+  return <>
+    <option value="none">No priority</option>
+    {[1,2,3,4,5].map(p => <option key={p} value={p}>{priorityWords(p)}</option>)}
+  </>;
+}
 
 export function Classification({ task, labels, names, page = false, mark = true }: { task: QueueTask; labels: QueueOverview['labels']; names: Names; page?: boolean; mark?: boolean }) {
   const m = task.mark;
@@ -40,9 +45,8 @@ export function MarkAside({ m, names }: { m: NonNullable<QueueTask['mark']>; nam
  * The task's classification in its header (client#52): its priority,
  * labels and batch rule, the priority's control and Restore. The mark
  * stands first among the blockers (MarkBlocker); Labels… and Mark
- * questionable are in the controls row. Restore is by the read's own
- * offer; the priority's control by the list's `priority`
- * action.
+ * questionable are in the controls row. Restore and the priority's control are
+ * by the read's own offers (client#59).
  */
 export function TaskClassification({ page, overview: q, names }: { page: QueueTaskPage; overview: QueueOverview; names: Names }) {
   const {api,key,space} = useQueueSpace();
@@ -50,18 +54,13 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
   const [restored,setRestored] = useState<Restored>();
   const t = page.task;
   const house = space.kind === 'house';
-  // The priority is the backlog's order (sunna/queue#16): the list's `priority` action, a witness's or a resident's (client#53).
-  const priority = house ? actionOf(taskList(page), 'priority') : null;
-  const priorityWhy = reasonLines(`priority-${t.number}`, priority ? [priority] : []);
   const run = (action: string, args: object) => void act.run(async () => { await api.queueAction({action, task: t.number, ...args}); });
   const restore = () => void act.run(async () => { setRestored(await api.queueAction<Restored>({action: 'restore', task: t.number})); });
   return <div className={css.column}>
     <Classification task={t} labels={q.labels} names={names} page mark={false}/>
-    {priority && <select aria-label="Priority" value={t.priority ?? 'none'} disabled={act.busy || !priority.enabled} aria-describedby={priorityWhy.of(priority)} onChange={e => run('task_priority',{priority: e.target.value})}>
-      <option value="none">No priority</option>
-      {[1,2,3,4,5].map(p => <option key={p} value={p}>{priorityWords(p)}</option>)}
+    {house && page.priority?.offered && <select aria-label="Priority" value={t.priority ?? 'none'} disabled={act.busy} onChange={e => run('task_priority',{priority: e.target.value})}>
+      <PriorityOptions/>
     </select>}
-    {priority && !priority.enabled && <Reasons lines={priorityWhy.lines}/>}
     {house && t.status === 'dropped' && page.restore && (page.restore.offered
       ? <div className={css.column}>
           <p className={css.note}>{t.triage === 'dropped' || t.triage === 'withdrawn'

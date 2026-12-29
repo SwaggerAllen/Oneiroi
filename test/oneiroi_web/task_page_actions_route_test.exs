@@ -370,7 +370,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     assert String.ends_with?(said, ran)
   end
 
-  # sunna/queue#46: a step's Reopen and a review's return to it are one
+  # sunna/queue#47: a step's Reopen and a review's return to it are one
   # check, offered and accepted together or held in the same words. The
   # case found by hand: a check-in reply skipped in an ordinary task, a
   # review after it; the page refused Reopen as an unreadable run while
@@ -424,7 +424,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     assert %{status: "skipped"} = step(ctx, n, "#{n}.1")
   end
 
-  # sunna/queue#46 over every step kind a task opened by hand can hold: the
+  # sunna/queue#47 over every step kind a task opened by hand can hold: the
   # task page's Reopen of a finished step and a review's return to it
   # agree, both offered or both held in the step's one refusal.
   test "property: for every step kind, Reopen and the review's return agree", ctx do

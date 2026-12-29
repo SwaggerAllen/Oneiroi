@@ -489,7 +489,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   defp retry_ok(_, nil, _, _, _), do: refused("Unknown step")
 
   # A finished step is put back only past the one check its Reopen and a
-  # review's return ask too (sunna/queue#46), in its words, before its run
+  # review's return ask too (sunna/queue#47), in its words, before its run
   # is judged: a done or skipped check-in reply is refused whether or not
   # a run of it can be read, naming the run where one can. One its plugin lets reopen reopens as the
   # queue reopens it; a failed or blocked one reads its last run.

@@ -305,6 +305,9 @@ Task, activity and question ids are written into notes, results and letters cons
 ## #16
 About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
 
+## #46
+The witness asked, on 2026-12-29, for priority in triage as well. The screen must offer the control exactly to those the set accepts it from; asking the set's own check, rather than writing the rule again for the read, keeps the two from drifting apart, as the restore's offer does (sunna/queue#19). The triage read carries the priority because it is what the card and the accept start from.
+
 ## #17
 Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
 
@@ -467,7 +470,7 @@ An assign to the present holder changed nothing a person meant to change, yet it
 
 Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
 
-## #46
+## #47
 
 Two paths put a finished step back to waiting, its Reopen and a review's return, and they answered differently for the same step: a check-in reply skipped in a task opened by hand, with a review after it, had its Reopen refused as a run that could not be read (its reopen went to the retry, which found no run), while the document screen offered the review's return and the return reopened it. sunna/checkins#7 already said a done or skipped reply refuses a reopen, so the return was the wrong one and the Reopen right for the wrong reason. Asked once, by the plugin's return rule, before any run is read, both paths refuse in the same words or allow together. The retry still names the run that finished the step after those words where it can read one (sunna/checkins#3, example 18); the return, decided on the task's state alone, says the words without it.
 

@@ -633,7 +633,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # it stands, or one skipped for having nothing to do, is refused, and
   # nothing is recorded (sunna/queue#32): the reviewer blocks her review
   # with her reason instead. Whether it may be put back is the one check
-  # the step's own Reopen asks, said in its words (sunna/queue#46).
+  # the step's own Reopen asks, said in its words (sunna/queue#47).
   defp returns_allowed(s, act, returned) do
     case Enum.find_value(returned, &((e = Rules.gates_reopen_refusal(s.acts[&1])) && {&1, e})) do
       nil ->

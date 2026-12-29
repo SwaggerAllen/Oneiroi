@@ -5,6 +5,10 @@ import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCa
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
 
+/** A priority's level, by its number and name (sunna/queue#16, client#59): the Backlog's card, Triage's card and the task's page say it alike. */
+const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
+export const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
+
 export const pin = (p: string | null) => (p ? `@${p.slice(0, 7)}` : '');
 
 /** A resident's coder (`coder:<id>`) runs on her memories, so it is named as hers (§3). */

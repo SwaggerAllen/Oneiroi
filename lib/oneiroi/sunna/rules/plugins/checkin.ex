@@ -83,7 +83,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Checkin do
         # A failed or blocked reply may be reopened, by the task's owner,
         # a witness or her (brain#89); a done or skipped one may not
         # (sunna/checkins#7), nor may a review's return put it back
-        # (sunna/queue#32, #46).
+        # (sunna/queue#32, #47).
         returns: %{
           reopen: {:refused, "a done or skipped check-in reply can't be reopened"},
           reopen_refused_from: ["done", "skipped"],

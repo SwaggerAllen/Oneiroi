@@ -921,8 +921,10 @@ export interface TriageEntry {
   source_waits: boolean;
   requirements: { batch: TriageRequirement; labels: TriageRequirement; layers: TriageRequirement };
   fold: string;
-  /** Each decision open to the reader now (null), or why not, in the server's words. */
-  actions: { accept: string | null; fold: string | null; drop: string | null };
+  /** Each decision open to the reader now (null), or why not, in the server's words; `priority`, whether the reader may set its priority (sunna/queue#46). */
+  actions: { accept: string | null; fold: string | null; drop: string | null; priority?: string | null };
+  /** Its priority as it stands, 1 to 5, or null for none (sunna/queue#16). */
+  priority: number | null;
   template: string | null;
   mark: QueueTask['mark'] | null;
 }
@@ -956,6 +958,8 @@ export interface TriageAccept {
   labels: string[];
   source_waits?: boolean;
   note?: string;
+  /** Set with the accept (sunna/backlog#12): 1 to 5 as text, or none to clear it; left out, each keeps its own. */
+  priority?: string;
   /** A template of the house: the task is rebuilt on it as it is accepted. */
   template?: string | null;
 }

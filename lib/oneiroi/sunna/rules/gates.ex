@@ -626,7 +626,7 @@ defmodule Oneiroi.Sunna.Rules.Gates do
 
   @doc """
   The one check of whether a finished step may be put back to waiting
-  (sunna/queue#46): nil when its plugin's return rule allows it, else the
+  (sunna/queue#47): nil when its plugin's return rule allows it, else the
   refusal that every path putting it back gives, in the same words — the
   task's Reopen, a scheduled step's retry and a review's return to it
   (sunna/queue#32, #33, sunna/checkins#5).
