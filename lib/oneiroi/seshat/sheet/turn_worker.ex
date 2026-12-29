@@ -12,13 +12,13 @@ defmodule Oneiroi.Seshat.Sheet.TurnWorker do
   use Oneiroi.Worker, queue: :seshat_household_turns, max_attempts: 1
 
   alias Oneiroi.Seshat.Household
-  alias Oneiroi.Seshat.Sheet.Checkins
   alias Oneiroi.Seshat.Sheet.Service
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
 
-  def run(%{"checkin_step" => _} = args),
-    do: Oneiroi.Sunna.house_checkin_step(args, &Checkins.step/2)
+  # A scheduled step queued here before the work line's worker took every
+  # one (one release).
+  def run(%{"checkin_step" => _} = args), do: Oneiroi.Sunna.scheduled_step(args)
 
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).

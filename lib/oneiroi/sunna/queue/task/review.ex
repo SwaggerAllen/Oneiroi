@@ -592,25 +592,58 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   defp decide(s, task, act, c) do
     target = Rules.blank_nil(c.return_to) || act.throwback
 
-    case returned(s, task, act, target) do
-      {:ok, returned} ->
-        %E.ReviewDecided{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          task: c.task,
-          act: c.act,
-          outcome: c.outcome,
-          pin: c.pin,
-          return_to: target,
-          withhold: false,
-          returned: returned,
-          skipped: [],
-          note: c.note
-        }
+    with {:ok, returned} <- return_check(s, task, act, target) do
+      %E.ReviewDecided{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: c.act,
+        outcome: c.outcome,
+        pin: c.pin,
+        return_to: target,
+        withhold: false,
+        returned: returned,
+        skipped: [],
+        note: c.note
+      }
+    end
+  end
 
-      :error ->
-        {:error, return_refused(s, task, act, target)}
+  @doc """
+  Whether a refusal of review `act` may go back to `target` (nil: none
+  named and no throwback), by the decide route's own rule (sunna/queue#32):
+  `{:ok, returned}`, the activities it would put back, or `{:error,
+  error}` with the route's refusal. The review read asks it of each
+  earlier activity (sunna/queue#3), so it holds what the route refuses.
+  """
+  @spec return_check(map(), map(), map(), String.t() | nil) ::
+          {:ok, [String.t()]} | {:error, map()}
+  def return_check(s, task, act, target) do
+    with {:ok, returned} <- returned(s, task, act, target),
+         :ok <- returns_allowed(s, act, returned) do
+      {:ok, returned}
+    else
+      :error -> {:error, return_refused(s, task, act, target)}
+      {:error, _} = refused -> refused
+    end
+  end
+
+  # A return that would put back a step whose plugin refuses a reopen as
+  # it stands, or one skipped for having nothing to do, is refused, and
+  # nothing is recorded (sunna/queue#32): the reviewer blocks her review
+  # with her reason instead.
+  defp returns_allowed(s, act, returned) do
+    case Enum.find_value(returned, &((why = Rules.gates_reopen_refused(s.acts[&1])) && {&1, why})) do
+      nil ->
+        :ok
+
+      {id, why} ->
+        {:error,
+         Error.new(:sunna_queue_return_refused, :sunna_queue_decide_return_reopen_refused,
+           named:
+             "#{act.id}'s return would put #{id} back to waiting, and #{id} cannot be reopened: #{why}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
+         )}
     end
   end
 
@@ -1023,6 +1056,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
   defp review(_act),
     do: {:error, Error.new(:sunna_queue_not_a_review, :sunna_queue_decide_not_review)}
+
+  # A review its plugin closes on a record of its own (xenia#28): the
+  # platform records it approved on that record, decided on his
+  # decisions, never his hand.
+  defp reviewer(act, %{kind: :platform}) do
+    case Rules.plugins_resolve(act) do
+      %{close: :ledger_record} -> :ok
+      _other -> {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_decide_platform_review)}
+    end
+  end
 
   defp reviewer(act, actor) do
     if act.assignee == me(actor),

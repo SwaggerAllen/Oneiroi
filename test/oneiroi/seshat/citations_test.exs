@@ -129,7 +129,7 @@ defmodule Oneiroi.Seshat.CitationsTest do
     assert Kinds.refusal("README.md") == "a file at the root that is not an identity file"
 
     assert Kinds.minting() ==
-             ~w(writing oracle research design journal consents receipts scenes system)
+             ~w(writing oracle research design journal consents receipts work scenes system)
 
     assert Kinds.non_minting() ==
              ~w(wiki scratch human posts thread shared task mail feeds plugins external correspondence memory goals books archive root keepsake)

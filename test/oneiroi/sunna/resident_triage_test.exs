@@ -673,12 +673,12 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
     assert refused(c, "restore", %{task: b}) =~ "archived"
   end
 
-  test "examples 39 and 40: a check-in's and a delegated session's task are refused restore by kind" do
+  test "examples 39 and 40: a schedule's and a delegated session's task are refused restore by kind" do
     base = %{owner: "resident:r", status: "dropped", number: 1, dropped_waits: %{}}
     actor = Actor.new(:resident, "r")
 
     for {extra, kind} <- [
-          {%{scheduled: true}, "check-in"},
+          {%{scheduled: true}, "schedule"},
           {%{session: "s"}, "delegated session"}
         ] do
       state = %Task{tasks: %{1 => Map.merge(base, extra)}}

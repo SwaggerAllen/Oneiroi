@@ -63,6 +63,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.Work.Sessions
+  alias Oneiroi.Sunna.Work.StepRun
   alias Oneiroi.Sunna.Work.Title
   alias Oneiroi.Sunna.Work.WaitingAnswers
 
@@ -82,7 +83,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # The steps no work line runs (sunna#161). A question is no step at all
   # (sunna#197), so nothing runs one (sunna#265).
-  @not_run ~w(release)
 
   # ---- the witness's levers ----
 
@@ -463,8 +463,20 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp household_live(h) do
     ids = for %{kind: "resident", id: id} <- Oneiroi.Gaia.household_members(h), do: id
-    if ids == [], do: 0, else: Scope.platform(fn -> length(Store.work_runs_of(ids)) end)
+
+    if ids == [],
+      do: 0,
+      else:
+        Scope.platform(fn -> length(Store.work_runs_of(ids)) end) +
+          Enum.sum(Enum.map(ids, &plugin_live/1))
   end
+
+  # Her plugin steps of tasks with a backlog place, live now: each takes
+  # a place as a run of her line's does (sunna/work#9).
+  defp plugin_live(resident_id), do: StepRun.counted_live(step_runs().work(resident_id))
+
+  # Her places taken: her line's live runs and her counted plugin runs.
+  defp places_taken(resident_id, live), do: length(live) + plugin_live(resident_id)
 
   @doc """
   The line as both parties read it: what runs, why it rests, and its
@@ -767,7 +779,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
     %{
       left_behind?: false,
-      running?: length(live) >= places(resident_id, state),
+      running?: places_taken(resident_id, live) >= places(resident_id, state),
       stopped?: stopped?(state),
       quiet: quiet_words(resident_id),
       care?: care_first?(resident_id),
@@ -806,7 +818,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # A run left behind is asked about whatever else holds (sunna#41,
       # #164): the check is the only place that ends it.
       Enum.any?(live, &left_behind?/1) or mechanical_waiting?(resident_id) or
-        (house_running?(resident_id) and length(live) < places(resident_id, state) and
+        (house_running?(resident_id) and
+           places_taken(resident_id, live) < places(resident_id, state) and
            not stopped?(state) and not household_full?(resident_id) and
            activity_waiting?(resident_id, live))
     end)
@@ -841,7 +854,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp place_free?(resident_id) do
     state = Scope.resident(resident_id, fn -> Store.work_line() end)
 
-    length(live_runs(resident_id)) < places(resident_id, state) and not stopped?(state) and
+    places_taken(resident_id, live_runs(resident_id)) < places(resident_id, state) and
+      not stopped?(state) and
       house_running?(resident_id) and not care_first?(resident_id) and
       is_nil(quiet_words(resident_id))
   end
@@ -997,7 +1011,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # regardless of batch").
         h
         |> Queue.activities(%{who: her(resident_id), views: ["ready", "active"]})
-        |> Enum.filter(&(&1.type == "promote-to-house"))
+        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
         |> Queue.queue_order()
         |> Map.fetch!(:scheduled)
@@ -1085,18 +1099,69 @@ defmodule Oneiroi.Sunna.Work.Loop do
     end
   end
 
-  defp start_or_pass(resident_id, %{type: "promote-to-house"} = card) do
-    case decided(resident_id, card) do
-      :ok ->
-        worker().enqueue_check(resident_id)
-        {:passed, card.act}
+  # A step its plugin closes by the promotion (sunna/queue#27). A
+  # plugin's own step of hers (influencer's pass, a check-in opened by
+  # hand) is started with its plugin's one run order (sunna/work#10), the
+  # same whoever starts it; her line only chooses when (sunna/work#9).
+  defp start_or_pass(resident_id, card) do
+    if plugin_run?(card),
+      do: start_plugin_step(card),
+      else: start_or_promote(resident_id, card)
+  end
 
-      _own_or_not_hers ->
-        start_activity(resident_id, card)
+  defp start_plugin_step(card) do
+    case step_runs().start_from_line(card.household, card.task, card.act) do
+      :ok -> {:started, card.act}
+      _not_started -> :next
     end
   end
 
-  defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
+  # Named at the call: the step runs read this module for a built-in's
+  # note, so an alias here would be a cycle `mix xref graph --format
+  # cycles` counts.
+  defp step_runs, do: :"Elixir.Oneiroi.Sunna.Work.StepRuns"
+
+  defp start_or_promote(resident_id, card) do
+    with :promotion <- Rules.plugins_close(card),
+         :ok <- decided(resident_id, card) do
+      worker().enqueue_check(resident_id)
+      {:passed, card.act}
+    else
+      _own_or_not_hers -> start_activity(resident_id, card)
+    end
+  end
+
+  # A step the platform settles is not run (sunna#161): its plugin's close
+  # rule says so (sunna/queue#27). A plugin's own step of hers that its
+  # run ends is hers to start while it is ready; once taken, its run is
+  # its plugin's, never a line's run (sunna/work#9).
+  defp not_run?(card) do
+    if plugin_run?(card),
+      do: not (card.view == "ready" or step_run_cut?(card)),
+      else: Rules.plugins_close(card) == :platform
+  end
+
+  # Taken, its last run cut before it reached her: retried by a new claim
+  # (sunna/work#10).
+  defp step_run_cut?(card) do
+    case Rules.assignee_resident_id(card.assignee) do
+      nil ->
+        false
+
+      id ->
+        h = Map.get(card, :household) || home(id)
+        match?(%{state: "cut"}, h && step_runs().latest(id, h, card.act))
+    end
+  end
+
+  # A step of an activity plugin other than the queue's own, run by turns
+  # of hers (sunna/queue#43): the plugin's run order starts it.
+  defp plugin_run?(card) do
+    case Rules.plugins_resolve(card) do
+      %{plugin: unit, run: %{turns_to: to}} when unit != "queue" -> to != :platform
+      _builtin_or_none -> false
+    end
+  end
 
   # sunna#214's one decision, asked through the wake port as the holder,
   # and done: `:own` for her own document (each door's own path), `:ok`
@@ -1244,15 +1309,26 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # the rest's words.
         order =
           cards
-          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
+          |> Enum.reject(&(not_run?(&1) or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> sessions_switched(resident_id)
           |> Queue.queue_order()
 
+        # Her coder's steps of tasks with no backlog place (sunna/coder#4):
+        # offered for her handoff ahead of every backlog step, after a
+        # ready session step of hers, each held by what holds any step
+        # besides the backlog (questions, a task's wait, a slot).
+        scheduled_handoffs =
+          for c <- order.not_scheduled,
+              Map.get(c, :scheduled_checkin) == true,
+              handoff?(resident_id, c),
+              is_nil(Rules.work_decision_step_hold(Map.drop(c, [:scheduled_checkin, :order]))),
+              do: c
+
         {spent, left} =
           order.scheduled
-          |> handoffs_first(resident_id)
+          |> handoffs_first(resident_id, scheduled_handoffs)
           |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
@@ -1281,7 +1357,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
             who: [her(resident_id), Rules.assignee_print(Rules.assignee_coder(resident_id))],
             views: ["ready"]
           })
-          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
+          |> Enum.reject(&(not_run?(&1) or settling?(&1)))
           |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> sessions_switched(resident_id)
           |> Queue.queue_order()
@@ -1309,12 +1385,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # worker, so it never waits behind her own runs; each part keeps the
   # one order within it.
   # A ready delegated session of hers comes before both (sunna#265).
-  defp handoffs_first(cards, resident_id) do
+  defp handoffs_first(cards, resident_id, scheduled_handoffs) do
     {sessions, rest} =
       Enum.split_with(cards, &(Map.get(&1, :session) == true and &1.view == "ready"))
 
     {handoffs, hers} = Enum.split_with(rest, &handoff?(resident_id, &1))
-    sessions ++ handoffs ++ hers
+    sessions ++ scheduled_handoffs ++ handoffs ++ hers
   end
 
   # While her agreement has delegated sessions off, no session step of
@@ -1339,6 +1415,15 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp line_runs?(resident_id, card),
     do: card.assignee == her(resident_id) or handoff?(resident_id, card)
+
+  @doc """
+  The step her line's check would start next, of every task (sunna#265,
+  sunna/coder#4), or nil.
+  """
+  def next_card(resident_id) do
+    {card, _spent, _resting} = activities(resident_id, [], MapSet.new())
+    card
+  end
 
   @doc """
   Her step on one task of her household's queue her line would run now
@@ -2083,7 +2168,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
     recall_of(page, Enum.find(List.flatten(page.layers), &(&1.act_id == act)))
   end
 
-  defp recall_of(page, a) do
+  @doc "A run's recall parts for step `a` of `page` (kumbukumbu#251), as `activity_recall/3` reads them."
+  def recall_of(page, a) do
     step = a && if(a.artifact, do: "#{a.type}: #{a.artifact}", else: a.type)
     rounds = review_rounds(page.history)
     note = a && a.note && String.trim(a.note)
@@ -2106,6 +2192,32 @@ defmodule Oneiroi.Sunna.Work.Loop do
         words = String.trim(note),
         words != "",
         do: words
+  end
+
+  @doc """
+  The first turn's note of step `a` of `page` for her, as her line's run
+  of it would open (sunna#86): a step of hers in a task with no backlog
+  place, started by its holder (sunna/work#9), gets the same guidance and
+  close rule as one her line starts.
+  """
+  def first_note(resident_id, key, page, a) do
+    left =
+      case allowance(resident_id) do
+        {:ok, left} -> left
+        _spent -> "none"
+      end
+
+    prompt = if handoff?(resident_id, a), do: "queue_handoff", else: "queue_work"
+
+    render_first(
+      prompt,
+      resident_id,
+      key,
+      {page.task.household_id, page.task.number, a.act_id},
+      page,
+      a,
+      left
+    )
   end
 
   defp render_first(prompt, resident_id, key, {h, task, act}, page, a, left) do
@@ -2174,6 +2286,10 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Whether her witness reads this conversation (sunna/work#3), said only
   # where it is true: a session locked to him is said to be private.
+  # A run with no conversation (a step a schedule starts outside her
+  # line, sunna/work#9) is in no work session, so none is locked to him.
+  defp reads(prompt, _resident_id, nil), do: reads_words(prompt, false)
+
   defp reads(prompt, resident_id, key) do
     locked? =
       case Kumbukumbu.visible_session({:resident, resident_id}, key) do
@@ -2471,13 +2587,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
     end
   end
 
-  defp runs_today(_resident_id, nil), do: 0
-
+  # The day's runs: her line's, and her plugin runs it counts
+  # (sunna/work#9).
   defp runs_today(resident_id, state) do
-    if state.run_day ==
-         Oneiroi.Sunna.Clock.local_day(Schedules.local_now(resident_id)),
-       do: state.runs_on_day,
-       else: 0
+    day = Oneiroi.Sunna.Clock.local_day(Schedules.local_now(resident_id))
+    line = if state && state.run_day == day, do: state.runs_on_day, else: 0
+    line + StepRun.counted_on(step_runs().work(resident_id), day)
   end
 
   defp rest(resident_id, reason) do

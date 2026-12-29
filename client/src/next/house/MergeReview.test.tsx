@@ -49,7 +49,7 @@ const act = (act_id: string, layer: number, more: Partial<QueueActivity>): Queue
     ...more,
   }) as QueueActivity;
 
-const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null };
+const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null, schedule: null, timing: null };
 
 const build = (more: Partial<QueueActivity> = {}) => act('12.6', 0, { name: 'Build it', type: 'implement', assignee: 'coder:l', status: 'done', view: 'done', ...more });
 const prReview = (more: Partial<QueueActivity> = {}) => act('12.7', 1, { name: 'PR review', type: 'review', slot: 'pr', action: 'merge', destination: 'main', throwback: '12.6', status: 'active', view: 'active', ...more });
@@ -80,7 +80,7 @@ function withQueries(ui: ReactNode) {
 
 /** The task's page as Andrew reads it, with his list (sunna/queue#22): each step's actions, and the task's. */
 function taskPage(layers: QueueActivity[][], waivers: string[] = [], questions: QueueQuestion[] = [], steps: Record<string, QueueAction[]> = {}, own: QueueAction[] = []) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, resets: [], merge: null, counts: { chat_unread: 0, open_questions: 0 }, questions, thread: 'threads/work-task-1', actions: { task: own, steps, questions: {} } } as QueueTaskPage);
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, resets: [], merge: null, counts: { chat_unread: 0, open_questions: 0 }, questions, thread: 'threads/work-task-1', actions: { task: own, steps, questions: {} }, gates: null } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -185,7 +185,7 @@ describe('a refusal and where it goes (sunna#142)', () => {
 
   const decisions = [can('approve'), can('waive'), can('changes'), can('declined')];
   function screenFor(review: QueueCard, layers: QueueActivity[][], reviewActions: QueueAction[] = decisions) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null } as DocumentContext);
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null, returns: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage(layers);
@@ -244,7 +244,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, throwback: '12.6', ...more }) as unknown as QueueCard;
 
   function screenFor(review: QueueCard, questions: QueueQuestion[] = [], reviewActions: QueueAction[] = [can('approve'), can('waive'), can('changes'), can('declined')]) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null } as DocumentContext);
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null, returns: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage([[build()], [prReview()]], [], questions);
@@ -398,6 +398,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       counts: { chat_unread: 0, open_questions: 0 },
       questions: [],
       thread: 'threads/work-task-1',
+      gates: null,
       frozen: null,
       successors: null,
       waivers: [],

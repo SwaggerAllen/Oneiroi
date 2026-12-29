@@ -98,7 +98,7 @@ Inside the reader, the same line again:
   Publish. The witness publishes it on Substack; the next run sees it
   live and gives Oneiroi the URL, which goes into the piece.
 
-- **Presence, when approved and due** (xenia#20). The likes, comments
+- **Presence, when approved and due** (xenia#26). The likes, comments
   and restacks the witness approved on the presence review each go out
   at a random instant after approval. The five-minute check sees the ones
   whose time has come, and `reader.sh presence` sends them with

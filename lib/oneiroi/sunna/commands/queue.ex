@@ -21,9 +21,13 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # A template as data (§7): a name, a title, and its layers, each an
   # array of activity specs (type, role, artifact slot, destination,
   # action, optional, throwback).
+  # `gate` is set by the gate act alone (sunna/queue#29): the one change
+  # to the template's reviews it makes, `%{change: "add" | "drop",
+  # review, drop, note}`; any other definition leaves its reviews as
+  # they are. `drops`, the template's drops after (sunna/queue#30).
   defmodule DefineTemplate do
     use Oneiroi.Command,
-      fields: [:id, :name, :title, :layers, :builders],
+      fields: [:id, :name, :title, :layers, :builders, :gate, :drops],
       bounds: [name: 64, title: 120]
   end
 
@@ -52,6 +56,12 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :template_version,
         :checkin,
         :session,
+        # its template's recorded drops, carried (sunna/queue#30)
+        :drops,
+        :timing,
+        :settings,
+        :opened_by,
+        :enabled,
         :filing
       ],
       bounds: [slug: 64, title: 200, template: 64]
@@ -199,6 +209,13 @@ defmodule Oneiroi.Sunna.Commands.Queue do
     use Oneiroi.Command, fields: [:id, :task, :act], decision: true
   end
 
+  # The platform's one act skipping the steps whose plugins found nothing
+  # to do as their layer opened (sunna/queue#35): `skips` in order, each
+  # `%{"act", "words"}`, a gated step before the review guarding it.
+  defmodule SkipNothingToDo do
+    use Oneiroi.Command, fields: [:id, :task, :skips, :note]
+  end
+
   # `waits`: the house's tasks and what each waits on, as the caller read
   # them (`%{known: [n], waits: %{n => [m]}}`, sunna#124), against which a
   # block naming another task is checked for cycles.
@@ -335,7 +352,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # current version; `documents` the task's attached documents as the
   # caller read them, `%{citation, role}`; `reason` optional;
   # `template` the template a template reset is onto when the witness
-  # named one, nil for the task's own (sunna#205).
+  # named one, nil for the task's own (sunna#205); `bound`: unit → the
+  # resident its enable binds its tasks to (xenia#26).
   defmodule ResetTask do
     use Oneiroi.Command,
       fields: [
@@ -348,6 +366,7 @@ defmodule Oneiroi.Sunna.Commands.Queue do
         :documents,
         :reason,
         :builders,
+        :bound,
         :house
       ]
   end
@@ -357,7 +376,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   end
 
   defmodule AssignActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders]
+    # `bound`: unit → the resident its enable binds its tasks to (xenia#26).
+    use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders, :bound]
   end
 
   # `outcome` approved, changes, declined or waived (§1, §7, sunna#180);
@@ -435,8 +455,21 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # `layers` is the whole new arrangement, each entry an existing
   # activity by `id` (with any fields to change while it is pending) or a
   # new activity's spec.
+  # The gate act on a task (sunna/queue#29): `change` "add" or "drop";
+  # for a drop, `review` the review's id; for an add, `guards` the
+  # activity it goes in front of, or `position` (1-based, the layer it
+  # makes) with `spec` (its holder, name, artifact, destination and
+  # action); `note` required.
+  defmodule ChangeGate do
+    use Oneiroi.Command,
+      fields: [:id, :task, :change, :review, :guards, :position, :spec, :builders],
+      decision: true
+  end
+
   defmodule EditLayers do
-    use Oneiroi.Command, fields: [:id, :task, :layers, :builders], decision: true
+    use Oneiroi.Command,
+      fields: [:id, :task, :layers, :builders, :enabled, :bound],
+      decision: true
   end
 
   # A document beside the task's activities' (sunna#91): a source, or a
@@ -465,7 +498,7 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # questions its drop withdrew, open as its record stood at the drop;
   # `released` the tasks its drop released.
   defmodule RestoreTask do
-    use Oneiroi.Command, fields: [:id, :task, :house, :waits, :withdrawn, :released]
+    use Oneiroi.Command, fields: [:id, :task, :house, :waits, :withdrawn, :released, :enabled]
   end
 
   defmodule ArchiveTask do
@@ -484,6 +517,28 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # held to its bounds, read at the edge: never below `floor`
   # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
   # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
+  # An activity plugin enabled by a witness (sunna/queue#34): `key` its
+  # enable unit, `asks` what its enable asks, `preconditions` each
+  # requirement as its plugin reads it now (`%{key, words, met}`), read
+  # at the edge.
+  defmodule EnablePlugin do
+    use Oneiroi.Command,
+      fields: [:id, :key, :asks, :preconditions],
+      decision: true,
+      bounds: [key: 64]
+  end
+
+  # An activity plugin disabled by a witness (sunna/queue#34): `holding`
+  # the open tasks holding one of its activities, `schedules` each
+  # schedule and the template it names (`%{schedule, template}`), read
+  # at the edge.
+  defmodule DisablePlugin do
+    use Oneiroi.Command,
+      fields: [:id, :key, :holding, :schedules],
+      decision: true,
+      bounds: [key: 64]
+  end
+
   defmodule SetHouseholdRuns do
     use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end

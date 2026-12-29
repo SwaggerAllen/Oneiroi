@@ -1,10 +1,13 @@
 defmodule OneiroiWeb.PresenceController do
   @moduledoc """
-  Presence on Substack (xenia#20). The witness turns it on and names the
-  handle, fetches the follow list and keeps its mask, reads the passes,
+  Presence on Substack, the influencer plugin (xenia#26 to #31). The
+  witness turns it on and names the handle, attests the subscription and
+  the mask, fetches the follow list and keeps its mask, reads the passes,
   and decides each staged interaction: approve, revise (with how) or
-  pass. The `reader` adapter reads what is due to go out, with the words
-  and the origin each is sent from, and says it went or failed; a
+  pass, or closes the day; he settles a claim nobody settled and retries
+  a failure that reached nothing. The `reader` adapter reads what is due
+  to go out, with the words and the origin each is sent from, claims each
+  before posting it and settles it sent or failed with the claim's token; a
   `brain` token is refused, since the resident reads and stages through
   her own tools.
   """
@@ -19,7 +22,7 @@ defmodule OneiroiWeb.PresenceController do
 
   tags(["presence"])
 
-  @reader_actions ~w(due sent failed)a
+  @reader_actions ~w(due claim sent failed)a
 
   plug(:allowed)
 
@@ -145,19 +148,134 @@ defmodule OneiroiWeb.PresenceController do
     parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
     request_body:
       {"the receipt", "application/json",
-       %Schema{type: :object, properties: %{url: %Schema{type: :string}}}},
+       %Schema{
+         type: :object,
+         properties: %{url: %Schema{type: :string}, token: %Schema{type: :string}}
+       }},
     responses: [no_content: "recorded"]
   )
 
   def sent(conn, %{"id" => id, "number" => n} = params),
-    do: respond(conn, Xenia.interaction_sent(id, integer(n), params["url"], actor_of(conn)))
+    do:
+      respond(
+        conn,
+        Xenia.interaction_sent(id, integer(n), params["url"], params["token"], actor_of(conn))
+      )
+
+  operation(:claim,
+    summary:
+      "The reader claims an approved, due interaction before posting it, with an attempt token its settle must carry (xenia#27); a second claim is refused",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"the attempt", "application/json",
+       %Schema{type: :object, required: [:token], properties: %{token: %Schema{type: :string}}}},
+    responses: [no_content: "claimed"]
+  )
+
+  def claim(conn, %{"id" => id, "number" => n} = params),
+    do:
+      respond(
+        conn,
+        Xenia.claim_interaction(id, integer(n), to_string(params["token"] || ""), actor_of(conn))
+      )
+
+  operation(:attest,
+    summary:
+      "The witness attests a precondition of enabling influencer (xenia#26): his handle subscribed to the community list, or the mask filled in",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the attestation", "application/json",
+       %Schema{
+         type: :object,
+         required: [:what, :note],
+         properties: %{
+           what: %Schema{type: :string, enum: ["subscription", "mask"]},
+           note: %Schema{type: :string}
+         }
+       }},
+    responses: [no_content: "attested"]
+  )
+
+  def attest(conn, %{"id" => id} = params),
+    do:
+      respond(
+        conn,
+        Xenia.attest_presence(id, to_string(params["what"] || ""), params["note"], actor(conn))
+      )
+
+  operation(:close_day,
+    summary:
+      "Close the day; the rest don't go (xenia#28): every interaction of the pass still staged or with a revision wanted is passed as closed undecided",
+    parameters: [id: [in: :path, type: :string], pass: [in: :path, type: :integer]],
+    responses: [no_content: "closed"]
+  )
+
+  def close_day(conn, %{"id" => id, "pass" => pass}),
+    do: respond(conn, Xenia.close_presence_day(id, integer(pass), actor(conn)))
+
+  operation(:retry,
+    summary:
+      "The witness retries a failure that reached nothing (posted: no): approved again with a fresh release time (xenia#27)",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    responses: [no_content: "retried"]
+  )
+
+  def retry(conn, %{"id" => id, "number" => n} = params),
+    do: respond(conn, Xenia.retry_interaction(id, integer(n), params["note"], actor(conn)))
+
+  operation(:settle,
+    summary:
+      "The witness settles a send nobody settled (sending, uncertain, or failed with posted: unknown) after checking Substack: sent, with its address, or failed (nothing reached it)",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"what he found", "application/json",
+       %Schema{
+         type: :object,
+         required: [:outcome],
+         properties: %{
+           outcome: %Schema{type: :string, enum: ["sent", "failed"]},
+           url: %Schema{type: :string},
+           reason: %Schema{type: :string}
+         }
+       }},
+    responses: [no_content: "settled"]
+  )
+
+  def settle(conn, %{"id" => id, "number" => n} = params) do
+    result =
+      case params["outcome"] do
+        "sent" ->
+          Xenia.interaction_sent(id, integer(n), params["url"], nil, actor(conn))
+
+        _failed ->
+          Xenia.interaction_failed(
+            id,
+            integer(n),
+            to_string(params["reason"] || "not on Substack, checked by the witness"),
+            "no",
+            nil,
+            actor(conn)
+          )
+      end
+
+    respond(conn, result)
+  end
 
   operation(:failed,
-    summary: "An interaction could not go out, and why",
+    summary:
+      "An interaction could not go out, and why, with the claim's token and whether anything reached Substack (posted: no or unknown)",
     parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
     request_body:
       {"why", "application/json",
-       %Schema{type: :object, required: [:reason], properties: %{reason: %Schema{type: :string}}}},
+       %Schema{
+         type: :object,
+         required: [:reason, :posted],
+         properties: %{
+           reason: %Schema{type: :string},
+           posted: %Schema{type: :string, enum: ["no", "unknown"]},
+           token: %Schema{type: :string}
+         }
+       }},
     responses: [no_content: "recorded"]
   )
 
@@ -169,6 +287,8 @@ defmodule OneiroiWeb.PresenceController do
           id,
           integer(n),
           to_string(params["reason"] || "no reason given"),
+          params["posted"],
+          params["token"],
           actor_of(conn)
         )
       )
@@ -196,6 +316,11 @@ defmodule OneiroiWeb.PresenceController do
       serendipity: p.serendipity,
       cap: p.cap,
       drawn_at: p.drawn_at,
+      task: p.task,
+      done_at: p.done_at,
+      closed_at: p.closed_at,
+      closed_by: p.closed_by,
+      settled_at: p.settled_at,
       reads: Enum.map(reads, &read_json/1)
     }
 
@@ -236,6 +361,9 @@ defmodule OneiroiWeb.PresenceController do
       sent_at: i.sent_at,
       url: i.url,
       reason: i.reason,
+      posted: i.posted,
+      claimed_at: i.claimed_at,
+      in_set: i.in_set,
       read: read_json(r)
     }
 

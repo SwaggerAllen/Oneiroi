@@ -42,6 +42,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
     C.TakeActivity,
     C.FinishActivity,
     C.SkipActivity,
+    C.SkipNothingToDo,
     C.HandOffActivity,
     C.ListenActivity,
     C.DecideReview,
@@ -308,6 +309,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   # document reset of its source waits for the filing (sunna/queue#7).
   defp held_refusals(s, %C.SkipActivity{} = c), do: held_refusal(s, c.task, c.act, "skipped")
 
+  # The platform's nothing-to-do skip is a skip like any other: none of
+  # its steps may be one a filing holds (sunna/queue#7, #35).
+  defp held_refusals(s, %C.SkipNothingToDo{} = c),
+    do: each_skip(c, &held_refusal(s, c.task, &1, "skipped"))
+
   defp held_refusals(s, %C.FinishActivity{promoted: p} = c) when is_binary(p),
     do: held_refusal(s, c.task, c.act, "promoted")
 
@@ -345,6 +351,17 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   end
 
   defp held_refusals(_s, _c), do: :ok
+
+  # Each step a nothing-to-do skip names, checked in turn; the first
+  # refusal is the skip's.
+  defp each_skip(%C.SkipNothingToDo{skips: skips}, check) do
+    Enum.reduce_while(List.wrap(skips), :ok, fn skip, :ok ->
+      case check.(skip["act"] || skip[:act]) do
+        :ok -> {:cont, :ok}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
 
   defp held_refusal(s, n, act, how) do
     case s.tasks[n] do
@@ -385,6 +402,21 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       end
     end
   end
+
+  # The platform's nothing-to-do skip skips no step owing folded work,
+  # and none after it (sunna/queue#10, #35).
+  defp owed_refusals(s, %C.SkipNothingToDo{} = c),
+    do:
+      each_skip(
+        c,
+        &owed_refusals(s, %C.SkipActivity{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: &1
+        })
+      )
 
   defp owed_refusals(s, %C.FinishActivity{} = c) do
     task = s.tasks[c.task] || %{}

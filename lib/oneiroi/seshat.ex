@@ -875,6 +875,9 @@ defmodule Oneiroi.Seshat do
 
   # ---- documents ----
 
+  @doc "One operation on her work/ files for the platform's runs (seshat/kinds#2, sunna/queue#39, #40)."
+  defexport(work_files(resident_id, op, args), do: Library.work_files(resident_id, op, args))
+
   @doc "Writes a file through the flow: the path says the kind, the file lands in the repository, the index runs. A resident's write on a path the witness holds a lease on waits, or takes the lease once idle (seshat#55): `written: false` with `waiting`, or `took`."
   @spec write(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
@@ -892,7 +895,7 @@ defmodule Oneiroi.Seshat do
         path,
         content,
         actor,
-        Keyword.take(opts, [:note, :provenance, :source])
+        Keyword.take(opts, [:note, :provenance, :source, :base, :plugin_run])
       )
   )
 

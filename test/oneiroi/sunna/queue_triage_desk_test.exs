@@ -210,6 +210,29 @@ defmodule Oneiroi.Sunna.QueueTriageDeskTest do
         %{
           title: "Spot fix",
           layers: [
+            [%{name: "Fix it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}],
+            [
+              %{
+                name: "Check it",
+                type: "review",
+                assignee: ctx.a_andrew,
+                artifact: "lily:design/x"
+              }
+            ]
+          ]
+        },
+        ctx.andrew
+      )
+
+    # A template without the task's review would change its reviews, which
+    # only the gate act does (sunna/queue#29): the accept meets that refusal.
+    :ok =
+      Service.define_template(
+        ctx.h,
+        "no-review",
+        %{
+          title: "No review",
+          layers: [
             [%{name: "Fix it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}]
           ]
         },
@@ -231,13 +254,67 @@ defmodule Oneiroi.Sunna.QueueTriageDeskTest do
 
     assert %{triage: "open", labels: []} = row(ctx, f)
 
+    assert {:error, %{site: :sunna_queue_reset_gates}} =
+             Sunna.queue_triage_accept(
+               ctx.h,
+               f,
+               %{attrs | template: "no-review"},
+               ctx.andrew,
+               %{}
+             )
+
+    assert %{triage: "open", labels: []} = row(ctx, f)
+
     assert {:ok, ^f} = Sunna.queue_triage_accept(ctx.h, f, attrs, ctx.lily, @main)
     assert %{triage: "accepted", template: "spot-fix"} = row(ctx, f)
 
-    assert [[%{type: "draft"}]] =
+    assert [[%{type: "draft"}], [%{type: "review"}]] =
              Enum.map(Reads.task(ctx.h, f).layers, fn l -> Enum.map(l, &Map.take(&1, [:type])) end)
 
     assert %{"template" => "spot-fix"} = row(ctx, f).triage_decision
+  end
+
+  test "39 (sunna/queue#29): a pick that would change the reviews is refused naming the gate act, and the gate act on the task still in triage is the way through",
+       ctx do
+    :ok =
+      Service.define_template(
+        ctx.h,
+        "no-review",
+        %{
+          title: "No review",
+          layers: [
+            [%{name: "Fix it", type: "draft", assignee: ctx.a_lily, artifact: "lily:design/x"}]
+          ]
+        },
+        ctx.andrew
+      )
+
+    {:ok, f} = file(ctx, "f", %{filing: @work})
+    attrs = %{batch: ctx.batch, labels: ["bug"], template: "no-review"}
+
+    assert {:error, %{site: :sunna_queue_reset_gates, details: [named: named]}} =
+             Sunna.queue_triage_accept(ctx.h, f, attrs, ctx.andrew, %{})
+
+    assert named =~ "only by the gate act"
+    assert %{triage: "open"} = row(ctx, f)
+
+    # The gate act works on a task still in triage: the witness drops the
+    # review, one attributed act with its note, and the pick then lands.
+    assert :ok =
+             Service.change_gate(
+               ctx.h,
+               f,
+               %{change: "drop", review: "#{f}.2", note: "a spot fix needs no review"},
+               ctx.andrew
+             )
+
+    assert %{triage: "open"} = row(ctx, f)
+    assert {:ok, ^f} = Sunna.queue_triage_accept(ctx.h, f, attrs, ctx.andrew, %{})
+    assert %{triage: "accepted", template: "no-review"} = row(ctx, f)
+
+    assert [[%{type: "draft"}]] =
+             Reads.task(ctx.h, f).layers
+             |> Enum.map(fn l -> Enum.map(l, &Map.take(&1, [:type])) end)
   end
 
   test "44, 45, 46, 47: who decides", ctx do

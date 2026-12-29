@@ -23,6 +23,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Guards
+  alias Oneiroi.Sunna.Queue.Task.Review
   alias Oneiroi.Sunna.Rules
 
   @controls ~w(approve changes declined waive unwaive)a
@@ -212,6 +213,11 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       gated: gated(s, task, review),
       merge_awaited: Guards.merge_awaited?(s, task, review),
       earlier: earlier(page, a),
+      page_layers: page.layers,
+      # Where a refusal may go (sunna/queue#32), each earlier activity and
+      # the throwback asked by the decide route's own check.
+      returns: Enum.map(earlier(page, a), &%{act: &1, hold: return_check(s, task, review, &1)}),
+      throwback_hold: a.throwback && return_check(s, task, review, a.throwback),
       standing: me in (page.waivers || []),
       # What later work has finished or been decided past it, by the
       # route's own rule: an unwaive is refused once anything has.
@@ -240,7 +246,13 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
              artifact: x.artifact,
              destination: x.destination,
              action: x.action,
-             awaiting_merge: x.awaiting_merge
+             awaiting_merge: x.awaiting_merge,
+             # Its plugin (sunna/queue#27), so the guards and the return
+             # rule resolve it as the route does, never by its type alone;
+             # and a nothing-to-do skip's words (sunna/queue#35).
+             plugin: x.plugin,
+             nothing_to_do: x.nothing_to_do,
+             throwback: x.throwback
            }}
         end)
     }
@@ -439,7 +451,11 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
 
   defp revision_hold(_read, _revision), do: nil
 
-  defp return_hold(%{act: %{throwback: tb}}) when is_binary(tb), do: nil
+  # A refusal is held when no return it may name can succeed, in the
+  # route's own words for the one the screen would name: the throwback,
+  # else the nearest earlier activity that is no review (sunna/queue#32).
+  defp return_hold(%{act: %{throwback: tb}} = r) when is_binary(tb),
+    do: if(any_return?(r), do: nil, else: r.throwback_hold)
 
   defp return_hold(%{earlier: [], act: a}),
     do:
@@ -448,7 +464,62 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
         "#{a.act_id} has no throwback and nothing comes before it, so a refusal has nowhere to return"
       )
 
-  defp return_hold(_read), do: nil
+  defp return_hold(r) do
+    if any_return?(r),
+      do: nil,
+      else: Enum.find_value(r.returns, &(&1.act == default_return(r) && &1.hold))
+  end
+
+  defp any_return?(r),
+    do:
+      (is_binary(r.act.throwback) and r.throwback_hold == nil) or
+        Enum.any?(r.returns, &(&1.hold == nil))
+
+  @doc """
+  Where a refusal of the review `read/5` read may go (sunna/queue#32):
+  `targets`, each earlier activity with the route's hold on a return
+  there (nil when it would be taken); and `initial`, the one the screen
+  names first: the throwback when a return there is taken, else the
+  nearest taken one that is no review, else the nearest taken; nil when
+  none is.
+  """
+  @spec returns(map()) :: map()
+  def returns(r) do
+    ok = for t <- r.returns, t.hold == nil, do: t.act
+
+    initial =
+      cond do
+        is_binary(r.act.throwback) and r.throwback_hold == nil -> r.act.throwback
+        ok == [] -> nil
+        true -> nearest(r, ok)
+      end
+
+    %{targets: r.returns, initial: initial}
+  end
+
+  defp default_return(%{act: %{throwback: tb}}) when is_binary(tb), do: tb
+  defp default_return(r), do: nearest(r, r.earlier)
+
+  defp nearest(r, ids) do
+    types = for l <- r.page_layers, x <- l, into: %{}, do: {x.act_id, x.type}
+    Enum.find(Enum.reverse(ids), &(types[&1] != "review")) || List.last(ids)
+  end
+
+  # The decide route's own check of a return to `target` (sunna/queue#32),
+  # as a hold: nil when it would be taken, else its refusal's words.
+  defp return_check(s, task, review, target) do
+    case Review.return_check(s, task, review, target) do
+      {:ok, _returned} -> nil
+      {:error, error} -> return_refusal(error)
+    end
+  end
+
+  defp return_refusal(%{site: :sunna_queue_decide_return_reopen_refused} = e),
+    do: hold("return_refused", named(e))
+
+  defp return_refusal(e), do: hold("no_return", named(e))
+
+  defp named(%{details: details}), do: Keyword.get(details, :named)
 
   # A waiver (sunna#180, #184): never twice, never of a decided review,
   # never in front of a gated activity still to run; ahead while pending,

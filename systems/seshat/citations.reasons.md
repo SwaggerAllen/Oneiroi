@@ -98,6 +98,10 @@ A path, rendered day or search hit is how a reader arrived. Stable identity at t
 
 Each mirror of a house's shared folder was placed alone: the whole repository log, the path's history and her kinds for every one, one after another, each a round trip to Gitea. A house with over a hundred mirrors spent about 140 seconds of a 166-second turn on them, and the turn failed; a house with fewer passed, so the cost grew with what the house had shared. The log is the same for every pin in the batch, and a path's history the same for every pin of that path. A lineage at a commit is fixed once found, so it is content-addressed in the sense apsu#79 means and is held without a fold. Whether a short pin is ambiguous is not fixed, so the log is still read once; a cached answer that skipped it would keep resolving a pin that seshat#145 says is now ambiguous.
 
+## #2
+
+A run that writes many documents needs one citable thing, and a listing at a commit gives a later step exactly the files that were finished.
+
 ## #3
 
 `T<n>` names no scope as written, and the index stored its empty scope into a column that required one, so a single `T5` anywhere in a resident's files refused her whole index run. The index runs after every write, so every write after it, the reader's fetched copies among them, answered 500 while the copy had already landed in her repository and the fetch was never recorded. A house's commit lost all of that commit's occurrences the same way, quietly, since its failures are logged. The short form means the reader's own house, and the citing file's house is that house for every reader who reads the file through it; storing that name is what lets a task's cited-by find the mentions seshat#168 says it lists. Where there is no house to name, the occurrence is still a citation that does not resolve, which is kept and says why (seshat#9's rule), so the scope may be empty rather than the row missing.

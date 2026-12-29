@@ -1,7 +1,7 @@
 import type { TriageEntry, TriageList } from '../../api/client';
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
 import type { Message, Transcript } from '../../api/types';
-import type { DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun, QueueAction } from '../../api/types';
+import type { ActivityPluginListed, DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun, QueueAction } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -188,6 +188,8 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   closed: null,
   source_task: null,
   source_act: null,
+  schedule: null,
+  timing: null,
   documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
   ...extra,
 });
@@ -327,6 +329,10 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   binding: null,
   delegations: null,
   source: null,
+  plugin: null,
+  suggested_reviews: [],
+  reopen_refused: null,
+  settings: [],
   ...extra,
 });
 
@@ -387,6 +393,7 @@ export const witnessTaskActions = (waitsOn: number[] = []): QueueAction[] => [
 ];
 
 export const taskPage: QueueTaskPage = {
+  gates: null,
   counts: { chat_unread: 0, open_questions: 0 },
   // Andrew's list (sunna/queue#22): his ready review's decisions, the done draft's reopen, and the task's controls.
   actions: {
@@ -448,6 +455,7 @@ export const waivedTaskPage: QueueTaskPage = {
 export const docContext: DocumentContext = {
   threads: [],
   binding: null,
+  returns: null,
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,
@@ -781,9 +789,80 @@ export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unre
 export const taskPageQuestions: QueueTaskPage = { ...taskPageCounted, counts: { chat_unread: 1, open_questions: 1 }, questions: questions.filter((q) => q.task === 1) };
 
 /** The queue's api, for the Work pages. */
+/** The household's activity plugins (sunna/queue#34): the queue's built in, influencer conditional with what it still needs. */
+export const housePlugins: { plugins: ActivityPluginListed[] } = {
+  plugins: [
+    {
+      key: 'queue',
+      version: 1,
+      builtin: true,
+      state: 'enabled',
+      needs: [],
+      activities: [
+        { key: 'queue.draft@1', verbs: ['draft'], holders: ['resident', 'witness'], gated: false, settings: [] },
+        { key: 'queue.review@1', verbs: ['review'], holders: ['resident', 'witness'], gated: false, settings: [] },
+        { key: 'queue.merge@1', verbs: ['merge'], holders: ['platform'], gated: true, settings: [] },
+      ],
+      asks: [],
+      enabled: null,
+    },
+    {
+      key: 'influencer',
+      version: 1,
+      builtin: false,
+      state: 'conditional',
+      needs: [
+        { key: 'subscription', words: 'your attested subscription to the community list', met: false },
+        { key: 'mask', words: 'the mask attested', met: false },
+      ],
+      activities: [
+        { key: 'influencer.pass@1', verbs: ['pass'], holders: ['resident'], gated: false, settings: [] },
+        { key: 'influencer.review@1', verbs: ['review'], holders: ['witness'], gated: false, settings: [] },
+        { key: 'influencer.deliver@1', verbs: ['deliver'], holders: ['reader'], gated: true, settings: [] },
+      ],
+      asks: [{ key: 'resident', label: 'the resident it is bound to', kind: 'resident' }],
+      enabled: null,
+    },
+    {
+      key: 'checkin',
+      version: 1,
+      builtin: false,
+      state: 'enabled',
+      needs: [],
+      activities: [
+        {
+          key: 'checkin.thread@1',
+          verbs: ['checkin-thread'],
+          holders: ['platform'],
+          gated: false,
+          settings: [
+            { key: 'name', kind: 'string', bound: 40, witness_only: false },
+            { key: 'label', kind: 'string', bound: 120, witness_only: false },
+          ],
+        },
+        {
+          key: 'checkin.reply@1',
+          verbs: ['checkin-reply'],
+          holders: ['resident'],
+          gated: false,
+          settings: [
+            { key: 'name', kind: 'string', bound: 40, witness_only: false },
+            { key: 'label', kind: 'string', bound: 120, witness_only: false },
+            { key: 'words', kind: 'string', bound: 4000, witness_only: true },
+            { key: 'parts', kind: 'parts', bound: null, witness_only: true },
+          ],
+        },
+      ],
+      asks: [],
+      enabled: { by: 'platform', at: '2026-12-28T07:00:00Z', note: null },
+    },
+  ],
+};
+
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
+  activityPlugins: housePlugins,
   queueActivities: cards,
   // Questions as their own object (sunna#197): the list read and the one-question read.
   queueQuestions: questionsRead(questions),

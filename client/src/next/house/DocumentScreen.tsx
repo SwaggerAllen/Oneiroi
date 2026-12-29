@@ -635,10 +635,14 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
   const act = useAction([...HOUSE], ['resident'], DOC_CONTEXT);
   const [pressing, setPressing] = useState<string | null>(null);
   const busy = bound && decision ? decision.busy : act.busy;
-  // Where a refusal goes (sunna#142): the throwback, or the earlier
-  // activity picked here, the nearest earlier non-review one by default.
+  // Where a refusal goes (sunna#142, sunna/queue#32): the earlier
+  // activities a return may reach, as the context reads them by the decide
+  // route's own check, its first choice preselected (the throwback when a
+  // return there is taken, else the nearest earlier non-review one).
   const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
-  const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback);
+  const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback, context.returns ?? null);
+  // A review whose throwback a return reaches names no target; one whose throwback cannot be reached names one the read offers.
+  const viaThrowback = !!r.throwback && targets.initial === r.throwback;
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
@@ -647,7 +651,7 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
     // A waiver is always of her later reviews on the task too (sunna#184).
     outcome === 'waived'
       ? { outcome, note, waive_rest: true }
-      : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) };
+      : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || (viaThrowback && returnTo === r.throwback) || (!context.returns && r.throwback) ? undefined : (returnTo ?? undefined) };
   const decide = (name: string, outcome: 'approved' | 'waived' | 'changes' | 'declined') => {
     if (bound && decision) return void decision.send({ task: r.task, act: r.act, move: 'decide', outcome, fields: fieldsOf(outcome), revision: bound.opened, holds: holdsOf(bound.binding) }, () => setNote(''));
     setPressing(name);
@@ -756,7 +760,7 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
       ) : (
         <>
           <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
-          {!r.throwback && targets.choices.length > 0 && (
+          {(context.returns ? !viaThrowback : !r.throwback) && targets.choices.length > 0 && (
             <label className={w.meta}>
               A refusal goes back to{' '}
               <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>

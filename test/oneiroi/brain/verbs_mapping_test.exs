@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 283
+    assert length(keys) == 285
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
@@ -234,7 +234,10 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     {"domain_tag", "turn"} => "a whole conversation is no classify target",
     # A backlog move names its entry, a batch or a task; with neither the
     # handler refuses it ("is not an entry of the backlog").
-    {"queue_backlog_move", "batch"} => "the entry moved is its address"
+    {"queue_backlog_move", "batch"} => "the entry moved is its address",
+    # The gate act names its task or its template (brain/queue#3); with
+    # neither the handler has nothing to change.
+    {"queue_gate", "task"} => "a gate act names its task or its template"
   }
 
   test "every generated call reaches its handler as the old definition takes it" do

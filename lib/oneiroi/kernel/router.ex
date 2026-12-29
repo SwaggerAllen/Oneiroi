@@ -69,6 +69,11 @@ defmodule Oneiroi.Router do
   `{:refused, problems}` above the catch-all. A router with no
   `failed/2` gets no `dispatch_sited/1`, and its callers dispatch and
   match for themselves.
+
+  A router with `failed/2` also gets `refusal/1`: the same command's
+  refusal decided and nothing written, the middleware's and then the
+  aggregate's `execute` on the stream's state now, for a caller that must
+  change nothing else on a refused move (sunna/queue#42).
   """
 
   defmacro __using__(opts) do
@@ -86,6 +91,7 @@ defmodule Oneiroi.Router do
           do: {Module.concat([namespace, name]), handlers}
 
     plain = commands -- Enum.map(waiting, &elem(&1, 0))
+    stream = stream_of(Keyword.get(opts, :by, :id))
 
     awaiting =
       Map.new(
@@ -131,6 +137,18 @@ defmodule Oneiroi.Router do
       # behind the async phase's events. Nil, Commanded's own, elsewhere.
       @oneiroi_router_default_timeout Application.compile_env(:oneiroi, :dispatch_timeout)
 
+      # Read by `refusal/1`: the aggregate a command's refusal is decided
+      # by, and the stream it names, as the dispatch would name it.
+      @oneiroi_router_aggregate unquote(Keyword.fetch!(opts, :aggregate))
+
+      @doc false
+      def __stream__(command) do
+        case unquote(stream).(command) do
+          nil -> nil
+          id -> unquote(prefix) <> to_string(id)
+        end
+      end
+
       # Read by the records export's test (sima-qian#20): every stream a
       # router writes is either exported or excluded by name, so a new
       # system's stream cannot be left out of a backup without a word.
@@ -152,6 +170,10 @@ defmodule Oneiroi.Router do
   # A capture of the router itself puts nothing on the compile graph.
   defp identity(:identity), do: quote(do: &__MODULE__.identity/1)
   defp identity(field) when is_atom(field), do: field
+
+  # The same stream id as a function of the command, for `refusal/1`.
+  defp stream_of(:identity), do: quote(do: &__MODULE__.identity/1)
+  defp stream_of(field) when is_atom(field), do: quote(do: &Map.get(&1, unquote(field)))
 
   @doc false
   defmacro __before_compile__(env) do
@@ -178,6 +200,43 @@ defmodule Oneiroi.Router do
             {:error, %{__struct__: _, site: _}} = refused -> refused
             {:error, reason} -> {:error, failed(reason, command)}
           end
+        end
+
+        unquote(refusal())
+      end
+    end
+  end
+
+  # `refusal/1` (sunna/queue#42), beside `dispatch_sited/1` and built with it.
+  defp refusal do
+    quote do
+      @doc """
+      Whether `command` would be refused, decided as its dispatch
+      decides it and writing nothing: the actor middleware's refusal,
+      then the aggregate's own, run on the stream's state now. `:ok`
+      when both would accept it; a caller that must change nothing on
+      a refused move asks this before it acts.
+      """
+      @spec refusal(struct()) :: :ok | {:error, struct()}
+      def refusal(command) do
+        case Module.concat([Oneiroi, Commanded, Middleware, Actor]).problems(command) do
+          [] -> refusal_on(__stream__(command), command)
+          problems -> {:error, failed({:refused, problems}, command)}
+        end
+      end
+
+      defp refusal_on(nil, _command), do: :ok
+
+      defp refusal_on(stream, command) do
+        aggregate = Module.concat([@oneiroi_router_aggregate])
+
+        state =
+          Commanded.aggregate_state(Module.concat([Oneiroi, Commanded]), aggregate, stream)
+
+        case aggregate.execute(state, command) do
+          {:error, %{__struct__: _, site: _}} = refused -> refused
+          {:error, reason} -> {:error, failed(reason, command)}
+          _accepted -> :ok
         end
       end
     end

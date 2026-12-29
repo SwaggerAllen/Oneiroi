@@ -21,6 +21,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
       "ReviewControls" => controls(),
       "ReviewAuthorizes" => authorizes(),
       "ReviewBinding" => review_binding(),
+      "ReviewReturns" => review_returns(),
       "ReviewEntry" => entry()
     }
   end
@@ -32,7 +33,8 @@ defmodule OneiroiWeb.DocumentContextJSON do
         "Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller.",
       type: :object,
       additionalProperties: false,
-      required: ~w(citation revision resident_id mine house threads tasks review binding merge)a,
+      required:
+        ~w(citation revision resident_id mine house threads tasks review binding returns merge)a,
       properties: %{
         citation: %Schema{
           type: :string,
@@ -67,6 +69,12 @@ defmodule OneiroiWeb.DocumentContextJSON do
           nullable: true,
           description:
             "With `review` named (sunna/queue#3): that activity's binding, or no review here with the hold saying why; null when the read named no activity"
+        },
+        returns: %Schema{
+          allOf: [ref("ReviewReturns")],
+          nullable: true,
+          description:
+            "Where a refusal of the review this context answers (the named one's, else `review`) may go (sunna/queue#32), by the decide route's own check; null with no review"
         },
         merge: %Schema{
           type: :object,
@@ -130,7 +138,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         kind: %Schema{
           type: :string,
           enum:
-            ~w(not_a_review not_yours no_such_activity artifact_mismatch task_closed awaiting_merge waived decided skipped blocked failed in_triage task_waits layer_to_open question_open no_artifact pr_required no_revision no_return waived_ahead gated not_waived marked moved_on owed_before refused not_here no_actions)
+            ~w(not_a_review not_yours no_such_activity artifact_mismatch task_closed awaiting_merge waived decided skipped blocked failed in_triage task_waits layer_to_open question_open no_artifact pr_required no_revision no_return return_refused waived_ahead gated not_waived marked moved_on owed_before refused not_here no_actions)
         },
         site: %Schema{
           type: :string,
@@ -215,6 +223,29 @@ defmodule OneiroiWeb.DocumentContextJSON do
       authorizes: nullable_ref("ReviewAuthorizes"),
       state: nullable_ref("ReviewHold"),
       controls: nullable_ref("ReviewControls")
+    }
+  end
+
+  defp review_returns do
+    %Schema{
+      title: "ReviewReturns",
+      description:
+        "Where a refusal of a review may go (sunna/queue#32): each earlier activity with the decide route's hold on a return there, null when it would be taken; and the one the screen names first, null when none would be taken",
+      type: :object,
+      additionalProperties: false,
+      required: [:targets, :initial],
+      properties: %{
+        targets: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act, :hold],
+            properties: %{act: %Schema{type: :string}, hold: nullable_ref("ReviewHold")}
+          }
+        },
+        initial: %Schema{type: :string, nullable: true}
+      }
     }
   end
 

@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   alias Oneiroi.Sunna.Checkins.History
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.FreeTime
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Wake
 
@@ -27,6 +28,10 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   """
   def checkin_step(resident_id, checkin, day, local, quiet, outcome, %Actor{} = actor) do
     late = Config.fetch!(:sunna, :late_minutes) * 60
+    # Quiet hours and the digest are holds on the schedule, off unless set
+    # (sunna/checkins#6): its quiet hours hold it only with that hold on.
+    checkin = Map.put(checkin, :holds, holds(resident_id, checkin))
+    quiet = if "quiet_hours" in checkin.holds, do: quiet
 
     case Oneiroi.Sunna.Clock.due(checkin, local, quiet, outcome, late) do
       :fire -> fire_after_digest(resident_id, checkin, day, local, outcome, actor)
@@ -61,7 +66,14 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
   defp digest_settled_early(_resident_id, _checkin, _day, _local, _quiet, _outcome, _actor),
     do: :wait
 
-  defp digest?(checkin), do: "digest" in (checkin.parts || [])
+  defp digest?(checkin), do: "digest" in checkin.holds
+
+  # A schedule not yet converted holds as the check-in it was: what the
+  # conversion will give it (sunna/checkins#9).
+  defp holds(_resident_id, %{holds: holds}) when is_list(holds), do: holds
+
+  defp holds(resident_id, checkin),
+    do: Rules.checkin_resident_schedule(resident_id, Map.get(checkin, :parts)).holds
 
   # Asks through the part itself (its words are read again at the fire),
   # then reads whether the reader has it yet.

@@ -23,8 +23,33 @@ defmodule Oneiroi.Sunna.Events do
     # time today is not missed today, it waits for tomorrow. Version 2
     # adds what the note carries (sunna#28): `parts`, the catalog's keys
     # checked, and `prompt`, the witness's own words; a version 1 event
-    # reads as the note it always was, the dates and no words.
-    use Oneiroi.Event, version: 2, fields: [:id, :key, :label, :time, :day, :parts, :prompt]
+    # reads as the note it always was, the dates and no words. Version 3
+    # makes it a schedule (sunna/checkins#3): `template`, `project`,
+    # `roles` (the holder of each role the template leaves open) and
+    # `holds` (sunna/checkins#6); nil on an older event, filled once by
+    # the conversion (`CheckinsConverted`, sunna/checkins#9). Version 4
+    # adds `settings`, the values the schedule gives its template's steps
+    # (sunna/queue#36): template position (`"1.1"`, or `"2.1/<assignee>"`
+    # for one resident's step) to name to value; nil on an older event, a
+    # schedule giving none. No `added:`: the upcast below fills `parts`,
+    # so it is written by hand (the option generates the identity upcaster,
+    # which this one would override).
+    use Oneiroi.Event,
+      version: 4,
+      fields: [
+        :id,
+        :key,
+        :label,
+        :time,
+        :day,
+        :parts,
+        :prompt,
+        :template,
+        :project,
+        :roles,
+        :holds,
+        :settings
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: CheckinSet do
@@ -34,8 +59,24 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule CheckinChanged do
     # Carries the day it was changed on, so one changed after its time
-    # today waits for tomorrow (spec §6.7). Version 2 as CheckinSet's.
-    use Oneiroi.Event, version: 2, fields: [:id, :key, :label, :time, :day, :parts, :prompt]
+    # today waits for tomorrow (spec §6.7). Versions 2 to 4 as CheckinSet's;
+    # no `added:`, since the upcast fills `parts` and is written by hand.
+    use Oneiroi.Event,
+      version: 4,
+      fields: [
+        :id,
+        :key,
+        :label,
+        :time,
+        :day,
+        :parts,
+        :prompt,
+        :template,
+        :project,
+        :roles,
+        :holds,
+        :settings
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: CheckinChanged do
@@ -51,10 +92,52 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id]
   end
 
+  defmodule CheckinsConverted do
+    # Each check-in recorded before it named a template, made a schedule
+    # once (sunna/checkins#9): `schedules`, one map per key converted,
+    # its `template`, `project`, `roles` and `holds`. Recorded once per
+    # resident's schedule stream; key, label, time, words, parts and the
+    # day's guard are untouched.
+    use Oneiroi.Event, version: 1, fields: [:id, :schedules]
+  end
+
   defmodule CheckinRunChanged do
+    # Version 2 adds `data` (sunna/checkins#8): what an `opened` run
+    # records before its delivery, string keys only (the thread's day),
+    # which a retry's claim carries from the run it follows.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:data],
+      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number, :data]
+  end
+
+  # A step's run on the holder's work stream (sunna/work#9, #10): its
+  # claim, setup, opening, rendering, each turn's start and end, and its
+  # close. `data` carries what the action records, string keys only, so
+  # a fold reads it the same before and after the store: the setup's
+  # commit, the opening's record, the prompt's hash and pins, the pin and
+  # files a close takes (sunna/queue#38, #40).
+  defmodule StepRunChanged do
     use Oneiroi.Event,
       version: 1,
-      fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :number]
+      fields: [
+        :id,
+        :household,
+        :task,
+        :act,
+        :run_id,
+        :action,
+        :turn,
+        :turn_ref,
+        :cause,
+        :reason,
+        :plugin,
+        :bound,
+        :folder,
+        :session_key,
+        :data,
+        :number
+      ]
   end
 
   defmodule CheckinFired do

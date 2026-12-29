@@ -822,7 +822,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
       :ok = Service.hand_off(c.h, n, id(n, 1), "yours", c.w)
       before = record(c, n)
       {:error, e} = Service.assign(c.h, n, id(n, 1), c.a_cc, nil, c.w)
-      assert e.site == :sunna_queue_assign_holder
+      assert e.site == :sunna_queue_assign_already_holder
       assert Checks.words(e) =~ "It is already"
       assert record(c, n) == before
       assert Enum.find(steps(c, n), &(&1.act_id == id(n, 1))).assignee == c.a_cc

@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.Queue do
       Oneiroi.Sunna.Events,
       Oneiroi.Sunna.Commands,
       Oneiroi.Sunna.Rules,
+      Oneiroi.Sunna.Schedules,
       Oneiroi.Sunna.Backlog
     ],
     exports: []
@@ -22,6 +23,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Errors
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Records
   alias Oneiroi.Sunna.Queue.Restream
@@ -34,6 +36,7 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Templates
   alias Oneiroi.Sunna.Queue.TriageDesk
   alias Oneiroi.Sunna.Queue.TriageSort
+  alias Oneiroi.Sunna.Rules
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
@@ -86,6 +89,63 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Household.me/1`."
   defexport(me(actor), do: Household.me(actor))
 
+  @doc """
+  The household's activity plugins (sunna/queue#43, #34, brain/queue#3):
+  each manifest's `key`, `version`, `plugin` (its enable unit), a
+  `manifest` summary, `enabled`, `builtin` and `conditional` (the words
+  of each requirement still unmet).
+  """
+  @spec plugins(String.t()) :: [map()]
+  defexport(plugins(household_id), do: QueuePlugins.list(household_id))
+
+  @doc "Enables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec enable_plugin(String.t(), String.t(), map(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(enable_plugin(household_id, key, asks, note, actor),
+    do: QueuePlugins.enable(household_id, key, asks, note, actor)
+  )
+
+  @doc "Disables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec disable_plugin(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(disable_plugin(household_id, key, note, actor),
+    do: QueuePlugins.disable(household_id, key, note, actor)
+  )
+
+  @doc "See `QueuePlugins.bound/1`."
+  defexport(plugins_bound(household_id), do: QueuePlugins.bound(household_id))
+
+  @doc "See `QueuePlugins.units/1`."
+  defexport(plugin_units(household_id), do: QueuePlugins.units(household_id))
+
+  @doc "See `QueuePlugins.activity_view/2`."
+  defexport(activity_plugin_view(act, viewer),
+    span: false,
+    do: QueuePlugins.activity_view(act, viewer)
+  )
+
+  @doc """
+  A step's settings as `viewer` (an assignee string) reads them
+  (sunna/queue#36): the values for its holder and the witnesses, `"set"`
+  for each to any other member; nil when it has none.
+  """
+  @spec settings_seen(map(), String.t()) :: map() | nil
+  defexport(settings_seen(act, viewer),
+    span: false,
+    do: Rules.settings_seen(Map.get(act, :settings), Map.get(act, :assignee), viewer)
+  )
+
+  @doc """
+  Whether a task has a backlog place (sunna/queue#36, sunna/work#9):
+  false only for one a schedule opened. A task as any read gives it.
+  """
+  @spec backlog_place?(map()) :: boolean()
+  defexport(backlog_place?(task), span: false, do: Rules.backlog_place?(task))
+
+  @doc "A task's timing (sunna/queue#36), `%{scheduled_for, time_zone, closes_at}`, or nil."
+  @spec task_timing(map()) :: map() | nil
+  defexport(task_timing(task), span: false, do: Rules.task_timing(task))
+
   @doc "See `Moves.dispatch_move/1`."
   defexport(dispatch_move(command), do: Moves.dispatch_move(command))
 
@@ -118,8 +178,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.backlog/1`."
   defexport(backlog(household_id), do: Reads.backlog(household_id))
 
-  @doc "See `Reads.checkin/2`."
-  defexport(checkin(h, slug), do: Reads.checkin(h, slug))
+  @doc "See `Reads.scheduled_task/3`."
+  defexport(scheduled_task(h, project, slug), do: Reads.scheduled_task(h, project, slug))
+
+  @doc "See `Reads.template/2`."
+  defexport(template(household_id, name), do: Reads.template(household_id, name))
 
   @doc "See `Reads.closed_lines/2`."
   defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
@@ -151,8 +214,8 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.now?/1`."
   defexport(now?(card), do: Reads.now?(card))
 
-  @doc "See `Reads.open_checkins/2`."
-  defexport(open_checkins(h, s), do: Reads.open_checkins(h, s))
+  @doc "See `Reads.open_scheduled/2`."
+  defexport(open_scheduled(h, s), do: Reads.open_scheduled(h, s))
 
   @doc "See `Reads.open_questions/2`."
   defexport(open_questions(household_id, answerer),
@@ -173,6 +236,11 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Reads.questions/2`."
   defexport(questions(household_id, filter), do: Reads.questions(household_id, filter))
+
+  @doc "See `Service.drop_settled/4`."
+  defexport(drop_settled(household_id, task, actor, note),
+    do: Service.drop_settled(household_id, task, actor, note)
+  )
 
   @doc "See `Reads.queue_order/1`."
   defexport(queue_order(cards), do: Reads.queue_order(cards))
@@ -197,8 +265,10 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.state/1`."
   defexport(state(household_id), do: Reads.state(household_id))
 
-  @doc "See `Reads.task/2`."
-  defexport(task(household_id, number), do: Reads.task(household_id, number))
+  @doc "See `Reads.task/2`, with `Reads.with_folders/2`'s folder listings."
+  defexport(task(household_id, number),
+    do: household_id |> Reads.task(number) |> Reads.with_folders(household_id)
+  )
 
   @doc "See `ReviewHolds.read/5`."
   defexport(review_read(household_id, task, act, me, key),
@@ -216,6 +286,9 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `ReviewHolds.authorizes/1`."
   defexport(review_authorizes(read), span: false, do: ReviewHolds.authorizes(read))
+
+  @doc "See `ReviewHolds.returns/1`."
+  defexport(review_returns(read), span: false, do: ReviewHolds.returns(read))
 
   @doc "See `Reads.tasks/1`."
   defexport(tasks(household_id), do: Reads.tasks(household_id))
@@ -349,6 +422,26 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Service.edit_layers/5`."
   defexport(edit_layers(household_id, task, layers, note, actor),
     do: Service.edit_layers(household_id, task, layers, note, actor)
+  )
+
+  @doc "See `Service.change_gate/4`."
+  defexport(change_gate(household_id, task, attrs, actor),
+    do: Service.change_gate(household_id, task, attrs, actor)
+  )
+
+  @doc "See `Service.template_gate/4`."
+  defexport(template_gate(household_id, name, attrs, actor),
+    do: Service.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "See `Service.template_gate_sheet/3`."
+  defexport(template_gate_sheet(household_id, name, viewer),
+    do: Service.template_gate_sheet(household_id, name, viewer)
+  )
+
+  @doc "See `Service.gate_sheet/3`."
+  defexport(gate_sheet(household_id, task, viewer),
+    do: Service.gate_sheet(household_id, task, viewer)
   )
 
   @doc "See `Service.fail/5`."
@@ -625,6 +718,18 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Templates.layers_for/3`."
   defexport(templates_layers_for(household_id, attrs, owner),
     do: Templates.layers_for(household_id, attrs, owner)
+  )
+
+  @doc "See `Service.schedule_settings_fault/4`."
+  @spec schedule_settings_fault(String.t(), String.t() | nil, map() | nil, boolean()) ::
+          String.t() | nil
+  defexport(schedule_settings_fault(household_id, template, settings, witness?),
+    do: Service.schedule_settings_fault(household_id, template, settings, witness?)
+  )
+
+  @doc "See `Templates.resolve/4`."
+  defexport(templates_resolve(household_id, layers, owner, attrs),
+    do: Templates.resolve(household_id, layers, owner, attrs)
   )
 
   @doc "See `Templates.starters/0`."

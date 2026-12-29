@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { api } from '../../api/client';
 import { MarkBlocker, MarkMoves, LabelsForm, TaskClassification } from './Classification';
-import type { QueueAction, QueueActivity, QueueEditEntry, QueueOverview, QueueQuestion, QueueTaskPage, QueueTaskWait } from '../../api/types';
+import type { QueueAction, QueueActivity, QueueEditEntry, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage, QueueTaskWait } from '../../api/types';
+import { PluginFacts, StepSettings, TaskGates } from './Gates';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -139,6 +140,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <TaskHeader page={p} names={names} overview={overview} titleRef={titleRef} />
       <Blockers page={p} names={names} overview={overview} />
       <NowPanel page={p} names={names} overview={overview} headingRef={nowRef} />
+      {task.status === 'open' && <TaskGates number={task.number} page={p} names={names} overview={overview} />}
       <section className={css.card} aria-label="Layers">
         <h2 className={css.heading}>Layers</h2>
         <LayerList layers={layers} open={task.status === 'open' ? task.open_layer : null} names={names} onOpen={(id) => nav(workPath.activity(task.number, id))} />
@@ -213,7 +215,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
 function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; names: Names; overview: QueueOverview; titleRef: Ref<HTMLHeadingElement> }) {
   const { task, history } = page;
   const [more, setMore] = useState(false);
-  const scheduled = task.project === 'check-ins';
+  // A task a schedule opened has no backlog place (sunna/work#9): read from what opened it, never from its project or its steps (sunna/checkins#9).
+  const scheduled = task.schedule != null;
   const lineage = lineageLines(page);
   return (
     <header className={css.column} aria-label="The task">
@@ -224,6 +227,7 @@ function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; 
         {task.title}
       </h1>
       <span className={css.meta}>Owner {nameOf(names, task.owner)}</span>
+      {task.schedule && <ScheduleLine task={task} />}
       {!scheduled && <TaskClassification key={task.number} page={page} overview={overview} names={names} />}
       <p className={more ? css.text : `${css.text} ${w.clamped}`}>{task.outcome}</p>
       <div>
@@ -535,6 +539,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   const page = useTaskPage(number);
   // The moves' line lives here, so a move refused on a step a reset removed stays said once the page reads it gone (sunna#206).
   const moving = useAct();
+  // A suggested review's link opens the gate sheet here (sunna/queue#29).
+  const [gates, setGates] = useState(false);
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, history, questions } = page.data;
   const merge = page.data.merge ?? null;
@@ -569,9 +575,13 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           </span>
         </p>
         <NowBlock page={page.data} a={a} names={names} overview={overview} head={false} openStep={false} act={moving} />
+        {/* Its plugin, and what the plugin suggests as advice (sunna/queue#27, #29). */}
+        <PluginFacts a={a} onGates={task.status === 'open' ? () => setGates(true) : undefined} />
         {/* Resolve-conflicts shows the merge pass's latest beside it (sunna#204). */}
         {a.type === 'resolve-conflicts' && merge && <MergeFacts merge={merge} layers={layers} questions={questions} task={number} all={false} />}
       </section>
+      <StepSettings a={a} />
+      {gates && <TaskGates number={number} page={page.data} names={names} overview={overview} startOpen />}
       {/* After a return, the as-built and PR reviews judge by the resolution range-diff (sunna#202). */}
       {merge?.range_diff && showsRangeDiff(layers, a) && <RangeDiff diff={merge.range_diff} />}
       {/* Questions beside it, by citation (sunna#197); asking one is the list's, in the block above. */}
@@ -580,7 +590,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           <QuestionsBeside questions={beside} names={names} href={(q) => questionHref(number, q)} />
         </section>
       )}
-      {mayEdit && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
+      {mayEdit && !task.schedule && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
         <h2 className={css.heading}>History</h2>
         <History rows={history.filter((h) => h.act_id === a.act_id || beside.some((q) => h.act_id === q.citation))} names={names} />
@@ -987,3 +997,20 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
   );
 }
 
+/**
+ * What opened a scheduled task and when it ends (sunna/checkins#3,
+ * sunna/queue#36): the schedule and its day, its timing, and that it
+ * ends when the next one opens. A task opened by hand with timing shows
+ * its timing alone.
+ */
+export function ScheduleLine({ task }: { task: QueueTask }) {
+  const by = task.schedule;
+  const t = task.timing;
+  if (!by && !t) return null;
+  const at = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(t?.time_zone ? { timeZone: t.time_zone } : {}) }) : null);
+  const bits: string[] = [];
+  if (by) bits.push(`Opened by the schedule ${by.key ?? 'unnamed'} for ${by.occurrence ?? 'its day'}`);
+  if (t?.scheduled_for) bits.push(`scheduled for ${at(t.scheduled_for)}${t.time_zone ? ` (${t.time_zone})` : ''}`);
+  if (t?.closes_at) bits.push(`it ends ${at(t.closes_at)}${by ? ', when the next one opens' : ''}`);
+  return <p className={css.meta} aria-label="Its schedule">{bits.join(' · ')}.</p>;
+}

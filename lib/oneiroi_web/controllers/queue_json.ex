@@ -293,6 +293,29 @@ defmodule OneiroiWeb.QueueJSON do
     props =
       Map.merge(step_fields(), %{
         act_id: %Schema{type: :string},
+        plugin: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its plugin, `<key>@<version>` (sunna/queue#27); a row from before reads its type's."
+        },
+        suggested_reviews: %Schema{
+          type: :array,
+          items: ref("SuggestedReview"),
+          description: "The reviews its plugin suggests, advice only (sunna/queue#29)."
+        },
+        reopen_refused: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Why a reopen of it is refused, by the reopen's own rule (sunna/queue#33): a done step whose plugin refuses a reopen, or one skipped for having nothing to do (sunna/queue#35); null when only later work can hold it."
+        },
+        settings: %Schema{
+          type: :array,
+          items: ref("StepSetting"),
+          description:
+            "Its frozen settings (sunna/queue#36), values only to its holder and the witnesses."
+        },
         scheduling_hold: %Schema{type: :string, nullable: true},
         slot: %Schema{
           type: :string,
@@ -393,6 +416,11 @@ defmodule OneiroiWeb.QueueJSON do
   defp card_fields,
     do:
       Map.merge(step_fields(), %{
+        plugin: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Its plugin, `<key>@<version>` (sunna/queue#27)."
+        },
         triage: %Schema{
           type: :string,
           nullable: true,
@@ -526,6 +554,7 @@ defmodule OneiroiWeb.QueueJSON do
             :mark,
             :batch,
             :batch_rule,
+            :plugin,
             :held_by,
             :held_close,
             :fold_lines
@@ -557,6 +586,7 @@ defmodule OneiroiWeb.QueueJSON do
             :mark,
             :batch,
             :batch_rule,
+            :plugin,
             :held_by,
             :held_close,
             :fold_lines
@@ -734,8 +764,15 @@ defmodule OneiroiWeb.QueueJSON do
       required:
         ~w(number project slug title outcome owner index_doc template template_version forked links
            status open_layer opened_by opened_at completed_at archived_at note closed source_task
-           source_act resolve_conflicts bounces escalated)a,
+           source_act resolve_conflicts bounces escalated schedule timing)a,
       properties: %{
+        schedule: %Schema{
+          allOf: [ref("TaskSchedule")],
+          nullable: true,
+          description:
+            "The schedule that opened it (sunna/checkins#3): no backlog place; null for any task opened otherwise."
+        },
+        timing: %Schema{allOf: [ref("TaskTiming")], nullable: true},
         labels: %Schema{type: :array, items: %Schema{type: :string}},
         priority: %Schema{
           type: :integer,
@@ -878,7 +915,18 @@ defmodule OneiroiWeb.QueueJSON do
         surface_additions: %Schema{type: :array, items: %Schema{type: :string}},
         surface_additions_by: %Schema{type: :string, nullable: true},
         optional: %Schema{type: :boolean},
-        throwback: %Schema{type: :string, nullable: true}
+        throwback: %Schema{type: :string, nullable: true},
+        plugin: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Its plugin, `<key>@<version>` (sunna/queue#27)."
+        },
+        settings: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: true,
+          description: "Its settings as the template gives them (sunna/queue#36)."
+        }
       }
     }
   end
@@ -1207,7 +1255,8 @@ defmodule OneiroiWeb.QueueJSON do
         :thread,
         :resets,
         :merge,
-        :questions
+        :questions,
+        :gates
       ],
       properties: %{
         task: ref("QueueTask"),
@@ -1216,6 +1265,29 @@ defmodule OneiroiWeb.QueueJSON do
           nullable: true,
           description:
             "What the caller may do on the task, its steps and its questions (sunna/queue#22), each action from the one check its command runs; absent or null, the page shows no actions and says so (client#53)."
+        },
+        folders: %Schema{
+          type: :object,
+          additionalProperties: %Schema{
+            type: :array,
+            items: %Schema{
+              type: :object,
+              additionalProperties: true,
+              required: [:path],
+              properties: %{
+                path: %Schema{type: :string},
+                title: %Schema{type: :string, nullable: true},
+                bytes: %Schema{type: :integer, nullable: true}
+              }
+            }
+          },
+          description:
+            "Each step whose artifact is a folder citation, by its act id: the folder's listing at its pin, path, title and bytes (A45)."
+        },
+        gates: %Schema{
+          allOf: [ref("GateSheet")],
+          nullable: true,
+          description: "Its gate sheet (sunna/queue#29, #30), as the viewer may act on it."
         },
         restore: %Schema{
           type: :object,

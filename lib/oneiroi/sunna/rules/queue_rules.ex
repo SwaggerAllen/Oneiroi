@@ -11,12 +11,17 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Rules.Assignee
+  alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph, as: G
+  alias Oneiroi.Sunna.Rules.Plugins
 
   @name 80
   @words 4_000
   @verb 40
-  @roles ~w(author witness peer builder unknown)
+  # `resident` is an open role the opener or the schedule fills;
+  # `each-resident` opens one step for every resident as the task opens
+  # (sunna/queue#36).
+  @roles ~w(author witness peer builder unknown resident each-resident)
 
   @doc "The longest note or outcome, in characters."
   def words, do: @words
@@ -145,11 +150,16 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
   @doc "An activity's spec, whole and checked, under `id`; nil when malformed."
   def spec_of(spec, id) when is_map(spec) do
+    type = get(spec, :type)
+
     a = %{
       id: id,
       name: blank_nil(get(spec, :name)),
       slot: blank_nil(get(spec, :slot)),
-      type: get(spec, :type),
+      type: type,
+      # The plugin it is dispatched by (sunna/queue#27): the one named, at
+      # its current version, else the one its type opens with.
+      plugin: Plugins.current_ref(blank_nil(get(spec, :plugin)), type),
       assignee: get(spec, :assignee) || Assignee.print(Assignee.unknown()),
       artifact: blank_nil(get(spec, :artifact)),
       destination: blank_nil(get(spec, :destination)),
@@ -179,14 +189,14 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp surface_labels?(_names), do: false
 
   @doc "Whether a task's numbered layers and start hold the shape rule (§6.1) and Scarlett's third guard."
-  def task_shape_ok(layers, start) do
+  def task_shape_ok(layers, start, excused \\ []) do
     start = start || 0
 
     cond do
       not start_ok?(start, layers) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_start)}
 
-      fault = shape_fault(layers) ->
+      fault = shape_fault(layers, excused) ->
         task_shape_refusal(fault)
 
       import_gated?(layers, start) ->
@@ -204,22 +214,23 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   The first activity that breaks the shape, named (sunna#121; the
   witness, 2026-11-29: a refusal that led with the review rule sent
   Lily reordering layers when her promote only lacked its artifact):
-  nil when the shape holds.
+  nil when the shape holds. `excused`, the gated activities a recorded
+  drop names (sunna/queue#30).
   """
-  def shape_fault(layers) do
+  def shape_fault(layers, excused \\ []) do
     specs = for layer <- layers, a <- layer, into: %{}, do: {a.id, a}
     ids = Enum.map(layers, fn layer -> Enum.map(layer, & &1.id) end)
     flat = List.flatten(layers)
 
-    case Enum.find(flat, &(&1.type in G.artifact_types() and is_nil(&1.artifact))) do
+    case Enum.find(flat, &(Plugins.guarded?(&1) and is_nil(&1.artifact))) do
       %{} = a ->
         {:artifact, "#{step(a)} names no artifact"}
 
       nil ->
-        case G.shape_errors(ids, specs) do
+        case G.shape_errors(ids, specs, excused) do
           [id | _] ->
             {:review,
-             "#{step(specs[id])} has no review of the same artifact, destination and action in the layer directly before it"}
+             "#{step(specs[id])} has no review of the same artifact, destination and action in the layer directly before it, and no recorded drop names it"}
 
           [] ->
             nil
@@ -244,7 +255,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   # Scarlett's third guard: an import carries no approvals, so a task
   # cannot start where a gated activity's review would be imported.
   defp import_gated?(layers, start),
-    do: start > 0 and Enum.any?(Enum.at(layers, start), &(&1.type in G.gated_types()))
+    do: start > 0 and Enum.any?(Enum.at(layers, start), &Plugins.gated?/1)
 
   # ---- who builds (sunna#117, #121) ----
 
@@ -254,7 +265,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   where it is changed. Nil when every step is fine.
   """
   def builder_fault(specs, builders, template) do
-    case Enum.find(specs, &(not builder_ok?(get(&1, :type), get(&1, :assignee), builders))) do
+    case Enum.find(specs, &(not builder_ok?(&1, get(&1, :assignee), builders))) do
       nil ->
         nil
 
@@ -281,9 +292,6 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end
   end
 
-  # Resolve-conflicts is the builder's as the implement is (sunna#198).
-  @built ~w(implement resolve-conflicts)
-
   @doc """
   Who builds (sunna#117; the witness, 2026-11-27: "implementation
   tickets should only be assignable to residents with a coding agent
@@ -292,11 +300,86 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   (`builders`, the residents with a Claude Code conversation, read by
   the caller). Resolve-conflicts is held as the implement is (sunna#198).
   """
-  def builder_ok?(type, assignee, builders) do
+  def builder_ok?(type, assignee, builders) when is_binary(type) or is_nil(type),
+    do: builder_ok?(%{type: type}, assignee, builders)
+
+  def builder_ok?(act, assignee, builders) do
     case Assignee.parse(assignee) do
       {:ok, %Assignee{kind: :coder, id: id}} -> id in List.wrap(builders)
-      _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
+      _other -> not Plugins.coder_only?(act) or is_nil(assignee) or Assignee.unknown?(assignee)
     end
+  end
+
+  @doc """
+  The first step held by someone its plugin's manifest does not name
+  among its eligible holders, named with who may hold it
+  (sunna/queue#43, #27); nil when every step is fine. A coder-only step
+  is who-builds' (`builder_fault/3`), and a holder no kind names is the
+  assignee check's.
+  """
+  def holder_fault(specs) do
+    Enum.find_value(specs, fn spec ->
+      with {:ok, %Assignee{kind: kind}} <- Assignee.parse(get(spec, :assignee)),
+           false <- Plugins.coder_only?(spec),
+           false <- Plugins.holder_kind_ok?(spec, kind) do
+        "#{step(spec)} is held by #{get(spec, :assignee)}, and #{Plugins.holder_words(spec)}"
+      else
+        _fine -> nil
+      end
+    end)
+  end
+
+  @doc """
+  The first step a resident holds whose plugin's unit binds its tasks to
+  another resident (xenia#26): `bound`, unit → the resident its enable
+  names. Named with who is bound; nil when every step is fine. Nobody
+  yet is fine: the holder it is given later is checked then.
+  """
+  def bound_fault(_specs, bound) when bound in [nil, %{}], do: nil
+
+  def bound_fault(specs, bound) do
+    Enum.find_value(specs, fn spec ->
+      with %{plugin: unit, holders: holders} <- Plugins.resolve(spec),
+           who when is_binary(who) <- bound[unit],
+           true <- :resident in holders,
+           assignee = get(spec, :assignee),
+           {:ok, %Assignee{kind: :resident}} <- Assignee.parse(assignee),
+           false <- assignee == who do
+        "#{step(spec)} is held by #{assignee}, and every #{unit} task is bound to #{who}, the resident its enable names (xenia#26)"
+      else
+        _fine -> nil
+      end
+    end)
+  end
+
+  @doc """
+  The first step naming a plugin no manifest has, or one that does not
+  serve its type (sunna/queue#27), named; nil when none does.
+  """
+  def plugin_fault(specs) do
+    Enum.find_value(specs, fn spec ->
+      case Plugins.ref_fault(get(spec, :plugin), get(spec, :type)) do
+        nil -> nil
+        why -> "#{step(spec)}: #{why}"
+      end
+    end)
+  end
+
+  @doc """
+  The first step whose plugin is of an enable unit not among `units`,
+  the ones enabled in the household (sunna/queue#34), named; nil when
+  none is. A step with no plugin opens its verb's own, a built-in.
+  """
+  def enabled_fault(specs, units) do
+    Enum.find_value(specs, fn spec ->
+      with ref when is_binary(ref) <- get(spec, :plugin),
+           unit when is_binary(unit) <- Plugins.unit(ref),
+           false <- unit in List.wrap(units) do
+        "#{step(spec)}: #{ref} is not enabled in this household; a witness enables #{unit} on the app first"
+      else
+        _fine -> nil
+      end
+    end)
   end
 
   # ---- templates (§7) ----
@@ -307,7 +390,9 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   checked with the slots standing in for artifacts. `{:ok, layers}`,
   `:shape` or `:error`.
   """
-  def template_layers(layers) when is_list(layers) and layers != [] do
+  def template_layers(layers, drops \\ [])
+
+  def template_layers(layers, drops) when is_list(layers) and layers != [] do
     specs = for {layer, i} <- Enum.with_index(layers), do: template_layer(layer, i)
 
     flat = List.flatten(specs)
@@ -316,7 +401,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       Enum.any?(flat, &is_nil/1) ->
         :error
 
-      template_shape?(specs) ->
+      template_shape?(specs, drops) ->
         {:ok, Enum.map(specs, fn layer -> Enum.map(layer, &Map.delete(&1, :pos)) end)}
 
       true ->
@@ -324,7 +409,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end
   end
 
-  def template_layers(_layers), do: :error
+  def template_layers(_layers, _drops), do: :error
 
   defp template_layer(layer, i) when is_list(layer) and layer != [],
     do: layer |> Enum.with_index(1) |> Enum.map(fn {s, j} -> template_spec(s, i, j) end)
@@ -334,16 +419,22 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp template_spec(spec, _i, j) when is_map(spec) do
     assignee = blank_nil(get(spec, :assignee))
 
+    type = get(spec, :type)
+
     t = %{
       pos: j,
       name: blank_nil(get(spec, :name)),
-      type: get(spec, :type),
+      type: type,
+      # The plugin it opens as (sunna/queue#27), recorded on the template.
+      plugin: Plugins.current_ref(blank_nil(get(spec, :plugin)), type),
       # Who holds it, set in the template (sunna#93): a member, a
       # resident's Claude Code, or unknown; never who opens the task. A
       # role (author, witness, peer, builder) stays readable on a template
       # written before, resolved as it was.
       assignee: assignee,
       role: if(assignee, do: nil, else: get(spec, :role) || "unknown"),
+      # Its plugin's settings as the template gives them (sunna/queue#36).
+      settings: get(spec, :settings),
       artifact: blank_nil(get(spec, :artifact)),
       destination: blank_nil(get(spec, :destination)),
       action: blank_nil(get(spec, :action)),
@@ -369,7 +460,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp holder_ok?(%{assignee: a}) when is_binary(a), do: Assignee.valid?(a)
   defp holder_ok?(%{role: role}), do: role in @roles
 
-  defp template_shape?(specs) do
+  defp template_shape?(specs, drops) do
     keyed =
       for {layer, i} <- Enum.with_index(specs), t <- layer, into: %{} do
         {"#{i + 1}.#{t.pos}", t}
@@ -377,9 +468,16 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
     ids = for {layer, i} <- Enum.with_index(specs), do: Enum.map(layer, &"#{i + 1}.#{&1.pos}")
 
-    G.shape_errors(ids, keyed) == [] and
+    # A template's drops name its gated activities by what they are, so
+    # its positions may move (sunna/queue#30).
+    excused =
+      Gates.carried_excused(
+        Gates.carried(drops, [Enum.map(keyed, fn {k, t} -> Map.put(t, :id, k) end)])
+      )
+
+    G.shape_errors(ids, keyed, excused) == [] and
       Enum.all?(keyed, fn {_k, t} ->
-        t.type not in G.artifact_types() or not is_nil(t.artifact)
+        not Plugins.guarded?(t) or not is_nil(t.artifact)
       end) and
       Enum.all?(keyed, fn {k, t} -> throwback_earlier?(k, t.throwback, keyed) end)
   end
@@ -411,20 +509,219 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   def opening(c, n) do
     with {:ok, layers} <- task_layers(n, c.layers),
          :ok <- no_questions(layers),
-         :ok <- task_shape_ok(layers, c.start_layer),
+         :ok <-
+           fault_ok(
+             plugin_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_task_plugin, named: &1)
+           ),
+         excused = Gates.carried_excused(Gates.carried(Map.get(c, :drops), layers)),
+         :ok <- task_shape_ok(layers, c.start_layer, excused),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
+         :ok <-
+           fault_ok(
+             holder_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_task_holder, named: &1)
+           ),
          do: {:ok, opening_holders(c, layers)}
   end
 
-  # The job holds the thread from TaskOpened, even before ActivityTaken.
-  # "platform" stays outside the choices a member can assign.
-  defp opening_holders(
-         %{actor: %{kind: :job, id: "checkins"}, checkin: %{"kind" => "house"}},
-         [[%{type: "checkin-thread"} = thread] | rest]
-       ),
-       do: [[%{thread | assignee: "platform"}] | rest]
+  # A step whose plugin's run is the platform's (sunna/queue#43) is held
+  # by the platform from TaskOpened, even before ActivityTaken. "platform"
+  # stays outside the choices a member can assign.
+  defp opening_holders(_c, layers), do: Enum.map(layers, &Enum.map(&1, fn act -> held(act) end))
 
-  defp opening_holders(_, layers), do: layers
+  defp held(act), do: if(platform_run?(act), do: Map.put(act, :assignee, "platform"), else: act)
+
+  @doc "Whether an activity's plugin runs it as the platform, with no turn (sunna/queue#43)."
+  def platform_run?(act), do: match?(%{run: %{turns_to: :platform}}, Plugins.resolve(act))
+
+  # ---- what a task hands its steps (sunna/queue#36) ----
+
+  @doc """
+  The first setting given that its step's plugin does not let `source`
+  give it, named (sunna/queue#36): one its manifest does not declare, one
+  out of its bound, or one it gives only to the witness from anyone else.
+  `source` is `:template`, `:opener` or `:schedule`; `witness?` whether
+  the one giving it is a witness, who may give any. Nil when every
+  setting is fine. Each spec's `settings` is name → value, or, on a step
+  held by each resident, may carry `each`: assignee → name → value.
+  """
+  def settings_fault(specs, source, witness?) do
+    Enum.find_value(specs, fn spec ->
+      given = get(spec, :settings) || %{}
+
+      per =
+        [Map.drop(given, [:each, "each"])] ++
+          Map.values(get(given, :each) || %{})
+
+      Enum.find_value(per, &setting_fault(spec, &1, source, witness?))
+    end)
+  end
+
+  defp setting_fault(_spec, given, _source, _witness?) when given == %{}, do: nil
+
+  defp setting_fault(spec, given, source, witness?) when is_map(given) do
+    declared = Map.new(Plugins.settings(spec), &{to_string(&1.name), &1})
+
+    Enum.find_value(given, fn {name, value} ->
+      one_setting_fault(spec, declared, name, value, source, witness?)
+    end)
+  end
+
+  defp setting_fault(spec, _given, _source, _witness?),
+    do: "#{step(spec)}: its settings are a map of name to value"
+
+  defp one_setting_fault(spec, declared, name, value, source, witness?) do
+    d = declared[to_string(name)]
+
+    cond do
+      is_nil(d) ->
+        "#{step(spec)} has no setting #{name}#{settings_words(declared)}"
+
+      not (witness? or (source in d.set_by and d.set_by != [:witness])) ->
+        "#{step(spec)}: #{name} is the witness's to set"
+
+      not setting_value_ok?(d, value) ->
+        "#{step(spec)}: #{name} is #{d.kind}#{bound_words(d)}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp bound_words(%{bound: b}) when not is_nil(b), do: ", at most #{b}"
+  defp bound_words(_d), do: ""
+
+  defp settings_words(declared) when declared == %{}, do: ": its plugin declares none"
+
+  defp settings_words(declared),
+    do: ": its plugin's are #{declared |> Map.keys() |> Enum.join(", ")}"
+
+  defp setting_value_ok?(%{kind: kind} = d, v) when kind in [:text, :string],
+    do: is_binary(v) and (is_nil(d[:bound]) or String.length(v) <= d.bound)
+
+  defp setting_value_ok?(%{kind: :integer} = d, v),
+    do: is_integer(v) and (is_nil(d[:bound]) or v <= d.bound)
+
+  defp setting_value_ok?(%{kind: :boolean}, v), do: is_boolean(v)
+  defp setting_value_ok?(_d, v), do: not is_nil(v)
+
+  @doc """
+  `:ok` when a check found no fault (`nil`), else the error `refuse`
+  builds from the fault it named: each caller writes its own site.
+  """
+  def fault_ok(nil, _refuse), do: :ok
+  def fault_ok(named, refuse), do: {:error, refuse.(named)}
+
+  @doc """
+  A step's settings as a viewer reads them (sunna/queue#36): the values
+  for its holder (her coder's step hers too) and the witnesses; for any
+  other member each name, `"set"`; nil when it has none.
+  """
+  def settings_seen(nil, _holder, _viewer), do: nil
+  def settings_seen(settings, _holder, _viewer) when settings == %{}, do: nil
+
+  def settings_seen(settings, holder, viewer) do
+    who =
+      case Assignee.parse(viewer) do
+        {:ok, a} -> a
+        :error -> nil
+      end
+
+    mine = Assignee.resident_id(holder)
+
+    reads? =
+      match?(%Assignee{kind: :witness}, who) or viewer == holder or
+        (match?(%Assignee{kind: :resident}, who) and not is_nil(mine) and who.id == mine)
+
+    if reads?, do: settings, else: Map.new(settings, fn {name, _v} -> {name, "set"} end)
+  end
+
+  @timing ~w(scheduled_for time_zone closes_at)
+  @timing_keys [:scheduled_for, :time_zone, :closes_at]
+
+  @doc """
+  One step's settings out of a task's `settings` (activity id → its
+  settings), string-keyed whichever way the log decoded them; nil when it
+  has none.
+  """
+  def step_settings(settings, id) when is_map(settings) do
+    case Enum.find(settings, fn {k, v} -> to_string(k) == to_string(id) and is_map(v) end) do
+      {_k, v} -> Map.new(v, fn {name, value} -> {to_string(name), value} end)
+      nil -> nil
+    end
+  end
+
+  def step_settings(_none, _id), do: nil
+
+  @doc """
+  Whether a task has a backlog place (sunna/queue#36, sunna/work#9):
+  every task does but one a schedule opened. The queue reads this alone,
+  never what kind of thing opened it otherwise.
+  """
+  def backlog_place?(task) when is_map(task) do
+    opener = get(task, :opened_from) || (Map.has_key?(task, :timing) && get(task, :opened_by))
+    not (is_map(opener) and get(opener, :kind) == "schedule")
+  end
+
+  @doc """
+  A task's timing (sunna/queue#36): `%{scheduled_for, time_zone,
+  closes_at}`, each a plain string or nil; nil for a task with none.
+  """
+  def task_timing(task) when is_map(task) do
+    case get(task, :timing) do
+      %{} = t -> Map.new(@timing_keys, &{&1, get(t, &1)})
+      _none -> nil
+    end
+  end
+
+  @doc """
+  A task's timing as given, checked, or the check that refuses it, named
+  (sunna/queue#36): nil or a map of the three, `scheduled_for` and
+  `closes_at` instants in ISO 8601, `time_zone` a zone's name. `{:ok,
+  timing}` with blanks dropped (nil when none is left) or `{:error,
+  words}`.
+  """
+  def timing(nil), do: {:ok, nil}
+
+  def timing(given) do
+    case timing_fault(given) do
+      nil ->
+        t = Map.new(@timing_keys, &{Atom.to_string(&1), blank_nil(get(given, &1))})
+        t = Map.reject(t, fn {_k, v} -> is_nil(v) end)
+        {:ok, if(t == %{}, do: nil, else: t)}
+
+      why ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_timing, named: why)}
+    end
+  end
+
+  defp timing_fault(given) when is_map(given) do
+    unknown = Enum.map(Map.keys(given), &to_string/1) -- @timing
+
+    if unknown != [] do
+      "timing has no #{Enum.join(unknown, ", ")}: only #{Enum.join(@timing, ", ")}"
+    else
+      instant_fault(blank_nil(get(given, :scheduled_for)), "scheduled_for") ||
+        instant_fault(blank_nil(get(given, :closes_at)), "closes_at") ||
+        zone_fault(blank_nil(get(given, :time_zone)))
+    end
+  end
+
+  defp timing_fault(_other), do: "timing is a map of #{Enum.join(@timing, ", ")}"
+
+  defp instant_fault(nil, _name), do: nil
+
+  defp instant_fault(v, name) do
+    case is_binary(v) and DateTime.from_iso8601(v) do
+      {:ok, _dt, _offset} -> nil
+      _ -> "#{name} is an instant in ISO 8601, with its offset"
+    end
+  end
+
+  defp zone_fault(nil), do: nil
+  defp zone_fault(v) when is_binary(v) and byte_size(v) <= 64, do: nil
+  defp zone_fault(_v), do: "time_zone is a zone's name, at most 64 characters"
 
   @doc """
   The first step that is a question, named; nil when none is. A question

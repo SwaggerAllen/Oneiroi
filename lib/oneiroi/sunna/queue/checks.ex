@@ -77,7 +77,8 @@ defmodule Oneiroi.Sunna.Queue.Checks do
   @doc """
   The gate a task's command passes before the task decides it, the
   command's and the read's alike: \`:checkin_retry\` or \`:checkin_manual\`
-  for a check-in's own path (sunna#261), \`:queue\` for the task's own
+  for a scheduled step's own path (a task a schedule opened, or a step
+  whose run the scheduled steps keep, sunna/checkins#5, #8), \`:queue\` for the task's own
   check, or the refusal: a session's step reopened while its resident's
   delegated sessions are off (agathos-daimon#75, sunna#267), or a step
   blocked out of runs reopened by anything but the give-back
@@ -90,26 +91,23 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   def route(h, actor, %type{} = c, opts)
       when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
-    case Keyword.get_lazy(opts, :page, fn -> Reads.task(h, c.task) end) do
-      %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-        :checkin_retry
+    page = Keyword.get_lazy(opts, :page, fn -> Reads.task(h, c.task) end)
 
-      %{task: %{session: %{}, owner: "resident:" <> id}} = page when type == C.ReopenActivity ->
-        if Sessions.on?(id),
-          do: spent(page, c, actor, opts),
-          else:
-            {:error,
-             Error.new(:sunna_session_switched_off, :sunna_session_reopen_switched_off,
-               named: Sessions.switched_off_words()
-             )}
+    cond do
+      # A task a schedule opened, or a step whose run the scheduled steps
+      # keep in any task (sunna/checkins#5, #8): a reopen is its retry,
+      # past the out-of-runs gate first; a skip, block or drop its manual
+      # move.
+      scheduled?(page, c) and type == C.ReopenActivity ->
+        with :queue <- spent(page, c, actor, opts), do: :checkin_retry
 
-      %{task: %{checkin: s}} when is_map(s) ->
+      scheduled?(page, c) ->
         :checkin_manual
 
-      page when type == C.ReopenActivity ->
-        spent(page, c, actor, opts)
+      type == C.ReopenActivity ->
+        reopen_route(page, c, actor, opts)
 
-      _page ->
+      true ->
         :queue
     end
   end
@@ -120,6 +118,34 @@ defmodule Oneiroi.Sunna.Queue.Checks do
     do: spent(Keyword.get_lazy(opts, :page, fn -> Reads.task(h, c.task) end), c, actor, opts)
 
   def route(_h, _actor, _command, _opts), do: :queue
+
+  # A session's step is never reopened while its resident's delegated
+  # sessions are off (agathos-daimon#75, sunna#267).
+  defp reopen_route(%{task: %{session: %{}, owner: "resident:" <> id}} = page, c, actor, opts) do
+    if Sessions.on?(id),
+      do: spent(page, c, actor, opts),
+      else:
+        {:error,
+         Error.new(:sunna_session_switched_off, :sunna_session_reopen_switched_off,
+           named: Sessions.switched_off_words()
+         )}
+  end
+
+  defp reopen_route(page, c, actor, opts), do: spent(page, c, actor, opts)
+
+  defp scheduled?(%{task: task} = page, c),
+    do: is_map(Map.get(task, :checkin)) or own_run?(page, Map.get(c, :act))
+
+  defp scheduled?(_page, _c), do: false
+
+  defp own_run?(page, act) when is_binary(act) do
+    case Enum.find(List.flatten(page.layers), &(&1.act_id == act)) do
+      nil -> false
+      a -> Ports.impl!(:scheduled_steps).runs_step?(a)
+    end
+  end
+
+  defp own_run?(_page, _act), do: false
 
   # The refusals of this gate, which no state of the task's own lifts.
   @spent_sites [
@@ -175,12 +201,14 @@ defmodule Oneiroi.Sunna.Queue.Checks do
         refused
 
       :checkin_retry ->
-        with :ok <-
-               Ports.impl!(:checkin_step).retry_check(h, c.task, c.act, c.note, actor),
-             do: {:ok, []}
+        case Ports.impl!(:scheduled_steps).retry_check(h, c.task, c.act, c.note, actor) do
+          :ok -> {:ok, []}
+          :line -> decide(state(h, c.task, opts), c)
+          refused -> refused
+        end
 
       :checkin_manual ->
-        with :ok <- Ports.impl!(:checkin_step).manual_check(h, c),
+        with :ok <- Ports.impl!(:scheduled_steps).manual_check(h, c),
              do: decide(state(h, c.task, opts), c)
 
       :queue ->
@@ -517,7 +545,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
       ctx,
       name,
       struct(C.BlockActivity, Map.put(c, :reason, "check")),
-      worker?(ctx, a) or checkin_witness?(ctx),
+      worker?(ctx, a),
       needs: ["reason"]
     )
   end
@@ -641,26 +669,50 @@ defmodule Oneiroi.Sunna.Queue.Checks do
   defp decide_command(ctx, a, c, decision) do
     outcome = %{"approve" => "approved", "waive" => "waived"}[decision] || decision
 
-    struct(
-      C.DecideReview,
-      Map.merge(c, %{
-        outcome: outcome,
-        pin: pin_of(a.artifact) || "check",
-        return_to: if(outcome in ~w(changes declined), do: return_to(ctx, a)),
-        withhold: false,
-        waive_rest: false,
-        note: "check"
-      })
-    )
+    command = fn return_to ->
+      struct(
+        C.DecideReview,
+        Map.merge(c, %{
+          outcome: outcome,
+          pin: pin_of(a.artifact) || "check",
+          return_to: return_to,
+          withhold: false,
+          waive_rest: false,
+          note: "check"
+        })
+      )
+    end
+
+    if outcome in ~w(changes declined),
+      do: returned(ctx, a, command),
+      else: command.(nil)
+  end
+
+  # A refusal goes where the screen names first (sunna/queue#32): the
+  # throwback when a return there is taken, else the nearest earlier step
+  # taken that is no review, else the nearest taken; with none taken, the
+  # first of them, so the refusal says why.
+  defp returned(ctx, a, command) do
+    targets = return_targets(ctx, a)
+
+    Enum.find_value(targets, fn t ->
+      c = command.(t)
+      match?({:ok, _}, run(ctx, c)) && c
+    end) || command.(List.first(targets))
   end
 
   defp decision_needs("waive"), do: []
   defp decision_needs("approve"), do: ["note"]
   defp decision_needs(_refusal), do: ["note", "return_to"]
 
-  defp return_to(ctx, a) do
-    a.throwback ||
-      Enum.find_value(steps(ctx.page), fn x -> x.layer < a.layer && x.act_id end)
+  defp return_targets(ctx, a) do
+    {plain, reviews} =
+      steps(ctx.page)
+      |> Enum.filter(&(&1.layer < a.layer))
+      |> Enum.reverse()
+      |> Enum.split_with(&(&1.type != "review"))
+
+    Enum.uniq(List.wrap(a.throwback) ++ Enum.map(plain ++ reviews, & &1.act_id))
   end
 
   defp pin_of(artifact) when is_binary(artifact) do
@@ -717,15 +769,14 @@ defmodule Oneiroi.Sunna.Queue.Checks do
             ctx.me == Rules.assignee_coder_of(a.assignee)))
   end
 
-  defp checkin_witness?(ctx), do: checkin?(ctx) and ctx.witness
   defp checkin?(ctx), do: is_map(Map.get(ctx.page.task, :checkin))
 
   defp skipper?(ctx, a),
     do: editor?(ctx) or (a.optional == true and is_binary(ctx.me) and ctx.me == a.assignee)
 
-  defp reopener?(ctx, a) do
-    if checkin?(ctx), do: ctx.witness, else: worker?(ctx, a) or editor?(ctx)
-  end
+  # A scheduled step takes the ordinary moves (sunna/checkins#9); its
+  # retry's own check says who may make it.
+  defp reopener?(ctx, a), do: worker?(ctx, a) or editor?(ctx)
 
   defp editor?(ctx), do: ctx.witness or (is_binary(ctx.me) and ctx.me == ctx.owner)
 

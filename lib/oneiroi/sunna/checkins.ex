@@ -31,19 +31,21 @@ defmodule Oneiroi.Sunna.Checkins do
   alias Oneiroi.Sunna.Checkins.Errors
   alias Oneiroi.Sunna.Checkins.Firings
   alias Oneiroi.Sunna.Checkins.History
+  alias Oneiroi.Sunna.Checkins.Setting
 
   alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Queue
 
   @doc false
   # The port this subsystem provides (systems/sunna/ports.md): a check-in
   # task's steps, retried or run by hand from the queue and run on the
   # work line's worker.
-  def provides, do: [checkin_step: __MODULE__]
+  def provides, do: [scheduled_steps: __MODULE__]
 
-  @doc "Retries a check-in task's step."
+  @doc "Retries a scheduled task's step."
   defexport(retry_step(h, n, act, note, actor), do: Steps.retry(h, n, act, note, actor))
 
-  @doc "A check-in task's step run by hand."
+  @doc "A scheduled task's step skipped, blocked or dropped by hand."
   defexport(manual_step(h, command), do: Steps.manual(h, command))
 
   @doc "What a retry of a check-in task's step checks, nothing written (sunna/queue#22)."
@@ -52,8 +54,32 @@ defmodule Oneiroi.Sunna.Checkins do
   @doc "What a check-in task's step run by hand checks, nothing written (sunna/queue#22)."
   defexport(manual_check(h, command), do: Steps.manual_check(h, command))
 
-  @doc "Runs a scheduled check-in step's job."
+  @doc "Runs a scheduled step's job."
   defexport(perform_step(args), do: Steps.perform(args))
+
+  @doc "See `Steps.runs?/1`."
+  defexport(runs_step?(act), do: Steps.runs?(act))
+
+  @doc "Starts a task's steps whose runs are this subsystem's (`Steps.advance/1`)."
+  defexport(advance_task(h, n),
+    do: Queue.locked(h, fn -> Steps.advance(Queue.task(h, n)) end)
+  )
+
+  @doc "See `Steps.start_one/2`: one step her line chose; the caller holds the lock."
+  defexport(start_line_step(page, act), do: Steps.start_one(page, act))
+
+  @doc "See `Setting.resident/6`."
+  defexport(set_resident_schedule(id, key, label, time, actor, opts),
+    do: Setting.resident(id, key, label, time, actor, opts)
+  )
+
+  @doc "See `Setting.house/6`."
+  defexport(set_house_schedule(h, key, label, time, actor, opts),
+    do: Setting.house(h, key, label, time, actor, opts)
+  )
+
+  @doc "See `Steps.local/1`."
+  defexport(local(timing), span: false, do: Steps.local(timing))
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
@@ -168,9 +194,6 @@ defmodule Oneiroi.Sunna.Checkins do
 
   @doc "See `Steps.perform/1`."
   defexport(step_perform(args), do: Steps.perform(args))
-
-  @doc "See `Steps.perform/2`."
-  defexport(step_perform(args, house), do: Steps.perform(args, house))
 
   @doc "See `Steps.start/3`."
   defexport(step_start(id, run_id, turn), do: Steps.start(id, run_id, turn))

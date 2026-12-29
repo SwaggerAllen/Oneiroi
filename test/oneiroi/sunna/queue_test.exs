@@ -1223,6 +1223,7 @@ defmodule Oneiroi.Sunna.QueueTest do
                  [
                    [%{id: "#{n}.1"}],
                    [%{id: "#{n}.2"}, %{id: "#{n}.3"}],
+                   [%{id: "#{n}.4"}],
                    [
                      %{
                        name: "Send",
@@ -1236,6 +1237,16 @@ defmodule Oneiroi.Sunna.QueueTest do
                  "send it straight",
                  ctx.lily
                )
+
+      # The review leaves only by the gate act (sunna/queue#29, #31); then
+      # the edit removing the last pending work completes the task.
+      :ok =
+        Service.change_gate(
+          ctx.h,
+          n,
+          %{change: "drop", review: "#{n}.4", note: "no review needed"},
+          ctx.andrew
+        )
 
       :ok =
         Service.edit_layers(

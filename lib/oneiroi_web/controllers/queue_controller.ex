@@ -22,6 +22,7 @@ defmodule OneiroiWeb.QueueController do
   alias Oneiroi.Sunna.Error, as: SunnaError
   alias Oneiroi.Truss
   alias OneiroiWeb.Params
+  alias OneiroiWeb.QueuePluginJSON
   alias OpenApiSpex.{Reference, Schema}
 
   tags(["household"])
@@ -41,6 +42,8 @@ defmodule OneiroiWeb.QueueController do
            :records,
            :review_entries,
            :task_page,
+           :template_gates,
+           :plugins,
            :task_sessions,
            :task_rounds
          ]
@@ -110,7 +113,8 @@ defmodule OneiroiWeb.QueueController do
       later: w.later,
       ready: w.ready,
       not_scheduled: w.not_scheduled,
-      owned: Enum.map(w.owned, &%{task: task(&1.task, %{}), next: activity(&1.next)})
+      owned:
+        Enum.map(w.owned, &%{task: task(&1.task, %{}), next: activity(&1.next, nil, me(conn))})
     })
   end
 
@@ -196,7 +200,7 @@ defmodule OneiroiWeb.QueueController do
             Enum.map(page.layers, fn l ->
               Enum.map(l, fn a ->
                 a
-                |> activity(Map.get(page.slot_waits, a.act_id))
+                |> activity(Map.get(page.slot_waits, a.act_id), me(conn))
                 |> Map.put(:scheduling_hold, Map.get(page.scheduling_holds, a.act_id))
                 |> Map.put(:delegations, delegations(conn.assigns.household_id, a))
               end)
@@ -221,7 +225,9 @@ defmodule OneiroiWeb.QueueController do
             chat_unread: chat_unread(conn, page.task.number),
             open_questions: page.open_questions
           },
-          thread: Seshat.task_thread_path(page.task.number)
+          thread: Seshat.task_thread_path(page.task.number),
+          gates: gates(conn, page.task.number),
+          folders: Map.get(page, :folders, %{})
         })
     end
   end
@@ -268,6 +274,137 @@ defmodule OneiroiWeb.QueueController do
         0
     end
   end
+
+  # The task's gate sheet (sunna/queue#29), nil when the queue has none.
+  defp gates(conn, number) do
+    case Sunna.queue_gate_sheet(conn.assigns.household_id, number, actor(conn)) do
+      %{} = sheet -> QueuePluginJSON.sheet(sheet)
+      _none -> nil
+    end
+  end
+
+  operation(:gate,
+    summary:
+      "The gate act on a task (sunna/queue#29, #30): one review added or dropped, with a note. A drop is a witness's; an add a witness's or the task's owner's, in front of an activity it guards (ending a drop that names it) or at a position",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body:
+      {"the act", "application/json", %Reference{"$ref": "#/components/schemas/GateAct"}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def gate(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_change_gate(
+          conn.assigns.household_id,
+          int(number),
+          gate_attrs(p),
+          actor(conn)
+        )
+      )
+
+  operation(:template_gates,
+    summary:
+      "A template's gate sheet (sunna/queue#29, #30): its reviews by position, each pending, the one action valid for the caller, and its drops",
+    parameters: [name: [in: :path, type: :string]],
+    responses: [
+      ok: {"the sheet", "application/json", %Reference{"$ref": "#/components/schemas/GateSheet"}}
+    ]
+  )
+
+  def template_gates(conn, %{"name" => name}) do
+    case Sunna.queue_template_gate_sheet(conn.assigns.household_id, name, actor(conn)) do
+      %{} = sheet -> json(conn, QueuePluginJSON.sheet(sheet))
+      refused -> done(conn, refused)
+    end
+  end
+
+  operation(:template_gate,
+    summary:
+      "The gate act on a template (sunna/queue#29): steps named by position (`2.1`); tasks opened afterwards take the change",
+    parameters: [name: [in: :path, type: :string]],
+    request_body:
+      {"the act", "application/json", %Reference{"$ref": "#/components/schemas/GateAct"}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def template_gate(conn, %{"name" => name} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_template_gate(conn.assigns.household_id, name, gate_attrs(p), actor(conn))
+      )
+
+  defp gate_attrs(p),
+    do: %{
+      change: p["change"],
+      note: p["note"],
+      review: blank(p["review"]),
+      guards: blank(p["guards"]),
+      position: int(p["position"]),
+      spec: if(is_map(p["spec"]), do: p["spec"])
+    }
+
+  operation(:plugins,
+    summary:
+      "The household's activity plugins (sunna/queue#34), by enable unit: each enabled, available or conditional on what it still needs, its activities and what its enable asks",
+    responses: [
+      ok:
+        {"the plugins", "application/json",
+         %Schema{
+           type: :object,
+           required: [:plugins],
+           properties: %{
+             plugins: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/ActivityPluginListed"}
+             }
+           }
+         }}
+    ]
+  )
+
+  def plugins(conn, _params),
+    do: json(conn, %{plugins: Sunna.queue_plugin_units(conn.assigns.household_id)})
+
+  operation(:enable_plugin,
+    summary:
+      "Enables an activity plugin's unit (sunna/queue#34), a witness's act with a note and what its enable asks; refused while a requirement is unmet, naming it",
+    parameters: [key: [in: :path, type: :string]],
+    request_body: {"the note and asks", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def enable_plugin(conn, %{"key" => key} = p) do
+    asks = if is_map(p["asks"]), do: p["asks"], else: %{}
+
+    done(
+      conn,
+      Sunna.queue_enable_plugin(
+        conn.assigns.household_id,
+        key,
+        asks,
+        blank(p["note"]),
+        actor(conn)
+      )
+    )
+  end
+
+  operation(:disable_plugin,
+    summary:
+      "Disables an activity plugin's unit (sunna/queue#34), a witness's act; refused while an open task holds one of its activities or a schedule names a template holding one",
+    parameters: [key: [in: :path, type: :string]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def disable_plugin(conn, %{"key" => key} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_disable_plugin(conn.assigns.household_id, key, blank(p["note"]), actor(conn))
+      )
 
   operation(:open_project,
     summary: "Opens a project: slug, name, and owner (the caller unless named)",
@@ -1344,12 +1481,15 @@ defmodule OneiroiWeb.QueueController do
         :owes
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
+      # What opened it when a schedule did, and its timing (sunna/queue#36).
+      |> Map.put(:schedule, QueuePluginJSON.schedule(t))
+      |> Map.put(:timing, Sunna.queue_task_timing(t))
 
   # Its slot wait (sunna#215) as the task page reads it; nil elsewhere.
-  defp activity(a, slot_wait \\ nil)
-  defp activity(nil, _slot_wait), do: nil
+  defp activity(a, slot_wait, viewer)
+  defp activity(nil, _slot_wait, _viewer), do: nil
 
-  defp activity(a, slot_wait),
+  defp activity(a, slot_wait, viewer),
     do:
       a
       |> Map.take([
@@ -1390,7 +1530,7 @@ defmodule OneiroiWeb.QueueController do
         :held_close,
         :fold_lines
       ])
-      |> Map.put(:gated, a.type in Sunna.queue_gated_types())
+      |> Map.put(:gated, Sunna.queue_gated?(a))
       |> Map.put(:routed, Sunna.queue_routed(a))
       |> Map.put(:slot_wait, slot_wait)
       |> Map.put(:scheduling_hold, nil)
@@ -1399,6 +1539,9 @@ defmodule OneiroiWeb.QueueController do
       |> Map.put(:binding, coder_binding(a))
       |> Map.put(:source, Map.get(a, :block_source))
       |> Map.put(:delegations, nil)
+      # Its plugin, suggested reviews and settings as the viewer reads them
+      # (sunna/queue#27, #29, #36).
+      |> Map.merge(Sunna.queue_activity_plugin(a, viewer))
 
   defp coder_binding(a) do
     case Sunna.queue_binding_view(a) do
