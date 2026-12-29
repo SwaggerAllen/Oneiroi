@@ -1622,7 +1622,7 @@ describe('round 4 (195.10 at bedda72d): what each hit really is, and every field
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
   });
 
-  it('195.8/q3: in an unnamed house a reply hit has no citation; its number is the unit\'s and it still inserts', async () => {
+  it('195.8/q3: in a named house a reply hit that carries no citation of its own takes its number from the unit and still inserts', async () => {
     const bare = { ...replyHit(2, 'Heron tea.'), citation: undefined };
     mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [bare] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2)] })) as never }));
     openPicker();

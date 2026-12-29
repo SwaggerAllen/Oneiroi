@@ -64,6 +64,8 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     expect(words.textContent).toMatch(/Each interaction still needs your own approval\.$/);
     const save = within(sheet).getByRole<HTMLButtonElement>('button', { name: 'Save the drop' });
     expect(save.disabled).toBe(true);
+    // client#47: a note saved for others to read carries "+".
+    expect(within(sheet).getByRole('button', { name: 'Add a citation' })).toBeTruthy();
     fireEvent.change(within(sheet).getByLabelText('Why it is dropped'), { target: { value: 'I approve each one anyway' } });
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
@@ -102,6 +104,7 @@ describe('the gate sheet (sunna/queue#29, #30)', () => {
     const add = within(drop).getByLabelText('A gate in front of 7.2');
     const button = within(add).getByRole<HTMLButtonElement>('button', { name: 'Add the gate' });
     expect(button.disabled).toBe(true);
+    expect(within(add).getByRole('button', { name: 'Add a citation' })).toBeTruthy();
     fireEvent.change(within(add).getByLabelText('Held by'), { target: { value: 'witness:a1' } });
     fireEvent.change(within(add).getByLabelText('Why it is added'), { target: { value: 'it is no longer small' } });
     fireEvent.click(button);
