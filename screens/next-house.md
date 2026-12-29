@@ -1178,8 +1178,14 @@ history and edit stay theirs).
   with no fallback to another review of the document; the document is
   read at the activity's revision, a resident's as well as the house's,
   and the revision is said as shown only once that read answered it;
-  the head moving past it is said, with **See what changed** and
-  **Reread at head**; the authorization line and each control's hold
+  it opens at the commit the address carries, the one the card read,
+  so a document changed between the card and the tap opens at the
+  card's words with the head moving past it said ("Head is now <commit>.
+  You opened <commit>."), with **See what changed** and **Reread at
+  head**, its decisions held until the reread; Unwaive or Waive is
+  chosen from the context's controls, so a review waived ahead offers
+  Unwaive, and one later work has moved past shows Unwaive held, naming
+  what moved; the authorization line and each control's hold
   come from the context, the controls being today's with today's rules;
   a decision shows sending until the server answers, a failed send is
   told apart from a decision that refuses, an uncertain answer is

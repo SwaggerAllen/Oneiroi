@@ -470,6 +470,37 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
              move(ctx, m, "#{m}.1", "unwaive", %{}) |> json_response(422)
 
     assert %{"binding" => %{"state" => %{"kind" => "waived"}}} = context(ctx, ctx.plan, "#{m}.1")
+
+    # A later review approved and waiting on its merge has moved past it
+    # too (sunna#132): held the same, and refused the same.
+    pr = "https://github.com/SwaggerAllen/Oneiroi/pull/78"
+    Pulls.put(78, %{"number" => 78, "head" => %{"sha" => "eeee3333ffff"}}, [])
+
+    k =
+      task!(ctx, [
+        [review(ctx, ctx.plan)],
+        [review(ctx, pr, %{action: "merge", destination: "staging"})],
+        [draft(ctx, ctx.plan)]
+      ])
+
+    assert %{"ok" => true} =
+             move(ctx, k, "#{k}.1", "decide", %{outcome: "waived"}) |> json_response(200)
+
+    assert %{"ok" => true} =
+             move(ctx, k, "#{k}.2", "decide", %{
+               outcome: "approved",
+               note: "ship",
+               pin: "eeee3333ffff"
+             })
+             |> json_response(200)
+
+    assert %{"kind" => "moved_on", "moved" => moved} =
+             context(ctx, ctx.plan, "#{k}.1")["binding"]["controls"]["unwaive"]
+
+    assert moved == ["#{k}.2"]
+
+    assert %{"error" => %{"kind" => "sunna_queue_not_ready"}} =
+             move(ctx, k, "#{k}.1", "unwaive", %{}) |> json_response(422)
   end
 
   test "sunna/queue#3: a review on a task marked questionable holds every decision and the waiver by name, as the route refuses them; the mark withdrawn, the holds lift",
