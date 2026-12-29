@@ -206,7 +206,8 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       act: a,
       artifact: a.artifact,
       slot: slot(a.artifact),
-      state_hold: state_hold(page, a, me),
+      # In members' names, as a refusal says it (`Checks.named/2`).
+      state_hold: said_hold(state_hold(page, a, me), Checks.names(household_id)),
       questions: Guards.open_on(%{questions: questions(page)}, a.act_id),
       gated: gated(s, task, review),
       merge_awaited: Guards.merge_awaited?(s, task, review),
@@ -219,6 +220,9 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       list: Checks.step(household_id, page, actor(me), a.act_id)
     }
   end
+
+  defp said_hold(%{words: words} = hold, names), do: %{hold | words: Checks.said(words, names)}
+  defp said_hold(hold, _names), do: hold
 
   defp actor("witness:" <> id), do: Actor.new(:witness, id)
   defp actor("resident:" <> id), do: Actor.new(:resident, id)

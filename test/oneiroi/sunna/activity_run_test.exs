@@ -611,6 +611,66 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert {:started, ^act} = Loop.check(ctx.id)
   end
 
+  # 198.10 (sunna/work#7): the other ways a spent step ran again, through
+  # the line itself. Skipped while out of runs, its count starts over, so
+  # her reopen of it is refused (198.8/q3's lean) and a witness's opens it.
+  test "skipped while out of runs, only a witness reopens it, and the line takes it again", ctx do
+    act = "#{ctx.n}.1"
+    spend(ctx, act)
+    assert :blocked_spent = Loop.check(ctx.id)
+
+    :ok = Sunna.queue_skip(ctx.h, ctx.n, act, "not this one", ctx.me)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+
+    assert {:error, %{site: :sunna_queue_reopen_skipped_out_of_runs}} =
+             Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.me)
+
+    assert status(ctx, act) == "skipped"
+    :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.andrew)
+    assert {:started, ^act} = Loop.check(ctx.id)
+  end
+
+  # Sharing its layer, her spent step is not moved to a layer of its own
+  # by her, the owner, keeping its count; the give-back lets the move.
+  test "out of runs beside another step, her move to its own layer is refused", ctx do
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+    :ok = Sunna.queue_block(ctx.h, ctx.n, "#{ctx.n}.1", "not this one", nil, ctx.me)
+
+    {:ok, m} =
+      Oneiroi.Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "own-layer-spent",
+          title: "Beside",
+          outcome: "moved",
+          layers: [
+            [%{type: "draft", assignee: her}, %{type: "notes", assignee: his}],
+            [%{type: "review", assignee: his}]
+          ]
+        },
+        ctx.me
+      )
+
+    act = "#{m}.1"
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => m, "open" => true}], ctx.andrew)
+
+    for _ <- 1..20 do
+      assert {:started, ^act} = Loop.check(ctx.id)
+      end_run(ctx.id, act, false)
+    end
+
+    assert :blocked_spent = Loop.check(ctx.id)
+
+    assert {:error, %{site: :sunna_queue_own_layer_out_of_runs}} =
+             Sunna.queue_own_layer(ctx.h, m, act, "alone", ctx.me)
+
+    assert %{activity_runs: [%{act: ^act, runs: 20}]} = Sunna.work_line(ctx.id)
+    :ok = Sunna.queue_runs_back(ctx.h, m, act, "go again", ctx.andrew)
+    :ok = Sunna.queue_own_layer(ctx.h, m, act, "alone", ctx.me)
+  end
+
   defp spend(ctx, act) do
     for _ <- 1..20 do
       assert {:started, ^act} = Loop.check(ctx.id)

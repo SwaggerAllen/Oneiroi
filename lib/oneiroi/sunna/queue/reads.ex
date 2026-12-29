@@ -1021,11 +1021,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       answered = answered_at(household_id, rows)
       listens = open_listens(household_id, rows)
       rests = rests(household_id, rows)
+      names = Map.new(members(household_id), &{&1.assignee, &1.name})
 
       rows
       |> Enum.map(fn {a, t} ->
         a
         |> card(Backlog.board_classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
+        |> Map.update(:mark, nil, &marker_named(&1, names))
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:rest, rests[a.act_id])
@@ -1362,6 +1364,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
         into: %{},
         do: {t, %{entry: i, batch_place: if(e.kind == "batch", do: j), open: e.open}}
   end
+
+  # The mark's marker by her name beside her id, for the words a hold
+  # says (`WorkDecision.step_hold/1`), as a refusal says them.
+  defp marker_named(%{"marker" => marker} = m, names) when is_binary(marker),
+    do: Map.put(m, "marker_name", Map.get(names, marker, marker))
+
+  defp marker_named(m, _names), do: m
 
   defp placed(c, places) do
     o = Map.get(places, c.task, %{entry: nil, batch_place: nil, open: false})

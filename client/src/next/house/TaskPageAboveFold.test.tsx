@@ -46,6 +46,7 @@ import {
   taskStories,
   tenLayerPage,
   witnessOnTheirsPage,
+  closeWaits,
 } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
 import * as w from './work.css';
@@ -157,7 +158,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const finish = within(block).getByRole('button', { name: 'Finish…' });
     expect(finish.getAttribute('aria-disabled')).toBe('true');
     const reason = document.getElementById(finish.getAttribute('aria-describedby') ?? '');
-    expect(reason?.textContent).toBe("1.2's close waits on 1.2/q1: Andrew answers it.");
+    expect(reason?.textContent).toBe(closeWaits('1.2', '1.2/q1', 'Andrew'));
     finish.focus();
     expect(document.activeElement).toBe(finish);
     fireEvent.click(within(block).getByRole('button', { name: 'More moves' }));
@@ -219,14 +220,14 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const review = within(block).getByRole('link', { name: 'Review ›' });
     expect(review.getAttribute('href')).toContain('lily');
     expect(review.getAttribute('aria-disabled')).toBeNull();
-    expect(document.getElementById(review.getAttribute('aria-describedby') ?? '')?.textContent).toBe("1.2's decisions wait on 1.2/q1: Lily answers it.");
+    expect(document.getElementById(review.getAttribute('aria-describedby') ?? '')?.textContent).toBe(closeWaits('1.2', '1.2/q1', 'Lily'));
     cleanup();
     documentAs(heldReviewContext, heldReviewPage);
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     for (const name of ['Approve', 'Waive', 'Ask for changes', 'Decline']) {
       const b = screen.getByRole('button', { name });
       expect(b.getAttribute('aria-disabled')).toBe('true');
-      expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent).toBe("1.2's decisions wait on 1.2/q1: Lily answers it.");
+      expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent).toBe(closeWaits('1.2', '1.2/q1', 'Lily'));
     }
   });
 
@@ -259,7 +260,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const block = screen.getByLabelText('Now 1.2');
     const take = within(block).getByRole('button', { name: 'Take' });
     expect(take.getAttribute('aria-disabled')).toBe('true');
-    expect(document.getElementById(take.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/^The task is marked questionable/);
+    expect(document.getElementById(take.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Questionable — Scarlett asked Is this still wanted?: the task is marked questionable, so its work waits, every decision and waiver among it, until the mark is answered or withdrawn (sunna#230)');
     expect(within(block).getByRole('button', { name: 'Block…' }).getAttribute('aria-disabled')).toBeNull();
     cleanup();
 
@@ -290,7 +291,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
     const block = await screen.findByLabelText('Now 1.2');
     const reopen = within(block).getByRole('button', { name: 'Reopen…' });
     expect(reopen.getAttribute('aria-disabled')).toBe('true');
-    expect(document.getElementById(reopen.getAttribute('aria-describedby') ?? '')?.textContent).toBe('1.2 is out of runs: a witness gives the runs back.');
+    expect(document.getElementById(reopen.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/^1\.2 ran out of runs: a witness gives the runs back on its task/);
     cleanup();
 
     vi.spyOn(api, 'work').mockResolvedValue({ activity_runs: [{ act: '1.2', runs: 20 }], runs_an_activity: 20 } as never);
@@ -319,7 +320,7 @@ describe('the task page above the fold (client#52, client#53)', () => {
   });
 
   it('example 13: a stale page: the refused press shows the refusal where it was pressed, the page reads again, and Finish… is disabled with that reason', async () => {
-    const words = "1.2's close waits on 1.2/q1: Andrew answers it.";
+    const words = closeWaits('1.2', '1.2/q1', 'Andrew');
     const move = vi.spyOn(api, 'queueMove').mockRejectedValue(refusal(words));
     const read = taskAs(LILY, stalePage, rereadPage);
     const block = await screen.findByLabelText('Now 1.2');

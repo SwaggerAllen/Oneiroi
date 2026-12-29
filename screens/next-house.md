@@ -932,7 +932,10 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
         she sees **Reopen…** disabled, saying a witness gives the runs
         back; a reopen she sends through her tool is refused with the
         same words and nothing is written; a witness has **Give the runs
-        back**, and pressing it reopens the step.
+        back**, and pressing it reopens the step. Sharing its layer,
+        the owner's **Move to its own layer…** is disabled with the same
+        words; skipped while out of runs, its **Reopen…** is disabled for
+        everyone but a witness. Every reason names members by name.
     11. *Already the holder (sunna/queue#24).* Assigning a handed-off
         coder step to the Claude Code that holds it is refused, and the
         hand-off and its conversation stand.

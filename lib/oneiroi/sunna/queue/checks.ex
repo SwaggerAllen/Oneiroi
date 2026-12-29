@@ -88,7 +88,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
           :queue | :checkin_retry | :checkin_manual | {:error, Error.t()}
   def route(h, actor, command, opts \\ [])
 
-  def route(h, _actor, %type{} = c, opts)
+  def route(h, actor, %type{} = c, opts)
       when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
     case Keyword.get_lazy(opts, :page, fn -> Reads.task(h, c.task) end) do
       %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
@@ -96,7 +96,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
       %{task: %{session: %{}, owner: "resident:" <> id}} = page when type == C.ReopenActivity ->
         if Sessions.on?(id),
-          do: spent(page, c, opts),
+          do: spent(page, c, actor, opts),
           else:
             {:error,
              Error.new(:sunna_session_switched_off, :sunna_session_reopen_switched_off,
@@ -107,29 +107,93 @@ defmodule Oneiroi.Sunna.Queue.Checks do
         :checkin_manual
 
       page when type == C.ReopenActivity ->
-        spent(page, c, opts)
+        spent(page, c, actor, opts)
 
       _page ->
         :queue
     end
   end
 
+  # A move to its own layer reopens the step it moves (sunna#131), so it
+  # passes the same gate a reopen does (sunna/work#7).
+  def route(h, actor, %C.MoveToOwnLayer{} = c, opts),
+    do: spent(Keyword.get_lazy(opts, :page, fn -> Reads.task(h, c.task) end), c, actor, opts)
+
   def route(_h, _actor, _command, _opts), do: :queue
 
+  # The refusals of this gate, which no state of the task's own lifts.
+  @spent_sites [
+    :sunna_queue_reopen_out_of_runs,
+    :sunna_queue_own_layer_out_of_runs,
+    :sunna_queue_reopen_skipped_out_of_runs,
+    :sunna_queue_own_layer_skipped_out_of_runs
+  ]
+
   # A step blocked for running out of runs reopens only by the
-  # give-back's own reopen (sunna/work#7), from anyone, a witness included.
-  defp spent(page, c, opts) do
+  # give-back's own reopen (sunna/work#7), from anyone, a witness
+  # included, by a reopen or a move to its own layer alike. A step
+  # skipped while it was out of runs, whose skip started its count over,
+  # is reopened by a witness alone, read from the task's history.
+  defp spent(page, c, actor, opts) do
     a = page && Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
 
-    if opts[:given_back] != true and match?(%{status: "blocked"}, a) and
-         Rules.out_of_runs?(a.reason),
-       do:
-         {:error,
-          Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs,
-            named:
-              "#{c.act} ran out of runs: a witness gives the runs back on its task, and that reopens it"
-          )},
-       else: :queue
+    cond do
+      opts[:given_back] == true ->
+        :queue
+
+      match?(%{status: "blocked"}, a) and Rules.out_of_runs?(a.reason) ->
+        {:error, spent_refusal(c, ran_out_words(c.act))}
+
+      match?(%{status: "skipped"}, a) and actor.kind != :witness and
+          skipped_spent?(page, c.act) ->
+        {:error, skipped_refusal(c, skipped_words(c.act))}
+
+      true ->
+        :queue
+    end
+  end
+
+  defp ran_out_words(act),
+    do: "#{act} ran out of runs: a witness gives the runs back on its task, and that reopens it"
+
+  defp skipped_words(act),
+    do: "#{act} was skipped while it was out of runs: a witness reopens it, and its runs with it"
+
+  defp spent_refusal(%C.MoveToOwnLayer{}, named),
+    do:
+      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_own_layer_out_of_runs,
+        named: named
+      )
+
+  defp spent_refusal(_reopen, named),
+    do: Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs, named: named)
+
+  defp skipped_refusal(%C.MoveToOwnLayer{}, named),
+    do:
+      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_own_layer_skipped_out_of_runs,
+        named: named
+      )
+
+  defp skipped_refusal(_reopen, named),
+    do:
+      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_skipped_out_of_runs,
+        named: named
+      )
+
+  # What moves a step, as its history records it.
+  @status_moves ["taken", "done", "skipped", "blocked", "failed", "reopened", "released"] ++
+                  ["returned to waiting", "waived", "decided"]
+
+  # Its latest skip came while it was blocked for running out of runs:
+  # the move before that skip in its history is the line's spent block.
+  defp skipped_spent?(page, act) do
+    moves =
+      for r <- Map.get(page, :history) || [], r.act_id == act, r.what in @status_moves, do: r
+
+    case moves |> Enum.reverse() |> Enum.drop_while(&(&1.what != "skipped")) do
+      [_skip, %{what: "blocked", note: note} | _] -> Rules.out_of_runs?(note)
+      _none -> false
+    end
   end
 
   # ---- the check, nothing written ----
@@ -195,6 +259,62 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   def words(%{meaning: meaning}), do: meaning
 
+  # ---- members by name ----
+
+  @member_id ~r/(^|[^(\w:-])(resident|witness|coder|claude-code):([0-9a-fA-F-]{36})\b/
+
+  @doc """
+  A refusal as a reader is told it: each member a refusal's words name
+  by her assignee id (`resident:<id>`, `witness:<id>`, her coder's
+  `coder:<id>`) said by her name instead, so the list's reasons, a
+  refused press and the queue tool all say one thing. An id no member
+  of the household holds, and one already beside its name in brackets,
+  stays as written. Anything but a refusal passes through.
+  """
+  @spec named(String.t(), term()) :: term()
+  def named(h, {:error, %{details: details} = e}) when is_list(details),
+    do: {:error, name_error(names(h), e)}
+
+  def named(_h, result), do: result
+
+  @doc "Each member's name by her assignee id, for `said/2`."
+  @spec names(String.t()) :: %{String.t() => String.t()}
+  def names(h), do: Map.new(Reads.members(h), &{&1.assignee, &1.name})
+
+  @doc "The text with each member's id said by her name (`named/2`)."
+  @spec said(String.t(), %{String.t() => String.t()}) :: String.t()
+  def said(text, names) when is_binary(text) do
+    Regex.replace(@member_id, text, fn whole, before, kind, id ->
+      case name_of(kind, id, names) do
+        nil -> whole
+        name -> before <> name
+      end
+    end)
+  end
+
+  def said(text, _names), do: text
+
+  defp name_of(kind, id, names) when kind in ["coder", "claude-code"] do
+    case names["resident:" <> id] do
+      nil -> nil
+      hers -> "#{hers}'s coder"
+    end
+  end
+
+  defp name_of(kind, id, names), do: names["#{kind}:#{id}"]
+
+  defp name_error(names, %{details: details} = e) when is_list(details) do
+    case Keyword.get(details, :named) do
+      named when is_binary(named) ->
+        %{e | details: Keyword.put(details, :named, said(named, names))}
+
+      _none ->
+        e
+    end
+  end
+
+  defp name_error(_names, e), do: e
+
   # ---- the list ----
 
   @doc """
@@ -244,6 +364,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
     members = Reads.members(h)
 
     %{
+      names: Map.new(members, &{&1.assignee, &1.name}),
       h: h,
       page: page,
       actor: actor,
@@ -310,7 +431,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
   # mark, the questions, or both set aside.
   defp reasons(ctx, command, e) do
     variants =
-      if Map.get(e, :site) == :sunna_queue_reopen_out_of_runs,
+      if Map.get(e, :site) in @spent_sites,
         do: [],
         else:
           for(
@@ -320,6 +441,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
           )
 
     [e | variants]
+    |> Enum.map(&name_error(ctx.names, &1))
     |> Enum.uniq_by(&words/1)
     |> Enum.sort_by(&order/1)
     |> Enum.map(&%{kind: to_string(&1.kind), site: to_string(&1.site), words: words(&1)})
@@ -370,10 +492,12 @@ defmodule Oneiroi.Sunna.Queue.Checks do
     :sunna_work_runs_back_none
   ]
 
+  # The give-back is an act on this task too: what only the out-of-runs
+  # gate refuses is shown disabled, never left out.
   defp not_here?(ctx, command) do
     free = unmarked(unasked(ctx.state))
 
-    case check(ctx.h, ctx.actor, command, page: ctx.page, state: free) do
+    case check(ctx.h, ctx.actor, command, page: ctx.page, state: free, given_back: true) do
       {:error, %{site: site}} -> site in @not_here_sites
       _result -> false
     end

@@ -97,7 +97,10 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
               artifact: nil,
               merge_gate: nil,
               subject:
-                "Questionable ##{t.number} #{t.title} — #{m["marker"]} asked #{m["question"]}" <>
+                Sunna.queue_said(
+                  household_id,
+                  "Questionable ##{t.number} #{t.title} — #{m["marker"]} asked #{m["question"]}"
+                ) <>
                   recommendation(m["referral"]) <>
                   Enum.map_join(m["concerns"], "", &" · #{&1["by"]}: #{&1["concern"]}"),
               place: nil,

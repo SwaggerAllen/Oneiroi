@@ -1337,6 +1337,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_refusal_words(struct()) :: String.t()
   defexport(queue_refusal_words(error), span: false, do: Queue.refusal_words(error))
 
+  @doc "Words for a reader with each member's id said by her name, as a refusal says it (sunna/queue#22)."
+  @spec queue_said(String.t(), String.t()) :: String.t()
+  defexport(queue_said(household_id, text), do: Queue.said(household_id, text))
+
   @doc """
   One review activity read for `me` (sunna/queue#3): `{:ok, read}` when it
   is a review assigned exactly to her and, with `key`, of that document;

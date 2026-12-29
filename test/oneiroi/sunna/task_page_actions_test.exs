@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
   refused when the list leaves it out; a refused command writes nothing.
   """
   use Oneiroi.DataCase, async: false
+  use ExUnitProperties
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
@@ -84,6 +85,30 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
 
   defp id(n, k), do: "#{n}.#{k}"
 
+  # Lily owns it: Scarlett's draft beside the other member's, the
+  # witness's review, Lily's step.
+  defp shared(ctx),
+    do:
+      open(ctx, [
+        [draft(ctx.a_s), draft(ctx.a_o)],
+        [review(ctx.a_w, %{throwback: "1.1"})],
+        [draft(ctx.a_l)]
+      ])
+
+  # The block the work line writes for spent runs, as its holder.
+  defp spent!(c, n, act, who \\ nil) do
+    :ok =
+      Service.block(
+        c.h,
+        n,
+        act,
+        Rules.out_of_runs() <>
+          ": 5 runs with nothing moving; your witness gives them back on its task",
+        nil,
+        who || c.s
+      )
+  end
+
   defp fixtures do
     %{
       "ready" => fn c -> plain(c) end,
@@ -132,6 +157,21 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
             c.s
           )
 
+        n
+      end,
+      # sunna/work#7's gate on a move to its own layer: the step out of
+      # runs shares its layer, so the owner could move it (198.10).
+      "out of runs, sharing its layer" => fn c ->
+        n = shared(c)
+        spent!(c, n, id(n, 1))
+        n
+      end,
+      # Skipped while out of runs, its count started over (198.8/q3's lean):
+      # a witness alone reopens it.
+      "skipped out of runs" => fn c ->
+        n = shared(c)
+        spent!(c, n, id(n, 1))
+        :ok = Service.skip(c.h, n, id(n, 1), "not needed", c.l)
         n
       end,
       "done" => fn c ->
@@ -662,6 +702,8 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
             [
               "waiting",
               "out of runs",
+              "out of runs, sharing its layer",
+              "skipped out of runs",
               "unknown holder",
               "awaiting merge",
               "awaiting release",
@@ -877,6 +919,179 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
       runs = entry(step_list(c, n, 1, c.w), "runs_back")
       refute runs && runs.enabled
     end
+  end
+
+  # ---- 198.10: every way out of a spent block (sunna/work#7) ----
+
+  @own_moves ~w(reopen own_layer skip take finish fail block assign hand_off)
+
+  describe "a step out of runs leaves its block by the give-back alone" do
+    test "S1: Move to its own layer on a step out of runs is refused from anyone, writing nothing; after the give-back it moves",
+         c do
+      n = Map.fetch!(fixtures(), "out of runs, sharing its layer").(c)
+
+      for who <- [c.w, c.l] do
+        before = record(c, n)
+        {:error, e} = Service.own_layer(c.h, n, id(n, 1), "on its own", who)
+        assert e.site == :sunna_queue_own_layer_out_of_runs
+        assert Checks.words(e) =~ "a witness gives the runs back"
+        assert record(c, n) == before
+      end
+
+      own = entry(step_list(c, n, 1, c.l), "own_layer")
+      refute own.enabled
+      assert [%{words: words}] = own.reasons
+      assert words =~ "a witness gives the runs back"
+      refute entry(step_list(c, n, 1, c.s), "own_layer")
+
+      :ok = Sunna.queue_runs_back(c.h, n, id(n, 1), "go again", c.w)
+      assert entry(step_list(c, n, 1, c.l), "own_layer").enabled
+      :ok = Service.own_layer(c.h, n, id(n, 1), "on its own", c.l)
+    end
+
+    test "alone in its layer, Move to its own layer stays left out, as no give-back lets it", c do
+      n = Map.fetch!(fixtures(), "out of runs").(c)
+      refute entry(step_list(c, n, 1, c.l), "own_layer")
+      refute entry(step_list(c, n, 1, c.w), "own_layer")
+    end
+
+    test "skipped while out of runs, a witness alone reopens it (198.8/q3, on the lean)", c do
+      n = Map.fetch!(fixtures(), "skipped out of runs").(c)
+
+      for {press, site} <- [
+            {&Service.reopen/5, :sunna_queue_reopen_skipped_out_of_runs},
+            {&Service.own_layer/5, :sunna_queue_own_layer_skipped_out_of_runs}
+          ],
+          who <- [c.l, c.s] do
+        before = record(c, n)
+        assert {:error, e} = press.(c.h, n, id(n, 1), "again", who)
+        # Her task's owner meets the gate; the holder never could.
+        if who == c.l, do: assert(e.site == site)
+        assert record(c, n) == before
+      end
+
+      reopen = entry(step_list(c, n, 1, c.l), "reopen")
+      refute reopen.enabled
+      assert [%{words: words}] = reopen.reasons
+      assert words =~ "skipped while it was out of runs: a witness reopens it"
+      assert entry(step_list(c, n, 1, c.w), "reopen").enabled
+      :ok = Service.reopen(c.h, n, id(n, 1), "again", c.w)
+      assert status_of(c, n, 1) == "pending"
+    end
+
+    test "a skip that came after the give-back, or of a step never out of runs, reopens for its owner",
+         c do
+      n = Map.fetch!(fixtures(), "skipped").(c)
+      :ok = Service.reopen(c.h, n, id(n, 1), "again", c.l)
+
+      m = Map.fetch!(fixtures(), "out of runs, sharing its layer").(c)
+      :ok = Sunna.queue_runs_back(c.h, m, id(m, 1), "go again", c.w)
+      :ok = Service.skip(c.h, m, id(m, 1), "not needed", c.l)
+      :ok = Service.reopen(c.h, m, id(m, 1), "again", c.l)
+    end
+
+    test "path b, left as it is: an earlier step reopened sends a later out-of-runs step back to waiting",
+         c do
+      n = open(c, [[draft(c.a_s)], [draft(c.a_o)]])
+      :ok = Service.finish(c.h, n, id(n, 1), %{note: "done"}, c.s)
+      spent!(c, n, id(n, 2), c.o)
+      :ok = Service.reopen(c.h, n, id(n, 1), "again", c.l)
+      assert status_of(c, n, 2) == "pending"
+    end
+
+    # Path c, found while checking every clause that starts a count over
+    # (198.10's item 2): an outcome changed through a mark's revise sends
+    # every step of the task back to waiting, a spent one included, and
+    # the task's owner may answer it so. Left as it is, on the lean
+    # (198.8/q3): the whole task is redone on a new outcome.
+    test "path c, left as it is: the owner's changed outcome sends a step out of runs back to waiting",
+         c do
+      n = Map.fetch!(fixtures(), "out of runs").(c)
+
+      {:ok, _} =
+        Sunna.queue_action(
+          c.h,
+          "mark",
+          %{"task" => n, "question" => "Still?", "answerer" => c.a_l},
+          c.s
+        )
+
+      {:ok, _} =
+        Sunna.queue_action(
+          c.h,
+          "mark_answer",
+          %{
+            "task" => n,
+            "answer" => "proceed_revised",
+            "outcome" => "done again",
+            "class" => "change",
+            "note" => "new"
+          },
+          c.l
+        )
+
+      assert status_of(c, n, 1) == "pending"
+    end
+
+    # The rule as a property: whatever members other than a witness do to
+    # the step itself, in any order, a step out of runs never runs again
+    # (pending, ready or active) without the give-back.
+    property "no member's own moves on the step run it again", c do
+      check all(
+              moves <-
+                list_of(
+                  tuple({member_of(~w(owner holder other)a), member_of(@own_moves)}),
+                  min_length: 1,
+                  max_length: 5
+                ),
+              max_runs: 12
+            ) do
+        n = shared(c)
+        spent!(c, n, id(n, 1))
+
+        for {who, move} <- moves do
+          _ = own_move(c, n, move, Map.fetch!(%{owner: c.l, holder: c.s, other: c.o}, who))
+          status = status_of(c, n, 1)
+          assert status in ~w(blocked skipped), inspect({moves, move, who, status})
+        end
+      end
+    end
+  end
+
+  defp own_move(c, n, move, actor) do
+    act = id(n, 1)
+
+    Map.fetch!(
+      %{
+        "reopen" => fn -> Service.reopen(c.h, n, act, "again", actor) end,
+        "own_layer" => fn -> Service.own_layer(c.h, n, act, "alone", actor) end,
+        "skip" => fn -> Service.skip(c.h, n, act, "skip it", actor) end,
+        "take" => fn -> Service.take(c.h, n, act, actor) end,
+        "finish" => fn -> Service.finish(c.h, n, act, %{note: "done"}, actor) end,
+        "fail" => fn -> Service.fail(c.h, n, act, "broke", actor) end,
+        "block" => fn -> Service.block(c.h, n, act, "stuck", nil, actor) end,
+        "assign" => fn -> Service.assign(c.h, n, act, c.a_o, nil, actor) end,
+        "hand_off" => fn -> Service.hand_off(c.h, n, act, "yours", actor) end
+      },
+      move
+    ).()
+  end
+
+  defp status_of(c, n, k), do: Enum.find(steps(c, n), &(&1.act_id == id(n, k))).status
+
+  test "said/2 names each member by her name, her coder as hers, and leaves what it cannot name" do
+    lily = "11111111-1111-1111-1111-111111111111"
+    andrew = "22222222-2222-2222-2222-222222222222"
+    stranger = "33333333-3333-3333-3333-333333333333"
+    names = %{"resident:#{lily}" => "Lily", "witness:#{andrew}" => "Andrew"}
+
+    assert Checks.said("It is already resident:#{lily}'s.", names) == "It is already Lily's."
+    assert Checks.said("for coder:#{lily}", names) == "for Lily's coder"
+    assert Checks.said("for claude-code:#{lily}", names) == "for Lily's coder"
+    assert Checks.said("witness:#{andrew} asked", names) == "Andrew asked"
+    assert Checks.said("for resident:#{stranger}", names) == "for resident:#{stranger}"
+    # Already beside its name, in brackets: left as written.
+    assert Checks.said("Andrew (witness:#{andrew})", names) == "Andrew (witness:#{andrew})"
   end
 
   test "a move that does not fit where the step stands is left out, never disabled", c do

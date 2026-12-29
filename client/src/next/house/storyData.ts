@@ -979,7 +979,7 @@ export const rangeDiffTaskPage: QueueTaskPage = {
 /** The third return escalated to the witness (sunna#203), his question beside resolve-conflicts. */
 export const escalatedTaskPage: QueueTaskPage = {
   ...resolveTaskPage,
-  actions: { task: witnessTaskActions(), steps: { '1.2': [can('block'), can('fail'), cannot('skip', "1.2's close waits on 1.2/q1: you answer it."), can('assign')] }, questions: { '1.2/q1': [can('answer'), can('withdraw'), can('supersede')] } },
+  actions: { task: witnessTaskActions(), steps: { '1.2': [can('block'), can('fail'), cannot('skip', closeWaits('1.2', '1.2/q1', 'Andrew')), can('assign')] }, questions: { '1.2/q1': [can('answer'), can('withdraw'), can('supersede')] } },
   task: { ...resolveTaskPage.task, bounces: 2, escalated: true },
   layers: resolveLayers({ status: 'done', view: 'done' }),
   // The platform's question to the witness beside resolve-conflicts, by citation (sunna#197, #203).
@@ -1220,7 +1220,16 @@ const lilysPage = (step: Partial<QueueActivity>): QueueTaskPage => ({ ...taskPag
 export const holderReadyPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('ask'), can('take'), can('block'), can('skip')] }, [can('note'), can('priority')]);
 export const holderActivePage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [can('ask'), can('block'), can('finish'), can('fail'), can('skip')] }, [can('note'), can('priority')]);
 
-const HELD_Q = "1.2's close waits on 1.2/q1: Andrew answers it.";
+/**
+ * The server's own words for a step held by an open question (Guards.close_waits/2
+ * with the refusal's meaning, members said by name; sunna/queue#22): the
+ * fixtures say what the server says, never a sentence of their own (198.10).
+ */
+export function closeWaits(act: string, citation: string, name: string): string {
+  return `${act} waits for ${citation} (open, for ${name}) before it can close; a question ends when its answerer answers it (queue_answer), or when its asker, the task's owner or a witness withdraws it (queue_question_withdraw) or supersedes it (queue_question with supersedes); its work goes on meanwhile, on the lean: a step's close waits for its own open questions (sunna#197): its finish, skip, promote and every review decision on it, and a layer edit removing it, wait while one is open; its work goes on, on the lean`;
+}
+
+const HELD_Q = closeWaits('1.2', '1.2/q1', 'Andrew');
 /** Example 3: her active step held by its question to a witness. */
 export const heldByQuestionPage = withActions(
   { ...lilysPage({ status: 'active', view: 'active' }), questions: [question()], counts: { chat_unread: 0, open_questions: 1 } },
@@ -1241,7 +1250,7 @@ export const coderReadyHers = coderReady([can('ask'), can('take'), can('block'),
 export const coderReadyWitness = coderReady([can('ask'), can('take'), can('block'), can('skip'), can('assign'), can('hand_off')]);
 export const coderReadyOther = coderReady([]);
 
-const HELD_REVIEW = "1.2's decisions wait on 1.2/q1: Lily answers it.";
+const HELD_REVIEW = closeWaits('1.2', '1.2/q1', 'Lily');
 /** Example 7: a witness's ready review with a question open on it: still readable, its decisions held. */
 export const heldReviewPage = withActions(
   { ...taskPage, questions: [question({ answerer: 'resident:r1', asker: 'witness:a1' })], counts: { chat_unread: 0, open_questions: 1 } },
@@ -1261,7 +1270,8 @@ export const noPrWitness = mergeReview([can('block'), can('skip'), can('assign')
 export const noPrOther = mergeReview([]);
 
 const MARK = { marker: 'resident:r2', answerer: 'witness:a1', question: 'Is this still wanted?', concerns: [], referral: null, merges: [], at: '2026-11-29T09:00:00Z' } as unknown as NonNullable<QueueTask['mark']>;
-const MARKED = 'The task is marked questionable: Andrew answers Scarlett’s question before work goes on.';
+// The server's words for the mark's hold, its marker by name (marks.ex, sunna/queue#22).
+const MARKED = 'Questionable — Scarlett asked Is this still wanted?: the task is marked questionable, so its work waits, every decision and waiver among it, until the mark is answered or withdrawn (sunna#230)';
 const marked = (steps: QueueAction[], task: QueueAction[]): QueueTaskPage => withActions({ ...lilysPage({ status: 'pending', view: 'ready' }), task: { ...taskPage.task, mark: MARK }, waits_on: [] }, { '1.2': steps }, task);
 /** Example 9: marked questionable, asking a witness: the holder's Take held by the mark, Block… still works; the answerer's answer moves, the marker's Withdraw. */
 export const markedHolder = marked([cannot('take', MARKED), can('block')], [can('mark_concern')]);
@@ -1269,7 +1279,8 @@ export const markedAnswerer = marked([cannot('take', MARKED), can('block'), can(
 export const markedMarker = marked([], [can('mark_withdraw'), can('mark_concern')]);
 export const proceededHolder = withActions({ ...markedHolder, task: { ...markedHolder.task, mark: null } }, { '1.2': [can('take'), can('block')] }, [can('note')]);
 
-const OUT = '1.2 is out of runs: a witness gives the runs back.';
+// The server's words for S1's refusal (sunna/work#7).
+const OUT = '1.2 ran out of runs: a witness gives the runs back on its task, and that reopens it: an activity blocked for running out of runs reopens only when a witness gives its runs back on its task, and a give-back needs runs to give back (sunna/work#7, #8)';
 const outOfRunsStep = lilysPage({ status: 'blocked', view: 'blocked', reason: 'out of runs: 20 of 20 runs since it last moved' });
 /** Example 10: her step blocked out of runs: her Reopen… disabled saying a witness gives the runs back; the witness's Give the runs back. */
 export const outOfRunsHers = withActions(outOfRunsStep, { '1.2': [cannot('reopen', OUT)] }, [can('note')]);
@@ -1278,7 +1289,7 @@ export const outOfRunsWitness = withActions(outOfRunsStep, { '1.2': [can('reopen
 /** Example 12: her step listening for a research answer: Finish… enabled, ending the listen. */
 export const listeningPage = withActions(lilysPage({ status: 'active', view: 'listening' }), { '1.2': [can('block', { ends_listen: true }), can('finish', { ends_listen: true }), can('fail', { ends_listen: true }), can('skip', { ends_listen: true })] }, [can('note')]);
 
-const STALE = "1.2's close waits on 1.2/q1: Andrew answers it.";
+const STALE = closeWaits('1.2', '1.2/q1', 'Andrew');
 /** Example 13: her page read before a question was opened elsewhere, then the reread. */
 export const stalePage = holderActivePage;
 export const rereadPage = withActions({ ...holderActivePage, questions: [question()] }, { '1.2': [can('block'), cannot('finish', STALE), can('fail'), cannot('skip', STALE)] }, [can('note')]);

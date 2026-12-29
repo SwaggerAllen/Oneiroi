@@ -10,7 +10,7 @@ import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import { askerWords, decisionWords, historyOfQuestion, lineageLines, leanWords, preferredAnswerer, questionBy, questionLine, questionsBeside, questionsByStep, stepStatus, stepWords, workLayers } from './queueText';
-import { activity, can, cannot, overview, question, questionRead, questions, queueApi, taskPageQuestions } from './storyData';
+import { activity, can, cannot, closeWaits, overview, question, questionRead, questions, queueApi, taskPageQuestions } from './storyData';
 
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
@@ -202,7 +202,7 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
 });
 
 describe("a step's close waits for its own open questions, as the list says (sunna#197, client#53)", () => {
-  const HELD = "1.2's close waits on 1.2/q1: you answer it.";
+  const HELD = closeWaits('1.2', '1.2/q1', 'Lily');
   const withList = (page: QueueTaskPage, list: QueueAction[]): QueueTaskPage => ({ ...page, actions: { task: [], steps: { '1.2': list }, questions: {} } });
 
   it('shows Finish and Skip disabled on a step with an open question, in the server\'s words', async () => {

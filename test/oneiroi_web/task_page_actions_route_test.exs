@@ -103,6 +103,9 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     for {_action, enabled, [words | _]} <- held do
       refute enabled
       assert words =~ q
+      # Her name, as example 7 says it, never her id (198.10's item 3).
+      assert words =~ "#{q} (open, for Lily)"
+      refute words =~ ~r/(resident|witness|coder):/
     end
 
     context =
@@ -138,6 +141,71 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     said = Tools.run("queue_task", Jason.encode!(%{task: ctx.n}), turn)
     assert said =~ "Your moves now:"
     assert said =~ "#{q}: answer"
+  end
+
+  # 198.10's item 3: the words a member's id was in say her name, the
+  # same through the page's list, a refused press on the route and her
+  # queue tool: the mark's marker (example 9), an open question's
+  # answerer (example 3) and the holder an assign names (S3).
+  test "names, never ids: the list, the route and the tool say one member's name alike", ctx do
+    {:ok, m} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "names",
+          title: "Names",
+          outcome: "named",
+          layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+        },
+        ctx.andrew
+      )
+
+    act = "#{m}.1"
+    lily = Actor.new(:resident, ctx.lily.id, "fake/model")
+
+    {:ok, _} =
+      Oneiroi.Sunna.queue_action(
+        ctx.h,
+        "mark",
+        %{"task" => m, "question" => "Still needed?", "answerer" => "witness:#{ctx.andrew.id}"},
+        ctx.andrew
+      )
+
+    take =
+      Enum.find(
+        Oneiroi.Sunna.queue_actions(ctx.h, m, lily).steps[act],
+        &(&1.action == "take")
+      )
+
+    [%{words: words} | _] = take.reasons
+    assert words =~ "Questionable — Andrew asked Still needed?"
+    refute words =~ ~r/(resident|witness|coder):/
+
+    {:ok, key} = Kumbukumbu.main_session(ctx.lily.id, ctx.h, ctx.andrew)
+
+    turn = %{
+      resident_id: ctx.lily.id,
+      session_key: key,
+      turn_ref: "t-names",
+      started_at: Clock.now(),
+      resident: lily
+    }
+
+    said = Tools.run("queue_move", Jason.encode!(%{task: m, act: act, move: "take"}), turn)
+    assert said =~ "Questionable — Andrew asked Still needed?"
+    refute said =~ ~r/(resident|witness|coder):[0-9a-f]/
+
+    # S3 on the route: the holder by her name, in the words a press shows.
+    assert %{"error" => %{"meaning" => meaning}} =
+             ctx.conn
+             |> post("/v1/household/queue/tasks/#{m}/activities/#{act}/assign", %{
+               assignee: "resident:#{ctx.lily.id}"
+             })
+             |> json_response(422)
+
+    assert meaning =~ "It is already Lily's."
+    refute meaning =~ ~r/(resident|witness|coder):/
   end
 
   test "a page read with no list says none: a stranger reads no task", ctx do

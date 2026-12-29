@@ -7,7 +7,7 @@ import type { DocumentContext, QueueAction, QueueActivity, QueueCard, QueueOverv
 import { Backlog } from './Backlog';
 import { DocumentScreen } from './DocumentScreen';
 import { isPrCitation, mergeWait, prReviewsAfter, prStored, returnTargets, wantsPr } from './queueText';
-import { can, cannot, question } from './storyData';
+import { can, cannot, closeWaits, question } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
 
 // Task #12, 2026-12-04: 12.7, the PR review, named the design document,
@@ -261,7 +261,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   });
 
   it('holds every decision while a question of its own is open, as the list names it (sunna#197)', async () => {
-    const HELD = "12.7's decisions wait on 12.7/q1: Lily answers it.";
+    const HELD = closeWaits('12.7', '12.7/q1', 'Lily');
     screenFor(card({}), [question({ citation: '12.7/q1', task: 12, asks: '12.7', answerer: 'resident:l' }), question({ citation: '12.6/q1', task: 12, asks: '12.6' })], ['approve', 'waive', 'changes', 'declined'].map((x) => cannot(x, HELD)));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     const reason = await screen.findByText(HELD);

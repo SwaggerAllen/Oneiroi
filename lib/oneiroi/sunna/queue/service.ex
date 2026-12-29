@@ -74,7 +74,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
           do: Ports.impl!(:work_check).enqueue_check(id)
     end
 
-    result
+    Checks.named(h, result)
   end
 
   # The single acts the bulk call, restore and a resident's reset run
@@ -810,6 +810,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
       end
     end
+    |> then(&Checks.named(household_id, &1))
   end
 
   @doc """
@@ -1439,8 +1440,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # The household's own commands, on its stream.
   defp dispatch(household_id, actor, command) do
     with :ok <- member(household_id, actor),
-         {:ok, events} <- Commands.queue_dispatch(command),
-         do: outcome(events)
+         {:ok, events} <- Commands.queue_dispatch(command) do
+      outcome(events)
+    end
+    |> then(&Checks.named(household_id, &1))
   end
 
   # A task's, on its own stream (sunna#124); what it releases in other
@@ -1448,6 +1451,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # moved to its task streams first, the first time (sunna#126).
   # The gate before the task's own check is `Checks.route/4`, the one the
   # task's read runs for its caller (sunna/queue#22).
+  # A refusal comes back with each member it names said by her name
+  # (`Checks.named/2`), as the task's list gives it.
   defp on_task(h, actor, command, opts \\ []) do
     with :ok <- member(h, actor) do
       case Checks.route(h, actor, command, opts) do
@@ -1464,6 +1469,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
           refused
       end
     end
+    |> then(&Checks.named(h, &1))
   end
 
   # A task's command and what follows every move on it, whoever moved it.
