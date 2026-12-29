@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
 
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Reads
+  alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Guards
   alias Oneiroi.Sunna.Rules
 
@@ -148,7 +149,10 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       gated: gated(s, task, review),
       merge_awaited: Guards.merge_awaited?(s, task, review),
       earlier: earlier(page, a),
-      standing: me in (page.waivers || [])
+      standing: me in (page.waivers || []),
+      # What later work has finished or been decided past it, by the
+      # route's own rule: an unwaive is refused once anything has.
+      moved_past: Acts.moved_past(s, task, review)
     }
   end
 
@@ -164,7 +168,8 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
              status: x.status,
              artifact: x.artifact,
              destination: x.destination,
-             action: x.action
+             action: x.action,
+             awaiting_merge: x.awaiting_merge
            }}
         end)
     }
@@ -265,6 +270,11 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       page.task.triage == "open" ->
         hold("in_triage", "task ##{page.task.number} is in triage: it must be accepted first")
 
+      # A task marked questionable holds every decision and waiver until
+      # its doubt is settled (sunna#230).
+      is_map(page.task.mark) ->
+        hold("marked", marked_words(page.task.mark))
+
       # A task waiting on another task offers none of its steps not yet
       # started (sunna#144).
       a.status == "pending" and (page.waits_on || []) != [] ->
@@ -278,6 +288,11 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
         nil
     end
   end
+
+  defp marked_words(m),
+    do: "Questionable — #{mark_field(m, :marker)} asked #{mark_field(m, :question)}"
+
+  defp mark_field(m, k), do: Map.get(m, Atom.to_string(k)) || Map.get(m, k)
 
   defp reason_words(nil), do: "no reason given"
   defp reason_words(reason), do: reason
@@ -377,7 +392,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       r.standing and a.view == "waiting" ->
         hold("waived_ahead", "will be waived when ready")
 
-      r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed in_triage) ->
+      r.state_hold && r.state_hold.kind in ~w(task_closed blocked failed in_triage marked) ->
         r.state_hold
 
       true ->
@@ -407,10 +422,27 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
     end
   end
 
+  # An unwaive (sunna#184) takes back her waiver of it, or her standing
+  # waiver while it is still pending; a review she waived opens again only
+  # while nothing after it has moved past it. A closed task answers no
+  # review at all (`Oneiroi.Brain.Queue.Reviews`), so holds no control here.
   defp unwaive_hold(%{act: a} = r) do
-    if is_binary(a.waived_by) or (r.standing and a.view == "waiting"),
-      do: nil,
-      else: hold("not_waived", "#{a.act_id} is not waived")
+    cond do
+      not (is_binary(a.waived_by) or (r.standing and a.status == "pending")) ->
+        hold("not_waived", "#{a.act_id} is not waived")
+
+      is_binary(a.waived_by) and r.moved_past != [] ->
+        moved = r.moved_past
+
+        hold(
+          "moved_on",
+          "#{Enum.join(moved, ", ")} after #{a.act_id} #{Acts.finished_words(moved)}",
+          moved: moved
+        )
+
+      true ->
+        nil
+    end
   end
 
   defp slot(art) when is_binary(art) do

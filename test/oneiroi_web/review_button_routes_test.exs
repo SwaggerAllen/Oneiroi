@@ -435,6 +435,216 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert b["controls"]["approve"]["kind"] == "waived"
   end
 
+  test "sunna/queue#3: Unwaive of a waived review is held by name once later work has moved past it, as the route refuses it; with nothing moved past, both allow it",
+       ctx do
+    layers = fn -> [[review(ctx, ctx.plan)], [draft(ctx, ctx.plan)], [draft(ctx, ctx.plan)]] end
+
+    # Nothing has moved past it: the read allows Unwaive and the route takes it.
+    n = task!(ctx, layers.())
+
+    assert %{"ok" => true} =
+             move(ctx, n, "#{n}.1", "decide", %{outcome: "waived"}) |> json_response(200)
+
+    assert context(ctx, ctx.plan, "#{n}.1")["binding"]["controls"]["unwaive"] == nil
+    assert %{"ok" => true} = move(ctx, n, "#{n}.1", "unwaive", %{}) |> json_response(200)
+    assert context(ctx, ctx.plan, "#{n}.1")["binding"]["state"] == nil
+
+    # Its next step finished: the screen and the card hold Unwaive, naming it.
+    m = task!(ctx, layers.())
+
+    assert %{"ok" => true} =
+             move(ctx, m, "#{m}.1", "decide", %{outcome: "waived"}) |> json_response(200)
+
+    :ok = Sunna.queue_finish(ctx.h, m, "#{m}.2", %{}, ctx.lily_actor)
+    words = "#{m}.2 after #{m}.1 has finished or been decided"
+    moved = ["#{m}.2"]
+
+    assert %{"kind" => "moved_on", "words" => ^words, "moved" => ^moved} =
+             context(ctx, ctx.plan, "#{m}.1")["binding"]["controls"]["unwaive"]
+
+    assert [%{"controls" => %{"unwaive" => %{"kind" => "moved_on", "words" => ^words}}}] =
+             Enum.filter(entries(ctx), &(&1["task"] == m))
+
+    # The route refuses the same move, by the same rule.
+    assert %{"error" => %{"kind" => "sunna_queue_not_ready"}} =
+             move(ctx, m, "#{m}.1", "unwaive", %{}) |> json_response(422)
+
+    assert %{"binding" => %{"state" => %{"kind" => "waived"}}} = context(ctx, ctx.plan, "#{m}.1")
+  end
+
+  test "sunna/queue#3: a review on a task marked questionable holds every decision and the waiver by name, as the route refuses them; the mark withdrawn, the holds lift",
+       ctx do
+    n = task!(ctx, [[draft(ctx, ctx.plan)], [review(ctx, ctx.plan)]])
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
+    {:ok, _} = Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
+    words = "Questionable — #{ctx.me} asked Why?"
+
+    b = context(ctx, ctx.plan, "#{n}.2")["binding"]
+    assert %{"kind" => "marked", "words" => ^words} = b["state"]
+
+    for move <- ~w(approve changes declined waive),
+        do: assert(%{"kind" => "marked", "words" => ^words} = b["controls"][move])
+
+    assert b["controls"]["unwaive"]["kind"] == "not_waived"
+
+    assert [%{"hold" => %{"kind" => "marked", "words" => ^words}}] =
+             Enum.filter(entries(ctx), &(&1["task"] == n))
+
+    sha = last(ctx, @plan)
+
+    for body <- [
+          %{outcome: "approved", note: "fine", pin: sha},
+          %{outcome: "changes", note: "again", return_to: "#{n}.1"},
+          %{outcome: "waived"}
+        ] do
+      assert %{"error" => %{"kind" => "sunna_queue_invalid"}} =
+               move(ctx, n, "#{n}.2", "decide", body) |> json_response(422)
+    end
+
+    {:ok, _} =
+      Sunna.queue_action(ctx.h, "mark_withdraw", %{"task" => n, "reason" => "gone"}, ctx.andrew)
+
+    b = context(ctx, ctx.plan, "#{n}.2")["binding"]
+    assert b["state"] == nil
+    assert b["controls"]["approve"] == nil
+    assert b["controls"]["waive"] == nil
+  end
+
+  test "sunna/queue#3: a waived review on a closed task answers no review, so offers no Unwaive, as the route refuses it",
+       ctx do
+    n = task!(ctx, [[review(ctx, ctx.plan)], [draft(ctx, ctx.plan)]])
+
+    assert %{"ok" => true} =
+             move(ctx, n, "#{n}.1", "decide", %{outcome: "waived"}) |> json_response(200)
+
+    :ok = Sunna.queue_drop(ctx.h, n, "not needed", ctx.andrew)
+
+    assert %{"hold" => %{"kind" => "task_closed"}, "controls" => nil} =
+             context(ctx, ctx.plan, "#{n}.1")["binding"]
+
+    assert %{"error" => %{"kind" => "sunna_queue_no_such_task"}} =
+             move(ctx, n, "#{n}.1", "unwaive", %{}) |> json_response(422)
+  end
+
+  test "sunna/queue#3: under her standing waiver a ready review the waiver could not waive still offers Unwaive, as the route takes it",
+       ctx do
+    n =
+      task!(ctx, [
+        [review(ctx, ctx.plan, %{action: "send", destination: "out"})],
+        [%{name: "Send", type: "send", assignee: ctx.me, artifact: ctx.plan, destination: "out"}]
+      ])
+
+    :ok = Sunna.queue_stand_waiver(ctx.h, n, nil, ctx.andrew)
+    b = context(ctx, ctx.plan, "#{n}.1")["binding"]
+    # Gated, the standing waiver left it for her: not waived, still hers.
+    assert b["state"] == nil
+    assert b["controls"]["waive"]["kind"] == "gated"
+    assert b["controls"]["unwaive"] == nil
+    assert %{"ok" => true} = move(ctx, n, "#{n}.1", "unwaive", %{}) |> json_response(200)
+
+    assert context(ctx, ctx.plan, "#{n}.1")["binding"]["controls"]["unwaive"]["kind"] ==
+             "not_waived"
+  end
+
+  # The class (CLAUDE.md, a fault is fixed as a class): every decision
+  # move the read allows the route takes, and every one it holds the route
+  # refuses, over a seeded walk of moves on tasks mixing her reviews,
+  # drafts, standing waivers and marks. What the read deliberately leaves
+  # to the route (a note's citations, owed folded work, an approval at a
+  # pin from before an outcome change, a head that moved while she read)
+  # is not generated here.
+  test "sunna/queue#3: over a seeded walk, each decision move the read allows the route takes, and each it holds the route refuses",
+       ctx do
+    :rand.seed(:exsss, {197, 8, 2})
+    sha = last(ctx, @plan)
+
+    tasks =
+      for _ <- 1..8 do
+        layers =
+          for _ <- 1..Enum.random(3..5),
+              do: [Enum.random([review(ctx, ctx.plan), draft(ctx, ctx.plan)])]
+
+        task!(ctx, [[draft(ctx, ctx.plan)] | layers])
+      end
+
+    acts = fn n ->
+      n |> then(&Sunna.queue_task(ctx.h, &1)) |> Map.fetch!(:layers) |> List.flatten()
+    end
+
+    world = fn n ->
+      ready = for a <- acts.(n), a.type == "draft", a.view in ~w(ready active), do: a.act_id
+
+      case Enum.random([:finish, :finish, :stand, :mark, :unmark, :none]) do
+        :finish when ready != [] ->
+          Sunna.queue_finish(ctx.h, n, Enum.random(ready), %{}, ctx.lily_actor)
+
+        :stand ->
+          Sunna.queue_stand_waiver(ctx.h, n, nil, ctx.andrew)
+
+        :mark ->
+          Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
+
+        :unmark ->
+          Sunna.queue_action(ctx.h, "mark_withdraw", %{"task" => n, "reason" => "x"}, ctx.andrew)
+
+        _ ->
+          :ok
+      end
+    end
+
+    body = fn move, a ->
+      case move do
+        "approve" -> {"decide", %{outcome: "approved", note: "fine", pin: sha}}
+        "waive" -> {"decide", %{outcome: "waived"}}
+        "unwaive" -> {"unwaive", %{}}
+        refusal -> {"decide", %{outcome: refusal, note: "again", return_to: "#{a.task}.1"}}
+      end
+    end
+
+    checked =
+      for _ <- 1..120, reduce: MapSet.new() do
+        seen ->
+          n = Enum.random(tasks)
+          _ = world.(n)
+
+          case for(a <- acts.(n), a.type == "review", do: a) do
+            [] ->
+              seen
+
+            reviews ->
+              a = Enum.random(reviews)
+              control = Enum.random(~w(approve changes declined waive unwaive))
+              # A review the read answers none for (decided, skipped, its
+              # task closed) holds every control with that hold.
+              held =
+                case context(ctx, ctx.plan, a.act_id)["binding"] do
+                  %{"hold" => nil, "controls" => controls} -> controls[control]
+                  %{"hold" => hold} -> hold
+                end
+
+              {what, b} = body.(control, a)
+              res = move(ctx, n, a.act_id, what, b)
+
+              allowed? = held == nil
+              taken? = res.status == 200
+
+              # Under her standing waiver only Unwaive is offered (sunna#184):
+              # Waive held there is the screen's choice, not a refusal.
+              assert allowed? == taken? or held["kind"] == "waived_ahead",
+                     "#{a.act_id} #{control}: read #{inspect(held)}, route #{res.status} #{res.resp_body}"
+
+              MapSet.put(seen, {control, held && held["kind"]})
+          end
+      end
+
+    # The walk reached both sides of every move, and the holds this round
+    # added among them.
+    kinds = MapSet.new(checked, &elem(&1, 1))
+    for c <- ~w(approve waive unwaive), do: assert({c, nil} in checked)
+    assert {"changes", nil} in checked or {"declined", nil} in checked
+    assert MapSet.subset?(MapSet.new(["marked", "moved_on", "not_waived"]), kinds)
+  end
+
   # ---- sunna/queue#4 ----
 
   test "sunna/queue#4: the entries: none without a review of hers, one naming its target at its revision, two in order, a slot named, the screen's holds",
