@@ -691,6 +691,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
   defp cap_value("question"), do: "12.3/q1"
   defp cap_value("day"), do: "2026-12-01"
   defp cap_value("notice"), do: "write:3"
+  defp cap_value("nounref"), do: "noun"
   defp cap_value(_), do: "x"
 
   defp value(_f, %{enum: [v | _]}), do: v
@@ -729,7 +730,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     refute whole(d, "answer_mark") =~ "new_outcome proceed_revised"
 
     assert said(d, "record_noun", "kind") =~
-             "For record_noun: op create needs text and kind; kind is one of person, place, group, project, idea, other (or a kind the witness approved), and text not blank."
+             "For record_noun: op create needs text and kind; kind is one of person, place, group, project, goal, idea, other (or a kind the witness approved), and text not blank."
 
     assert said(d, "record_noun", "noun") =~
              "For record_noun: Every op other than create, ephemeral and propose_kind needs noun; and ephemeral needs text, propose_kind needs kind."
@@ -1169,5 +1170,47 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
                "question" => "50.15",
                "answer" => "Yes."
              })
+  end
+
+  test "a noun and each part of one reads by the id it was printed with (T64: statement and candidate ids)" do
+    for id <- ~w(noun observation alias statement candidate) |> Enum.map(&"#{&1}/x1") do
+      assert {:ok, %{key: "noun_read"}, %{"noun" => ^id}} =
+               with_entry(Verbs.translate("read", %{"target" => id}))
+
+      assert {"read", %{"target" => ^id}} = Verbs.verb_args("noun_read", %{"noun" => id})
+    end
+  end
+
+  test "the goal and project fields of record_noun reach the handler as the noun call sends them (T64)" do
+    for old <- [
+          %{
+            "op" => "create",
+            "text" => "Run",
+            "kind" => "goal",
+            "quote" => "I want to run",
+            "source" => "transcript/s/1"
+          },
+          %{
+            "op" => "candidate",
+            "noun" => "noun/a",
+            "text" => "I want to run",
+            "source" => "transcript/s/1"
+          },
+          %{
+            "op" => "propose_wording",
+            "noun" => "noun/a",
+            "part" => "statement/b",
+            "text" => "Run twice"
+          },
+          %{
+            "op" => "propose_side",
+            "noun" => "noun/a",
+            "part" => "statement/b",
+            "side" => "noun/c"
+          }
+        ] do
+      assert {"record_noun", verb} = Verbs.verb_args("noun_record", old)
+      assert {:ok, %{key: "noun_record"}, ^old} = with_entry(Verbs.translate("record_noun", verb))
+    end
   end
 end

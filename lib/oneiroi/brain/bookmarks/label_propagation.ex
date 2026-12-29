@@ -420,8 +420,9 @@ defmodule Oneiroi.Brain.Bookmarks.LabelPropagation do
     end
   end
 
-  defp target(%{kind: kind, ref: ref}) when kind in ~w(noun alias observation),
-    do: {:noun, Ref.target(kind, ref)}
+  defp target(%{kind: kind, ref: ref})
+       when kind in ~w(noun alias observation statement candidate),
+       do: {:noun, Ref.target(kind, ref)}
 
   defp target(%{kind: "bookmark", ref: ref}), do: int_node(:bookmark, ref)
   defp target(%{kind: "seed", ref: ref}), do: int_node(:seed, ref)

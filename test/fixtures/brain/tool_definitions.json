@@ -4903,7 +4903,7 @@
     },
     {
       "function": {
-        "description": "noun actions:\n- read: Read a noun by its noun or observation id, including its current reading and history.\n- record: Create a placeholder with text (name), kind (person, place, group, project, idea or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.\n- search: Find names, aliases, observations and cited nouns by phrase. An empty phrase lists active nouns and growth offers.",
+        "description": "noun actions:\n- read: Read a noun by its noun, observation, statement or candidate id, including its current reading and history; a goal or project shows his statement, quoted candidates and your observations, each labelled.\n- record: Create a placeholder with text (name), kind (person, place, group, project, goal, idea or other), source; for a goal or project that came up in what your witness said, add quote: his whole sentence, verbatim, with source the turn it is in, and it is recorded as a quoted candidate, unconfirmed until he confirms, rewrites or dismisses it (a date in it schedules nothing). Candidate records such a quote (text, source) on an existing goal or project. His statement on a goal or project (what it is, why, done looks like, status), his GOALS.md list, confirming a candidate and adopting a migrated line are his alone: propose_wording (noun, part: his statement part's id, text) proposes a new wording for him to accept; propose_side (noun, part, side) proposes where a part he wrote after a merge goes when it is split. Merge two nouns that both carry his statement only by propose_merge. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.\n- search: Find names, aliases, observations and cited nouns by phrase. An empty phrase lists active nouns and growth offers.",
         "name": "noun",
         "parameters": {
           "oneOf": [
@@ -4995,7 +4995,10 @@
                     "decline_merge",
                     "summary",
                     "narrow",
-                    "propose_kind"
+                    "propose_kind",
+                    "candidate",
+                    "propose_wording",
+                    "propose_side"
                   ],
                   "type": "string"
                 },
@@ -5006,6 +5009,12 @@
                   "type": "string"
                 },
                 "person": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "side": {
                   "type": "string"
                 },
                 "source": {
@@ -5102,7 +5111,10 @@
                 "decline_merge",
                 "summary",
                 "narrow",
-                "propose_kind"
+                "propose_kind",
+                "candidate",
+                "propose_wording",
+                "propose_side"
               ],
               "type": "string"
             },
@@ -5116,6 +5128,12 @@
               "type": "string"
             },
             "q": {
+              "type": "string"
+            },
+            "quote": {
+              "type": "string"
+            },
+            "side": {
               "type": "string"
             },
             "source": {

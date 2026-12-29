@@ -5486,7 +5486,7 @@
   },
   {
    "key": "noun_record",
-   "rule": "{op} create needs {text} and {kind}; {kind} is one of person, place, group, project, idea, other (or a kind the witness approved), and {text} not blank.",
+   "rule": "{op} create needs {text} and {kind}; {kind} is one of person, place, group, project, goal, idea, other (or a kind the witness approved), and {text} not blank.",
    "source": "lib/oneiroi/seshat/library/nouns.ex:85",
    "words": "Name the noun and use an approved kind, or other.",
    "call": {
@@ -5779,7 +5779,7 @@
   },
   {
    "key": "noun_record",
-   "rule": "{op} kind needs {kind}, one of person, place, group, project, idea, other (or a witness-approved kind).",
+   "rule": "{op} kind needs {kind}, one of person, place, group, project, goal, idea, other (or a witness-approved kind).",
    "source": "lib/oneiroi/seshat/library/nouns.ex:155",
    "words": "Use an approved kind.",
    "call": {
@@ -5793,6 +5793,181 @@
     "op": "kind",
     "noun": "noun/<id>",
     "kind": "person"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} create with {quote} needs a {kind} of goal or project.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:750",
+   "words": "A quoted candidate is a goal or project.",
+   "call": {
+    "action": "record",
+    "op": "create",
+    "text": "Ana",
+    "kind": "person",
+    "quote": "I want to run a marathon",
+    "source": "transcript/<session>/<turn>"
+   },
+   "valid": {
+    "action": "record",
+    "op": "create",
+    "text": "Run a marathon",
+    "kind": "goal",
+    "quote": "I want to run a marathon",
+    "source": "transcript/<session>/<turn>"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{quote} is one or more of his whole sentences, verbatim from his own message in the turn the transcript/<session>/<turn> {source} names, once that turn's words are captured, and not blank.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:789",
+   "words": "A quoted candidate is his words, verbatim, from his own message in the turn it cites.",
+   "call": {
+    "action": "record",
+    "op": "create",
+    "text": "Run a marathon",
+    "kind": "goal",
+    "quote": "I want to run a marathon",
+    "source": "journal/2026-12-01/1"
+   },
+   "valid": {
+    "action": "record",
+    "op": "create",
+    "text": "Run a marathon",
+    "kind": "goal",
+    "quote": "I want to run a marathon",
+    "source": "transcript/<session>/<turn>"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} candidate needs {noun}, a goal or project, and {text}, his whole sentence verbatim from the turn the transcript/<session>/<turn> {source} names.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:721",
+   "words": "His statement and quoted candidates belong to a goal or project.",
+   "call": {
+    "action": "record",
+    "op": "candidate",
+    "noun": "noun/<id>",
+    "text": "I want to run a marathon",
+    "source": "journal/2026-12-01/1"
+   },
+   "valid": {
+    "action": "record",
+    "op": "candidate",
+    "noun": "noun/<goal id>",
+    "text": "I want to run a marathon",
+    "source": "transcript/<session>/<turn>"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} propose_wording needs {part}, the id of a current part of his statement, and a non-blank {text}.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:432",
+   "words": "Name a current part of his statement to propose a wording for.",
+   "call": {
+    "action": "record",
+    "op": "propose_wording",
+    "noun": "noun/<goal id>",
+    "text": "Run a marathon this spring"
+   },
+   "valid": {
+    "action": "record",
+    "op": "propose_wording",
+    "noun": "noun/<goal id>",
+    "part": "statement/<id>",
+    "text": "Run a marathon this spring"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} propose_side needs {part}, a part of his statement he wrote after the merge, and {side}, one of the two merged nouns' ids.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:503",
+   "words": "Name a statement part he wrote after this merge and one of its two sides; he signs off on a side she has proposed.",
+   "call": {
+    "action": "record",
+    "op": "propose_side",
+    "noun": "noun/<merged id>",
+    "part": "statement/<id>"
+   },
+   "valid": {
+    "action": "record",
+    "op": "propose_side",
+    "noun": "noun/<merged id>",
+    "part": "statement/<id>",
+    "side": "noun/<id>"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} merge refuses two nouns that both carry his statement: only he merges them, so propose the merge with {op} propose_merge.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:341",
+   "words": "Both carry his statement: only he merges them. Propose the merge (propose_merge).",
+   "call": {
+    "action": "record",
+    "op": "merge",
+    "noun": "noun/<goal a>",
+    "other": "noun/<goal b>"
+   },
+   "valid": {
+    "action": "record",
+    "op": "propose_merge",
+    "noun": "noun/<goal a>",
+    "other": "noun/<goal b>",
+    "text": "the same goal"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} split of a merge waits for his sign-off on the side of each part of his statement he wrote after the merge: {op} propose_side first.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:503",
+   "words": "Each statement part he wrote after the merge needs his sign-off on its side first: she proposes it (propose_side), he confirms or moves it (sign_side).",
+   "call": {
+    "action": "record",
+    "op": "split",
+    "noun": "noun/<merged id>"
+   },
+   "valid": {
+    "action": "record",
+    "op": "split",
+    "noun": "noun/<merged id>"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "{op} narrow refuses a {part} of his statement: his parts' domains are his to set.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:319",
+   "words": "His parts' domains are his to set.",
+   "call": {
+    "action": "record",
+    "op": "narrow",
+    "noun": "noun/<goal id>",
+    "part": "statement/<id>",
+    "domain": "family"
+   },
+   "valid": {
+    "action": "record",
+    "op": "narrow",
+    "noun": "noun/<id>",
+    "part": "observation/<id>",
+    "domain": "family"
+   }
+  },
+  {
+   "key": "noun_record",
+   "rule": "A retired noun takes no {op} but restore and narrow: restore it first.",
+   "source": "lib/oneiroi/seshat/library/nouns.ex:249",
+   "words": "Restore this retired noun first.",
+   "call": {
+    "action": "record",
+    "op": "observe",
+    "noun": "noun/<retired id>",
+    "text": "likes tea",
+    "source": "journal/2026-12-01/1"
+   },
+   "valid": {
+    "action": "record",
+    "op": "restore",
+    "noun": "noun/<retired id>"
    }
   },
   {

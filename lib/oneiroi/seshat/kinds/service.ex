@@ -629,7 +629,7 @@ defmodule Oneiroi.Seshat.Kinds.Service do
   defp own_folder?(a, kind, taken),
     do:
       (a["folder"] || kind) == kind and kind not in taken and
-        kind not in ~w(household nouns noun observation alias) and
+        kind not in ~w(household nouns noun observation alias statement candidate) and
         not Enum.any?(@kinds, &(&1.kind == kind or &1.folder == kind))
 
   defp claims?(a),

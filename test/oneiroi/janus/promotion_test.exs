@@ -57,9 +57,10 @@ defmodule Oneiroi.Janus.PromotionTest do
       )
 
   test "the kinds C0 refuses as rows and renders by number are read off the kind table (janus#123)" do
-    # The original janus#123 kinds plus the separately labelled noun records.
+    # The original janus#123 kinds plus the separately labelled noun records,
+    # his statement parts and quoted candidates among them.
     rows =
-      ~w(position prediction habit seed commitment date figure web doc memory noun alias observation)
+      ~w(position prediction habit seed commitment date figure web doc memory noun alias observation statement candidate)
 
     numbered = ["bookmark", "letter", "self_letter", "self-letter"]
 

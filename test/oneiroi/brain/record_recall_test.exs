@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.RecordRecallTest do
   alias Oneiroi.Kumbukumbu.RetrievalStore
   alias Oneiroi.Kumbukumbu.RetrievalStore.RecordChunk
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Store.JournalEntry
   alias Oneiroi.Seshat.Store.Scene
@@ -149,6 +150,7 @@ defmodule Oneiroi.Brain.RecordRecallTest do
      id: r.id,
      slug: r.slug,
      actor: actor,
+     w: w,
      key: key,
      observation: observation,
      alias: alias_,
@@ -467,5 +469,107 @@ defmodule Oneiroi.Brain.RecordRecallTest do
     assert mine != [] and theirs != []
     assert Enum.all?(mine, &(&1.session == c.key))
     assert Enum.all?(theirs, &(&1.session == key))
+  end
+
+  # ---- #485: his statement parts and quoted candidates by meaning ----
+
+  # A goal whose name, aliases and observations share no word with what
+  # he said of it: only the part's own words can bring it back.
+  defp goal!(c, name),
+    do:
+      noun!(c.id, c.actor, %{
+        "op" => "create",
+        "text" => name,
+        "kind" => "goal",
+        "source" => "transcript/#{c.key}/start"
+      })
+
+  defp his_words!(c, ref, words) do
+    :ok = Kumbukumbu.tag_domain(c.id, c.key, ref, nil, nil, c.w)
+    at = Clock.now()
+    message = %{role: :user, content: words, sent_at: at, actor: c.w}
+    :ok = Kumbukumbu.capture(c.id, c.key, ref, at, [message], c.actor)
+    "transcript/#{c.key}/#{ref}"
+  end
+
+  test "his statement part and a live quoted candidate come back by their own words, a dismissed one does not",
+       c do
+    haven = goal!(c, "Haven")
+
+    assert {:ok, [part]} =
+             Nouns.write(
+               c.id,
+               %{
+                 "op" => "state",
+                 "noun" => haven,
+                 "part" => "done",
+                 "text" => "neighbours govern the shared garden"
+               },
+               c.w
+             )
+
+    source = his_words!(c, "said", "The river stays clean every summer.")
+
+    assert {:ok, rows} =
+             Nouns.write(
+               c.id,
+               %{
+                 "op" => "create",
+                 "text" => "Rivers",
+                 "kind" => "goal",
+                 "source" => source,
+                 "quote" => "The river stays clean every summer."
+               },
+               c.actor
+             )
+
+    cand = Enum.find(rows, &(&1["op"] == "candidate"))
+    gone_source = his_words!(c, "gone", "Paint the barn crimson by autumn.")
+
+    assert {:ok, gone_rows} =
+             Nouns.write(
+               c.id,
+               %{
+                 "op" => "create",
+                 "text" => "Barn",
+                 "kind" => "goal",
+                 "source" => gone_source,
+                 "quote" => "Paint the barn crimson by autumn."
+               },
+               c.actor
+             )
+
+    gone = Enum.find(gone_rows, &(&1["op"] == "candidate"))
+
+    assert {:ok, _} =
+             Nouns.write(
+               c.id,
+               %{"op" => "dismiss", "noun" => gone["noun"], "part" => gone["id"]},
+               c.w
+             )
+
+    # Her history's rows recorded, as every resident's are once imported:
+    # a turn reads the parts some evidence names, never the book whole
+    # (seshat/library#2).
+    assert :ok = NounBook.import_history(c.id)
+    {:ok, _} = refresh(c)
+    # Each paragraph considers its nearest chunk alone, so no name of the
+    # goal is a hit beside the part and nothing else loads its document.
+    configure(%{{:kumbukumbu, :index_considered} => 1})
+
+    for {target, words, origin} <- [
+          {part["id"], "neighbours govern the shared garden", "statement"},
+          {cand["id"], "The river stays clean every summer.", "candidate"}
+        ] do
+      index = assemble(c, words)
+      assert [%{target: ^target} = row] = index.common
+      assert index.text =~ words
+
+      assert Enum.any?(row.origins, &(&1.origin == origin and &1.target == target))
+    end
+
+    index = assemble(c, "Paint the barn crimson by autumn.")
+    refute gone["id"] in targets(index)
+    refute index.text =~ "crimson"
   end
 end

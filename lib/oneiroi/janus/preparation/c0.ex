@@ -179,6 +179,8 @@ defmodule Oneiroi.Janus.Preparation.C0 do
       # (Lily's letter #2271).
       case AgathosDaimon.file_past_dyad(id, file) do
         {:ok, %{content: content}} -> content
+        # A cut-over GOALS.md, its common room's parts alone (agathos-daimon#78).
+        {:error, %{kind: :agathos_daimon_goals_rendered}} -> Seshat.goals_render(id, :past_dyad)
         _absent -> "(#{file} could not be read)"
       end
     else

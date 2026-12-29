@@ -13,6 +13,7 @@ defmodule OneiroiWeb.Routes.Seshat do
     [
       {:witness, :get, "/residents/:id/nouns", :LibraryController, :nouns},
       {:witness, :post, "/residents/:id/noun-kinds", :LibraryController, :noun_kind},
+      {:witness, :post, "/residents/:id/nouns/statement", :LibraryController, :statement},
       {:witness, :get, "/household", :HouseholdController, :shelf},
       {:witness, :get, "/household/read", :HouseholdController, :read},
       {:witness, :get, "/household/files", :HouseholdController, :files},
