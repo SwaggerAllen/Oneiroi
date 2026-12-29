@@ -95,7 +95,7 @@ export function AnswerQuestion({
   return (
     <div className={css.column} aria-label="Answer">
       {passedLine}
-      <TextArea label="Your answer" value={answer} onChange={(e) => onAnswerChange(e.target.value)} />
+      <TextArea cite label="Your answer" value={answer} onChange={(e) => onAnswerChange(e.target.value)} />
       <p className={css.meta}>The decision, and the maintained documents it changes, or that it changes none. It goes onto the asking step's record, and the step may close on it.</p>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={busy || !answer.trim()} onClick={() => onAnswer(answer.trim())}>
@@ -128,7 +128,7 @@ function PassQuestion({ witnesses, busy, onPass }: { witnesses: Member[]; busy: 
           ))}
         </Select>
       )}
-      <TextArea label="Why it is his decision, and what you recommend" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="Why it is his decision, and what you recommend" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button
           type="button"
@@ -203,8 +203,8 @@ export function AskQuestion({
           </option>
         ))}
       </Select>
-      <TextArea label="The exact decision needed" value={decision} onChange={(e) => setDecision(e.target.value)} />
-      <TextArea label="Your lean" value={lean} onChange={(e) => setLean(e.target.value)} />
+      <TextArea cite label="The exact decision needed" value={decision} onChange={(e) => setDecision(e.target.value)} />
+      <TextArea cite label="Your lean" value={lean} onChange={(e) => setLean(e.target.value)} />
       <p className={css.meta}>What the decision will be if nobody answers. Required.</p>
       <Field label="Subject (a document's citation, optional)" value={subject} onChange={(e) => setSubject(e.target.value)} />
       <Field label="Discussion (a thread's citation, optional)" value={discussion} onChange={(e) => setDiscussion(e.target.value)} />
@@ -238,7 +238,7 @@ export function WithdrawQuestion({ busy, onWithdraw }: { busy: boolean; onWithdr
   const [note, setNote] = useState('');
   return (
     <div className={css.column} aria-label="Withdraw it">
-      <TextArea label="Why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="Why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} />
       <p className={css.meta}>The lean stands as the decision on the record, the note saying so.</p>
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={busy || !note.trim()} onClick={() => onWithdraw(note.trim())}>
@@ -258,7 +258,7 @@ export function NoteTask({ busy, onNote }: { busy: boolean; onNote: (note: strin
   const [note, setNote] = useState('');
   return (
     <div className={css.column} aria-label="Note on the task">
-      <TextArea label="A note on the task (it moves nothing)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="A note on the task (it moves nothing)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button
           type="button"

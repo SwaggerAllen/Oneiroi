@@ -122,7 +122,7 @@ function DropForm({ row, busy, onCancel, onSave }: { row: GateRow; busy: boolean
   return (
     <div className={css.column} aria-label={`Drop ${row.act_id}`}>
       {row.drop_consequence && <Consequence words={row.drop_consequence} onShown={() => setShown(true)} />}
-      <TextArea label="Why it is dropped" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="Why it is dropped" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={busy || !dropReady(note, row.drop_consequence, shown)} onClick={() => onSave(note.trim())}>
           Save the drop
@@ -190,7 +190,7 @@ function AddForm({
         ))}
       </Select>
       <Field label="Its name" value={name} onChange={(e) => setName(e.target.value)} />
-      <TextArea label="Why it is added" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="Why it is added" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
         <button
           type="button"

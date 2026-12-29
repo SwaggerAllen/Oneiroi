@@ -19,7 +19,6 @@ defmodule Oneiroi.Brain.Tools.Copies do
   alias Oneiroi.Brain.Toolkit
 
   alias Oneiroi.Gaia
-  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
   @citable ~w(document_write household_post household_edit)
@@ -114,70 +113,50 @@ defmodule Oneiroi.Brain.Tools.Copies do
   # ---- a widening of a copy (kumbukumbu#215) ----
 
   @doc "After the file check, check each source on its lineage (kumbukumbu#215)."
+  #
+  # The check is the promotion's own (seshat/household#8), run in Seshat
+  # so the household reach read runs the same one; this says its refusal
+  # to her in words.
   def widening(name, path, commit, turn, audience) when name in @widening do
-    case Seshat.copy_sources(turn.resident_id, path, commit) do
-      [] ->
-        :ok
-
-      :unplaced ->
-        refused("#{tool(name)} could not establish the lineage of #{path} at #{commit}.")
-
-      sources ->
-        with {:ok, members, words} <- recipients(name, audience) do
-          check_sources(sources, turn, audience, path, {members, words})
-          |> widening_answer(name)
-        end
+    case Seshat.promotion_widening(turn.resident_id, path, commit, audience) do
+      :ok -> :ok
+      {:refused, reason} -> widening_refusal(name, path, commit, audience, reason)
     end
   end
 
   def widening(_name, _path, _commit, _turn, _audience), do: :ok
 
-  defp check_sources(sources, turn, audience, path, {members, words}) do
-    Enum.reduce_while(sources, :ok, fn source, :ok ->
-      with :ok <- labels_now(turn, audience, source, path, words),
-           :ok <- read_again(turn, source, members, words) do
-        {:cont, :ok}
-      else
-        {:refused, _} = refusal -> {:halt, refusal}
-      end
-    end)
-  end
+  defp widening_refusal(name, path, commit, _audience, :unplaced),
+    do: refused("#{tool(name)} could not establish the lineage of #{path} at #{commit}.")
 
-  defp widening_answer(:ok, _name), do: :ok
-  defp widening_answer({:refused, reason}, name), do: refused("#{tool(name)} withheld: #{reason}")
+  defp widening_refusal(name, _path, _commit, audience, :no_audience),
+    do: missing(name, audience_words(audience))
 
-  defp labels_now(turn, audience, source, path, words) do
-    labels = Seshat.copy_labels_now(turn.resident_id, source)
+  defp widening_refusal(name, path, _commit, audience, {:labels, source, labels}),
+    do:
+      withheld(
+        name,
+        "#{path} is a copy of #{source.citation}, whose labels now are #{Seshat.copy_label_words(labels)}; they do not reach #{audience_words(audience)}."
+      )
 
-    file = %{
-      classified: nil,
-      ledger: Kumbukumbu.labels_ledger(labels),
-      source: source.citation
-    }
+  defp widening_refusal(name, _path, _commit, _audience, {:changed, source}),
+    do:
+      withheld(
+        name,
+        "#{source.citation} no longer renders as it did when copied (#{short(source[:digest])})."
+      )
 
-    case Kumbukumbu.delivery_check_file(turn.resident_id, %{}, audience, file) do
-      {:ok, _decision} ->
-        :ok
+  defp widening_refusal(name, _path, _commit, audience, {:unreadable, source}),
+    do:
+      withheld(
+        name,
+        "#{source.citation} is not readable by everyone in #{audience_words(audience)} now."
+      )
 
-      _withheld ->
-        {:refused,
-         "#{path} is a copy of #{source.citation}, whose labels now are #{Seshat.copy_label_words(labels)}; they do not reach #{words}."}
-    end
-  end
+  defp withheld(name, reason), do: refused("#{tool(name)} withheld: #{reason}")
 
-  defp read_again(turn, source, members, words) do
-    case Seshat.copy_recheck(turn.resident_id, source, members) do
-      :ok ->
-        :ok
-
-      {:refused, :changed} ->
-        {:refused,
-         "#{source.citation} no longer renders as it did when copied (#{short(source[:digest])})."}
-
-      {:refused, :unreadable} ->
-        {:refused, "#{source.citation} is not readable by everyone in #{words} now."}
-    end
-  end
+  defp audience_words(%{kind: "workspace"}), do: "the workspace"
+  defp audience_words(_house), do: "the house"
 
   defp short("sha256:" <> hex), do: "sha256:" <> String.slice(hex, 0, 12)
   defp short(other), do: to_string(other)

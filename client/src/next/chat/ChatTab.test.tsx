@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useDrafts } from '../state/drafts';
 import { installApi } from '../../stories/mockApi';
 import { RecordsTab } from '../records/RecordsTab';
 import { library, read } from '../records/storyData';
@@ -128,5 +129,53 @@ describe("client#37's chat case", () => {
     render(<RecordsTab residentId="r1" path="cite/design/rivers.md" />, { wrapper: Frame });
     fireEvent.click(screen.getByRole('button', { name: 'Open in Records' }));
     expect(window.location.hash).toBe(OWN_DOC);
+  });
+});
+
+
+// screen:next-shell's example 26 (client#47): the picker in her chat.
+describe("the citation picker in her chat's message box", () => {
+  it("example 26: Chat's keys and draft — closed, Enter sends and Shift-Enter breaks the line; an inserted letter's citation is drafted once, kept for a reload, and not sent until Enter", async () => {
+    globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
+    const before = window.matchMedia;
+    window.matchMedia = ((media: string) => ({ ...before(media), matches: media !== '(pointer: coarse)' })) as typeof window.matchMedia;
+    try {
+      startAt(CHAT);
+      const SRV = 'oneiroi.example';
+      installApi(
+        chatApi({
+          me: { account_id: 'a1', email: 'w@x', residents: ['r1'], server: SRV },
+          residents: [{ id: 'r1', slug: 'lily', name: 'Lily' }] as never,
+          householdShelf: { slug: 'strut', contract: '', total: 0, from: 0, next: null, threads: [], documents: [] } as never,
+          // As the server answers: her letters only from the letters scope; a letter's follow its head line, then its words.
+          search: ((_id: string, q: string, scope: string) => ({ q, scope, results: scope === 'letters' ? [{ type: 'letter', ref: { number: 3 }, title: '#3 · Lily → Andrew', snippet: 'Dear you', at: '2026-12-01T10:00:00Z', score: null }] : [] })) as never,
+          citationFollow: ((_id: string, c: string) => ({ citation: c, content: '#3 from Lily, to Andrew, 2026-12-01 10:00 UTC:\nDear you', label: 'letter #3 (lily) from Lily, to Andrew, 2026-12-01 10:00 UTC', notices: [], opens: { act: null, commit: null, key: null, kind: 'letter', number: 3, path: null, question: null, ref: null, reply: null, respell: null, scope: 'lily', section: null, session: null, turn: null }, reason: null, resolved: true, words: null })) as never,
+        }),
+      );
+      render(<ChatTab residentId="r1" residentName="Lily" path="" />, { wrapper: Frame });
+      const box = (await screen.findByRole('textbox', { name: 'Message Lily' })) as HTMLTextAreaElement;
+      const drafted = () => useDrafts.getState().drafts['r1|chat'];
+      const puts = vi.spyOn(useDrafts.getState(), 'put');
+      fireEvent.change(box, { target: { value: 'see' } });
+      const shift = fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+      expect(shift).toBe(true);
+      expect(drafted()).toBe('see');
+      puts.mockClear();
+      const plus = screen.getByRole('button', { name: 'Add a citation' });
+      fireEvent.pointerDown(plus);
+      fireEvent.click(plus);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Search for a citation' }), { target: { value: 'dear' } });
+      fireEvent.click(await screen.findByRole('option', { name: /#3 · Lily → Andrew/ }));
+      await screen.findByTestId('citation-preview');
+      fireEvent.click(screen.getByRole('button', { name: 'Insert' }));
+      expect(puts).toHaveBeenCalledTimes(1);
+      expect(drafted()).toBe(`see lily@${SRV}:letter/3`);
+      expect(sessionStorage.getItem('oneiroi.drafts')).toContain(`see lily@${SRV}:letter/3`);
+      await waitFor(() => expect(document.activeElement).toBe(box));
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(drafted()).toBeUndefined();
+    } finally {
+      window.matchMedia = before;
+    }
   });
 });

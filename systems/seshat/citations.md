@@ -56,6 +56,7 @@ paths:
   - test/oneiroi/seshat/section_reply_targets_test.exs
   - test/oneiroi/house_citations_test.exs
   - test/oneiroi/seshat/citations_boundary_test.exs
+  - test/oneiroi_web/citation_picker_follow_routes_test.exs
 scope: Citations both ways: targets and their resolution, identity (lineages, path history, binding by time), the refusal at write, copies by reference and the one migration.
 ---
 

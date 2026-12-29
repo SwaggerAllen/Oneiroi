@@ -558,6 +558,20 @@ export interface HouseLetter {
   use_citations?: string[];
 }
 
+/** Whether a resident's documents could reach her house (seshat/household#8): each path asked, in the order asked. Advice, never permission: her promotion is checked again when she makes it. */
+export interface HouseholdReach {
+  documents: HouseholdReachDocument[];
+}
+
+/** One path's reach: `open`, that commit already published to the house; `promotable`, her promotion of it at that commit would pass every check a promotion makes; `held`, it would be refused, or the path has no committed version. `held` never says why. */
+export interface HouseholdReachDocument {
+  /** the path's current committed version, in full; null when it has none, or when it is held */
+  commit: string | null;
+  /** the path as asked */
+  path: string;
+  reach: 'open' | 'promotable' | 'held';
+}
+
 /** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
 export interface IndexNow {
   description: string;

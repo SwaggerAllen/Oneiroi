@@ -22,6 +22,7 @@ paths:
   - priv/repo/migrations/20261101000010_witness_names_left_behind.exs
   - test/oneiroi_web/feedback_test.exs
   - test/oneiroi_web/invite_routes_test.exs
+  - test/oneiroi_web/me_server_name_test.exs
   - test/oneiroi_web/push_routes_test.exs
   - test/oneiroi_web/sign_up_test.exs
   - test/oneiroi_web/unread_test.exs
@@ -268,6 +269,11 @@ contribution rule under it (#84, #85).
   - *How it changes.* Every domain declaration, policy change and classification-authority rule comes by the house's ballot (#29 to #31), its bundle showing the old and new policy, the domain and the reason, and takes effect as the contract in force says. Nothing else makes or changes house law: not a retrieval build, a resident, a document's owner or a member acting outside a ballot.
   - *Current rules only.* Only the catalogue in force decides what leaves the house, for units contributed before a change and after it. The contract's versioned history (#27) is kept for audit; no registry of past domain rules is kept to be consulted, and no unit is decided by the rule in force when it was posted.
   - *Seen before speaking.* The catalogue in force, with its descriptions and policies, is readable to every member wherever the contract is read, before she contributes.
+- **#88 The account read names this server, for citations.** Uses apsu#64; adds to the account read gaia#45 describes.
+  - *What it carries.* The signed-in account's read answers this server's name as citations spell it, the value apsu#64 reads, or none while it is unset. Every account reads the same value: it is no secret and grants nothing.
+  - *What reads it.* The client forms the fully qualified citation (apsu#63) and links a chip naming this server as its short form (client#46, client#48); with no name, both are off and say why.
+  - *A rename.* A new name is seen at the client's next read of the account; the old one is never kept for it.
+  - *As built.* `GET /v1/me` answers `server`, `APSU_SERVER_NAME` as it is read at that request, or null. Tested by `test/oneiroi_web/me_server_name_test.exs` (two accounts, a rename, unset); the client reads it through `client/src/next/shell/serverName.ts` (client#46).
 
 ## #10 Initial vs target
 

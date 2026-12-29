@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -263,7 +264,9 @@ function Resolve({ number }: { number: number }) {
       </div>
       {outcome && (
         <>
-          <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why ${outcome}, for ${name} to read`} aria-label="Note" />
+          <WithCite value={note} onChange={setNote}>
+            <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why ${outcome}, for ${name} to read`} aria-label="Note" />
+          </WithCite>
           <div className={css.buttons}>
             <button
               type="button"
