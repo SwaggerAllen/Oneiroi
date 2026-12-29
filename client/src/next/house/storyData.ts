@@ -1,7 +1,7 @@
 import type { TriageEntry, TriageList } from '../../api/client';
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
 import type { Message, Transcript } from '../../api/types';
-import type { DocumentContext, LibraryIndex, QueueAction, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun, QueueAction } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -447,6 +447,7 @@ export const waivedTaskPage: QueueTaskPage = {
 
 export const docContext: DocumentContext = {
   threads: [],
+  binding: null,
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,
@@ -460,6 +461,62 @@ export const docContext: DocumentContext = {
 };
 
 export const weekDoc: HouseDoc = { path: 'plans/week.md', title: 'The week', content: '# The week\n\nMonday: the river essay.\n\nTuesday: review.' };
+
+// ---- Task #197: a review bound to its activity (client#40 to #42) ----
+
+/** The revision 1.2 opened, and the head the week's plan has moved to since. */
+export const OPENED = '0123456789abcdef0123456789abcdef01234567';
+export const HEAD = 'fedcba9876543210fedcba9876543210fedcba98';
+
+export const reviewHold = (kind: ReviewHold['kind'], words: string, more: Partial<ReviewHold> = {}): ReviewHold => ({ kind, words, ...more });
+
+/** 1.2's binding (sunna/queue#3): its revision, readable, approving authorizing 1.3's merge, each move free but Unwaive (not waived). */
+export const reviewBinding: ReviewBinding = {
+  activity: '1.2',
+  hold: null,
+  revision: OPENED,
+  readable: true,
+  unreadable: null,
+  authorizes: { kind: 'gated', gated: [{ act: '1.3', type: 'merge', artifact: null, destination: 'staging' }], words: 'Approving 1.2 authorizes 1.3 merge into staging' },
+  state: null,
+  controls: { approve: null, changes: null, declined: null, waive: null, unwaive: reviewHold('not_waived', '1.2 is not waived') },
+};
+
+/** The document screen opened for 1.2 (client#41). */
+export const boundDocContext: DocumentContext = { ...docContext, binding: reviewBinding, revision: OPENED, review: docContext.review && { ...docContext.review, act: '1.2' } };
+
+/** The week's plan at each commit: the words 1.2 opened, and the head's since. */
+export const weekAt = (path: string, at?: string | null): HouseDoc =>
+  at === OPENED ? { ...weekDoc, path, commit: OPENED, head: HEAD } : { ...weekDoc, path, content: '# The week\n\nMonday: the river essay, second draft.\n\nTuesday: review.', commit: HEAD, head: HEAD };
+
+/** The viewer's reviews on the backlog's cards (sunna/queue#4): one on #1; on #2 one ready, one held behind its layer, and its pull request's. */
+export const reviewEntry = (task: number, act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
+  task,
+  act,
+  name: 'Review',
+  layer: 1,
+  position: 0,
+  artifact: 'house/rookery:doc/plans/week.md',
+  slot: 'draft',
+  revision: OPENED,
+  readable: true,
+  unreadable: null,
+  authorizes: null,
+  state: null,
+  controls: null,
+  hold: null,
+  opens: { kind: 'document', url: null },
+  ...more,
+});
+
+export const reviewEntries: { entries: ReviewEntry[] } = {
+  entries: [
+    reviewEntry(1, '1.2'),
+    reviewEntry(2, '2.2', { artifact: 'house/rookery:doc/herons.md' }),
+    reviewEntry(2, '2.3', { artifact: 'house/rookery:doc/herons.md', revision: HEAD, layer: 2, hold: reviewHold('layer_to_open', 'waits for layer 3 to open', { layer: 3 }) }),
+    reviewEntry(2, '2.4', { artifact: 'github:pr/236', slot: 'pr', revision: '2222222bbbb', readable: false, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/236' } }),
+  ],
+};
 
 export const backfill: BackfillStatus = { day: '2026-11-02', pass: 'domains', passes: ['scenes', 'domains'], turn: 3, to: '2026-11-29', his: ['work'], hers: ['writing'] };
 
@@ -732,6 +789,8 @@ export const queueApi: ApiMocks = {
   queueQuestions: questionsRead(questions),
   queueQuestion: questionRead(questions),
   queueBacklog: backlog,
+  // The viewer's reviews on the cards (client#40).
+  queueReviewEntries: reviewEntries,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({
     who,

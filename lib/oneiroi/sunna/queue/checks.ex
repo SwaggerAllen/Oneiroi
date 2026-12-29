@@ -222,6 +222,22 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   def list(_h, _page, _actor), do: nil
 
+  @doc """
+  One step's actions, as `list/3` gives them under `steps`, for a read
+  that wants that step alone (the review read, sunna/queue#3); nil as
+  `list/3` is nil.
+  """
+  @spec step(String.t(), map(), Actor.t(), String.t()) :: [map()] | nil
+  def step(h, %{task: task} = page, %Actor{} = actor, act) do
+    with true <- Space.member?(h, actor),
+         %{} = a <- Enum.find(steps(page), &(&1.act_id == act)) do
+      state = Commanded.aggregate_state(Oneiroi.Commanded, Task, "task-#{h}-#{task.number}")
+      step_list(context(h, page, actor, state), a)
+    else
+      _none -> nil
+    end
+  end
+
   defp steps(page), do: List.flatten(page.layers)
 
   defp context(h, page, actor, state) do

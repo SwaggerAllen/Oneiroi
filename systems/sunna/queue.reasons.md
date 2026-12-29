@@ -323,6 +323,14 @@ A label's name takes the slug rule the queue already holds projects to, so a rul
 
 Text until PR #483.
 
+## #3
+A document can be under several reviews at once, at different revisions and authorizing different things, so a citation alone cannot say which decision a screen is making; the first open review of a document is a guess, and a guess is how one review is decided in another's name. Naming the activity and refusing to fall back keeps one decision to one activity, one revision, one destination and one action. The revision comes from the activity's own artifact because that is what its decision will be checked against; a review read ahead still reads its own words. Readability is said apart from the head because a head the queue can read is not always content the screen can show, and a screen that claims a revision it never displayed would have the reviewer attest to words she was not shown. The holds are read from the same evidence the decision checks, rather than from the waiting view's count, because that count answers a different question and misses holds the route enforces; the route stays the authority because a read is always older than the send. A hold the route has and the read lacks offers a control that can only be refused, so each refusal of the three moves is either read or named as left to the route, and a hold that mirrors a route rule is read by that rule itself, since a second copy of it drifts. The ones left are those the read cannot know before the send (the note's words, the head at the moment of sending) or that need state the queue's read does not carry (owed folded work, approvals of an old outcome), and the route's words say them when they happen.
+
+Text until PR #489.
+
+## #4
+The witness asked to reach a review assigned to him from the backlog in one tap rather than three. Computing the entries on the server keeps the states and their words in one place, beside the holds the document screen reads, so the card and the screen cannot disagree. Held entries are shown because a held review saying why it is held is more use than one that silently disappears, and reading ahead is legitimate; narrowed views show them because an entry only navigates.
+
 ## #5
 A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
 
@@ -376,3 +384,7 @@ An assign to the present holder changed nothing a person meant to change, yet it
 ## #25
 
 Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
+
+## #27
+
+The holds of sunna/queue#3 were a second copy of the decide route's rules, read from the same evidence, and a second copy drifts: its task-wait hold refused a decision the route takes by hand (sunna/queue#8), and its merge-wait hold refused a second approval the route takes at a pushed head (sunna#118). Read from the one check the route runs (sunna/queue#22), each control holds exactly what a press would be refused, in the words the refusal would give, so the screen, the card and the task's pages cannot disagree. The two holds kept as the read's own are facts the check cannot see: whether the platform reads a revision at all, and a standing waiver that acts later.

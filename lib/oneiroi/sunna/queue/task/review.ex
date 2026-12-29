@@ -467,7 +467,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
       moved ->
         {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_queue_unwaive_moved_on,
+         Error.new(:sunna_queue_waiver_moved_on, :sunna_queue_unwaive_moved_on,
            moved: moved,
            named: "#{Enum.join(moved, ", ")} after #{act.id} #{finished_words(moved)}"
          )}

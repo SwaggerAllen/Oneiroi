@@ -185,7 +185,7 @@ describe('a refusal and where it goes (sunna#142)', () => {
 
   const decisions = [can('approve'), can('waive'), can('changes'), can('declined')];
   function screenFor(review: QueueCard, layers: QueueActivity[][], reviewActions: QueueAction[] = decisions) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions } as DocumentContext);
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage(layers);
@@ -244,7 +244,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, throwback: '12.6', ...more }) as unknown as QueueCard;
 
   function screenFor(review: QueueCard, questions: QueueQuestion[] = [], reviewActions: QueueAction[] = [can('approve'), can('waive'), can('changes'), can('declined')]) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions } as DocumentContext);
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage([[build()], [prReview()]], [], questions);

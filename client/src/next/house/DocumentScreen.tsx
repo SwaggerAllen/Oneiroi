@@ -1,14 +1,14 @@
 import { draftKey, useDraft } from '../state/drafts';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { api, RequestFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
-import type { DocumentContext, QueueAction, QueueOverview, ResidentThread } from '../../api/types';
+import { api, RequestFailed, whyFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
+import type { ApiError, DocumentContext, QueueOverview, ResidentThread, ReviewBinding, ReviewControls as Holds, ReviewHold, QueueAction } from '../../api/types';
 import { Markdown, UseCitations } from '../chat/Markdown';
 import { DOC_CONTEXT, PUSHED_FALLBACK_MS } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, isPrCitation, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
+import { actName, lineDiff, sameCommit, isPrCitation, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { MergeFact, RangeDiff } from './MergePass';
 import * as w from './work.css';
@@ -22,14 +22,38 @@ import { actionOf, firstMissing, NO_ACTIONS, reasonLines } from './actionList';
 
 const QUEUE = [...HOUSE, 'queue'];
 
+/** The context's key: the document's, and the review activity it was read for (client#41), so a bound read is never another's. */
+const contextKey = (citation: string | null, review?: string | null) => [...DOC_CONTEXT, citation ? unpinned(citation) : '', ...(review ? [review] : [])];
+
+/** The context read: for the one review activity named, when one is (sunna/queue#3). */
+const readContext = (citation: string, review?: string | null) => (review ? api.documentContext(citation, review) : api.documentContext(citation));
+
 /** What the document screen knows around a document (its threads, tasks, the review open for you); read again live. */
-function useDocContext(citation: string | null) {
+function useDocContext(citation: string | null, review?: string | null) {
   return useQuery({
-    queryKey: [...DOC_CONTEXT, citation ? unpinned(citation) : ''],
-    queryFn: () => api.documentContext(citation as string),
+    queryKey: contextKey(citation, review),
+    queryFn: () => readContext(citation as string, review),
     enabled: !!citation,
     retry: false,
   });
+}
+
+/** A commit as the screen writes it: seven characters, never fewer. */
+const short = (sha: string) => sha.slice(0, 7);
+
+/**
+ * A review the screen is bound to (client#41): its binding, the revision
+ * opened (kept until Reread at head), the one shown (only once the read
+ * answered it), the head when the read finds it past, and the reread.
+ */
+export interface Bound {
+  review: string;
+  binding: ReviewBinding;
+  opened: string | null;
+  shown: string | null;
+  /** the review's own revision when it is no longer the one opened */
+  moved: string | null;
+  reread: () => void;
 }
 
 /** The house queue's overview, for the task picker and the house's channel; nothing when the caller is in no house. */
@@ -45,49 +69,135 @@ function useOverview() {
  * to task), and a floating bar: its one thread, and a review of it open
  * for you.
  */
-export function DocumentScreen({ citation, onBack }: { citation: string; onBack: () => void }) {
+export function DocumentScreen({ citation, review = null, onBack }: { citation: string; review?: string | null; onBack: () => void }) {
   const place = placeOf(citation);
-  const context = useDocContext(citation);
+  const context = useDocContext(citation, review);
+  const queries = useQueryClient();
   const residentId = context.data?.resident_id ?? null;
-  // The same reads, under the same keys, as Records' own views of it.
+  // Opened for a review (client#41): that activity's binding alone; a hold means no review here.
+  const binding = review ? (context.data?.binding ?? null) : null;
+  const bound = !!binding && !binding.hold;
+  // The revision opened: the address's commit when it names one (the card's), else the binding's, kept until Reread at head,
+  // so nothing retargets the screen by itself. For an unpinned artifact the binding is the head now, which may have moved since the card.
+  const [opened, setOpened] = useState<string | null>(null);
+  const addressed = pinOf(citation);
+  if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
+  const pinned = bound && binding.readable && !!opened;
+  // Bound but with nothing to read at a revision: nothing is read, rather than other words shown.
+  const unread = bound && !pinned;
+  const waits = !!review && !context.data;
+  // The same reads, under the same keys, as Records' own views of it; a pinned read under its commit too.
+  const at = pinned ? ['at', opened] : [];
   const house = useQuery({
-    queryKey: houseThreadKey(place?.path ?? ''),
-    queryFn: () => api.householdRead(place?.path ?? ''),
-    enabled: !!place?.house,
-    // The author's session may settle use-citations after the document's write notice.
+    queryKey: [...houseThreadKey(place?.path ?? ''), ...at],
+    queryFn: () => (pinned ? api.householdRead(place?.path ?? '', opened) : api.householdRead(place?.path ?? '')),
+    enabled: !!place?.house && !waits && !unread,
+    // The author's session may settle use-citations after the document's write notice; a pinned read's head may move.
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const hers = useQuery({
-    queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full'),
-    queryFn: () => api.documentRead(residentId as string, withMd(place?.path ?? '')),
-    enabled: !!place && !place.house && !!residentId,
+    queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full', ...at),
+    queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), opened) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
+    enabled: !!place && !place.house && !!residentId && !waits && !unread,
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const read = place?.house ? house : hers;
+  const answered = read.data ? (read.data as { commit?: string | null }).commit ?? null : null;
+  const head = read.data ? (read.data as { head?: string | null }).head ?? null : null;
+  // Said as shown only once the read answered that commit (client#41).
+  const shown = pinned && sameCommit(answered, opened) ? opened : null;
+  const refused = pinned && !shown && (read.isError || !!read.data);
+  const headNow = shown && head && !sameCommit(head, opened) ? head : null;
+  const moved = bound && opened && binding.revision && !sameCommit(binding.revision, opened) ? binding.revision : null;
+  // Reread at head (client#42): the context again for the same activity, and the words at the revision it now names.
+  const reread = () =>
+    void queries
+      .fetchQuery({ queryKey: contextKey(citation, review), queryFn: () => readContext(citation, review), staleTime: 0 })
+      .then((c) => setOpened(c.binding?.revision ?? null))
+      .catch(() => undefined);
+  const bind: Bound | null = bound && review ? { review, binding, opened, shown, moved, reread } : null;
   const title = (place?.house ? house.data?.title : hers.data?.document.title) ?? place?.path.split('/').pop()?.replace(/\.md$/, '') ?? citation;
-  const pin = pinOf(citation);
+  const pin = bound ? opened : pinOf(citation);
   return (
     <div className={w.docScreen}>
       <WorkBack parent="" onPrevious={onBack} />
       <div className={w.citation}>
         {unpinned(citation)}
-        {pin ? ` @${pin.slice(0, 7)}` : ''}
+        {pin ? ` @${short(pin)}` : ''}
       </div>
-      <DocumentTasks citation={citation} />
+      <DocumentTasks citation={citation} review={review} />
       <h1 className={w.pageTitle}>{title}</h1>
       {!place && <p className={css.refused}>This is not a document citation.</p>}
       {(read.isPending && read.fetchStatus !== 'idle') || context.isPending ? <p className={css.note}>Reading…</p> : null}
-      {(read.isError || context.isError) && <p className={css.refused}>This document could not be read.</p>}
-      {read.data && (
+      {(read.isError || context.isError) && !refused && <p className={css.refused}>This document could not be read.</p>}
+      {unread && (
+        <p className={css.refused}>
+          {binding.unreadable ?? (binding.revision ? 'The screen cannot display it.' : 'The review names no revision to read.')} The revision could not be shown here, so it cannot be approved from this screen.
+        </p>
+      )}
+      {refused && opened && (
+        <p className={css.refused}>
+          The revision at {short(opened)} could not be shown
+          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}. Approval at it stays off.
+        </p>
+      )}
+      {headNow && opened && <HeadMoved head={headNow} opened={opened} before={read.data?.content ?? ''} path={place?.path ?? ''} house={!!place?.house} residentId={residentId} onReread={reread} />}
+      {read.data && (!pinned || shown) && (
         <div className={w.body}>
           <Markdown text={strip(read.data.content)} onCite={() => undefined} />
           <UseCitations citations={read.data.use_citations} />
         </div>
       )}
-      <ThreadBar citation={citation} />
+      <ThreadBar citation={citation} review={review} bound={bind} />
     </div>
+  );
+}
+
+/**
+ * The head moved past the revision opened (client#41): said, with what
+ * changed (the words at the revision opened against the head's) and
+ * Reread at head; nothing retargets the screen by itself.
+ */
+function HeadMoved({ head, opened, before, path, house, residentId, onReread }: { head: string; opened: string; before: string; path: string; house: boolean; residentId: string | null; onReread: () => void }) {
+  const [showing, setShowing] = useState(false);
+  const now = useQuery({
+    queryKey: house ? [...houseThreadKey(path), 'at', head] : recordsKey(residentId, 'doc', withMd(path), 'full', 'at', head),
+    queryFn: (): Promise<{ content: string }> => (house ? api.householdRead(path, head) : api.documentRead(residentId as string, withMd(path), head)),
+    enabled: showing,
+    retry: false,
+  });
+  return (
+    <div className={css.column} role="status">
+      <span className={w.meta}>
+        Head is now {short(head)}. You opened {short(opened)}.
+      </span>
+      <div className={css.row}>
+        <button type="button" className={css.secondary} aria-expanded={showing} onClick={() => setShowing(!showing)}>
+          See what changed
+        </button>
+        <button type="button" className={css.secondary} onClick={onReread}>
+          Reread at head
+        </button>
+      </div>
+      {showing && now.isPending && <p className={css.note}>Reading the head…</p>}
+      {showing && now.isError && <p className={css.refused}>The head could not be read: {whyFailed(now.error)}.</p>}
+      {showing && now.data && <LineDiff before={strip(before)} after={strip(now.data.content)} />}
+    </div>
+  );
+}
+
+/** The lines the head removed and added, against the revision opened; the rest folded. */
+function LineDiff({ before, after }: { before: string; after: string }) {
+  const lines = lineDiff(before.split('\n'), after.split('\n')).filter((l) => l.kind !== 'same');
+  if (lines.length === 0) return <p className={css.note}>The words are the same at the head.</p>;
+  return (
+    <pre className={w.meta} aria-label="What changed" style={{ whiteSpace: 'pre-wrap' }}>
+      {lines.map((l, i) => (
+        <div key={i}>{`${l.kind === 'added' ? '+' : '−'} ${l.text}`}</div>
+      ))}
+    </pre>
   );
 }
 
@@ -99,8 +209,8 @@ const strip = (text: string) => (text.startsWith('---\n') ? text.replace(/^---\n
  * for each task it belongs to; when it belongs to none, Start a task from
  * this, and Add to task (sunna#91).
  */
-export function DocumentTasks({ citation }: { citation: string }) {
-  const context = useDocContext(citation);
+export function DocumentTasks({ citation, review = null }: { citation: string; review?: string | null }) {
+  const context = useDocContext(citation, review);
   const nav = useWorkNav();
   const [adding, setAdding] = useState(false);
   if (!context.data) return null;
@@ -218,8 +328,8 @@ function postsOfHouse(d: HouseDoc | undefined): Post[] {
 }
 
 /** The threads a document has, each read whole and kept current by the channels. */
-function useThreads(citation: string, readOpenThread = false) {
-  const context = useDocContext(citation);
+function useThreads(citation: string, readOpenThread = false, review: string | null = null) {
+  const context = useDocContext(citation, review);
   const c = context.data;
   const residentId = c?.resident_id ?? null;
   const minePath = c?.mine?.path ?? null;
@@ -241,10 +351,12 @@ function useThreads(citation: string, readOpenThread = false) {
  * document is open for you, the review's controls (seshat#110: the
  * decision posts into the thread).
  */
-export function ThreadBar({ citation }: { citation: string }) {
+export function ThreadBar({ citation, review = null, bound = null }: { citation: string; review?: string | null; bound?: Bound | null }) {
   const overview = useOverview();
   useHouseLive(overview.data?.household_id);
-  const { context, mine, house } = useThreads(citation);
+  const { context, mine, house } = useThreads(citation, false, review);
+  // A bound review's decision (client#42) outlives its controls: decided, the context holds it and the controls go.
+  const decision = useReviewDecision(citation, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [open, setOpen] = useState(false);
   if (!context) return null;
@@ -261,31 +373,268 @@ export function ThreadBar({ citation }: { citation: string }) {
         {both && <span className={w.meta}>also in the house</span>}
         <span aria-hidden>›</span>
       </button>
-      {context.review && <ReviewControls context={context} overview={overview.data} />}
-      {open && <ThreadSheet citation={citation} onClose={() => setOpen(false)} />}
+      {review && context.binding?.hold ? (
+        <NoReviewHere binding={context.binding} hold={context.binding.hold} />
+      ) : (
+        context.review && <ReviewControls context={context} overview={overview.data} bound={bound} decision={decision} />
+      )}
+      {review && decision.phase.at !== 'idle' && <DecisionSaid decision={decision} onReread={bound?.reread} />}
+      {open && <ThreadSheet citation={citation} review={review} onClose={() => setOpen(false)} />}
     </div>
   );
+}
+
+/** A read naming an activity that is no review of hers here (sunna/queue#3): the hold, and no controls, never another review's. */
+function NoReviewHere({ binding, hold }: { binding: ReviewBinding; hold: ReviewHold }) {
+  return (
+    <div className={w.top}>
+      <span className={w.reviewLine}>
+        {binding.activity} · {hold.words}
+      </span>
+    </div>
+  );
+}
+
+type Move = keyof Holds;
+
+/** What a decision sends (client#42): kept, so Retry sends the same one again. */
+interface Sent {
+  task: number;
+  act: string;
+  move: 'decide' | 'unwaive';
+  outcome: 'approved' | 'waived' | 'changes' | 'declined' | 'unwaived';
+  fields: Record<string, unknown>;
+  /** the revision displayed when it was sent, and the holds then */
+  revision: string | null;
+  holds: string;
+}
+
+type Phase =
+  | { at: 'idle' }
+  | { at: 'sending' }
+  | { at: 'confirming' }
+  | { at: 'checking' }
+  | { at: 'decided'; words: string; after?: string }
+  | { at: 'unconfirmed'; words: string; why: string }
+  | { at: 'refused'; error: ApiError | null; why: string }
+  | { at: 'undecided'; why: string; retry: boolean; moved: string | null; changed: string | null }
+  | { at: 'unchecked'; why: string; reread: string };
+
+const holdsOf = (b: ReviewBinding | null | undefined) => JSON.stringify({ hold: b?.hold ?? null, state: b?.state ?? null, controls: b?.controls ?? null });
+
+const OUTCOME: Record<Sent['outcome'], string> = { approved: 'approved', waived: 'waived', changes: 'changes asked for', declined: 'declined', unwaived: 'unwaived' };
+
+/** A decision the reread shows made (client#42): its outcome in words, or null when it shows none. */
+function landed(s: Sent, b: ReviewBinding | null | undefined): string | null {
+  if (!b) return null;
+  if (b.hold?.kind === 'decided') return b.hold.outcome ? (OUTCOME[b.hold.outcome as Sent['outcome']] ?? b.hold.outcome) : OUTCOME[s.outcome];
+  if (s.outcome === 'approved' && b.state?.kind === 'awaiting_merge') return `approved, ${b.state.words}`;
+  if (s.outcome === 'waived' && b.state?.kind === 'waived') return 'waived';
+  if (s.outcome === 'unwaived' && b.state?.kind !== 'waived' && holdsOf(b) !== s.holds) return 'unwaived';
+  return null;
+}
+
+/**
+ * A bound review's decision (client#42), never optimistic: sending until
+ * the server answers, decided only once it answered ok and the context
+ * was read again; a refusal is undecided with the error whole; no answer
+ * at all is read again before anything is said, and Retry is offered only
+ * at the same revision with the same holds.
+ */
+function useReviewDecision(citation: string, review: string | null) {
+  const queries = useQueryClient();
+  const [phase, setPhase] = useState<Phase>({ at: 'idle' });
+  const [last, setLast] = useState<Sent | null>(null);
+  const reread = () => queries.fetchQuery({ queryKey: contextKey(citation, review), queryFn: () => readContext(citation, review), staleTime: 0 });
+  // What else shows the review (the backlog's entries, the task page, her records) reads again too.
+  const others = () => {
+    for (const queryKey of [[...HOUSE], ['resident']]) void queries.invalidateQueries({ queryKey });
+  };
+  // No answer came: what the reread shows, decided or not, before anything is said.
+  const check = async (s: Sent, why: string, onDone?: () => void) => {
+    setPhase({ at: 'checking' });
+    try {
+      const b = (await reread()).binding;
+      const words = landed(s, b);
+      if (words) {
+        onDone?.();
+        setPhase({ at: 'decided', words, after: why });
+        return;
+      }
+      const moved = b?.revision && s.revision && !sameCommit(b.revision, s.revision) ? b.revision : null;
+      const changed = !moved && holdsOf(b) !== s.holds ? (b?.hold ?? b?.state ?? null)?.words ?? 'its holds changed' : null;
+      setPhase({ at: 'undecided', why, retry: !moved && !changed && !!b && !b.hold, moved, changed });
+    } catch (e) {
+      setPhase({ at: 'unchecked', why, reread: whyFailed(e) });
+    } finally {
+      others();
+    }
+  };
+  const send = async (s: Sent, onDone?: () => void) => {
+    setLast(s);
+    setPhase({ at: 'sending' });
+    try {
+      await (s.move === 'unwaive' ? api.queueMove(s.task, s.act, 'unwaive', {}) : api.queueMove(s.task, s.act, 'decide', s.fields));
+    } catch (e) {
+      // The server answered and refused: undecided, the error whole, the note kept.
+      if (e instanceof RequestFailed) {
+        setPhase({ at: 'refused', error: e.error, why: whyFailed(e) });
+        others();
+        return;
+      }
+      return check(s, whyFailed(e), onDone);
+    }
+    // Answered ok: decided once the context has been read again.
+    onDone?.();
+    setPhase({ at: 'confirming' });
+    try {
+      const b = (await reread()).binding;
+      setPhase({ at: 'decided', words: landed(s, b) ?? OUTCOME[s.outcome] });
+    } catch (e) {
+      setPhase({ at: 'unconfirmed', words: OUTCOME[s.outcome], why: whyFailed(e) });
+    } finally {
+      others();
+    }
+  };
+  const busy = phase.at === 'sending' || phase.at === 'confirming' || phase.at === 'checking';
+  return {
+    phase,
+    busy,
+    send,
+    retry: () => (last && phase.at === 'undecided' && phase.retry ? void send(last) : undefined),
+    recheck: () => (last && phase.at === 'unchecked' ? void check(last, phase.why) : undefined),
+  };
+}
+
+type Decision = ReturnType<typeof useReviewDecision>;
+
+/** What a bound decision has come to (client#42), in the server's fields, never parsed from its words. */
+function DecisionSaid({ decision, onReread }: { decision: Decision; onReread?: () => void }) {
+  const p = decision.phase;
+  const reread = onReread && (
+    <button type="button" className={css.secondary} onClick={onReread}>
+      Reread at head
+    </button>
+  );
+  switch (p.at) {
+    case 'idle':
+      return null;
+    case 'sending':
+      return (
+        <p role="status" className={css.note}>
+          Sending…
+        </p>
+      );
+    case 'confirming':
+      return (
+        <p role="status" className={css.note}>
+          Sent; reading the review again…
+        </p>
+      );
+    case 'checking':
+      return (
+        <p role="status" className={css.note}>
+          No answer came; reading the review again before saying anything…
+        </p>
+      );
+    case 'decided':
+      return (
+        <p role="status" className={css.note}>
+          {p.after ? `No answer came (${p.after}), but the review read again shows it decided, ${p.words}.` : `Decided, ${p.words}.`}
+        </p>
+      );
+    case 'unconfirmed':
+      return (
+        <p role="status" className={css.note}>
+          The server took it ({p.words}), but the review could not be read again ({p.why}); reload to see it.
+        </p>
+      );
+    case 'refused':
+      return (
+        <div role="alert" className={css.column}>
+          <p className={css.refused}>Undecided: {p.error ? p.error.meaning : `the send failed: ${p.why}`}.</p>
+          {p.error && (
+            <dl className={w.meta}>
+              <dt>Kind</dt>
+              <dd>{p.error.kind}</dd>
+              {p.error.site && (
+                <>
+                  <dt>Site</dt>
+                  <dd>{p.error.site}</dd>
+                </>
+              )}
+              {p.error.details !== undefined && p.error.details !== null && (
+                <>
+                  <dt>Details</dt>
+                  <dd>
+                    <code>{JSON.stringify(p.error.details)}</code>
+                  </dd>
+                </>
+              )}
+              {p.error.remedy && (
+                <>
+                  <dt>Remedy</dt>
+                  <dd>{p.error.remedy}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          <span className={w.meta}>Your note is kept.</span>
+          {reread}
+        </div>
+      );
+    case 'undecided':
+      return (
+        <div role="alert" className={css.column}>
+          <p className={css.refused}>Undecided: no answer came ({p.why}), and the review read again shows it not decided.</p>
+          {p.moved && <span className={w.meta}>Its revision is now {short(p.moved)}: the decision is not sent again. Reread at head and decide on the new words.</span>}
+          {p.changed && <span className={w.meta}>What holds it changed since it was sent ({p.changed}), so it is not sent again.</span>}
+          <div className={css.row}>
+            {p.retry && (
+              <button type="button" className={css.primary} onClick={decision.retry}>
+                Retry
+              </button>
+            )}
+            {!p.retry && reread}
+          </div>
+        </div>
+      );
+    case 'unchecked':
+      return (
+        <div role="alert" className={css.column}>
+          <p className={css.refused}>
+            No answer came ({p.why}), and the review could not be read again ({p.reread}): whether it was decided is not known.
+          </p>
+          <button type="button" className={css.secondary} onClick={decision.recheck}>
+            Read it again
+          </button>
+        </div>
+      );
+  }
 }
 
 /**
  * A review of this document open for you (the existing decide route):
  * a note, then Approve, Waive (sunna#180), Ask for changes or Decline,
- * Unwaive once waived (sunna#184) and Attach the PR (sunna#139), each
- * exactly as the read's list gives it (client#53): absent when it leaves
- * one out, disabled with its reasons in the server's words, and none at
- * all, said so, when the read carries no list. Waive is always of this
- * review and her later ones on the task (sunna#181, #184), with no
- * checkbox. A refusal goes back to the template's throwback, or to the
- * earlier step chosen here. A refused press shows the refusal here and
- * reads the context again.
+ * Unwaive once waived (sunna#184) and Attach the PR (sunna#139). Waive is
+ * always of this review and her later ones on the task (sunna#181, #184),
+ * with no checkbox. A refusal goes back to the template's throwback, or to
+ * the earlier step chosen here. The screen decides none of them itself
+ * (client#53): unbound, each is exactly as the read's list gives it,
+ * absent when it leaves one out, disabled with its reasons in the
+ * server's words, and none at all, said so, when the read carries no
+ * list; bound to one activity (client#41, #42), each control's hold is
+ * the context's, read from the same check (sunna/queue#22), the revision
+ * the one shown, and the decision sent as useReviewDecision sends it.
  */
-function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
+function ReviewControls({ context, overview, bound = null, decision }: { context: DocumentContext; overview?: QueueOverview; bound?: Bound | null; decision?: Decision }) {
   const r = context.review!;
   const list = context.review_actions;
   // The review note is a draft by task and act (client#31), kept until the decision goes through.
   const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
-  const decision = useAction([...HOUSE], ['resident'], DOC_CONTEXT);
+  const act = useAction([...HOUSE], ['resident'], DOC_CONTEXT);
   const [pressing, setPressing] = useState<string | null>(null);
+  const busy = bound && decision ? decision.busy : act.busy;
   // Where a refusal goes (sunna#142): the throwback, or the earlier
   // activity picked here, the nearest earlier non-review one by default.
   const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
@@ -293,37 +642,37 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
+  const revision = bound ? bound.shown : context.revision;
+  const fieldsOf = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
+    // A waiver is always of her later reviews on the task too (sunna#184).
+    outcome === 'waived'
+      ? { outcome, note, waive_rest: true }
+      : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) };
   const decide = (name: string, outcome: 'approved' | 'waived' | 'changes' | 'declined') => {
+    if (bound && decision) return void decision.send({ task: r.task, act: r.act, move: 'decide', outcome, fields: fieldsOf(outcome), revision: bound.opened, holds: holdsOf(bound.binding) }, () => setNote(''));
     setPressing(name);
-    void decision
-      .run(() =>
-        api
-          .queueMove(
-            r.task,
-            r.act,
-            'decide',
-            // A waiver is always of her later reviews on the task too (sunna#184).
-            outcome === 'waived'
-              ? { outcome, note, waive_rest: true }
-              : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) },
-          )
-          .then(() => setNote('')),
-      )
+    void act
+      .run(() => api.queueMove(r.task, r.act, 'decide', fieldsOf(outcome)).then(() => setNote('')))
       .finally(() => setPressing(null));
   };
   // A waiver taken back (sunna#184): the review hers to decide again, her later ones no longer waived.
   const unwaive = () => {
+    if (bound && decision) return void decision.send({ task: r.task, act: r.act, move: 'unwaive', outcome: 'unwaived', fields: {}, revision: bound.opened, holds: holdsOf(bound.binding) });
     setPressing('unwaive');
-    void decision.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined)).finally(() => setPressing(null));
+    void act.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined)).finally(() => setPressing(null));
   };
   const task = overview?.tasks.find((t) => t.number === r.task);
   const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!bound);
   const waiting = mergeWait(r, names);
   const gate = mergeGate(r);
+  // Each move's hold, as the context reads it for the bound activity (sunna/queue#3, from the one check, sunna/queue#22), shown on its control.
+  const holdOf = (m: Move) => bound?.binding.controls?.[m] ?? null;
+  // The review's revision moved past the one opened: no decision on it here until Reread at head.
+  const moved = !!bound?.moved;
   const line = (
     <span className={w.reviewLine}>
-      {actName(r)} is yours · {waiting ?? r.view}
+      {actName(r)} is yours · {bound?.binding.state?.words ?? waiting ?? r.view}
       {task ? ` · task #${task.number}` : ''}
     </span>
   );
@@ -351,23 +700,45 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   const reasons = reasonLines(`review-${r.task}-${r.act.replace(/[^A-Za-z0-9-]/g, '-')}`, [...shown.map((s) => s.x), ...(attach ? [attach] : [])]);
   // A required input left empty is said on the button (client#53): the note, and the revision an approval names.
   const missing = (x: QueueAction) => (x.action === 'approve' && r.artifact && !context.revision ? 'the revision' : firstMissing(x.needs, { note, reason: note }));
+  // Bound, Unwaive or Waive is the context's (client#41): Unwaive unless it is held as not waived.
+  const mayUnwaive = holdOf('unwaive')?.kind !== 'not_waived';
+  // The inputs a decision sends, as unbound: a note, and the revision an approval names (sunna#110).
+  const noteLess = (m: Move) => m !== 'waive' && m !== 'unwaive' && !note.trim();
+  const boundButton = (m: Move, label: string, onPress: () => void, className: string, title?: string) => (
+    <Held key={m} hold={holdOf(m)}>
+      {(describedBy) => (
+        <button type="button" className={className} aria-describedby={describedBy} disabled={busy || !!holdOf(m) || (moved && m !== 'waive' && m !== 'unwaive') || noteLess(m) || (m === 'approve' && !revision)} onClick={onPress} title={title}>
+          {label}
+        </button>
+      )}
+    </Held>
+  );
   return (
     <div className={css.column}>
       {line}
       {gateLine}
-      {r.action && (
-        <span className={w.meta}>
-          Approving lets {r.action}
-          {r.destination ? ` to ${r.destination}` : ''} happen for this revision; a refusal sends it back{r.throwback ? ` to ${r.throwback}` : ''}.
-        </span>
+      {bound ? (
+        bound.binding.authorizes && <span className={w.meta}>{bound.binding.authorizes.words}</span>
+      ) : (
+        r.action && (
+          <span className={w.meta}>
+            Approving lets {r.action}
+            {r.destination ? ` to ${r.destination}` : ''} happen for this revision; a refusal sends it back{r.throwback ? ` to ${r.throwback}` : ''}.
+          </span>
+        )
       )}
       <span className={w.meta}>
-        {context.revision
-          ? `Reviewing the revision at ${context.revision.slice(0, 7)}: an approval names it.`
-          : r.artifact
+        {revision
+          ? `Reviewing the revision at ${short(revision)}: an approval names it.`
+          : bound || r.artifact
             ? 'The revision shown here could not be read, so it cannot be approved from this screen; ask for changes or decline, or try again.'
             : null}
       </span>
+      {moved && bound?.moved && bound.opened && (
+        <span className={css.refused}>
+          The review&apos;s revision is now {short(bound.moved)}; you opened {short(bound.opened)}. Reread at head to decide on it.
+        </span>
+      )}
       {/* A review of the pull request after resolve-conflicts (sunna#202, #204): the merge pass's latest fact, and the range-diff as the main evidence after a return. */}
       {context.merge && isPrCitation(r.artifact) && (
         <>
@@ -377,10 +748,10 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
       )}
       {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} attach={!!attach?.enabled} />}
       {/* A merge's review naming no pull request (sunna#140): said as it stands; the attach is the list's. */}
-      {wantsPr(r) && !r.awaiting_merge && <span className={css.refused}>It names no pull request, so it cannot be approved yet.</span>}
+      {wantsPr(r) && !r.awaiting_merge && <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>}
       {attach?.enabled && !waiting && <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />}
       {attach && !attach.enabled && <ActionButton a={attach} label="Attach the PR" describedBy={reasons.of(attach)} onPress={() => {}} />}
-      {!list ? (
+      {!list && !bound ? (
         <p className={css.note}>{NO_ACTIONS}</p>
       ) : (
         <>
@@ -397,27 +768,53 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
               </select>
             </label>
           )}
-          <div className={w.moveRow}>
-            {shown.map(({ x, label, outcome }) =>
-              x.enabled ? (
-                <ConfirmButton
-                  key={x.action}
-                  primary={x.action === 'approve'}
-                  label={label}
-                  missing={missing(x)}
-                  saving={decision.busy && pressing === x.action}
-                  onPress={() => (outcome ? decide(x.action, outcome) : unwaive())}
-                />
-              ) : (
-                <ActionButton key={x.action} a={x} label={label} primary={x.action === 'approve'} describedBy={reasons.of(x)} onPress={() => {}} />
-              ),
-            )}
-          </div>
-          <Reasons lines={reasons.lines} />
+          {bound ? (
+            <div className={css.row}>
+              {boundButton('approve', 'Approve', () => decide('approve', 'approved'), css.primary)}
+              {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
+              {mayUnwaive ? boundButton('unwaive', 'Unwaive', unwaive, css.secondary) : boundButton('waive', 'Waive', () => decide('waive', 'waived'), css.secondary, 'Waives this review and your later reviews on this task')}
+              {boundButton('changes', 'Ask for changes', () => decide('changes', 'changes'), css.secondary)}
+              {boundButton('declined', 'Decline', () => decide('declined', 'declined'), css.quiet)}
+            </div>
+          ) : (
+            <>
+              <div className={w.moveRow}>
+                {shown.map(({ x, label, outcome }) =>
+                  x.enabled ? (
+                    <ConfirmButton
+                      key={x.action}
+                      primary={x.action === 'approve'}
+                      label={label}
+                      missing={missing(x)}
+                      saving={act.busy && pressing === x.action}
+                      onPress={() => (outcome ? decide(x.action, outcome) : unwaive())}
+                    />
+                  ) : (
+                    <ActionButton key={x.action} a={x} label={label} primary={x.action === 'approve'} describedBy={reasons.of(x)} onPress={() => {}} />
+                  ),
+                )}
+              </div>
+              <Reasons lines={reasons.lines} />
+            </>
+          )}
         </>
       )}
-      {decision.said && <p className={css.refused}>{decision.said.text}</p>}
+      {act.said && <p className={css.refused}>{act.said.text}</p>}
     </div>
+  );
+}
+
+/** A control with its hold's words under it when the context holds it (client#41, sunna/queue#3), named as its description. */
+function Held({ hold, children }: { hold: ReviewHold | null; children: (describedBy: string | undefined) => ReactNode }) {
+  const id = useId();
+  if (!hold) return <>{children(undefined)}</>;
+  return (
+    <span className={css.column} style={{ gap: 2, alignItems: 'flex-start' }}>
+      {children(id)}
+      <span id={id} className={w.meta} data-hold={hold.kind}>
+        {hold.words}
+      </span>
+    </span>
   );
 }
 
@@ -428,8 +825,8 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
  * platform's lines (a review's decision) apart. A reply posts at once and
  * shows as the channel says it was written.
  */
-export function ThreadSheet({ citation, onClose }: { citation: string; onClose: () => void }) {
-  const { context, mine, house } = useThreads(citation, true);
+export function ThreadSheet({ citation, review = null, onClose }: { citation: string; review?: string | null; onClose: () => void }) {
+  const { context, mine, house } = useThreads(citation, true, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const place = placeOf(citation);
   const spaces: Space[] = place?.house ? ['house'] : context?.house ? ['mine', 'house'] : ['mine'];
