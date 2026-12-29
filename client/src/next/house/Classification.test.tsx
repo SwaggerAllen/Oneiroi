@@ -28,7 +28,7 @@ function show(node: ReactNode, space: Space = HOUSE_SPACE) {
 const succession: Space = { kind: 'succession', residentId: 'r1', workspaceId: 'w1' };
 const dropped = (restore: QueueTaskPage['restore']): QueueTaskPage => ({ ...taskPage, task: { ...taskPage.task, status: 'dropped' }, restore });
 
-// Priority on the Backlog's card and the task's page (client#45, sunna/queue#16).
+// Priority on the Backlog's card and the task's page (client#59, sunna/queue#16, #46).
 describe('priority', () => {
   it("shows a card's level by number and name, and nothing when it has none", () => {
     show(<Classification task={task(1, 'On rivers', { priority: 2 })} labels={overview.labels} names={{}} />);
@@ -38,7 +38,7 @@ describe('priority', () => {
     expect(screen.queryByText(/priority|Next/)).toBeNull();
   });
 
-  it('reads no priority on the page, and a witness sets it there', async () => {
+  it('reads no priority on the page, and whoever the server offers it to sets it there', async () => {
     const sent = vi.spyOn(api, 'queueAction').mockResolvedValue({ ok: true });
     show(<TaskClassification page={{ ...taskPage, task: { ...taskPage.task, priority: null } }} overview={overview} names={{}} />);
     expect(screen.getByText('no priority')).toBeTruthy();
@@ -46,8 +46,15 @@ describe('priority', () => {
     await vi.waitFor(() => expect(sent).toHaveBeenCalledWith({ action: 'task_priority', task: 1, priority: '3' }));
   });
 
-  it("offers a resident no priority control, and shows a succession's task neither priority nor Restore", () => {
+  it("offers the control exactly where the server's offer does, a witness's page included, and shows a succession's task neither priority nor Restore", () => {
+    // The server's offer, never the viewer's kind: a witness offered none gets none, a resident offered one gets it.
+    show(<TaskClassification page={{ ...taskPage, priority: { offered: false, reason: 'Task 1 is finished' } }} overview={overview} names={{}} />);
+    expect(screen.queryByLabelText('Priority')).toBeNull();
+    cleanup();
     show(<TaskClassification page={taskPage} overview={{ ...overview, me: 'resident:r1' }} names={{}} />);
+    expect(screen.getByLabelText('Priority')).toBeTruthy();
+    cleanup();
+    show(<TaskClassification page={{ ...taskPage, priority: undefined }} overview={overview} names={{}} />);
     expect(screen.queryByLabelText('Priority')).toBeNull();
     cleanup();
     show(<TaskClassification page={dropped({ offered: true, reason: null })} overview={overview} names={{}} />, succession);

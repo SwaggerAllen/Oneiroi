@@ -1802,6 +1802,8 @@ export interface QueueTaskPage {
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  /** Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue. */
+  priority?: { offered: boolean; reason: string | null; } | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
