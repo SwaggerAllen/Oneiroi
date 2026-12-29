@@ -62,6 +62,24 @@ const houseRow = (h: HouseHit): Row => {
   };
 };
 
+/**
+ * The house hits' rows. A reply's hit is the reply's row; its thread is always listed too (195.8/q3):
+ * where the thread has no hit of its own (an unclassified thread's one hit may be a reply), one row for it
+ * goes directly before its first reply's, from the hit's path and title alone (no citation, snippet or date).
+ */
+function houseRows(hits: HouseHit[]): Row[] {
+  const threaded = new Set(hits.filter((h) => h.type === 'thread' && replyOf(h) === undefined).map((h) => h.path));
+  const rows: Row[] = [];
+  for (const h of hits) {
+    if (replyOf(h) !== undefined && !threaded.has(h.path)) {
+      threaded.add(h.path);
+      rows.push({ key: `house:thread/${h.path.replace(/^threads\//, '')}`, kind: 'threads', target: { kind: 'house', type: 'thread', path: h.path, title: h.title, hit: null }, title: h.title || `thread ${h.path}` });
+    }
+    rows.push(houseRow(h));
+  }
+  return rows;
+}
+
 /** A thread's own row, which opens its replies; a reply's row does not. */
 const opensReplies = (t: Target) => t.kind === 'house' && t.type === 'thread' && t.replyNo === undefined;
 
@@ -323,7 +341,7 @@ export function CitationPicker({
           ? Promise.all([api.search(scope.who.id, term, 'everything'), api.search(scope.who.id, term, 'letters')]).then(([all, letters]) => [...all.results, ...letters.results])
           : Promise.resolve([] as SearchResult[]),
       ]);
-      rows.push(...houseHits.map(houseRow));
+      rows.push(...houseRows(houseHits));
       if (scope.kind === 'resident') for (const r of ownHits.filter((h) => !isNoun(h))) {
         const row = residentRow(scope.who, r);
         if (row) rows.push(row);

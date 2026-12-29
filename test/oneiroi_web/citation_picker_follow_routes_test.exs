@@ -468,6 +468,36 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
     assert c1 =~ ~r"^house/#{ctx.house}:thread/#{walk_id}/1@[0-9a-f]{12}$"
     assert c2 =~ ~r"^house/#{ctx.house}:thread/#{walk_id}/2@[0-9a-f]{12}$"
 
+    # 195.8/q3: an unclassified thread is one hit (legacy_thread/2), built
+    # from the post that matched: when the word is only in a reply, that
+    # one hit is the reply, on the thread's path.
+    {:ok, dawn} =
+      Seshat.household_post(ctx.andrew, %{"title" => "Dawn", "content" => "Up early."})
+
+    {:ok, _} = Seshat.household_reply(ctx.andrew, dawn.path, %{"content" => "An osprey dove."})
+
+    "threads/" <> dawn_id = dawn.path
+
+    assert %{"results" => [only]} =
+             ctx.conn
+             |> get("/v1/household/search", %{q: "osprey", scope: "everything"})
+             |> json_response(200)
+             |> captured("household_search_legacy_reply")
+
+    dawn_unit = "thread/#{dawn_id}/1"
+
+    assert %{
+             "type" => "thread",
+             "kind" => "reply",
+             "path" => path_d,
+             "title" => "Dawn",
+             "unit" => ^dawn_unit,
+             "citation" => c_d
+           } = only
+
+    assert path_d == dawn.path
+    assert c_d =~ ~r"^house/#{ctx.house}:thread/#{dawn_id}/1@[0-9a-f]{12}$"
+
     assert %{"results" => [charter]} =
              ctx.conn
              |> get("/v1/household/search", %{q: "share this house", scope: "charter"})

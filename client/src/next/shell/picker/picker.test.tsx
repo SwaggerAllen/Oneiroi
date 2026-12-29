@@ -1575,4 +1575,80 @@ describe('round 4 (195.10 at bedda72d): what each hit really is, and every field
     expect(screen.queryByTestId('citation-preview')).toBeNull();
     expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
   });
+  it('195.8/q3: a classified thread with its own hit and two reply hits lists one thread row, never two', async () => {
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [replyHit(1, 'Bring the heron lens.'), threadHit, replyHit(2, 'Heron tea.')] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2)] })) as never }));
+    openPicker();
+    typeIn('heron');
+    await option(/Plans · #2/);
+    const opts = screen.getAllByRole('option');
+    expect(opts.map((o) => titleOf(o))).toEqual(["Plans · #1 · Lily's witness", 'Plans', "Plans · #2 · Lily's witness"]);
+    expect(new Set(opts.map((o) => o.id)).size).toBe(3);
+    for (const n of [1, 2]) {
+      fireEvent.click(await option(new RegExp(`Plans · #${n}`)));
+      expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/${n}@${A}`);
+    }
+  });
+
+  it('example 39 (195.8/q3): an unclassified thread whose word is only in a reply lists its thread, undated, before the reply; both insert', async () => {
+    const legacy = { ...replyHit(1, 'An osprey dove.'), state: 'unclassified' };
+    const read = vi.fn((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1, 'Scarlett', 'An osprey dove.')] }));
+    mount(base({ householdSearch: { q: 'osprey', scope: 'everything', results: [legacy] }, householdRead: read as never }));
+    openPicker();
+    typeIn('osprey');
+    await option(/Plans · #1/);
+    const opts = screen.getAllByRole('option');
+    expect(opts.map((o) => titleOf(o))).toEqual(['Plans', "Plans · #1 · Lily's witness"]);
+    expect(within(opts[0]).getByTestId('row-facts').textContent).toBe('Thread · The house');
+    expect(opts[0].textContent).not.toContain('An osprey dove.');
+    expect(within(opts[1]).getByTestId('row-facts').textContent).toBe('Reply · The house · 2026-10-27');
+    expect(new Set(opts.map((o) => o.id)).size).toBe(2);
+    // The thread row is a thread's: it inserts the thread and opens its replies.
+    fireEvent.click(opts[0]);
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans@${A}`);
+    fireEvent.click(opts[1]);
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/1@${A}`);
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:thread/plans/1@${A}`);
+  });
+
+  it('example 39 (195.8/q3): the listed thread opens its replies like any thread row', async () => {
+    mount(base({ householdSearch: { q: 'osprey', scope: 'everything', results: [replyHit(1, 'An osprey dove.')] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2)] })) as never }));
+    openPicker();
+    typeIn('osprey');
+    const opts = [await option('Plans'), await option(/Plans · #1/)];
+    expect(within(opts[1]).queryByText('Replies ›')).toBeNull();
+    fireEvent.click(within(opts[0]).getByText('Replies ›'));
+    expect(await screen.findByText(/Replies of Plans/)).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
+  });
+
+  it('195.8/q3: in an unnamed house a reply hit has no citation; its number is the unit\'s and it still inserts', async () => {
+    const bare = { ...replyHit(2, 'Heron tea.'), citation: undefined };
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [bare] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2)] })) as never }));
+    openPicker();
+    typeIn('heron');
+    fireEvent.click(await option(/Plans · #2/));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/2@${A}`);
+  });
+
+  it("195.8/q3: a reply hit whose citation names another reply of the same thread inserts nothing", async () => {
+    const wrong = { ...replyHit(2, 'Heron tea.'), citation: `house/strut:thread/plans/1@${'e'.repeat(12)}` };
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [wrong] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2)] })) as never }));
+    openPicker();
+    typeIn('heron');
+    fireEvent.click(await option(/Plans · #2/));
+    await waitFor(() => expect(screen.queryByText('Reading…')).toBeNull());
+    expect(screen.queryByTestId('citation-preview')).toBeNull();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("195.8/q3: in her input with the filter on, the reply's thread and the reply are listed under Threads", async () => {
+    mount(base({ householdSearch: { q: 'osprey', scope: 'everything', results: [replyHit(1, 'An osprey dove.')] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1)] })) as never }), HER);
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('osprey');
+    fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
+    await option(/Plans · #1/);
+    expect(screen.getAllByRole('option').map((o) => titleOf(o))).toEqual(['Plans', "Plans · #1 · Lily's witness"]);
+  });
 });
