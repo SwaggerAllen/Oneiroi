@@ -4,7 +4,7 @@ import { PENDING, fail } from '../../stories/mockApi';
 import type { QueueSortPreview } from '../../api/types';
 import { DependencySort } from './DependencySort';
 import { Backlog } from './Backlog';
-import { backlog, cards, overview } from './storyData';
+import { backlog, cards, overview, reviewEntries } from './storyData';
 
 // The backlog: the house's batches in order, for everyone or one person.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -27,6 +27,10 @@ export const Empty: Story = { args: { cards: [] }, parameters: env({ subject: HO
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: PENDING } }) };
 export const Error: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: fail(500, 'The backlog could not be read.') } }) };
 export const Narrow: Story = { parameters: env({ subject: HOUSE, api, width: 'narrow' }) };
+// The viewer's reviews on each card (client#40): Review → on #1; Review (3) ▾ on #2, one held, one its pull request's.
+export const WithReviews: Story = { parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };
+export const WithReviewsNarrow: Story = { parameters: env({ subject: HOUSE, width: 'narrow', api: { ...api, queueReviewEntries: reviewEntries } }) };
+export const WithReviewsNarrowedToLily: Story = { args: { whose: 'resident:r1' }, parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };
 
 const sortSheet = () => (
   <DependencySort batch={1} witness tasks={new Map(overview.tasks.map((t) => [t.number, t]))} names={names}

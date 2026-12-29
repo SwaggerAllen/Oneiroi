@@ -117,6 +117,14 @@ defmodule Oneiroi.Seshat.Library.Errors do
        "a pinned citation is read as it stood at its pin (seshat#146), and this one reads nothing there",
        remedy:
          "the reason says why (no such revision, no such commit, a lineage that ended); read it without the pin for the document as it is now"},
+      {:seshat_commit_unknown,
+       "a read at a commit answers the words at that commit (seshat/library#3, seshat/household#6), and the repository holds no commit by that name",
+       remedy:
+         "read it at a commit the repository holds (a review's pin, a citation's), or without one for the document as it is now"},
+      {:seshat_path_absent_at_commit,
+       "a read at a commit answers the words at that commit (seshat/library#3, seshat/household#6), and the file did not exist there",
+       remedy:
+         "read it at a commit after it was written, or without one for the document as it is now"},
       {:seshat_other_resident,
        "that citation names another resident's library, which library (action: \"read\") does not open: it reads your own",
        remedy:
