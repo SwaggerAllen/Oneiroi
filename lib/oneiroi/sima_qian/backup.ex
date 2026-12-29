@@ -189,6 +189,7 @@ defmodule Oneiroi.SimaQian.Backup do
     # Its host asked again (sima-qian#65): a repository made public since
     # is warned of; the backup runs whatever the answer.
     _ = recheck_remote(resident_id, actor)
+    Logger.info("backup: resident #{resident_id} started")
 
     try do
       with :ok <- fresh_if_foreign(resident_id, dir(resident_id), row),
@@ -205,14 +206,19 @@ defmodule Oneiroi.SimaQian.Backup do
            # receipt (agathos-daimon#28): the words left the house.
            :ok <- Oneiroi.AgathosDaimon.letters_exported(resident_id, Export.cutoff(), actor),
            :ok <- Household.travel(resident_id, staging),
-           changes = changes(head, staging, owned(), export.kept),
+           {changes, over} = capped(changes(head, staging, owned(), export.kept)),
            {:ok, root} <- root(resident_id, head, changes),
-           {:ok, commits} <- commit_changes(repo, changes, export.through, root),
+           {:ok, commits} <- commit_changes(resident_id, repo, changes, export.through, root),
            :ok <- push(repo, row),
+           :ok <- whole(resident_id, over, commits),
            {:ok, _} <- record_backup(resident_id, export, root, commits, actor) do
         :telemetry.execute([:oneiroi, :sima_qian, :backup], %{through: export.through}, %{
           resident_id: resident_id
         })
+
+        Logger.info(
+          "backup: resident #{resident_id} landed through #{export.through} in #{length(commits)} commits"
+        )
 
         {:ok, %{through: export.through, root: root, commits: commits}}
       end
@@ -224,14 +230,23 @@ defmodule Oneiroi.SimaQian.Backup do
   # The export is built in a directory of its own for the run alone
   # (sima-qian#57): the repository is Gitea's, and this node keeps
   # nothing of it between runs.
+  #
+  # A run killed mid-way (for memory, or by a deploy) never reaches its
+  # `after`, so its directory stays in the temp dir; each run of the
+  # resident's removes those first (sima-qian#100). Killed runs had piled
+  # up there until the instance was evicted for its temporary storage
+  # past 2GB (2026-12-26). A resident's runs never overlap: the night runs
+  # them one after another, and a retry is queued only once hers failed.
   # sobelow_skip ["Traversal.FileModule"]
   defp staging_dir(resident_id) do
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "oneiroi-export-#{resident_id}-#{System.unique_integer([:positive])}"
-      )
+    tmp = System.tmp_dir!()
 
+    for stale <- Path.wildcard(Path.join(tmp, "oneiroi-export-#{resident_id}-*")) do
+      Logger.info("backup: resident #{resident_id} removed a stopped run's staging directory")
+      File.rm_rf(stale)
+    end
+
+    dir = Path.join(tmp, "oneiroi-export-#{resident_id}-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
     dir
   end
@@ -480,7 +495,7 @@ defmodule Oneiroi.SimaQian.Backup do
   # `SIMA_QIAN_COMMIT_FILES` files, a file larger than that alone. A
   # failure leaves the commits before it landed; the next run's snapshot
   # holds them, so it sends only what is left.
-  defp commit_changes(repo, changes, through, root) do
+  defp commit_changes(resident_id, repo, changes, through, root) do
     changes
     |> Enum.group_by(&class_of(elem(&1, 1)))
     |> Enum.sort_by(fn {class, _} -> Enum.find_index(class_order(), &(&1 == class)) end)
@@ -490,9 +505,47 @@ defmodule Oneiroi.SimaQian.Backup do
 
       parts
       |> Enum.with_index(1)
-      |> Enum.map(fn {part, i} -> {class, message(class, {i, n}, through, root), part} end)
+      |> Enum.map(fn {part, i} ->
+        {{class, i, n}, message(class, {i, n}, through, root), part}
+      end)
     end)
-    |> Enum.reduce_while({:ok, []}, &commit_part(repo, &1, &2))
+    |> Enum.reduce_while({:ok, []}, &commit_part(resident_id, repo, &1, &2))
+  end
+
+  # A file past `SIMA_QIAN_COMMIT_FILE_BYTES` is never sent (sima-qian#100):
+  # the repository's server holds a change-files call whole, and its own
+  # memory is the bound. The rest of the run's changes go on; the file
+  # keeps the repository's copy, and the root is taken over that copy, so
+  # it is still the repository's root.
+  defp capped(changes) do
+    max = Config.fetch!(:sima_qian, :commit_file_bytes)
+
+    Enum.split_with(changes, fn
+      {:put, _path, {:staged, _full, size, _sha}, _base} -> size <= max
+      _other -> true
+    end)
+  end
+
+  # A run that left a file out lands the rest and fails by name, its
+  # watermark unrecorded (sima-qian#100), so the next run writes the same
+  # days again and nothing is taken for backed up that is not.
+  defp whole(_resident_id, [], _commits), do: :ok
+
+  defp whole(resident_id, over, commits) do
+    files = for {:put, path, {:staged, _full, size, _sha}, _base} <- over, do: {path, size}
+
+    for {path, size} <- files do
+      Logger.warning(
+        "backup: resident #{resident_id} left #{path} out: #{size} bytes, past SIMA_QIAN_COMMIT_FILE_BYTES"
+      )
+    end
+
+    {:error,
+     Error.new(:sima_qian_backup_file_too_large, :sima_qian_backup_file_capped,
+       files: files,
+       bound: Config.fetch!(:sima_qian, :commit_file_bytes),
+       landed: length(commits)
+     )}
   end
 
   defp message(class, {i, n}, through, root) do
@@ -501,11 +554,22 @@ defmodule Oneiroi.SimaQian.Backup do
     "Records: #{class} through sequence #{through}#{part}\n\nOneiroi-Sequence: #{through}\nOneiroi-Root: #{root}\n"
   end
 
-  defp commit_part(repo, {class, message, changes}, {:ok, acc}) do
+  # One line a part as it lands (sima-qian#100), so a run's progress is
+  # in the log however it ends.
+  defp commit_part(resident_id, repo, {{class, i, n}, message, changes}, {:ok, acc}) do
     case Repos.write(repo, Enum.map(changes, &loaded/1), message, Repos.platform()) do
-      {:ok, :nothing} -> {:cont, {:ok, acc}}
-      {:ok, sha} -> {:cont, {:ok, acc ++ [{class, sha}]}}
-      {:error, _} = failed -> {:halt, failed}
+      {:ok, :nothing} ->
+        {:cont, {:ok, acc}}
+
+      {:ok, sha} ->
+        Logger.info(
+          "backup: resident #{resident_id} committed #{class} part #{i} of #{n}: #{length(changes)} files, #{Enum.sum(Enum.map(changes, &weight/1))} bytes"
+        )
+
+        {:cont, {:ok, acc ++ [{class, sha}]}}
+
+      {:error, _} = failed ->
+        {:halt, failed}
     end
   end
 
@@ -548,11 +612,11 @@ defmodule Oneiroi.SimaQian.Backup do
     end)
   end
 
-  # A part's staged files read as it is sent, and let go with it
-  # (sima-qian#94): a run holds one commit's bytes, never its export's.
-  # sobelow_skip ["Traversal.FileModule"]
+  # A part's staged files named for the port to read as it sends them
+  # (sima-qian#94, #100): on Gitea a file is read and encoded in pieces
+  # as the call goes out, never held whole, nor its base64.
   defp loaded({:put, path, {:staged, full, _size, _sha}, base}),
-    do: {:put, path, File.read!(full), base}
+    do: {:put, path, {:file, full}, base}
 
   defp loaded(change), do: change
 
