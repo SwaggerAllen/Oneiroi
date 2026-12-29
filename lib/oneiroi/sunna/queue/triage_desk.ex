@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
@@ -47,7 +48,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   and surface it came from and whether its source waits on it.
   """
   def filing(h, attrs, %Actor{} = actor, source) do
-    # A succession workspace's own queue, a check-in's task and a
+    # A succession workspace's own queue, a schedule's task and a
     # delegated session's fire are not triage's (sunna/queue#6).
     if Space.workspace?(h) or is_map(attrs[:checkin]) or is_map(attrs[:session]),
       do: nil,
@@ -392,7 +393,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
             version: version,
             documents: [],
             reason: "picked at its accept from triage",
-            builders: Reads.builders(h)
+            builders: Reads.builders(h),
+            bound: QueuePlugins.bound(h)
           })
         )
     end

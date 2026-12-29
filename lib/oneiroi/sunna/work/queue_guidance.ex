@@ -26,11 +26,19 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
   """
 
   alias Oneiroi.Nisaba
+  alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Work.Sessions
 
   @doc "The type's guidance for activity `a` of the task `page`, or \"\"."
   @spec guidance(map(), map()) :: String.t()
-  def guidance(%{task: %{session: %{} = s} = t}, %{type: "session"} = a) do
+  def guidance(page, a) do
+    case {page, Rules.plugins_key(a)} do
+      {%{task: %{session: %{} = s} = t}, "queue.session"} -> session_guidance(s, t, a)
+      _other -> step_guidance(page, a)
+    end
+  end
+
+  defp session_guidance(s, t, a) do
     c = Sessions.counts(s)
 
     record =
@@ -57,7 +65,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
     })
   end
 
-  def guidance(page, a) do
+  defp step_guidance(page, a) do
     acts = List.flatten(page.layers)
 
     case kind(acts, a) do
@@ -69,7 +77,9 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
   # A review of the pull request after a return whose approvals did not
   # carry reads the resolution's range-diff as its main evidence
   # (sunna#202): old base and approved head against new base and head.
-  defp range_diff(%{merge: %{range_diff: %{} = rd}}, %{type: "review", artifact: artifact})
+  defp range_diff(page, a), do: range_diff(page, a, Rules.plugins_key(a))
+
+  defp range_diff(%{merge: %{range_diff: %{} = rd}}, %{artifact: artifact}, "queue.review")
        when is_binary(artifact),
        do:
          "\n\n" <>
@@ -81,7 +91,7 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
              new_head: rd.new_head
            })
 
-  defp range_diff(_page, _a), do: ""
+  defp range_diff(_page, _a, _key), do: ""
 
   @doc "The questions attached to activity `a` (sunna#197), each with its lean and its answer or open, or \"\": the step's record its next run reads."
   @spec questions(map(), map()) :: String.t()
@@ -115,17 +125,21 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
   # Which guidance an activity takes: only in a task with a decision
   # transfer.
   # Resolve-conflicts takes its own in any task (sunna#198).
-  defp kind(_acts, %{type: "resolve-conflicts"}), do: "queue_resolve_conflicts"
+  # Dispatched by the activity's plugin, never its verb (sunna/queue#27):
+  # a plugin that is not one of these takes none of their guidance.
+  defp kind(acts, a), do: kind(acts, a, Rules.plugins_key(a))
 
-  defp kind(acts, a) do
-    transfer = Enum.find(acts, &(&1.type == "decision-transfer"))
+  defp kind(_acts, _a, "queue.resolve-conflicts"), do: "queue_resolve_conflicts"
+
+  defp kind(acts, a, key) do
+    transfer = Enum.find(acts, &(Rules.plugins_key(&1) == "queue.decision-transfer"))
 
     cond do
       is_nil(transfer) -> nil
-      a.type == "decision-transfer" -> "queue_decision_transfer"
-      a.type == "draft" and a.layer < transfer.layer -> "queue_behavior_proposal"
-      a.type == "implement" and a.layer > transfer.layer -> "queue_implement_docs"
-      a.type == "review" -> review_kind(acts, a, transfer)
+      key == "queue.decision-transfer" -> "queue_decision_transfer"
+      key == "queue.draft" and a.layer < transfer.layer -> "queue_behavior_proposal"
+      key == "queue.implement" and a.layer > transfer.layer -> "queue_implement_docs"
+      key == "queue.review" -> review_kind(acts, a, transfer)
       true -> nil
     end
   end
@@ -145,10 +159,11 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
       a.action == "merge" ->
         nil
 
-      is_map(back) and back.type == "implement" and back.layer > transfer.layer ->
+      is_map(back) and Rules.plugins_key(back) == "queue.implement" and
+          back.layer > transfer.layer ->
         "queue_as_built"
 
-      is_map(back) and back.type == "resolve-conflicts" ->
+      is_map(back) and Rules.plugins_key(back) == "queue.resolve-conflicts" ->
         "queue_as_built"
 
       true ->

@@ -335,6 +335,32 @@ defmodule Oneiroi.Ref.Grammar do
     })
   end
 
+  # A folder at a commit (seshat/citations#2): `<slug>:folder/<path>/@<commit>`,
+  # the path's own `/` closing it before its pin.
+  defp trailing(%{kind: "folder"} = occ, text, at, len)
+       when byte_size(text) > at + len and binary_part(text, at + len, 1) == "/" do
+    rest = binary_part(text, at + len + 1, byte_size(text) - at - len - 1)
+
+    {pin_text, pin, malformed} =
+      case Regex.run(~r/\A@[A-Za-z0-9]*/, rest) do
+        [raw] ->
+          {pin, malformed} = pin!(raw)
+          {raw, pin, malformed}
+
+        nil ->
+          {"", nil, nil}
+      end
+
+    Map.merge(occ, %{
+      string: binary_part(text, at, len + 1 + byte_size(pin_text)),
+      at: at,
+      ref: occ.ref <> "/",
+      identity: "folder/" <> occ.ref <> "/",
+      pin: pin,
+      malformed: occ.malformed || malformed
+    })
+  end
+
   defp trailing(occ, text, at, len),
     do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
 

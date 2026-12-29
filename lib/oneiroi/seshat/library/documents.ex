@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
+  alias Oneiroi.Seshat.Library.WorkFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
@@ -43,7 +44,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
   def write(resident_id, path, content, %Actor{} = actor, opts \\ []) when is_binary(content) do
     with {:ok, path} <- normalize(resident_id, path),
          :ok <- not_theme(path, Keyword.get(opts, :theme, false)),
-         {:ok, kind} <- writable_kind(resident_id, path, Keyword.get(opts, :core, false), actor),
+         {:ok, run?} <- work_guard(resident_id, path, content, opts),
+         {:ok, kind} <-
+           writable_kind(resident_id, path, Keyword.get(opts, :core, false) or run?, actor),
          :ok <- size_ok(content),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
          current = SimaQian.repo_at(repo(resident_id), files, path),
@@ -935,6 +938,35 @@ defmodule Oneiroi.Seshat.Library.Documents do
     do: {:error, Error.new(:seshat_theme_file, :seshat_documents_theme_file)}
 
   defp not_theme(_path, _through_theme), do: :ok
+
+  # The `work` kind's rule (seshat/kinds#2, sunna/queue#39): written by the
+  # platform and by a live run of the plugin whose root it is; a state
+  # write from a run stays inside its root. `{:ok, true}` lets a run's
+  # write into the platform-written kind.
+  defp work_guard(resident_id, path, content, opts) do
+    core = Keyword.get(opts, :core, false)
+    base = Keyword.get(opts, :base)
+    # Only a write the rule can refuse asks which run holds its
+    # conversation: one into the kind, or one naming a base.
+    asks? = not core and (String.starts_with?(path, WorkFiles.folder()) or is_binary(base))
+
+    run =
+      Keyword.get_lazy(opts, :plugin_run, fn ->
+        case provenance(opts)[:session_key] do
+          key when is_binary(key) and asks? ->
+            Oneiroi.Sunna.step_run_for_session(resident_id, key)
+
+          _none ->
+            nil
+        end
+      end)
+
+    case WorkFiles.guard(resident_id, path, content, %{run: run, base: base, core: core}) do
+      :ok -> {:ok, false}
+      {:ok, :run} -> {:ok, true}
+      refused -> refused
+    end
+  end
 
   defp writable_kind(resident_id, path, core?, %Actor{kind: by}) do
     kind = Kinds.kind_of(resident_id, path)

@@ -6,6 +6,7 @@ defmodule Oneiroi.Sunna.Checkins.History do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Checkins.Claims
+  alias Oneiroi.Sunna.Checkins.Conversion
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
@@ -88,19 +89,23 @@ defmodule Oneiroi.Sunna.Checkins.History do
 
   defp outcome(%Events.WakeDeferred{}), do: %{status: "legacy: deferred, no outcome recorded"}
 
-  defp outcome(%Events.CheckinMissed{} = e),
-    do: %{status: "missed", snapshot: Jason.decode!(e.snapshot)}
+  defp outcome(%Events.CheckinMissed{} = e), do: missed(e)
 
-  defp outcome(%HouseCheckinScheduled{outcome: "missed"} = e),
-    do: %{status: "missed", snapshot: Jason.decode!(e.snapshot)}
+  defp outcome(%HouseCheckinScheduled{outcome: "missed"} = e), do: missed(e)
 
   defp outcome(e) do
-    s = Jason.decode!(e.snapshot)
+    s = e.snapshot |> Jason.decode!() |> Conversion.upgrade()
 
-    case Queue.checkin(s["household"], Claims.slug(s)) do
+    case Queue.scheduled_task(s["household"], s["project"], Claims.slug(s)) do
       nil -> %{status: "claimed"}
       t -> %{task: t.number, status: status(t), snapshot: s}
     end
+  end
+
+  # A miss says why when its template could not be opened (sunna/checkins#3).
+  defp missed(e) do
+    s = Jason.decode!(e.snapshot)
+    Map.reject(%{status: "missed", snapshot: s, note: s["unfit"]}, fn {_, v} -> is_nil(v) end)
   end
 
   defp status(%{status: "complete"}), do: "happened"

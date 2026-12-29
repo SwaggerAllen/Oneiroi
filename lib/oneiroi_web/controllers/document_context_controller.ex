@@ -134,6 +134,9 @@ defmodule OneiroiWeb.DocumentContextController do
       # the screen can display it, what approving authorizes and each
       # decision's hold; or the hold saying why there is none here.
       binding: binding && binding_view(binding),
+      # Where a refusal of the review it answers may go (sunna/queue#32):
+      # the bound one's, else the open review's, by the route's own check.
+      returns: returns(household, actor, key, open_review, binding),
       resident_id: resident,
       mine: mine,
       house: house_thread(actor, house_path),
@@ -161,6 +164,18 @@ defmodule OneiroiWeb.DocumentContextController do
       state: b.state,
       controls: b.controls
     }
+
+  defp returns(_household, _actor, _key, _review, %{returns: returns}), do: returns
+
+  defp returns(household, actor, key, %{type: "review", task: task, act: act}, nil)
+       when is_binary(household) do
+    case Sunna.queue_review_read(household, task, act, Sunna.queue_me(actor), key) do
+      {:ok, read} -> Sunna.queue_review_returns(read)
+      {:none, _hold} -> nil
+    end
+  end
+
+  defp returns(_household, _actor, _key, _review, _binding), do: nil
 
   defp merge(household, %{type: "review", task: task}) when is_binary(household) do
     case Sunna.queue_task(household, task) do

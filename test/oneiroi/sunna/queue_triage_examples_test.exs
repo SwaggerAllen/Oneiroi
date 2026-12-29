@@ -1067,17 +1067,23 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
 
   # ---- a fold stopped partway, its source then closed (sunna/queue#9) ----
 
-  test "5 (sunna/queue#9): a fold stopped after its first write is finished as its source is dropped, archived or dropped by a mark's answer",
+  test "5, 7 (sunna/queue#7, #9): a fold stopped after its first write is finished as its source is dropped, archived, dropped by a mark's answer or dropped settled at an expiry, and its other filings are unattached",
        ctx do
-    for close <- [:drop, :archive, :mark] do
+    for close <- [:drop, :archive, :mark, :settled] do
       tag = to_string(close)
       s = source(ctx, "src-" <> tag)
       a = found(ctx, s, "a-" <> tag)
+      b = found(ctx, s, "b-" <> tag)
       fold_in(ctx, s, a)
 
       case close do
         :drop ->
           :ok = Service.drop(ctx.h, s, "not now", ctx.andrew)
+
+        # The settled drop, the path a schedule's next claim takes for the
+        # last occurrence's task (sunna/checkins#5, sunna/queue#37).
+        :settled ->
+          :ok = Sunna.drop_settled(ctx.h, s, ctx.andrew, "Expired at claim")
 
         :archive ->
           :ok = Service.archive(ctx.h, s, "not now", ctx.andrew)
@@ -1090,6 +1096,8 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
       assert %{status: "dropped"} = row(ctx, s)
       assert %{triage: "folded"} = row(ctx, a)
       assert folded_lines(ctx, s, a) == 1
+      # Its other filing stays in triage, unattached (sunna/queue#7).
+      assert %{triage: "open", filing: %{"attached" => nil}} = row(ctx, b)
 
       # The boot's job finds nothing left.
       :ok = TriageSort.run(%{})
@@ -1129,7 +1137,74 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert %{triage: "folded"} = row(ctx, a)
   end
 
-  # ---- the bell (sunna/queue#13) ----
+  # ---- triage meets the activity plugins (T150) ----
+
+  @plugins Actor.new(:job, "plugins")
+
+  defp nothing_skip(ctx, n, acts),
+    do:
+      Moves.dispatch_move(%C.SkipNothingToDo{
+        id: ctx.h,
+        at: Clock.now(),
+        actor: @plugins,
+        task: n,
+        skips: for(a <- acts, do: %{"act" => a, "words" => "nothing today"}),
+        note: "Nothing to do"
+      })
+
+  test "7, 9 (sunna/queue#7, #10, #35): the platform's nothing-to-do skip skips no step a filing holds, none owing folded work, and nothing of a task in triage",
+       ctx do
+    s = source(ctx)
+    f = found(ctx, s, "f")
+
+    assert {:error, %{site: :sunna_triage_step_held_2}} = nothing_skip(ctx, s, ["#{s}.1"])
+    assert %{status: "active", held_by: [^f]} = act(ctx, s, "#{s}.1")
+
+    assert {:error, %{kind: :sunna_queue_in_triage}} = nothing_skip(ctx, f, ["#{f}.1"])
+    assert act(ctx, f, "#{f}.1").status == "pending"
+
+    # Folded, the step owes its work: still never skipped.
+    assert {:ok, ^f} = fold(ctx, f, s)
+    assert owed(ctx, s) == [f]
+    assert {:error, %{site: :sunna_triage_owed_work}} = nothing_skip(ctx, s, ["#{s}.1"])
+    assert act(ctx, s, "#{s}.1").status == "active"
+  end
+
+  test "7 (sunna/queue#7, #29): a review approved with its close held for a filing is decided, and the gate act refuses its drop",
+       ctx do
+    s = source(ctx)
+    :ok = finish(ctx, s, "drafted")
+    review = "#{s}.2"
+    :ok = Service.take(ctx.h, s, review, ctx.andrew)
+    {:ok, f} = file(ctx, "found", %{source: %{task: s, act: review}, filing: @work})
+    assert act(ctx, s, review).held_by == [f]
+
+    :ok =
+      Service.decide(
+        ctx.h,
+        s,
+        review,
+        %{outcome: "approved", pin: "abc1234", note: "fine"},
+        ctx.andrew
+      )
+
+    assert %{status: "active", held_close: %{"why" => "triage"}} = act(ctx, s, review)
+
+    assert {:error, %{site: :sunna_queue_gate_drop_decided, details: [named: named]}} =
+             Service.change_gate(
+               ctx.h,
+               s,
+               %{change: "drop", review: review, note: "not needed"},
+               ctx.andrew
+             )
+
+    assert named == "#{review} already approved; reopen it to change it"
+    assert Enum.any?(List.flatten(Reads.task(ctx.h, s).layers), &(&1.act_id == review))
+
+    # Released by the accept, the held approval is taken up.
+    assert {:ok, ^f} = accept(ctx, f)
+    assert act(ctx, s, review).status == "done"
+  end
 
   test "82, 3 (sunna/queue#13): the bell rings once for an unattached filing its source waits on, and never for one no source waits on",
        ctx do

@@ -27,7 +27,7 @@ const R = 'resident:r';
 const task = (number: number, labels: string[] = [], extra: Partial<QueueTask> = {}): QueueTask => ({
   number, project: 'p', slug: `t${number}`, title: `Task ${number}`, outcome: '', owner: 'witness:a', index_doc: '', template: null, template_version: null,
   resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open', open_layer: 0, opened_by: '', opened_at: '',
-  completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null, labels, ...extra,
+  completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null, schedule: null, timing: null, labels, ...extra,
 });
 const card = (taskN: number, assignee: string, view: string, layer = 0, type = 'draft') =>
   ({ act: `${taskN}.${layer + 1}${assignee}`, task: taskN, layer, name: `Step of ${taskN}`, type, assignee, status: 'pending', view, gated: false, artifact: null, destination: null, action: null, optional: false, throwback: null, task_waits: [], explanation: null, taken_at: null, reason: null, pin: null, approved_pin: null }) as unknown as QueueCard;

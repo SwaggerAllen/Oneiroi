@@ -176,6 +176,9 @@ Residents list the shelf separately from opening a path or change set (seshat#61
     confirmed once in place, as a resident's own check-in is; **Add a
     check-in** (label and time). What each resident's note carries, your
     words for her and her parts, is on her Rhythm (screen:next-time).
+  - **Schedules**, a witness's, beside them: each schedule that names a
+    house template, with its sheet (screen:next-time's "Schedules that
+    name a template").
   - **How the house talks**, always (Lily's design/wake-mail-visibility.md
     §2 Gap 5), branching on `sheet` or `round_robin` alone (gaia#69), a
     house read as `beats` shown as the sheet: "On the sign-up sheet:
@@ -377,7 +380,7 @@ backlog card shows its task's priority by its labels (`2 Next`), and a
 task's page shows it by its title, where a witness sets or clears it.
 A dropped task's page, from what finished, carries **Restore** for its
 owner or a witness only where a restore is allowed (unstarted when
-dropped, not archived, not a check-in's or a session's task), saying
+dropped, not archived, not a schedule's or a session's task), saying
 it comes back loose at the bottom of the backlog, or, for a task
 dropped from triage, back to triage attached to nothing, and after it
 naming what its drop released, which stays released, and its own waits
@@ -737,7 +740,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   activity offers **Reopen…** to its owner or a witness: a note, then
   **Reopen** (asks twice, saying later work returns to waiting), allowed
   while nothing in a later layer has finished or been decided, otherwise
-  disabled with what has (sunna#116, #132); and **Move to its own layer**
+  disabled with what has (sunna#116, #132), and disabled with the
+  server's reason when its plugin refuses a reopen or it was skipped
+  with nothing to do (sunna/queue#33); and **Move to its own layer**
   beside it. A Claude Code's ready step says it
   waits on its resident's handoff, or that she has handed it over; a
   witness may **Hand it over for her** (sunna#117). An approved PR review
@@ -851,6 +856,46 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   under her name before it starts (sunna#89 clears the undeclared ones
   first). The same calls as her Settings Work card. A running backfill's
   status is read again every 30 seconds, the one poll on these pages.
+- **Gates and activity plugins** (sunna/queue#27, #29, #30, #34,
+  #36; xenia#29). A task's page and the template editor have **Change
+  gates…**, a sheet listing each review with its state, the actor and
+  note behind it and the one action valid now, offered, refused in the
+  server's words or left out as the gate act's own check decides it
+  (sunna/queue#29's rows), **Add a gate after** a review and **Add a
+  gate…** at any layer the server offers, each naming its holder and its
+  name, a **Dropped** list with **Add a gate here**, which ends the drop,
+  and a required note on every add or drop; Drop is offered to a witness
+  alone, anyone else seeing its refusal, and an add is offered to the
+  task's owner and the witnesses, anyone else seeing its refusal; where the
+  guarded plugin words what a drop means (influencer's endorsement
+  consequence) the drop sheet shows those words and keeps Save disabled
+  until they have been shown. A house template's editor refuses a save
+  that would change its reviews, naming Change gates…. An activity's page
+  shows its plugin (`<key>@<version>`) and, as advice whose link opens
+  the gate sheet, any review its plugin suggests, and its settings by
+  key: their values to its holder and the witnesses, `set` to anyone
+  else. **Setting up** lists the activity plugins by key and version,
+  each enabled, available or
+  conditional with what it still needs, with Enable (asking what the
+  plugin's enable asks) and Disable for a witness on all but the built-in
+  ones, each refusal said as the server words it. A scheduled task's page
+  shows the schedule that opened it and the day, its timing and its
+  expiry, read from what opened it, never from its project; a check-in's
+  steps take the ordinary moves, with no buttons of their own
+  (sunna/checkins#9). Every gate act, enable and disable sends the
+  household's queue notice. The template activity's **Held by** offers a
+  member, a coder, not known yet, a role the task resolves as it opens
+  (the task owner, the witness, the peer, the owner's coder, a resident
+  the opener or the schedule names) or each resident, one step each
+  (sunna/queue#36); under it, a field for each setting its plugin
+  declares (read off the plugins list, by the step's plugin, else by its
+  verb), a blank one not given, and on a step held by each resident a
+  field of each resident's own beside it. A setting only the witness
+  gives is said to be his, and its field is closed to anyone else, the
+  server's refusal the floor. Saving a template keeps each step's plugin
+  and settings. Not built: a plugin's title and description, which its
+  manifest does not carry; a setting's label beyond its key.
+
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
   page leaves), and so does the app shell, for the bell, which lists the
@@ -1162,11 +1207,13 @@ history and edit stay theirs).
   **Decline**; Waive always sends `waive_rest`, waiving her later reviews
   on the task too, with no checkbox, and Approve never does; a review
   she has waived reads **Unwaive** in Waive's place (sunna#181, #184). A
-  refusal goes back to the review's throwback; a review without one
-  shows "A refusal goes back to" with the task's earlier activities, the
-  nearest earlier one that is not a review chosen first, and sends it as
-  `return_to`; with nothing before it, both refusals are off, saying so
-  (sunna#142). An approved review waiting on its merge says so on the
+  refusal goes back to the review's throwback when the context reads a
+  return there as taken; otherwise "A refusal goes back to" offers only
+  the earlier activities the context reads a return to as taken, its
+  first choice chosen (the nearest that is not a review), and sends it
+  as `return_to`; when none would be taken, or nothing comes before it,
+  both refusals are off with the server's words, the advice to block
+  included (sunna/queue#32). An approved review waiting on its merge says so on the
   line ("<name> is yours · Approved · waiting for … to merge", or
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform

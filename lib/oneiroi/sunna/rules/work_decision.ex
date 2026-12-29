@@ -26,7 +26,7 @@ defmodule Oneiroi.Sunna.Rules.WorkDecision do
   alias Oneiroi.Sunna.Work.Rest
 
   @doc "The queue facts that hold a step back before its work line's limits apply."
-  def step_hold(%{scheduled_checkin: true}), do: {:closed, :checkin}
+  def step_hold(%{scheduled_checkin: true}), do: {:closed, :schedule}
 
   # A task in triage is worked by no one (sunna/queue#6); a step whose
   # close waits for triage or a spin-off has ended its run (sunna/queue#7,

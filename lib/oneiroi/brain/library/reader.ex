@@ -116,21 +116,22 @@ defmodule Oneiroi.Brain.Library.Reader do
       ),
       spec(
         "presence_read",
-        "Read an item of today's presence pass whole (xenia#20): a post or a note from the community, by its key (p-<id> or c-<id>) as the pass lists it. Reading is what earns an interaction: only an item read this pass may be staged.",
-        %{item: %{type: "string"}},
-        [:item],
+        "Read an item of a presence pass whole (brain/bookmarks#3): a post or a note from the community, by the pass's number and the item's key (p-<id> or c-<id>) as the pass lists them. Reading is what earns an interaction: only an item read in that pass may be staged. Name the pass your task's state file names, never another task's.",
+        %{pass: %{type: "integer", minimum: 1}, item: %{type: "string"}},
+        [:pass, :item],
         kind: :write
       ),
       spec(
         "presence_stage",
-        "Stage one interaction for an item you read this pass: a like, a restack, or a comment with its words. It goes to your witness for approve, revise or pass before anything is sent, under the Allen Strut name. At most one per account a day, the strongest one the read earned, and at most the pass's cap, which may go unmet: none is a fine answer. To revise one he sent back, give `supersedes` its number, and the new kind and words.",
+        "Stage one interaction for an item you read in the named pass: a like, a restack, or a comment with its words. It goes to your witness for approve, revise or pass before anything is sent, under the Allen Strut name. At most one per account a day, the strongest one the read earned, and at most the pass's cap, which may go unmet: none is a fine answer. To revise one he sent back, give `supersedes` its number, and the new kind and words; it keeps its own pass. A pass drawn for another task, or one whose day is closed, refuses it.",
         %{
+          pass: %{type: "integer", minimum: 1},
           item: %{type: "string"},
           kind: %{type: "string", enum: ["like", "comment", "restack"]},
           text: %{type: "string"},
           supersedes: %{type: "integer"}
         },
-        [:kind],
+        [:pass, :kind],
         kind: :write,
         audience: :publication,
         constraints: [
@@ -330,7 +331,12 @@ defmodule Oneiroi.Brain.Library.Reader do
   end
 
   def call("presence_read", args, turn) do
-    case Xenia.presence_read(turn.resident_id, to_string(args["item"] || ""), turn.resident) do
+    case Xenia.presence_read(
+           turn.resident_id,
+           integer(args["pass"]),
+           to_string(args["item"] || ""),
+           turn.resident
+         ) do
       {:ok, %{read: r, text: text}} ->
         "#{r.title || "A note"} (#{r.account}, #{r.url}), #{r.likes} likes, #{r.comments} comments, #{r.restacks} restacks:\n\n#{text}"
 
@@ -341,6 +347,7 @@ defmodule Oneiroi.Brain.Library.Reader do
 
   def call("presence_stage", args, turn) do
     attrs = %{
+      pass: integer(args["pass"]),
       item: args["item"],
       kind: args["kind"],
       text: args["text"],

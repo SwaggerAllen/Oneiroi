@@ -24,7 +24,12 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     head the platform can read, so the pin named at approval stands
     alone.
 
-  A citation already pinned (`@<commit>`) names its pin, not a head.
+  - `<resident>:folder/<path>/@<commit>` (sunna/queue#40, seshat/citations#2):
+    the latest commit that touched the folder in her repository, whatever
+    its pin, so an approval at the folder's commit lapses once any file
+    in it changes, as a document's does.
+
+  Any other citation already pinned (`@<commit>`) names its pin, not a head.
   """
 
   alias Oneiroi.AgathosDaimon
@@ -40,6 +45,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
   def head(household_id, citation) when is_binary(citation) do
     cond do
       String.starts_with?(citation, "slot:") -> nil
+      folder = folder_of(citation) -> folder_head(household_id, folder)
       String.contains?(citation, "@") -> nil
       String.starts_with?(citation, "house/") -> house(household_id, citation)
       String.starts_with?(citation, "succession/") -> succession(household_id, citation)
@@ -243,6 +249,26 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     with [slug, rest] <- String.split(citation, ":", parts: 2),
          id when is_binary(id) <- resident_by_slug(household_id, slug),
          {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path(rest), 1) do
+      sha
+    else
+      _ -> nil
+    end
+  end
+
+  # A folder's citation (seshat/citations#2), `<slug>:folder/<path>/@<commit>`:
+  # its pin names the commit it was finished at, and its head is the
+  # latest commit that touched the folder, so a review approving it at
+  # its pin lapses once any file in it changes (sunna/queue#40).
+  defp folder_of(citation) do
+    case Regex.run(~r/\A([^:\/]+):folder\/(.+?)\/?(?:@[0-9A-Za-z]*)?\z/, citation) do
+      [_all, slug, path] -> {slug, path}
+      nil -> nil
+    end
+  end
+
+  defp folder_head(household_id, {slug, path}) do
+    with id when is_binary(id) <- resident_by_slug(household_id, slug),
+         {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path, 1) do
       sha
     else
       _ -> nil

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Xenia.Substack.Http do
   @moduledoc """
-  The Substack port on its public JSON endpoints (xenia#20), each
+  The Substack port on its public JSON endpoints (xenia#26), each
   verified signed out on 2026-11-15:
 
   - `substack.com/api/v1/user/<handle>/public_profile`: the profile's id,
@@ -164,7 +164,7 @@ defmodule Oneiroi.Xenia.Substack.Http do
 
   defp get(url, params) do
     # Substack's public JSON, not a model provider: presence's reads
-    # (xenia#20), registered in Xenia's externals with their fake.
+    # (xenia#26), registered in Xenia's externals with their fake.
     # oneiroi:allow model_port
     case Req.get(url,
            params: params,

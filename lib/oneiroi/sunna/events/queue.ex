@@ -18,13 +18,40 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule TemplateDefined do
     # A template's whole definition; a later one of the same name replaces it.
-    use Oneiroi.Event, version: 1, fields: [:id, :name, :title, :layers]
+    # Version 2 adds `drops` (sunna/queue#30): the template's recorded
+    # drops, each `%{id, review, gated_signature, actor, note, at, ended}`,
+    # carried onto every task opened from it; and `gate`, when the
+    # definition is a gate act on it (sunna/queue#29), `%{change, review,
+    # drop, note}`; both nil on an older event, which had neither.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:drops, :gate],
+      fields: [:id, :name, :title, :layers, :drops, :gate]
+  end
+
+  # An activity plugin enabled in the household (sunna/queue#34): `key`
+  # its enable unit (`influencer`), `version` the unit's, `asks` what its
+  # enable asked (influencer's bound resident, xenia#26). It changes
+  # nothing else.
+  defmodule ActivityPluginEnabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version, :asks]
+  end
+
+  # An activity plugin disabled in the household (sunna/queue#34).
+  defmodule ActivityPluginDisabled do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version]
   end
 
   # A task's number given by the household (sunna#124), with the project
   # and slug it keeps unique there; the task's own stream opens it.
   defmodule TaskNumbered do
-    use Oneiroi.Event, version: 1, fields: [:id, :number, :project, :slug]
+    # Version 2 adds `placed`: false for a task a schedule opened, which
+    # has no backlog place (sunna/checkins#5); nil on version 1, read as
+    # placed.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:placed],
+      fields: [:id, :number, :project, :slug, :placed]
   end
 
   defmodule TaskOpened do
@@ -35,10 +62,18 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # in, `%{task, act}`, or nil, as every version 1 task was. Version 3
     # adds `template_version` (sunna#90, #205): the version of its
     # template it copied, held on its own record; nil on an older event,
-    # whose version the projection read as it opened.
+    # whose version the projection read as it opened. Version 6 adds
+    # activity plugins (sunna/queue#43, #27, #36): each layer's activity
+    # may name its `plugin`, `key@version` (one with none resolves by
+    # its type); `timing`, `%{scheduled_for, time_zone, closes_at}` as
+    # plain strings, each optional, or nil; `settings`, activity id → its
+    # plugin's settings frozen as it opened, or nil; and `opened_by`, nil
+    # for a task a person opened, or what opened it otherwise
+    # (`%{"kind" => "schedule", "schedule", "occurrence"}`). An older
+    # event reads each as nil.
     use Oneiroi.Event,
-      version: 5,
-      added: [:source, :template_version, :checkin, :session],
+      version: 6,
+      added: [:source, :template_version, :checkin, :session, :timing, :settings, :opened_by],
       fields: [
         :id,
         :number,
@@ -55,7 +90,10 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :source,
         :template_version,
         :checkin,
-        :session
+        :session,
+        :timing,
+        :settings,
+        :opened_by
       ]
   end
 
@@ -100,7 +138,15 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule ActivitySkipped do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act]
+    # Version 2 adds `nothing_to_do` (sunna/queue#35): on the platform's
+    # skip of a step whose plugin found it had nothing to do, the plugin's
+    # words, so a return or a reopen that would put it back is refused
+    # (sunna/queue#32, #33); nil on any other skip and on an older event.
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      added: [:nothing_to_do],
+      fields: [:id, :task, :act, :nothing_to_do]
   end
 
   defmodule ActivityBlocked do
@@ -345,6 +391,44 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule DocumentDetached do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :citation]
+  end
+
+  # ---- the gate act (sunna/queue#29, #30) ----
+
+  # A review dropped from a task by the gate act: `drop` the record's id
+  # (`<task>/drop<n>`); `review` the review removed, `%{id, artifact,
+  # destination, action, assignee, status}`; `gated` the gated
+  # activities it stood in front of, which the drop names; `layers` the
+  # task's layers after, as ids (an emptied layer gone).
+  defmodule GateDropped do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :drop, :review, :gated, :layers]
+  end
+
+  # A review added to a task by the gate act: `act` its id, `spec` the
+  # review whole, `position` the 0-based index of the layer it makes,
+  # `layers` the task's layers after, as ids; `ends` the drop it ends,
+  # when it guards the activity a standing drop names, or nil.
+  defmodule GateAdded do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :act, :spec, :position, :layers, :ends]
+  end
+
+  # A template's drops carried onto a task as it opens (sunna/queue#30):
+  # `drops` each `%{id, from, review, gated, actor, note, at}`, `from` the
+  # template's drop and `gated` the task's activities it names.
+  defmodule DropsCarried do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :drops]
+  end
+
+  # A gated activity finished under a recorded drop (sunna/queue#30): the
+  # pin it ran on, kept with the drop's id, the evidence of what ran.
+  defmodule DropFinishRecorded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :drop, :pin]
   end
 
   defmodule LayersEdited do

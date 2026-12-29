@@ -263,6 +263,7 @@ defmodule OneiroiWeb.ContractTest do
     {"POST", "/v1/residents/:id/reader/pieces/drafted"},
     {"POST", "/v1/residents/:id/reader/pieces/published"},
     {"GET", "/v1/residents/:id/reader/presence"},
+    {"POST", "/v1/residents/:id/reader/presence/:number/claim"},
     {"POST", "/v1/residents/:id/reader/presence/:number/sent"},
     {"POST", "/v1/residents/:id/reader/presence/:number/failed"},
     # The route registry (xenia#19), held to the reader role.

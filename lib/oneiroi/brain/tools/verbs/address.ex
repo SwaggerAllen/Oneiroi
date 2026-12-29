@@ -113,6 +113,8 @@ defmodule Oneiroi.Brain.Tools.Verbs.Address do
     {:wash, "wash/{ref*}"},
     {:custody, "custody/{buffer*}"},
     {:plugin, "plugin/{key*}"},
+    # A household template, by name: the gate act on a template (brain/queue#3).
+    {:template, "template/{name}"},
     {:tag, "tag/{slug*}"},
     {:domain_witness, "domain/witness/{slug}"},
     {:domain_mine, "domain/mine/{slug}"},

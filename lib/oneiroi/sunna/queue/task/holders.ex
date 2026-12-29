@@ -47,6 +47,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
          :ok <- unfinished(act),
          :ok <- may_assign(task, act, c.actor),
          :ok <- assignee_ok(act, c.assignee, c.builders),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault([Map.put(act, :assignee, c.assignee)], c.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_assign_bound, named: &1)
+           ),
          :ok <- optional_words(c.note) do
       [
         %E.ActivityAssigned{
@@ -157,8 +162,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
       not Rules.assignee_valid?(assignee) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_assign_assignee)}
 
-      not Rules.builder_ok?(act.type, assignee, builders) ->
+      not Rules.builder_ok?(act, assignee, builders) ->
         {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_assign_builder)}
+
+      # Who its plugin names among its eligible holders (sunna/queue#43).
+      Rules.holder_fault([Map.put(act, :assignee, assignee)]) ->
+        Rules.fault_ok(
+          Rules.holder_fault([Map.put(act, :assignee, assignee)]),
+          &Error.new(:sunna_queue_holder_refused, :sunna_queue_assign_holder, named: &1)
+        )
 
       true ->
         :ok

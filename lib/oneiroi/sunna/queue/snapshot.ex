@@ -68,7 +68,6 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Household do
     Jason.Encode.map(
       %{
         projects: S.pairs(s.projects),
-        checkin_names: s.checkin_names,
         templates: S.pairs(s.templates),
         next_task: s.next_task,
         tasks: S.values(s.tasks),

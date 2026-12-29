@@ -23,6 +23,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Plugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
@@ -797,7 +798,8 @@ defmodule Oneiroi.Sunna.Queue.Triage do
         house: true,
         waits: %{},
         withdrawn: restore_inputs(h, n).withdrawn,
-        released: []
+        released: [],
+        enabled: Plugins.enabled_units(h)
       }
 
       case Oneiroi.Sunna.Queue.Task.execute(state, command) do
