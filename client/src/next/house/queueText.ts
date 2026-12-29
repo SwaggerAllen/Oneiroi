@@ -1,6 +1,6 @@
 import type { WorkThreads } from '../../api/client';
 import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -1093,3 +1093,47 @@ export function noteWords({ narrowed, stepFiltered, arranger, person, project, l
   if (narrowed) return `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's.`;
   return `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${arranger ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`;
 }
+
+// ---- Task #197: a review bound to its activity (client#40, #41) ----
+
+/** Two spellings of one commit: one a prefix of the other, neither empty. */
+export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+
+/** What an entry opens, in words (client#40): its pull request, the document, or nothing attached. */
+export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
+  const pr = e.artifact?.match(/:pr\/(\d+)/);
+  if (pr) return `PR #${pr[1]}`;
+  if (e.artifact) return 'the document';
+  return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
+}
+
+/** An entry's line and its accessible name (client#40): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
+  const target = reviewTarget(e);
+  const sha = e.revision ? e.revision.slice(0, 7) : null;
+  return { label: `${e.act} · ${target}${sha ? ` @ ${sha}` : ''}`, name: `Review ${e.act}: ${target}${sha ? ` at ${sha}` : ''}` };
+}
+
+/** A line diff by longest common subsequence: each line kept, removed or added, in order. */
+export function lineDiff(a: string[], b: string[]): { kind: 'same' | 'removed' | 'added'; text: string }[] {
+  const n = a.length;
+  const m = b.length;
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out: { kind: 'same' | 'removed' | 'added'; text: string }[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ kind: 'same', text: a[i] });
+      i++;
+      j++;
+    }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: 'removed', text: a[i++] });
+    else out.push({ kind: 'added', text: b[j++] });
+  }
+  while (i < n) out.push({ kind: 'removed', text: a[i++] });
+  while (j < m) out.push({ kind: 'added', text: b[j++] });
+  return out;
+}
+

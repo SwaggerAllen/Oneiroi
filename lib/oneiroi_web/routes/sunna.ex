@@ -94,6 +94,7 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :put, "/household/queue/backlog/sort/:batch", :QueueController, :apply_sort},
       {:witness, :post, "/household/queue/actions", :QueueController, :board},
       {:witness, :get, "/household/queue/backlog", :QueueController, :backlog},
+      {:witness, :get, "/household/queue/reviews", :QueueController, :review_entries},
       {:witness, :put, "/household/queue/backlog", :QueueController, :arrange},
       {:witness, :post, "/household/queue/batches", :QueueController, :make_batch},
       # A succession workspace's own queue (sunna#135): the house queue's

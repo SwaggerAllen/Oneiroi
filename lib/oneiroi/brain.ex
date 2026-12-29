@@ -447,6 +447,31 @@ defmodule Oneiroi.Brain do
   @spec pr_head(String.t(), term()) :: {:ok, String.t()} | :other | {:error, term()}
   defexport(pr_head(repo, number), do: Queue.pr_head(repo, number))
 
+  @doc """
+  The caller's review `task`.`act` read for the document screen on the
+  document `key` (sunna/queue#3): `{:ok, view}` with its revision,
+  whether it is readable here, what an approval authorizes and each
+  decision's hold; or `{:none, hold}`, never another review instead.
+  `readers`: the residents whose documents the caller may read.
+  """
+  @spec queue_review_binding(
+          String.t(),
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          [String.t()]
+        ) :: {:ok, map()} | {:none, map()}
+  defexport(queue_review_binding(household_id, me, task, act, key, readers),
+    do: Queue.review_binding(household_id, me, task, act, key, readers)
+  )
+
+  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#4), each with where a tap opens it and its hold."
+  @spec queue_review_entries(String.t(), String.t(), [String.t()]) :: [map()]
+  defexport(queue_review_entries(household_id, me, readers),
+    do: Queue.review_entries(household_id, me, readers)
+  )
+
   @doc "The commit that last changed a house or member resident's document, as a review's decision reads it (sunna#98, #112); nil when it cannot be read."
   @spec queue_head(String.t(), String.t()) :: String.t() | nil
   defexport(queue_head(household_id, citation),

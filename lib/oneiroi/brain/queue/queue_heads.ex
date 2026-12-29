@@ -275,6 +275,17 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     end
   end
 
+  @doc "The member resident and the file a resident's citation names, `{id, path}` (`.md` added when it has no extension), or nil."
+  @spec resident_file(String.t(), String.t()) :: {String.t(), String.t()} | nil
+  def resident_file(household_id, citation) do
+    with [slug, rest] <- String.split(citation, ":", parts: 2),
+         id when is_binary(id) <- resident_by_slug(household_id, slug) do
+      {id, path(rest)}
+    else
+      _ -> nil
+    end
+  end
+
   defp path(rest), do: if(Path.extname(rest) == "", do: rest <> ".md", else: rest)
 
   # A member resident of the queue's workspace (sunna#135): the house's,

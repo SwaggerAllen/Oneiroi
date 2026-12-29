@@ -345,6 +345,9 @@ defmodule Oneiroi.Seshat.Household do
   @doc "One thing on the shelf, whole: a thread (by `threads/<id>`, its trunk's path, or its id alone) with every reply in order, a document by its path, or `CONTRACT.md`. Answers `%{path, kind, title, content}`, with a thread's `trunk` and `replies` as data beside the text."
   defexport(read(actor, name, opts), do: Service.read(actor, name, opts))
 
+  @doc "The commit that last changed a path of the caller's household's repository (seshat/household#6), or nil."
+  defexport(last_changed(actor, path), do: Service.last_changed(actor, path))
+
   @doc "What a house citation names, read as it stood at its commit (gaia#44, sima-qian#61), for a member of that house. A house that is not the reader's says so: one she has left opens from her clone of it at leaving, which is not built yet."
   defexport(read_cited(actor, cite), do: Service.read_cited(actor, cite))
 

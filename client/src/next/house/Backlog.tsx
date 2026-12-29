@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask } from '../../api/types';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, shownCount, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
+import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, shownCount, standingOf, stepStatus, unpinned, type Names, type ShownEntry } from './queueText';
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
@@ -51,9 +51,12 @@ export function Backlog({
   labels?: string[];
   status?: string | null;
 }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
+  // The viewer's reviews each card carries (client#40, sunna/queue#4): the house's queue alone has the route.
+  const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
+  const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
   const [sorting, setSorting] = useState<number | null>(null);
   // Who may arrange, and whether any filter is on, are two things: a filter disables the arranging, never hides it.
@@ -148,6 +151,7 @@ export function Backlog({
         tasks={byNumber}
         batches={batches}
         cards={cards}
+        reviews={reviews}
         names={names}
         arranger={arranger}
         locked={narrowed}
@@ -189,6 +193,7 @@ function Rows({
   tasks,
   batches,
   cards,
+  reviews,
   names,
   arranger,
   locked,
@@ -205,6 +210,7 @@ function Rows({
   tasks: Map<number, QueueTask>;
   batches: Batch[];
   cards: QueueCard[];
+  reviews: Map<number, ReviewEntry[]>;
   names: Names;
   arranger: boolean;
   locked: boolean;
@@ -276,7 +282,10 @@ function Rows({
         {handle(n)}
         <span className={w.backlogRank}>{rank}</span>
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+          <div className={w.backlogCardHead}>
+            <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+            <ReviewEntries entries={reviews.get(n) ?? []} />
+          </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
           <span className={w.meta}>
             #{n} · {t?.project ?? ''}
@@ -347,6 +356,120 @@ function Rows({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** The viewer's review entries by task, each task's in the order the server gave them. */
+function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
+  const out = new Map<number, ReviewEntry[]>();
+  for (const e of entries) out.set(e.task, [...(out.get(e.task) ?? []), e]);
+  return out;
+}
+
+/**
+ * Where an entry opens (client#40): the document screen at its revision
+ * bound to the activity, the pull request, or the activity's page; a
+ * held entry the same, read-only there.
+ */
+function reviewHref(e: Pick<ReviewEntry, 'task' | 'act' | 'artifact' | 'revision' | 'opens'>): { href: string; external: boolean; path: string | null } {
+  if (e.opens.kind === 'document' && e.artifact) {
+    const path = workPath.doc(e.revision ? `${unpinned(e.artifact)}@${e.revision}` : unpinned(e.artifact), e.act);
+    return { href: workHref(path), external: false, path };
+  }
+  if (e.opens.kind === 'pull_request' && e.opens.url) return { href: e.opens.url, external: true, path: null };
+  const path = workPath.activity(e.task, e.act);
+  return { href: workHref(path), external: false, path };
+}
+
+/** One entry's link: its line, the commit never wrapped, and its hold's words. */
+function EntryLink({ e, className, children }: { e: ReviewEntry; className: string; children: ReactNode }) {
+  const nav = useWorkNav();
+  const { href, external, path } = reviewHref(e);
+  const { name } = reviewWords(e);
+  return (
+    <a
+      className={className}
+      href={href}
+      aria-label={e.hold ? `${name} (${e.hold.words})` : name}
+      {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+      onClick={(ev) => {
+        if (external || !path || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+        ev.preventDefault();
+        nav(path);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function EntryLine({ e }: { e: ReviewEntry }) {
+  const sha = e.revision ? e.revision.slice(0, 7) : null;
+  return (
+    <>
+      <span>
+        {e.act} · {reviewTarget(e)}
+        {sha && (
+          <>
+            {' @ '}
+            <span className={w.hash}>{sha}</span>
+          </>
+        )}
+      </span>
+      {e.hold && <span className={w.meta}>{e.hold.words}</span>}
+    </>
+  );
+}
+
+/**
+ * A card's reviews of the viewer's (client#40): **Review →** for one,
+ * **Review (n) ▾** for several, a disclosure whose rows each name an
+ * activity and its target; Esc closes it and returns focus. The screen
+ * never picks one of several for her.
+ */
+function ReviewEntries({ entries }: { entries: ReviewEntry[] }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  if (entries.length === 0) return null;
+  if (entries.length === 1) {
+    const e = entries[0];
+    return (
+      <div className={w.reviewEntries}>
+        <EntryLink e={e} className={w.reviewButton}>
+          Review →
+        </EntryLink>
+        <span className={w.meta}>
+          <EntryLine e={e} />
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={w.reviewEntries}
+      onKeyDown={(ev) => {
+        if (ev.key !== 'Escape' || !open) return;
+        ev.stopPropagation();
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <button ref={button} type="button" className={w.reviewButton} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
+        Review ({entries.length}) {open ? '▴' : '▾'}
+      </button>
+      {open && (
+        <ul id={menuId} className={w.reviewMenu} aria-label="Your reviews on this task">
+          {entries.map((e) => (
+            <li key={e.act}>
+              <EntryLink e={e} className={w.reviewRow}>
+                <EntryLine e={e} />
+              </EntryLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
