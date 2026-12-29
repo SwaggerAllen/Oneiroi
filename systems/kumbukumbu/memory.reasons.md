@@ -248,7 +248,7 @@ A deadline needs lead time and a recurring event needs to be noticed on its day,
 Dates are the witness's rows and events her model; converting either would change who writes them. A date carries no audience of its own, so the link reaches only the two people the dates already reach.
 
 ## #22
-A pass may notice a pattern, but a pattern in force generates occurrences that every recall then shows, so it stays a proposal until she accepts it; a placeholder costs nothing and kumbukumbu#211 already lets a pass add one. What a proposal changes is worked out when she accepts because the record may have moved since it was proposed, and an acceptance fixed to the old state would leave two patterns running. The acceptance does not rest on the version it ends because the ending is each reader's own, so a common change ending a private version still shows the household the change. A decline is a proposal's other answer, so a wrong guess does not stay pending on every read.
+A pass may notice a pattern, but a pattern in force generates occurrences that every recall then shows, so it stays a proposal until she accepts it; a placeholder costs nothing and #7 already lets a pass add one. What a proposal changes is worked out when she accepts because the record may have moved since it was proposed, and an acceptance fixed to the old state would leave two patterns running. The acceptance does not rest on the version it ends because the ending is each reader's own, so a common change ending a private version still shows the household the change. A decline is a proposal's other answer, so a wrong guess does not stay pending on every read.
 
 ## #23
 Events are memory, so they are held to the same four checks as any noun, through the same door, before any of them ships.
