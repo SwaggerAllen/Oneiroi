@@ -181,6 +181,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   thread's `trunk` and `replies` as data beside the text.
   """
   defdelegate read(actor, name, opts \\ []), to: Reading
+  defdelegate last_changed(actor, path), to: Reading
 
   @doc "A household document's one thread (seshat#109), or nil, for a member."
   def doc_thread(%{} = actor, path) do

@@ -408,6 +408,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
+  *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
+  the viewer's on it, ready, active, pending behind a layer, blocked, waived or
+  waiting on its merge: **Review →** for one, **Review (n) ▾** for
+  several, each naming its activity and the revision it opens, a held
+  one its hold in the server's words; a tap opens the document screen
+  at that revision bound to that activity, or the activity's page (or
+  the pull request) where the screen cannot display it. In every view,
+  held entries included.
 - **Sort by dependencies** (sunna#244 to #247).
   On Everyone's Backlog in the house and in a succession workspace,
   each populated batch, hand or rule, carries **Sort by dependencies**
@@ -1163,6 +1171,26 @@ history and edit stay theirs).
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform
   holds says why under the line (sunna#182).
+- *Built on PR #472 (sunna/queue#3, seshat/household#6, seshat/library#3,
+  client#41, client#42):* opened
+  from a backlog entry, the address names the activity
+  (`?review=<task>.<act>`) and the screen is that activity's alone,
+  with no fallback to another review of the document; the document is
+  read at the activity's revision, a resident's as well as the house's,
+  and the revision is said as shown only once that read answered it;
+  it opens at the commit the address carries, the one the card read,
+  so a document changed between the card and the tap opens at the
+  card's words with the head moving past it said ("Head is now <commit>.
+  You opened <commit>."), with **See what changed** and **Reread at
+  head**, its decisions held until the reread; Unwaive or Waive is
+  chosen from the context's controls, so a review waived ahead offers
+  Unwaive, and one later work has moved past shows Unwaive held, naming
+  what moved; the authorization line and each control's hold
+  come from the context, the controls being today's with today's rules;
+  a decision shows sending until the server answers, a failed send is
+  told apart from a decision that refuses, an uncertain answer is
+  reread before anything is said, and Retry is offered only at the same
+  revision with its holds unchanged.
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has

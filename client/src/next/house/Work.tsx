@@ -58,6 +58,8 @@ function WorkPages({ path: given }: { path?: string }) {
   const shellPath = usePagePath();
   const path = given ?? shellPath;
   const nav = useWorkNav();
+  // The document screen's review (client#41) rides in the address's query.
+  const [search] = useSearchParams();
 
   if (overview.isPending) return <p className={css.note}>Reading…</p>;
   if (!overview.data) return <p className={css.refused}>The house queue could not be read.</p>;
@@ -90,7 +92,10 @@ function WorkPages({ path: given }: { path?: string }) {
     case 'template-activity':
       return <TemplateActivity key={`${route.name}/${route.at}`} name={route.name} at={route.at} overview={q} />;
     case 'doc':
-      return <DocumentScreen citation={route.citation} onBack={() => window.history.back()} />;
+      {
+      const review = route.review ?? search.get('review');
+      return <DocumentScreen key={`${route.citation}?${review ?? ''}`} citation={route.citation} review={review} onBack={() => window.history.back()} />;
+    }
     default:
       return <TaskList overview={q} names={names} />;
   }

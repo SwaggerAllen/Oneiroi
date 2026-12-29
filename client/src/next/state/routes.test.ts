@@ -47,6 +47,8 @@ describe('places', () => {
     const place = parsePlace(placePath({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' }));
     expect(place).toEqual({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' });
     expect(parseWorkPath('doc/lily:design/x.md@4e1c9a2')).toEqual({ page: 'doc', citation: 'lily:design/x.md@4e1c9a2' });
+    // Opened for one review activity (client#41): the query names it.
+    expect(parseWorkPath('doc/lily:design/x.md@4e1c9a2?review=9.2')).toEqual({ page: 'doc', citation: 'lily:design/x.md@4e1c9a2', review: '9.2' });
     expect(parseWorkPath('task/9')).toEqual({ page: 'task', number: 9 });
     expect(parseWorkPath('task/9/act/9.2')).toEqual({ page: 'activity', number: 9, act: '9.2' });
     expect(parseWorkPath('task/9/new')).toEqual({ page: 'new-activity', number: 9 });
