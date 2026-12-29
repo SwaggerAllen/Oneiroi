@@ -138,17 +138,26 @@ defmodule OneiroiWeb.LibraryController do
   end
 
   operation(:show,
-    summary: "A document: its row, its content, its references resolved now, its discussions",
-    parameters: [id: [in: :path, type: :string], path: [in: :path, type: :string]],
+    summary:
+      "A document: its row, its content, its references resolved now, its discussions; `at` a commit of her repository reads its words at that commit (seshat/library#3), an unknown commit or one without the path refused by name, never answered at her latest; `commit` names the commit answered and `head` the one that last changed the path",
+    parameters: [
+      id: [in: :path, type: :string],
+      path: [in: :path, type: :string],
+      at: [in: :query, type: :string, required: false]
+    ],
     responses: [ok: {"the document", "application/json", %Schema{type: :object}}]
   )
 
-  def show(conn, %{"id" => id, "path" => path}) do
+  def show(conn, %{"id" => id, "path" => path} = params) do
     path = Enum.join(path, "/")
 
-    case Seshat.document(id, path) do
-      {:ok, %{document: row, content: content, discussions: discussions}} ->
+    case read_at(id, path, params["at"]) do
+      {:ok, %{document: row, content: content, discussions: discussions} = read} ->
         json(conn, %{
+          # The commit answered and the one that last changed the path
+          # (seshat/library#3): the same at her latest.
+          commit: read.commit,
+          head: read.head,
           document: document(row),
           content: content,
           use_citations:
@@ -168,6 +177,17 @@ defmodule OneiroiWeb.LibraryController do
 
       other ->
         respond(conn, other)
+    end
+  end
+
+  # A commit names a version, never a reader (seshat/library#3): read at
+  # it when one is given, else at her latest.
+  defp read_at(id, path, at) when is_binary(at) and at != "", do: Seshat.document_at(id, path, at)
+
+  defp read_at(id, path, _latest) do
+    with {:ok, read} <- Seshat.document(id, path) do
+      head = Seshat.document_last_changed(id, read.document.path)
+      {:ok, Map.merge(read, %{commit: head, head: head})}
     end
   end
 

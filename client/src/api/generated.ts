@@ -366,6 +366,8 @@ export interface DocThreadSummary {
 
 /** Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller. */
 export interface DocumentContext {
+  /** With `review` named (sunna/queue#3): that activity's binding, or no review here with the hold saying why; null when the read named no activity */
+  binding: ReviewBinding | null;
   /** the document's key: its citation without the pin */
   citation: string;
   house: DocThreadSummary | null;
@@ -1926,6 +1928,78 @@ export interface RetrievalCount {
   returned: number;
   target: string;
   used: number;
+}
+
+/** What an approval of the review authorizes (sunna/queue#3, sunna#82, sunna#118): gated activities, its pull request's merge, or none */
+export interface ReviewAuthorizes {
+  gated: ({ act: string; artifact: string | null; destination: string | null; type: string; })[];
+  kind: 'gated' | 'merge' | 'none';
+  words: string;
+}
+
+/** A document read for one named review activity (sunna/queue#3): `hold` set when there is no review here (and the rest empty); else its revision, readability, what approving authorizes, its state's hold and each move's */
+export interface ReviewBinding {
+  /** the activity named, `<task>.<act>` */
+  activity: string;
+  authorizes: ReviewAuthorizes | null;
+  controls: ReviewControls | null;
+  hold: ReviewHold | null;
+  /** whether the document screen can display the content at that revision */
+  readable: boolean;
+  /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
+  revision: string | null;
+  state: ReviewHold | null;
+  /** why not, when not */
+  unreadable: string | null;
+}
+
+/** Each decision move's hold (sunna/queue#3): null when the caller may make it now. The decide route checks every send again. */
+export interface ReviewControls {
+  approve: ReviewHold | null;
+  changes: ReviewHold | null;
+  declined: ReviewHold | null;
+  unwaive: ReviewHold | null;
+  waive: ReviewHold | null;
+}
+
+/** One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words */
+export interface ReviewEntry {
+  act: string;
+  artifact: string | null;
+  authorizes: ReviewAuthorizes | null;
+  controls: ReviewControls | null;
+  hold: ReviewHold | null;
+  layer: number;
+  name: string | null;
+  opens: { kind: 'document' | 'pull_request' | 'activity'; url: string | null; };
+  position: number;
+  /** whether the document screen can display the content at that revision */
+  readable: boolean;
+  /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
+  revision: string | null;
+  slot: string | null;
+  state: ReviewHold | null;
+  task: number;
+  /** why not, when not */
+  unreadable: string | null;
+}
+
+/** What holds a review's decision, as the queue holds it (sunna/queue#3, #4): its kind and its words, with what it names */
+export interface ReviewHold {
+  artifact?: string | null;
+  gated?: string[];
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
+  layer?: number;
+  /** the later activities that finished or were decided past it */
+  moved?: string[];
+  /** a decided review's outcome */
+  outcome?: string;
+  questions?: string[];
+  reason?: string | null;
+  slot?: string;
+  tasks?: number[];
+  waits_on?: string[];
+  words: string;
 }
 
 /** The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run. */

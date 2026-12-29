@@ -15,6 +15,7 @@ import type {
   Adapter,
   DocumentContext,
   QueueCard,
+  ReviewEntry,
   QueueEditEntry,
   QueueTaskRef,
   ResidentThread,
@@ -430,6 +431,9 @@ export interface HouseDoc {
   sharing?: { mode: 'owner' | 'open'; owner_id: string | null; owner: string | null };
   /** A document's document posts, where its feedback is (seshat#83). */
   discussed?: { path: string; title: string; replies: number }[];
+  /** The commit answered and the last commit to change the path (seshat/household#6); absent from a server before them. */
+  commit?: string | null;
+  head?: string | null;
   /** A document post's document, at its latest draft (seshat#83). */
   doc?: { path: string; commit: string | null; content: string; present: boolean; use_citations?: string[] } | null;
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
@@ -983,6 +987,8 @@ export function queueRoutes(base: string) {
       return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
+    /** The viewer's reviews the backlog's cards carry (sunna/queue#4), in each task's layer order. The house's queue alone. */
+    queueReviewEntries: () => call<{ entries: ReviewEntry[] }>('GET', `${base}/reviews`),
     /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
     queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),
     /** Work's Records (client#35): each task's records by slot, for one task and one member's steps when given; the two combine. */
@@ -1317,7 +1323,9 @@ export const api = {
   houseForResident: (residentId: string) => call<HouseCheckins>('GET', `/v1/residents/${residentId}/schedule/house`),
   setHousePrompt: (residentId: string, key: string, prompt: string, parts?: string[]) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/house/${encodeURIComponent(key)}`, { prompt, ...(parts ? { parts } : {}) }),
-  householdRead: (path: string) => call<HouseDoc>('GET', `/v1/household/read?path=${encodeURIComponent(path)}`),
+  /** A house thread or document; `at` a commit reads it as it stood there (seshat/household#6). */
+  householdRead: (path: string, at?: string | null) =>
+    call<HouseDoc>('GET', `/v1/household/read?path=${encodeURIComponent(path)}${at ? `&at=${encodeURIComponent(at)}` : ''}`),
   classifyUnit: (path: string, classification: string, domains: string[], reason: string) =>
     call<{ state: string }>('PUT', '/v1/household/documents', { path, classification, domains, reason }),
   householdEdit: (path: string, edit: { content?: string; mode?: 'owner' | 'open' }) =>
@@ -1383,7 +1391,9 @@ export const api = {
   /** Drops a filing from triage (sunna/queue#6), its reason required. */
   queueTriageDrop: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/triage/drop`, { note }),
   /** Around one document (the document screen): its threads, its tasks, and the review of it open for you. */
-  documentContext: (citation: string) => call<DocumentContext>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}`),
+  /** Around a document; with `review` (`<task>.<act>`, sunna/queue#3) for that one review activity alone, its binding answered. */
+  documentContext: (citation: string, review?: string | null) =>
+    call<DocumentContext>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}${review ? `&review=${encodeURIComponent(review)}` : ''}`),
   // Her own threads (seshat#106, #107): the space she and her witness share.
   residentThread: (residentId: string, path: string) => call<ResidentThread>('GET', `/v1/residents/${residentId}/threads/read?path=${encodeURIComponent(path)}`),
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),
@@ -1604,15 +1614,18 @@ export const api = {
   document: (residentId: string, path: string) =>
     call<{ content: string; use_citations?: string[] }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
   // The whole read (seshat): its row, references resolved now, discussions.
-  documentRead: (residentId: string, path: string) =>
+  // `at` a commit reads it as it stood there (seshat/library#3); `commit` is the one answered, `head` the last to change the path.
+  documentRead: (residentId: string, path: string, at?: string | null) =>
     call<{
+      commit?: string | null;
+      head?: string | null;
       content: string;
       document: LibraryDocument & { origin?: string | null };
       use_citations?: string[];
       lease?: Lease | null;
       references: Array<{ target: string; kind: string; ref: string; resolved: boolean; label: string | null; reason: string | null }>;
       discussions: Array<{ session_key: string; opened_at: string }>;
-    }>('GET', `/v1/residents/${residentId}/library/documents/${path}`),
+    }>('GET', `/v1/residents/${residentId}/library/documents/${path}${at ? `?at=${encodeURIComponent(at)}` : ''}`),
   // A citation followed for the reader (seshat#146, #152, client#38): the server's resolution with its notices, or its reason.
   citationFollow: (residentId: string, citation: string) =>
     call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}`),
