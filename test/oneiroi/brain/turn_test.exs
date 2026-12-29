@@ -135,10 +135,10 @@ defmodule Oneiroi.Brain.TurnTest do
     rows = Kumbukumbu.injections({:account, ctx.witness.id}, ref)
     [index] = Enum.filter(rows, &(&1.label == "index"))
 
-    # Ranked by nearness (kumbukumbu#46): the greenhouse comes first, and
+    # Anchored by nearness (kumbukumbu/retrieval#11): the greenhouse comes first, and
     # it was the seed the edges are read from.
     assert index.text =~ ~r|\Abookmark [^:]+:bookmark/1 — the greenhouse thermometer broke|
-    assert index.reason =~ "Common recall"
+    assert index.reason =~ "The splat"
 
     # The madeleine reaches past what the index returned: never #1 now.
     for recall <- Enum.filter(rows, &(&1.label == "madeleine")) do

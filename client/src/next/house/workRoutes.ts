@@ -16,11 +16,14 @@ export type WorkRoute =
   | { page: 'new-task'; citation: string | null }
   | { page: 'template'; name: string }
   | { page: 'template-activity'; name: string; at: string }
-  | { page: 'doc'; citation: string }
+  // `review` (client#41): the review activity it is opened for, `?review=<task>.<act>`, the screen that activity's alone.
+  | { page: 'doc'; citation: string; review?: string | null }
   // Work's tabs (client#33): Chat (a thread open in it, or none), Questions and Records; their filters are the query's.
-  | { page: 'chat'; thread: string | null }
+  | { page: 'chat'; thread: string | null; session?: { task: number; who: string } | null }
   | { page: 'questions' }
-  | { page: 'records' };
+  | { page: 'records' }
+  // Triage (client#44): inside Backlog at its own address, no fifth tab; `?all=true` the whole decided list.
+  | { page: 'triage' };
 
 /** Work's four tabs (client#33): Backlog is the task list, its root. */
 export const WORK_TABS = ['backlog', 'chat', 'questions', 'records'] as const;
@@ -55,13 +58,18 @@ export const workPath = {
   newTask: (citation?: string) => (citation ? `new/${citation}` : 'new'),
   template: (name: string) => `template/${name}`,
   templateActivity: (name: string, at: string) => `template/${name}/act/${at}`,
-  doc: (citation: string) => `doc/${citation}`,
+  /** The document screen; with `review` (client#41) bound to that one review activity. */
+  doc: (citation: string, review?: string | null) => withQuery(`doc/${citation}`, { review }),
   /** Work's Chat, a thread open in it, filtered (client#34). */
   chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
+  /** A task's session in Work's Chat (client#43): a resident's by her id, or `worker`. */
+  session: (task: number, who: string) => `chat/session/${task}/${who}`,
   /** Work's Questions, filtered to a task and a status (client#34, sunna#197): open, answered, withdrawn or superseded. */
   questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
   /** Work's Records, filtered to a task (client#35, #36). */
   records: (filters: { task?: number | null } = {}) => withQuery('records', filters),
+  /** Triage (client#44), under Backlog: with `all`, every decision, not the last seven days'. */
+  triage: (all = false) => withQuery('triage', { all: all ? 'true' : null }),
 };
 
 /** A queue page's name, as a back link says it. */
@@ -88,11 +96,17 @@ export function workPageName(route: WorkRoute): string {
       return 'Questions';
     case 'records':
       return 'Records';
+    case 'triage':
+      return 'Triage';
   }
 }
 
 /** A queue page's path to its route; anything unknown is the list. */
-export function parseWorkPath(path: string): WorkRoute {
+export function parseWorkPath(full: string): WorkRoute {
+  // A query (client#33, #41) is the page's filters: only the document screen's review is part of its route.
+  const q = full.indexOf('?');
+  const path = q < 0 ? full : full.slice(0, q);
+  const query = new URLSearchParams(q < 0 ? '' : full.slice(q + 1));
   const parts = path.split('/');
   const n = Number(parts[1]);
   if (parts[0] === 'task' && Number.isInteger(n) && n > 0) {
@@ -105,10 +119,15 @@ export function parseWorkPath(path: string): WorkRoute {
     if (parts[2] === 'act' && parts[3]) return { page: 'template-activity', name: parts[1], at: parts[3] };
     return { page: 'template', name: parts[1] };
   }
-  if (parts[0] === 'doc' && parts.length > 1) return { page: 'doc', citation: parts.slice(1).join('/') };
+  if (parts[0] === 'doc' && parts.length > 1) {
+    const review = query.get('review');
+    return { page: 'doc', citation: parts.slice(1).join('/'), ...(review ? { review } : {}) };
+  }
+  if (parts[0] === 'chat' && parts[1] === 'session' && Number(parts[2]) > 0 && parts[3]) return { page: 'chat', thread: null, session: { task: Number(parts[2]), who: parts.slice(3).join('/') } };
   if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? parts.slice(1).join('/') : null };
   if (parts[0] === 'questions') return { page: 'questions' };
   if (parts[0] === 'records') return { page: 'records' };
+  if (parts[0] === 'triage') return { page: 'triage' };
   return { page: 'list' };
 }
 

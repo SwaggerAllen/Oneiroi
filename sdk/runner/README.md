@@ -46,7 +46,7 @@ heartbeats.
 | --- | --- |
 | `~/.oneiroi/runners/<slug>` | the kit, the log, and `work/`, the empty folder every run works in |
 | `~/.config/oneiroi/runners/<slug>` | `runner.conf`, `runner.json` (the token) and `mcp.json` (the platform's MCP server with the token), `0600` |
-| `~/.claude-<slug>-runner` | the runner's own Claude Code configuration: its sign-in, no plugin, hooks off, every tool but hers denied |
+| `~/.claude-<slug>-runner` | the runner's own Claude Code configuration: its sign-in, no plugin, hooks off, tool search off so her tools load up front, every tool but hers denied |
 
 ## Contract
 

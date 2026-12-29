@@ -75,6 +75,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Error, as: SeshatError
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.Kinds
@@ -198,6 +199,16 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc """
+  The refusal of a members' read at a commit the house's repository does
+  not hold (seshat/household#6), for a caller that says it by name.
+  """
+  @spec household_commit_unknown(String.t()) :: map()
+  defexport(household_commit_unknown(at),
+    span: false,
+    do: SeshatError.new(:seshat_commit_unknown, :seshat_household_read_at_unknown, commit: at)
+  )
+
+  @doc """
   One thread with every reply, a document, or the contract, whole
   (seshat#61); `at:` a commit reads it as it stood then, `since:`
   (`{:reply, n}` or `{:commit, sha}`) adds a thread's replies after that
@@ -206,6 +217,10 @@ defmodule Oneiroi.Seshat do
   @spec household_read(Oneiroi.Actor.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_read(actor, path, opts \\ []), do: Household.read(actor, path, opts))
+
+  @doc "The commit that last changed a path of the caller's household's repository (seshat/household#6): what a pinned read names beside the commit it answered; nil when none."
+  @spec household_last_changed(Oneiroi.Actor.t(), String.t()) :: String.t() | nil
+  defexport(household_last_changed(actor, path), do: Household.last_changed(actor, path))
 
   @doc "The house searched (seshat#80): threads, records and the charter, every term of q; only what the member may read."
   @spec household_search(Oneiroi.Actor.t(), String.t(), String.t(), keyword()) ::
@@ -462,6 +477,22 @@ defmodule Oneiroi.Seshat do
   @spec household_doc_threads(Oneiroi.Actor.t(), String.t()) ::
           {:ok, [map()]} | {:error, term()}
   defexport(household_doc_threads(actor, path), do: Household.doc_threads(actor, path))
+
+  @doc "A house task's threads with posts after an instant, `[%{thread, count}]` (sunna/work#4): a task session's summary counts them."
+  @spec household_task_posts_since(String.t(), pos_integer(), DateTime.t()) :: [map()]
+  defexport(household_task_posts_since(household_id, task, since),
+    do: Workspace.task_posts_since(household_id, task, since)
+  )
+
+  @doc "Whether a member posted in a house thread after an instant (seshat/turns#2): a round's turn ended posted or passed."
+  @spec household_posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  defexport(household_posted_since?(household_id, thread, member, since),
+    do: Workspace.task_posted_since?(household_id, thread, member, since)
+  )
+
+  @doc "A house document's draft now, its pin (seshat/turns#2), or nil: a round's turn in its work document thread names it."
+  @spec household_doc_pin(String.t(), String.t()) :: String.t() | nil
+  defexport(household_doc_pin(household_id, path), do: Workspace.doc_pin(household_id, path))
 
   @doc "A house queue task's one thread's path (seshat#128)."
   @spec task_thread_path(pos_integer()) :: String.t()
@@ -752,7 +783,7 @@ defmodule Oneiroi.Seshat do
     do: MemoryReports.report_matches_bookmarks_many(id, current, vectors, floor, mode, numbers)
   )
 
-  @spec annotation_room(map()) :: list() | :outside
+  @spec annotation_room(map()) :: list() | :all | :outside
   defexport(annotation_room(turn), do: MemoryReports.report_matches_room(turn))
 
   @spec transcript_corrections(map()) :: [map()]
@@ -1399,6 +1430,24 @@ defmodule Oneiroi.Seshat do
   @spec document(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(document(resident_id, path), do: Library.documents_fetch(resident_id, path))
 
+  @doc """
+  One document read at a commit of her repository (seshat/library#3), by
+  whoever may already read it: its words at `commit`, `commit` the full
+  sha answered and `head` the commit that last changed the path. A
+  commit her repository does not hold, or one without the path, is
+  refused by name, never answered at her latest.
+  """
+  @spec document_at(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(document_at(resident_id, path, commit),
+    do: Library.documents_fetch_at(resident_id, path, commit)
+  )
+
+  @doc "The commit that last changed a path of her repository, or nil."
+  @spec document_last_changed(String.t(), String.t()) :: String.t() | nil
+  defexport(document_last_changed(resident_id, path),
+    do: Library.documents_last_changed(resident_id, path)
+  )
+
   @doc "One document's row and its content by the name a search hit, a footnote or a citation gives it (a path, a path with `#<passage>`, or `<slug>:<kind>/<ref>` of the resident's own slug): the same read as `document/2`."
   @spec read(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(read(resident_id, name), do: Library.documents_read(resident_id, name))
@@ -1661,6 +1710,22 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata(id, target), do: Citations.record_targets_metadata(id, target))
 
+  @doc "Memory's records port: the nouns of `nouns` some name of which reaches `audience` (kumbukumbu/memory#3), read part by part."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  @spec nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
+  defexport(nouns_reaching(id, nouns, audience),
+    do:
+      id
+      |> Library.noun_book_read_named(audience, :outside, nouns, false)
+      |> elem(0)
+      |> Enum.map(& &1.noun)
+      |> Enum.filter(&(&1 in nouns))
+  )
+
+  @doc "Memory's records port: each citation's identifying line as she can open it now (kumbukumbu/edges#2)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(record_lines(id, citations), do: Citations.record_lines(id, citations))
+
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(recall_metadata_many(id, targets),
@@ -1697,6 +1762,18 @@ defmodule Oneiroi.Seshat do
   @impl Oneiroi.Kumbukumbu.Memory.Records
   defexport(check_citations(writer, fields, keys),
     do: Citations.at_write_check_fields(writer, fields, keys)
+  )
+
+  @doc "Memory's records port: house targets' metadata read from the named units alone, for a traversal's hops (kumbukumbu/retrieval#14)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(house_metadata_named(id, targets),
+    do: Citations.HouseholdPort.impl().unit_metadata_named(id, targets)
+  )
+
+  @doc "Memory's records port: her authored citations out of `targets` or into them, for a traversal (kumbukumbu/traversal#5)."
+  @impl Oneiroi.Kumbukumbu.Memory.Records
+  defexport(citation_links(resident_id, targets, side),
+    do: Citations.links(resident_id, targets, side)
   )
 
   @doc "Every written citation in order, each with its own position."
@@ -2072,6 +2149,21 @@ defmodule Oneiroi.Seshat do
 
   @doc "Delegates to `Library.noun_view_matches/2`."
   defexport(noun_matches(docs, query), span: false, do: Library.noun_view_matches(docs, query))
+
+  @doc "GOALS.md rendered from his statements for `reader`: `:dyad` for her and him, or an audience (agathos-daimon#78)."
+  defexport(goals_render(id, reader), do: Library.goals_render(id, reader))
+
+  @doc "Migrates her GOALS.md to goal and project nouns and cuts it over, once (kumbukumbu/memory#11)."
+  defexport(goals_migrate(id), do: Library.goals_migrate(id))
+
+  @doc "His GOALS.md list among the noun book's rows (agathos-daimon#78)."
+  defexport(goals_list(rows), span: false, do: Library.goals_list(rows))
+
+  @doc "Every framing version among the rows, each marked current or offered (agathos-daimon#78)."
+  defexport(goals_framing_all(rows), span: false, do: Library.goals_framing_all(rows))
+
+  @doc "The rows a reader may see: a GOALS.md migration's only once cut over to it (kumbukumbu/memory#11)."
+  defexport(noun_book_live(id, rows), do: Library.noun_book_live(id, rows))
 
   @doc "Delegates to `Library.nouns_write/3`."
   defexport(noun_write(id, attrs, actor), do: Library.nouns_write(id, attrs, actor))

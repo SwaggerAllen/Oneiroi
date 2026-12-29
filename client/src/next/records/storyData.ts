@@ -157,7 +157,7 @@ export const books: Answer<'books'> = {
   rights: ['public-domain', 'owned-copy', 'licensed'],
 };
 
-export const docContext: Answer<'documentContext'> = { citation: 'lily:notes/the-lake.md', revision: null, resident_id: 'r1', mine: null, house: null, tasks: [], threads: [], review: null, merge: null };
+export const docContext: Answer<'documentContext'> = { citation: 'lily:notes/the-lake.md', revision: null, resident_id: 'r1', mine: null, house: null, tasks: [], threads: [], review: null, merge: null, binding: null };
 
 // ---- Memory reports (seshat#134 to #141): shapes from the task's contract ----
 

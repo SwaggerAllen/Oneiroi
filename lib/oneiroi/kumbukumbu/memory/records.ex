@@ -31,7 +31,33 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   @doc "`recall_metadata/2` for many targets in one batch, keyed by target."
   @callback recall_metadata_many(String.t(), [String.t()]) :: map()
   @callback recall_history(String.t(), [String.t()]) :: map()
+
+  @doc """
+  `recall_metadata_many/2` for house targets, read from the named units'
+  rows alone, never the house whole, for a traversal's hops
+  (kumbukumbu/retrieval#7, #14): a unit of a house she cannot read
+  answers unlabelled.
+  """
+  @callback house_metadata_named(String.t(), [String.t()]) :: map()
+
+  @doc """
+  Of the noun documents `nouns` (`noun/<id>`, no slug), those that exist
+  for `audience` (kumbukumbu/memory#3): some name of theirs reaches it,
+  decided part by part by the one decision. A noun none of whose names
+  reaches it is left out.
+  """
+  @callback nouns_reaching(String.t(), [String.t()], map()) :: [String.t()]
+
+  @doc """
+  Each of `citations` (hers, or a house unit's whole citation) in one
+  identifying line as she can open it now (kumbukumbu/edges#2's
+  projection, for a splat's reached records): `citation => line`; one she
+  cannot open now is left out.
+  """
+  @callback record_lines(String.t(), [String.t()]) :: %{String.t() => String.t()}
   @optional_callbacks recall_metadata: 2,
+                      nouns_reaching: 3,
+                      record_lines: 2,
                       recall_metadata_many: 2,
                       recall_history: 2,
                       bookmark_faces_many: 6
@@ -63,6 +89,21 @@ defmodule Oneiroi.Kumbukumbu.Memory.Records do
   """
   @callback check_citations(writer :: term(), fields :: map(), keys :: [term()]) ::
               {:ok, map(), [map()]} | {:error, term()}
+
+  @doc """
+  Her authored citations for a traversal (kumbukumbu/traversal#5): each
+  occurrence in a source's own words naming one of her records, out of
+  `targets` (`:from`) or into them (`:to`), targets written
+  `<kind>/<id>` with no slug. Each link is `%{from, to, ordinal, string,
+  via, record}`: `via` the noun observation that made it, `record` the
+  citing record's `{kind, id}` where a record nobody edits holds it.
+  """
+  @callback citation_links(
+              resident_id :: String.t(),
+              targets :: [String.t()],
+              side :: :from | :to
+            ) ::
+              [map()]
 
   @doc "Authored citation occurrences from the library's canonical grammar, in word order."
   @callback citation_occurrences(String.t()) :: [map()]

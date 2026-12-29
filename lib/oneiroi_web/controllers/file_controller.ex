@@ -454,7 +454,10 @@ defmodule OneiroiWeb.FileController do
           do: %{kind: f.written_by_kind, id: f.written_by_id},
           else: nil
         ),
-      written_at: Map.get(f, :written_at)
+      written_at: Map.get(f, :written_at),
+      # Rendered from his statements since its cutover (agathos-daimon#78):
+      # no file edit, no proposal.
+      rendered: is_binary(Map.get(f, :rendered_from))
     }
   end
 

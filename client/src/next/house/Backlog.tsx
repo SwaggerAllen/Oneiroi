@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask } from '../../api/types';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, backlogFor, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
+import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, shownCount, standingOf, stepStatus, unpinned, type Names, type ShownEntry } from './queueText';
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
@@ -28,18 +28,70 @@ import { useWorkNav, workPath, workHref } from './workRoutes';
  * should get their view batched and ordered with the backlog ui"):
  * `whose` narrows it to the tasks a person holds unfinished work in,
  * each row saying whether it is their move or theirs later, and
- * `project` to one project; a narrowed view keeps the whole backlog's
- * ranks and is read-only, the arranging done from everyone's.
+ * `project` to one project, `labels` to tasks carrying every one and
+ * `status` to tasks with an open-layer step in that view, or marked
+ * questionable (screen:next-house, *Label and Status filters*). A filtered
+ * view keeps the whole backlog's ranks and writes nothing: a witness's
+ * arranging controls stay, each disabled with one reason line.
  */
-export function Backlog({ overview: q, names, cards, whose = 'all', project = '' }: { overview: QueueOverview; names: Names; cards: QueueCard[]; whose?: string; project?: string }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+export function Backlog({
+  overview: q,
+  names,
+  cards,
+  whose = 'all',
+  project = '',
+  labels = [],
+  status = null,
+}: {
+  overview: QueueOverview;
+  names: Names;
+  cards: QueueCard[];
+  whose?: string;
+  project?: string;
+  labels?: string[];
+  status?: string | null;
+}) {
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
+  // The viewer's reviews each card carries (client#40, sunna/queue#4): the house's queue alone has the route.
+  const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
+  const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
   const [sorting, setSorting] = useState<number | null>(null);
-  const narrowed = whose !== 'all' || project !== '';
-  const witness = q.me.startsWith('witness:') && !narrowed;
+  // Who may arrange, and whether any filter is on, are two things: a filter disables the arranging, never hides it.
+  const stepFiltered = labels.length > 0 || status !== null;
+  const narrowed = whose !== 'all' || project !== '' || stepFiltered;
+  const arranger = q.me.startsWith('witness:');
   const act = useAct();
+
+  const byNumber = new Map(q.tasks.map((t) => [t.number, t]));
+  const known = new Set(Object.keys(q.labels ?? {}));
+  const filter = { labels, status, known };
+  const all = entries ?? [];
+  const shown = backlogFor(all, byNumber, cards, whose, project, filter);
+  // What Label and Status narrow from: the same Whose and Project.
+  const base = backlogFor(all, byNumber, cards, whose, project);
+  const person = whose === 'all' ? null : whose === q.me ? 'you' : nameOf(names, whose);
+  const words = noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n: shownCount(shown), m: shownCount(base) });
+  const ready = !!entries && !backlog.isPending && !backlog.isError;
+
+  // One polite announcement for each filter change, never for a re-render.
+  const filterKey = JSON.stringify([whose, project, labels, status]);
+  const [announced, setAnnounced] = useState(filterKey);
+  // Each change gets a new node, so the same words after a different filter are spoken again.
+  const [said, setSaid] = useState({ words: '', change: 0 });
+  if (ready && announced !== filterKey) {
+    setAnnounced(filterKey);
+    setSaid({ words, change: said.change + 1 });
+  }
+  // A sort sheet open when a filter comes on is put away (sunna#244: no sort while filtered).
+  if (narrowed && sorting !== null) setSorting(null);
+  const live = (
+    <div aria-live="polite" aria-atomic="true" style={HIDDEN}>
+      {said.change > 0 && <span key={said.change}>{said.words}</span>}
+    </div>
+  );
 
   useEffect(() => {
     if (backlog.data) setEntries(backlog.data.entries);
@@ -55,44 +107,74 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   });
 
   const change = (next: Entries) => {
+    // Views only: nothing arranges while any filter is on, whatever control asked.
+    if (narrowed || !arranger) return;
     if (queries.isMutating({ mutationKey: backlogArrangementKey(QUEUE) })) return;
     setEntries(next);
     arrange.mutate(next);
   };
 
-  if (backlog.isPending || !entries) return <p className={css.note}>Reading…</p>;
-  if (backlog.isError) return <p className={css.note}>The backlog could not be read.</p>;
+  if (backlog.isPending || !entries) return <>{live}<p className={css.note}>Reading…</p></>;
+  if (backlog.isError) return <>{live}<p className={css.note}>The backlog could not be read.</p></>;
 
-  const byNumber = new Map(q.tasks.map((t) => [t.number, t]));
   const batches = entries.filter((e): e is Extract<BacklogEntry, { kind: 'batch' }> => e.kind === 'batch');
-  const shown = backlogFor(entries, byNumber, cards, whose, project);
-  const person = whose === 'all' ? null : whose === q.me ? 'you' : nameOf(names, whose);
-  // What finished, narrowed alike: by project, and to a person's own tasks.
+  // Each batch's tasks under Whose and Project, for "k of j shown" under Label or Status.
+  const whole = new Map(base.flatMap((e) => (e.entry.kind === 'batch' ? [[e.entry.number, e.tasks.length] as const] : [])));
+  // What finished, narrowed alike: by project, to a person's own tasks and by label; under Status it has none to match.
   const finished = (backlog.data?.finished ?? []).filter((f) => {
     const t = byNumber.get(f.number);
-    return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? ''));
+    return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? '')) && hasLabels(t, labels, known);
   });
+  // Anyone who sees an arranging control under a filter sees why it is disabled: a witness all of them, a resident the sort.
+  const reason = narrowed && (arranger || shown.some((e) => e.entry.kind === 'batch' && e.entry.tasks.length > 0));
 
   return (
     <div className={css.column}>
-      <p className={css.note}>
-        {narrowed
-          ? `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's; it is arranged from Everyone.`
-          : `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`}
+      {live}
+      <p id={BACKLOG_NOTE} className={css.note}>
+        {words}
       </p>
-      {witness && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} />}
+      {reason && (
+        <p id={REORDER_REASON} className={css.note}>
+          {REORDER_WORDS}
+        </p>
+      )}
+      {arranger && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} locked={narrowed} />}
       {arrange.isPending && <p role="status" className={css.note}>Saving backlog…</p>}
       {arrange.isError && <Said said={{ text: saidOf(arrange.error), refused: true }} />}
       <Said said={act.said} />
-      {shown.length === 0 && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
-      <Rows labels={q.labels} entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} narrowed={narrowed} saving={arrange.isPending} onSort={setSorting} />
+      {shown.length === 0 && !stepFiltered && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
+      <Rows
+        labels={q.labels}
+        entries={entries}
+        shown={shown}
+        tasks={byNumber}
+        batches={batches}
+        cards={cards}
+        reviews={reviews}
+        names={names}
+        arranger={arranger}
+        locked={narrowed}
+        whole={stepFiltered ? whole : null}
+        whose={whose}
+        person={person}
+        onChange={change}
+        saving={arrange.isPending}
+        onSort={setSorting}
+      />
       {sorting !== null && !narrowed && (
-        <DependencySort batch={sorting} witness={witness} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
+        <DependencySort batch={sorting} witness={arranger} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
       )}
-      <Finished finished={finished} tasks={byNumber} />
+      {status !== null ? <p className={css.note}>Finished tasks have no current status; clear Status to see them.</p> : <Finished finished={finished} tasks={byNumber} />}
     </div>
   );
 }
+
+// Read by a screen reader, never seen.
+const HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const;
+
+/** An arranging control under a filter: still there and focusable, activating nothing, pointing to the reason (sunna#244, screen:next-house). */
+const offWhen = (locked: boolean) => (locked ? { 'aria-disabled': true, 'aria-describedby': REORDER_REASON } : {});
 
 type Batch = Extract<BacklogEntry, { kind: 'batch' }>;
 
@@ -111,11 +193,13 @@ function Rows({
   tasks,
   batches,
   cards,
+  reviews,
   names,
-  witness,
+  arranger,
+  locked,
+  whole,
   whose,
   person,
-  narrowed,
   saving,
   onSort,
   onChange,
@@ -126,11 +210,13 @@ function Rows({
   tasks: Map<number, QueueTask>;
   batches: Batch[];
   cards: QueueCard[];
+  reviews: Map<number, ReviewEntry[]>;
   names: Names;
-  witness: boolean;
+  arranger: boolean;
+  locked: boolean;
+  whole: Map<number, number> | null;
   whose: string;
   person: string | null;
-  narrowed: boolean;
   saving: boolean;
   onSort: (batch: number) => void;
   onChange: (next: Entries) => void;
@@ -138,6 +224,12 @@ function Rows({
   const [menu, setMenu] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ n: number; over: number | null } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const off = offWhen(locked);
+  // A filter turned on with a menu open or a drag under way ends them: nothing may still write.
+  if (locked && (menu !== null || drag !== null)) {
+    setMenu(null);
+    setDrag(null);
+  }
 
   // The task under the pointer, read off the rows, for a drag that works by touch as well as mouse.
   const under = (x: number, y: number): number | null => {
@@ -146,19 +238,21 @@ function Rows({
   };
 
   const handle = (n: number) =>
-    witness ? (
+    arranger ? (
       <button
         type="button"
         className={w.handle}
         aria-label={`Drag task #${n}`}
+        {...off}
         onPointerDown={(e) => {
+          if (locked) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setDrag({ n, over: null });
         }}
-        onPointerMove={(e) => drag && setDrag({ n: drag.n, over: under(e.clientX, e.clientY) })}
+        onPointerMove={(e) => !locked && drag && setDrag({ n: drag.n, over: under(e.clientX, e.clientY) })}
         onPointerUp={(e) => {
           const target = under(e.clientX, e.clientY);
-          if (drag && target !== null && target !== drag.n) onChange(dropBefore(entries, drag.n, target));
+          if (!locked && drag && target !== null && target !== drag.n) onChange(dropBefore(entries, drag.n, target));
           setDrag(null);
         }}
         onPointerCancel={() => setDrag(null)}
@@ -188,7 +282,10 @@ function Rows({
         {handle(n)}
         <span className={w.backlogRank}>{rank}</span>
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+          <div className={w.backlogCardHead}>
+            <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+            <ReviewEntries entries={reviews.get(n) ?? []} />
+          </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
           <span className={w.meta}>
             #{n} · {t?.project ?? ''}
@@ -201,12 +298,12 @@ function Rows({
           {/* Waiting on a merge it cannot see (sunna#140): the attach right here. */}
           {step?.awaiting_merge && !isPrCitation(step.artifact) && <AttachPr task={n} a={{ ...step, act_id: step.act }} />}
           {standing && <span className={standing === 'move' ? w.standingMove : w.standingLater}>{standing === 'move' ? `${theirs} move` : `${theirs} later`}</span>}
-          {menu === n && witness && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} onChange={onChange} />}
+          {menu === n && arranger && !locked && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} onChange={onChange} />}
         </div>
         <div className={css.column} style={{ alignItems: 'flex-end', gap: 6 }}>
-          {loose && <OpenPill entry={loose.e} onFlip={witness ? () => onChange(flip(entries, loose.i)) : undefined} />}
-          {witness && (
-            <button type="button" className={w.handle} aria-label={`Move task #${n}`} aria-expanded={menu === n} onClick={() => setMenu(menu === n ? null : n)}>
+          {loose && <OpenPill entry={loose.e} locked={locked} onFlip={arranger ? () => onChange(flip(entries, loose.i)) : undefined} />}
+          {arranger && (
+            <button type="button" className={w.handle} aria-label={`Move task #${n}`} aria-expanded={menu === n && !locked} {...off} onClick={() => !locked && setMenu(menu === n ? null : n)}>
               ⋯
             </button>
           )}
@@ -232,21 +329,21 @@ function Rows({
               <span>
                 <span className={w.backlogRank}>{rank}</span> <strong>Batch {e.number}</strong>
                 {e.name ? ` · ${e.name}` : ''}
+                {whole && rows.length < (whole.get(e.number) ?? 0) ? ` · ${rows.length} of ${whole.get(e.number)} shown` : ''}
               </span>
-              <OpenPill entry={e} onFlip={witness ? () => onChange(flip(entries, i)) : undefined} />
+              <OpenPill entry={e} locked={locked} onFlip={arranger ? () => onChange(flip(entries, i)) : undefined} />
             </div>
             {e.tasks.length > 0 && (
               <div className={css.row}>
-                <button type="button" className={css.secondary} disabled={narrowed || saving} onClick={() => onSort(e.number)}>
+                <button type="button" className={css.secondary} disabled={saving} {...off} onClick={() => !locked && onSort(e.number)}>
                   Sort by dependencies
                 </button>
-                {narrowed && <span className={css.note}>Clear filters to reorder</span>}
               </div>
             )}
-            {witness && (
+            {arranger && (
               <div className={css.row} role="group" aria-label={`Move Batch ${e.number}`}>
                 {MOVES.map(([how, word]) => (
-                  <button key={how} type="button" className={css.secondary} onClick={() => onChange(moveEntry(entries, i, how))}>
+                  <button key={how} type="button" className={css.secondary} {...off} onClick={() => !locked && onChange(moveEntry(entries, i, how))}>
                     {word}
                   </button>
                 ))}
@@ -254,11 +351,125 @@ function Rows({
             )}
             {e.rule && <p className={css.meta}>Computed · {e.rule} · {e.saved_by && nameOf(names,e.saved_by)} · {e.saved_at && new Date(e.saved_at).toLocaleString()} {e.retired?.map(l => l + ' (retired)').join(', ')}</p>}
             {!e.tasks.length && <span className={css.note}>No live tasks</span>}
-            {witness && <BatchControls batch={e.number} rule={e.rule ?? ''}/>}
+            {arranger && <BatchControls batch={e.number} rule={e.rule ?? ''} locked={locked} />}
             {rows.map((t) => row(t.n, t.rank, null))}
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** The viewer's review entries by task, each task's in the order the server gave them. */
+function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
+  const out = new Map<number, ReviewEntry[]>();
+  for (const e of entries) out.set(e.task, [...(out.get(e.task) ?? []), e]);
+  return out;
+}
+
+/**
+ * Where an entry opens (client#40): the document screen at its revision
+ * bound to the activity, the pull request, or the activity's page; a
+ * held entry the same, read-only there.
+ */
+function reviewHref(e: Pick<ReviewEntry, 'task' | 'act' | 'artifact' | 'revision' | 'opens'>): { href: string; external: boolean; path: string | null } {
+  if (e.opens.kind === 'document' && e.artifact) {
+    const path = workPath.doc(e.revision ? `${unpinned(e.artifact)}@${e.revision}` : unpinned(e.artifact), e.act);
+    return { href: workHref(path), external: false, path };
+  }
+  if (e.opens.kind === 'pull_request' && e.opens.url) return { href: e.opens.url, external: true, path: null };
+  const path = workPath.activity(e.task, e.act);
+  return { href: workHref(path), external: false, path };
+}
+
+/** One entry's link: its line, the commit never wrapped, and its hold's words. */
+function EntryLink({ e, className, children }: { e: ReviewEntry; className: string; children: ReactNode }) {
+  const nav = useWorkNav();
+  const { href, external, path } = reviewHref(e);
+  const { name } = reviewWords(e);
+  return (
+    <a
+      className={className}
+      href={href}
+      aria-label={e.hold ? `${name} (${e.hold.words})` : name}
+      {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+      onClick={(ev) => {
+        if (external || !path || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+        ev.preventDefault();
+        nav(path);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function EntryLine({ e }: { e: ReviewEntry }) {
+  const sha = e.revision ? e.revision.slice(0, 7) : null;
+  return (
+    <>
+      <span>
+        {e.act} · {reviewTarget(e)}
+        {sha && (
+          <>
+            {' @ '}
+            <span className={w.hash}>{sha}</span>
+          </>
+        )}
+      </span>
+      {e.hold && <span className={w.meta}>{e.hold.words}</span>}
+    </>
+  );
+}
+
+/**
+ * A card's reviews of the viewer's (client#40): **Review →** for one,
+ * **Review (n) ▾** for several, a disclosure whose rows each name an
+ * activity and its target; Esc closes it and returns focus. The screen
+ * never picks one of several for her.
+ */
+function ReviewEntries({ entries }: { entries: ReviewEntry[] }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  if (entries.length === 0) return null;
+  if (entries.length === 1) {
+    const e = entries[0];
+    return (
+      <div className={w.reviewEntries}>
+        <EntryLink e={e} className={w.reviewButton}>
+          Review →
+        </EntryLink>
+        <span className={w.meta}>
+          <EntryLine e={e} />
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div
+      className={w.reviewEntries}
+      onKeyDown={(ev) => {
+        if (ev.key !== 'Escape' || !open) return;
+        ev.stopPropagation();
+        setOpen(false);
+        button.current?.focus();
+      }}
+    >
+      <button ref={button} type="button" className={w.reviewButton} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
+        Review ({entries.length}) {open ? '▴' : '▾'}
+      </button>
+      {open && (
+        <ul id={menuId} className={w.reviewMenu} aria-label="Your reviews on this task">
+          {entries.map((e) => (
+            <li key={e.act}>
+              <EntryLink e={e} className={w.reviewRow}>
+                <EntryLine e={e} />
+              </EntryLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -279,10 +490,12 @@ function TaskLink({ n, title }: { n: number; title: string }) {
   );
 }
 
-function OpenPill({ entry, onFlip }: { entry: BacklogEntry; onFlip?: () => void }) {
+/** An entry's Open/Closed pill: a witness's to press, unless it is the top or a filter is on; a resident's a display, natively disabled. */
+function OpenPill({ entry, onFlip, locked = false }: { entry: BacklogEntry; onFlip?: () => void; locked?: boolean }) {
   const word = entry.top ? 'Open · top' : entry.open ? 'Open' : 'Closed';
+  const off = !entry.top && onFlip ? offWhen(locked) : {};
   return (
-    <button type="button" className={w.pill} aria-pressed={entry.open || entry.top} disabled={entry.top || !onFlip} onClick={onFlip}>
+    <button type="button" className={w.pill} aria-pressed={entry.open || entry.top} disabled={entry.top || !onFlip} {...off} onClick={() => !locked && onFlip?.()}>
       {word}
     </button>
   );
@@ -317,7 +530,7 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
 }
 
 /** A new numbered batch: a name (optional), its tasks, where it goes, and whether it opens now. */
-function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct> }) {
+function NewBatch({ entries, tasks, onMade, act, locked }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct>; locked: boolean }) {
   const { api: qa } = useQueueSpace();
   const [shown, setShown] = useState(false);
   const [computed, setComputed] = useState(false);
@@ -327,10 +540,11 @@ function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Ma
   const [open, setOpen] = useState(false);
   const live = entries.flatMap((e) => (e.kind === 'task' ? [e.number] : e.rule ? [] : e.tasks));
 
-  if (!shown)
+  // Under a filter only the button stays, disabled: a form already open is put away until the filters clear.
+  if (!shown || locked)
     return (
       <div>
-        <button type="button" className={css.secondary} onClick={() => setShown(true)}>
+        <button type="button" className={css.secondary} {...offWhen(locked)} onClick={() => !locked && setShown(true)}>
           New batch
         </button>
       </div>

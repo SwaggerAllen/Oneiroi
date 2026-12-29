@@ -531,8 +531,14 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # owner or a witness, with the reason; and the wait cleared: `how`
   # "done", "dropped" or "release" (sunna#208) when the release manager
   # clears it for the task waited on, "removed" by a person.
+  # Version 2 adds `spin_off` (sunna/queue#11): the task waited on is
+  # the waiter's own spin-off; nil on an older event, an ordinary wait.
   defmodule TaskWaitSet do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :on, :reason]
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      added: [:spin_off],
+      fields: [:id, :task, :on, :reason, :spin_off]
   end
 
   defmodule TaskWaitCleared do
@@ -627,6 +633,34 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule TaskLabelsChanged do
     use Oneiroi.Event, version: 1, fields: [:id, :revision, :task, :add, :remove]
+  end
+
+  # A task's one priority set or cleared (sunna/queue#16): `priority` 1
+  # to 5, nil for none, `previous` what it was.
+  defmodule TaskPriorityChanged do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :task, :priority, :previous]
+  end
+
+  # A move that names only what moves (sunna/backlog#5), worked out
+  # against the order as it landed: `entries` the arranged order after
+  # it, as an arrangement's; `moves` what moved, each
+  # `%{"kind", "number", "from", "to"}`; `scheduled` the tasks it
+  # opened that were closed before it, a resident's own scheduling.
+  defmodule BacklogMoved do
+    use Oneiroi.Event, version: 1, fields: [:id, :revision, :entries, :moves, :scheduled]
+  end
+
+  # A dropped task restored (sunna/queue#19): `stood` its own waits that
+  # stand, each `%{"on", "reason"}`; `cleared` those cleared, each
+  # `%{"on", "why"}`; `moved` those moved to the source of a fold of
+  # their task meanwhile, each `%{"on", "to", "reason"}` (sunna/queue#8);
+  # `released` the tasks its drop released, which stay released;
+  # `into` where it comes back, `"backlog"` or `"triage"`, a task
+  # dropped from triage going back to triage, attached to nothing.
+  defmodule TaskRestored do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :note, :stood, :cleared, :moved, :released, :into]
   end
 
   defmodule BatchCreated do
@@ -733,6 +767,35 @@ defmodule Oneiroi.Sunna.Events.Queue do
       fields: [:id, :task, :act, :from_key, :session_key, :title, :cause_id]
   end
 
+  # A task's worker (sunna/coder#3): her primary coder's conversation
+  # holding the task's coding steps, from its first coding step bound to
+  # a conversation until the task closes. `act` the coding step that
+  # started it, `resident_id` the coder's resident, `session_key` and
+  # `title` its conversation.
+  defmodule WorkerStarted do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :session_key, :title]
+  end
+
+  # A later coding step bound to another conversation than the worker's,
+  # its conversation having ended or being unable to be resumed
+  # (sunna/coder#3's lost worker): a new worker, briefed in full.
+  # `from_key` the lost worker's conversation; `replaced` how many
+  # times the task's worker has been replaced, this one counted.
+  defmodule WorkerReplaced do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :resident_id, :session_key, :title, :from_key, :replaced]
+  end
+
+  # The task closed (completed, dropped or archived) and its worker was
+  # released (sunna/coder#3). `how` the closing: completed, dropped or
+  # archived.
+  defmodule WorkerReleased do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :resident_id, :session_key, :how]
+  end
+
   # Her primary's usage limit could not block this step (its task closed
   # meanwhile, or the step no longer live; sunna#219): recorded on the
   # settlement, the step left as it is.
@@ -760,5 +823,108 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # write there again.
   defmodule QueueRestreamed do
     use Oneiroi.Event, version: 1, fields: [:id, :tasks]
+  end
+
+  # ---- triage (sunna/queue#5 to #14) ----
+
+  # A task filed by an agent, or a witness's own filing (sunna/queue#6),
+  # written with its opening: `state` triage, or accepted at filing for
+  # a witness's own filing meeting sunna/backlog#3; `conversation` the
+  # key it came from and `surface` its kind; `filer` who filed it;
+  # `attached` `%{task, act}` the open step it holds, or nil;
+  # `named` what an unattached filing named and why it is not attached;
+  # `batch` and `labels` its proposals; `source_waits` whether its
+  # filer said its source needs it (sunna/queue#11).
+  defmodule TaskFiled do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :state,
+        :conversation,
+        :surface,
+        :filer,
+        :attached,
+        :named,
+        :batch,
+        :labels,
+        :source_waits
+      ]
+  end
+
+  # A step held by a filing in triage (sunna/queue#7), on its source's
+  # stream; and released, `how` the filing's decision.
+  defmodule StepHeld do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :filing]
+  end
+
+  defmodule StepReleased do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :filing, :how, :note]
+  end
+
+  # An attached filing whose hold never landed reads unattached.
+  defmodule FilingUnattached do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :note]
+  end
+
+  # A close recorded and waiting (sunna/queue#7, #11): `why` triage or
+  # spin_off; `command` the close as submitted, `%{"type", "fields"}`,
+  # taken up again when what holds it has gone; `folds` the source's
+  # fold count when it was submitted.
+  defmodule CloseHeld do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :why, :command, :by, :folds, :note]
+  end
+
+  # A held close's end: `how` took (it took effect), returned (another
+  # guard refused it then, or a fold since made it without that work),
+  # thrown_back (a review's, decided as changes by the fold) or withdrawn
+  # by its holder.
+  defmodule HeldCloseEnded do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :how, :note]
+  end
+
+  # A task's one triage decision (sunna/queue#6): `what` accepted,
+  # dropped, folded or withdrawn (its owner's own drop or archive).
+  defmodule TriageDecided do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [
+        :id,
+        :task,
+        :what,
+        :conversation,
+        :surface,
+        :batch,
+        :labels,
+        :template,
+        :source_waits,
+        :source,
+        :fold
+      ]
+  end
+
+  # A fold's write on its source (sunna/queue#9): its outcome gains
+  # `line`; the held step `act` marked a throwback; `owing` owes the
+  # filing's work (sunna/queue#10); `needs` the waits that work needs.
+  defmodule TaskFolded do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :filing, :act, :owing, :line, :previous, :outcome, :needs]
+  end
+
+  # Owed folded work done by its owing step's finish (sunna/queue#10).
+  defmodule OwedWorkDone do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :filings, :note]
+  end
+
+  # An accepted task placed at the end of its hand batch (sunna/backlog#3),
+  # on the household's stream.
+  defmodule TaskPlaced do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :batch, :revision]
   end
 end

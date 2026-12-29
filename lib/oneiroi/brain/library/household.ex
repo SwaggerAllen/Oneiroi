@@ -1388,7 +1388,10 @@ defmodule Oneiroi.Brain.Library.Household do
   defp shelf_page(shelf) do
     lines =
       case Enum.map(shelf.threads, &thread_line/1) ++
-             Enum.map(shelf.documents, &"#{&1.path} (#{&1.kind}): #{&1.title}, by #{&1.by}") do
+             Enum.map(
+               shelf.documents,
+               &"#{&1.path} (#{&1.kind}): #{Toolkit.delivery_stored(&1.title)}, by #{&1.by}"
+             ) do
         [] -> ["Nothing posted yet."]
         lines -> lines
       end
@@ -1410,7 +1413,7 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp thread_line(t),
     do:
-      "#{t.path}: #{t.title}, by #{t.by} at #{t.posted_at}; #{t.replies} replies#{ballot_word(t.ballot)}"
+      "#{t.path}: #{Toolkit.delivery_stored(t.title)}, by #{t.by} at #{t.posted_at}; #{t.replies} replies#{ballot_word(t.ballot)}"
 
   defp ballot_word(nil), do: ""
 
@@ -1569,7 +1572,8 @@ defmodule Oneiroi.Brain.Library.Household do
         "\n#{doc.path} (#{doc.kind})#{what}." <>
         cite_line(doc) <>
         review_line(doc, turn) <>
-        discussed_line(doc) <> "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
+        discussed_line(doc) <>
+        "\n" <> Toolkit.delivery_stored(String.slice(chunk, 0, size)) <> Toolkit.page_cut(page)
     end
   end
 
@@ -1725,7 +1729,7 @@ defmodule Oneiroi.Brain.Library.Household do
         }
 
         Toolkit.page_header(page) <>
-          "\n" <> String.slice(chunk, 0, size) <> Toolkit.page_cut(page)
+          "\n" <> Toolkit.delivery_stored(String.slice(chunk, 0, size)) <> Toolkit.page_cut(page)
     end
   end
 
@@ -1900,10 +1904,14 @@ defmodule Oneiroi.Brain.Library.Household do
 
   defp contributing(turn, _), do: written_by(turn)
 
-  defp written_by(turn), do: origin(turn) ++ [turn_ref: Map.get(turn, :turn_ref)]
+  # A turn of her coder's conversation writes as her coder (sunna/coder#3).
+  defp written_by(turn),
+    do:
+      origin(turn) ++
+        [turn_ref: Map.get(turn, :turn_ref)] ++
+        if(Map.get(turn, :coder) == true, do: [coder: true], else: [])
 
-  # A mention in a task's thread wakes nobody (seshat#133): the answer says
-  # how to ask.
+  # What a mention in a post could not reach, and why (seshat/turns#3).
   defp note(%{note: note}) when is_binary(note), do: " " <> note
   defp note(_posted), do: ""
 

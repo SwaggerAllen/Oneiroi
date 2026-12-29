@@ -1,9 +1,9 @@
 defmodule OneiroiWeb.WorkThreadsRoutesTest do
   @moduledoc """
-  Work's threads over the API (seshat#128 to #130, #133): the task list
+  Work's threads over the API (seshat#128 to #130, seshat/turns#3): the task list
   held to `WorkThreads` (apsu#49), a post opening a task's work document
   thread, Work's unread and its own mark apart from the house's, the
-  reply's note on a mention, and the document context listing each
+  reply's note on a mention that reached nobody, and the document context listing each
   thread with its kind, held to `DocumentContext`.
   """
   use OneiroiWeb.ConnCase, async: false
@@ -44,7 +44,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
     :ok = Service.open_project(h, %{slug: "p", name: "P"}, andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -135,10 +135,13 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
            |> put("/v1/unread", %{subject: "work:someone-else", thread: thread, at: at})
            |> response(422)
 
-    # A mention there wakes nobody; the reply says how to ask.
-    assert %{"note" => "A mention in a task's thread wakes nobody" <> _} =
+    # A mention there that reaches nobody: the reply says why
+    # (seshat/turns#3).
+    missing = n + 500
+
+    assert %{"note" => "There is no task #" <> _} =
              ctx.conn
-             |> post("/v1/household/replies", %{thread: thread, content: "@Lily, see?"})
+             |> post("/v1/household/replies", %{thread: thread, content: "@T#{missing}, see?"})
              |> json_response(201)
 
     # The document's context lists each thread on it with its kind.

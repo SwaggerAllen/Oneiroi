@@ -12,9 +12,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversation.Commands
-  alias Oneiroi.Kumbukumbu.MemoryStore.TraversalRun
+  alias Oneiroi.Kumbukumbu.MemoryStore.{SplatDefault, TraversalRun}
   alias Oneiroi.Kumbukumbu.Traversal.CitationArrivals
-  alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, View}
+  alias Oneiroi.Kumbukumbu.Traversal.{Engine, Expression, Graph, Splat, View}
   alias Oneiroi.Kumbukumbu.Traversal.TraversalRouter
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -112,6 +112,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
       %{origin: "citation_arrivals"} ->
         {:refused,
          "Use memory with action traverse from a citing bookmark to reach its other citations."}
+
+      # A splat's run is not continued (kumbukumbu/retrieval#11): its cut
+      # line names the call that reaches what it left out.
+      %{record: record} = row when is_map(record) and is_map_key(record, "splat") ->
+        {:refused,
+         "run #{row.number} is a splat's run, which continue does not take up: memory_splat with continue: #{row.number} brings what it left out, and teaches as the splat does"}
 
       %{refused: reason} when is_binary(reason) ->
         {:refused,
@@ -479,6 +485,43 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
     end
   end
 
+  @doc """
+  Records a run of the splat tool (brain/bookmarks#2,
+  kumbukumbu/traversal#6): origin `tool`, on her turn when one is open.
+  `{:ok, number}`, nil when not recorded (a trial).
+  """
+  @spec record_splat(String.t(), ctx(), String.t(), map()) :: {:ok, integer() | nil} | term()
+  def record_splat(resident_id, ctx, expression, record),
+    do: record(resident_id, ctx, %{origin: "tool", expression: expression, record: record})
+
+  @doc """
+  Sets her own default expression for the splat, or clears it back to
+  the platform's with nil (brain/bookmarks#2): recorded with who set it
+  and when, run from her next turn.
+  """
+  @spec set_splat_default(String.t(), [String.t()] | nil, Actor.t()) :: :ok | term()
+  def set_splat_default(resident_id, branches, %Actor{} = actor) do
+    command = %Commands.SetSplatDefault{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      branches: branches
+    }
+
+    case TraversalRouter.dispatch_sited(command) do
+      {:ok, _events} -> :ok
+      other -> other
+    end
+  end
+
+  @doc "Her own default expression (`%{branches, by, at}`), or nil for the platform's."
+  @spec splat_default(String.t()) :: map() | nil
+  def splat_default(resident_id),
+    do:
+      Scope.resident(resident_id, fn ->
+        Repo.one(from(d in SplatDefault, where: ^tenant(), select: map(d, [:branches, :by, :at])))
+      end)
+
   @doc "Records default context's authored citation walk beside the index run."
   def record_citation_arrivals(resident_id, key, turn_ref, run, %Actor{} = actor) do
     ctx = %{session_key: key, turn_ref: turn_ref, actor: actor}
@@ -555,16 +598,34 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
   def row_view(%{origin: "citation_arrivals"} = row, _withheld, :her),
     do: CitationArrivals.view(row, nil, :her)
 
-  def row_view(row, withheld, reader),
-    do:
+  def row_view(row, withheld, reader) do
+    if Splat.splat?(row.record) do
+      row.record
+      |> load_splat()
+      |> Splat.view(withheld, shown(), reader)
+      |> Map.merge(%{number: row.number, refused: nil, row: row})
+    else
       row.record
       |> load()
       |> View.view(withheld, shown(), reader)
       |> Map.merge(%{number: row.number, refused: nil, row: row})
+    end
+  end
+
+  @doc "A splat run's record with its branches read back with the engine's keys."
+  @spec load_splat(map()) :: map()
+  def load_splat(rec),
+    do: %{
+      "splat" => rec["splat"] || rec[:splat],
+      "branches" => Enum.map(Splat.branches(rec), &load/1)
+    }
 
   @doc "Every record a run's record names."
   @spec citations(map()) :: [String.t()]
   def citations(nil), do: []
+
+  def citations(%{"splat" => _} = rec),
+    do: Enum.uniq(Splat.citations(rec) ++ Enum.flat_map(Splat.branches(load(rec)), &citations/1))
 
   def citations(rec) do
     hops = rec.hops
@@ -644,6 +705,85 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
     end
   end
 
+  @doc """
+  A splat's run cited as a place she looked (seshat/memory_reports#3),
+  resolved under her own read rights and nothing run or recorded: the
+  turn's citation (`<slug>:transcript/<conversation>/<turn>`, or nil for
+  a run made with no turn open), the run's number and the expression it
+  ran. `{:ok, %{turn, number, expression}}` as the run holds them, or
+  the check that fired: `{:args, why}` for a turn that is not one
+  turn's citation; `{:not_hers, turn}` for a turn of another owner;
+  `{:unopened, turn}` for a turn she cannot open; `{:no_run, number}`;
+  `{:not_splat, number}` for a run neither default context's nor the
+  tool's; `{:other_turn, number}` when the run is not on that turn (or
+  was made on one when none is named, or on none when one is); and
+  `{:other_expression, number}` when the expression is not the one it
+  ran.
+  """
+  # A splat's run is default context's or the tool's (kumbukumbu/traversal#6).
+  @splat_origins ~w(default_context tool)
+
+  @spec run_cited(String.t(), String.t() | nil, pos_integer(), String.t()) ::
+          {:ok, %{turn: String.t() | nil, number: pos_integer(), expression: String.t()}}
+          | {:args, String.t()}
+          | {:not_hers, String.t()}
+          | {:unopened, String.t()}
+          | {:no_run, pos_integer()}
+          | {:not_splat, pos_integer()}
+          | {:other_turn, pos_integer()}
+          | {:other_expression, pos_integer()}
+  def run_cited(resident_id, turn, number, expression) do
+    slug = slug(resident_id)
+
+    with {:ok, on} <- cited_turn(resident_id, slug, turn),
+         %TraversalRun{} = row <- get(resident_id, number) || {:no_run, number},
+         true <- row.origin in @splat_origins || {:not_splat, number},
+         true <- on_turn?(row, on) || {:other_turn, number},
+         true <- same_expression?(row.expression, expression) || {:other_expression, number} do
+      {:ok, %{turn: turn && String.trim(turn), number: number, expression: row.expression}}
+    end
+  end
+
+  defp cited_turn(_resident_id, _slug, nil), do: {:ok, nil}
+
+  defp cited_turn(resident_id, slug, turn) do
+    text = String.trim(turn)
+
+    case Expression.elements(text) do
+      [owner, "transcript", key, ref] when owner != slug ->
+        if String.contains?(key <> ref, "*"), do: turn_args(text), else: {:not_hers, text}
+
+      [^slug, "transcript", key, ref] ->
+        cond do
+          String.contains?(key <> ref, "*") -> turn_args(text)
+          Map.has_key?(opened(resident_id, slug, [text]), text) -> {:ok, {key, ref}}
+          true -> {:unopened, text}
+        end
+
+      _other ->
+        turn_args(text)
+    end
+  end
+
+  defp turn_args(text),
+    do:
+      {:args,
+       "a turn is cited as <slug>:transcript/<conversation>/<turn>: #{text} names no single turn"}
+
+  defp on_turn?(row, nil), do: is_nil(row.turn_ref)
+  defp on_turn?(row, {key, ref}), do: row.session_key == key and row.turn_ref == ref
+
+  # The expression as she wrote it, or as the language writes it back.
+  defp same_expression?(ran, cited) do
+    text = String.trim(cited)
+
+    text == ran or
+      case Expression.parse(text) do
+        {:ok, ast} -> ast.text == ran
+        _refused -> false
+      end
+  end
+
   defp atoms(%{kind: :atom} = a), do: [a]
   defp atoms(%{kind: :array, members: ms}), do: Enum.flat_map(ms, &atoms(&1.term))
 
@@ -663,11 +803,12 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Service do
 
   # ---- a record read back from its row ----
 
-  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)
+  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records ordinal occurrence)
 
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil
   def load(nil), do: nil
+  def load(%{"splat" => _} = rec), do: load_splat(rec)
   def load(rec), do: atomize(rec)
 
   defp atomize(%{} = m) do

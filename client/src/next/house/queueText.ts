@@ -1,6 +1,6 @@
 import type { WorkThreads } from '../../api/client';
 import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -401,16 +401,52 @@ export type ShownEntry = { entry: BacklogEntry; i: number; rank: string; tasks: 
  * backlog's, so 2.3 means the same in every view; a batch with nothing
  * shown is left out.
  */
-export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask>, cards: QueueCard[], whose: string, project: string): ShownEntry[] {
+export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask>, cards: QueueCard[], whose: string, project: string, filter: StepFilter = NO_FILTER): ShownEntry[] {
   const holders = whose === 'all' ? null : holdersOf(whose);
-  const shows = (n: number) => (!project || tasks.get(n)?.project === project) && (holders === null || standingOf(tasks.get(n), cards, holders) !== null);
+  const shows = (n: number) =>
+    (!project || tasks.get(n)?.project === project) &&
+    (holders === null || standingOf(tasks.get(n), cards, holders) !== null) &&
+    hasLabels(tasks.get(n), filter.labels, filter.known) &&
+    (filter.status === null || matchesStatus(tasks.get(n), cards, filter.status, holders));
+  const narrowed = holders !== null || project !== '' || filter.labels.length > 0 || filter.status !== null;
   return entries.flatMap((entry, i): ShownEntry[] => {
     const rank = String(i + 1);
     if (entry.kind === 'task') return shows(entry.number) ? [{ entry, i, rank, tasks: [{ n: entry.number, rank }] }] : [];
     const shown = entry.tasks.map((n, j) => ({ n, rank: `${rank}.${j + 1}` })).filter((t) => shows(t.n));
-    return shown.length > 0 || (holders === null && !project) ? [{ entry, i, rank, tasks: shown }] : [];
+    // An empty batch stays at its rank only in the whole, unfiltered backlog.
+    return shown.length > 0 || !narrowed ? [{ entry, i, rank, tasks: shown }] : [];
   });
 }
+
+/** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, and the task's open mark. */
+export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable'] as const;
+
+/** Label and Status as the Backlog applies them after Whose and Project: every chosen label, and one status or none. `known` is the house's label set; a label outside it matches nothing. */
+export type StepFilter = { labels: string[]; status: string | null; known: Set<string> | null };
+export const NO_FILTER: StepFilter = { labels: [], status: null, known: null };
+
+/** A task carries every chosen label (several AND); a label the house does not know matches nothing. */
+export function hasLabels(task: QueueTask | undefined, labels: string[], known: Set<string> | null): boolean {
+  return labels.every((l) => (known === null || known.has(l)) && !!task?.labels?.includes(l));
+}
+
+/**
+ * A task matches a status (screen:next-house): questionable by its open
+ * mark, whatever its steps; any other by an activity in its open layer
+ * with that view as the queue records it, a question never counting as a
+ * step. Under a person only her own open-layer steps count (her coder's
+ * counting as hers); a task between steps matches no status, and a value
+ * not among the choices matches nothing.
+ */
+export function matchesStatus(task: QueueTask | undefined, cards: QueueCard[], status: string, holders: string[] | null): boolean {
+  if (!task || !(STATUSES as readonly string[]).includes(status)) return false;
+  if (status === 'questionable') return !!task.mark;
+  if (task.open_layer === null) return false;
+  return cards.some((c) => c.task === task.number && c.layer === task.open_layer && c.type !== 'question' && c.view === status && (holders === null || holders.includes(c.assignee)));
+}
+
+/** How many tasks a view shows, counted over its shown entries. */
+export const shownCount = (shown: ShownEntry[]) => shown.reduce((n, e) => n + e.tasks.length, 0);
 
 /**
  * Whose queue a view shows (the witness, 2026-11-23: "a way to view each
@@ -1021,3 +1057,71 @@ export function resetLine(r: QueueResetSeen, names: Names): string {
       : '';
   return `${which} by ${who}, ${r.at.slice(0, 10)}${version}${r.reason ? ` · reason: ${r.reason}` : ''}`;
 }
+
+/** The note line's id: the Filters group and the Label and Status controls point to it (screen:next-house). */
+export const BACKLOG_NOTE = 'backlog-note';
+/** The one reason line every disabled arranging control points to. */
+export const REORDER_REASON = 'backlog-reorder-reason';
+export const REORDER_WORDS = 'Clear filters to reorder: the order is stored for the whole backlog.';
+
+
+/**
+ * The note line: under Label or Status the count, "n of m open tasks
+ * shown" (m under the same Whose and Project), or with nothing matching a
+ * sentence naming the filters; under Whose or Project alone the narrowed
+ * order; otherwise the whole backlog's words.
+ */
+export function noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n, m }: { narrowed: boolean; stepFiltered: boolean; arranger: boolean; person: string | null; project: string; labels: string[]; status: string | null; n: number; m: number }): string {
+  if (stepFiltered) {
+    if (n > 0) return `${n} of ${m} open tasks shown`;
+    const whose = person === null ? '' : person === 'you' ? ' of yours' : ` of ${person}'s`;
+    const what = [...(labels.length ? [`labelled ${labels.join(' and ')}`] : []), ...(status !== null ? [status] : [])];
+    return `No open task${whose}${project ? ` in ${project}` : ''} is ${what.join(' and ')}.`;
+  }
+  if (narrowed) return `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's.`;
+  return `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${arranger ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`;
+}
+
+// ---- Task #197: a review bound to its activity (client#40, #41) ----
+
+/** Two spellings of one commit: one a prefix of the other, neither empty. */
+export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+
+/** What an entry opens, in words (client#40): its pull request, the document, or nothing attached. */
+export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
+  const pr = e.artifact?.match(/:pr\/(\d+)/);
+  if (pr) return `PR #${pr[1]}`;
+  if (e.artifact) return 'the document';
+  return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
+}
+
+/** An entry's line and its accessible name (client#40): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
+  const target = reviewTarget(e);
+  const sha = e.revision ? e.revision.slice(0, 7) : null;
+  return { label: `${e.act} · ${target}${sha ? ` @ ${sha}` : ''}`, name: `Review ${e.act}: ${target}${sha ? ` at ${sha}` : ''}` };
+}
+
+/** A line diff by longest common subsequence: each line kept, removed or added, in order. */
+export function lineDiff(a: string[], b: string[]): { kind: 'same' | 'removed' | 'added'; text: string }[] {
+  const n = a.length;
+  const m = b.length;
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out: { kind: 'same' | 'removed' | 'added'; text: string }[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ kind: 'same', text: a[i] });
+      i++;
+      j++;
+    }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: 'removed', text: a[i++] });
+    else out.push({ kind: 'added', text: b[j++] });
+  }
+  while (i < n) out.push({ kind: 'removed', text: a[i++] });
+  while (j < m) out.push({ kind: 'added', text: b[j++] });
+  return out;
+}
+

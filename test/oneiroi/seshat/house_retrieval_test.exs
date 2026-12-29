@@ -323,6 +323,51 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     do:
       Household.call("household_read", %{"path" => r.path}, t) |> Delivery.facts("household_read")
 
+  # kumbukumbu/retrieval#16's example 37, with #14's house record: a
+  # house thread's reply anchors by similarity and the house document it
+  # cites arrives by that citation, both under their house citations;
+  # once she has left the house neither anchors nor arrives.
+  test "example 37: a house reply anchors and its cited house document arrives; after she leaves the house neither does",
+       c do
+    doc = classify(c)
+    path = "threads/2026-12-18-pond"
+
+    write(c, [
+      {path <> "/trunk.md", "discussion about Iris", %{"doc" => "design/plan.md"}},
+      {path <> "/replies/001-lily.md", "orchid at noon, as #{doc.citation} says",
+       %{"reply" => "1", "doc_commit" => doc.revision}}
+    ])
+
+    classify(c, "thread/2026-12-18-pond")
+    reply = classify(c, "thread/2026-12-18-pond/1")
+
+    index = recall(c, "orchid at noon")
+    assert [%{record: %{"splat" => splat}}] = index.traversal
+    assert [reply.citation] == Enum.map(splat["anchors"], & &1["citation"])
+    assert [%{"citation" => placed, "anchor" => from}] = splat["placed"]
+    assert placed == doc.citation and from == reply.citation
+
+    # Its kind, its house citation and its identifying line, then why
+    # it came (kumbukumbu/edges#2's projection).
+    assert index.text =~
+             ~r{Reached from them:\nhouse #{Regex.escape(doc.citation)} — plan\.md \(house [^\n]*\) — from #{Regex.escape(reply.citation)} by cites}
+
+    # She leaves the house: her membership row is gone.
+    Scope.platform(fn ->
+      Repo.delete_all(
+        # oneiroi:allow tenant_predicate: the test's own resident leaves its house
+        from(m in Oneiroi.Gaia.Store.HouseholdResident, where: m.resident_id == ^c.id)
+      )
+    end)
+
+    gone = recall(c, "orchid at noon")
+    refute gone.text =~ reply.citation
+    refute gone.text =~ doc.citation
+
+    anchor = %{citation: reply.citation, why: "similar", similarity: 0.7, paragraph: 1}
+    assert Kumbukumbu.memory_splat(c.id, c.key, [anchor], []).placed == []
+  end
+
   test "1 pinned document passage", c do
     r = classify(c)
     assert [hit] = search(c, "iridescent egret")

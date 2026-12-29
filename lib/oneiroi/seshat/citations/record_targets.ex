@@ -94,7 +94,7 @@ defmodule Oneiroi.Seshat.Citations.RecordTargets do
     end)
   end
 
-  @nouns ~w(noun observation alias summary)
+  @nouns ~w(noun observation alias summary statement candidate)
 
   defp batched?(target),
     do: match?([kind, _] when kind in ~w(journal scenes letter position), split(target))

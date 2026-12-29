@@ -168,6 +168,7 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
   Superseded by gamma#2 and gamma#10.
 
   - **#10 Another.** Supersedes gamma#9. Also live.
+  - **#11 To a subsystem.** Superseded by gamma/part#1.
   """
 
   @gamma_reasons ~S"""
@@ -196,6 +197,24 @@ defmodule Oneiroi.Apsu.Docs.GraphTest do
                Graph.pointer(g, {"gamma", 9})
 
       assert Graph.status(g, {"gamma", 3}) == :retired
+
+      # A subsystem's decision is a pointer's target too (apsu#91).
+      assert %{status: :superseded, line: "Superseded by gamma/part#1.", extra: ""} =
+               Graph.pointer(g, {"gamma", 11})
+    end
+
+    test "a pointer to a subsystem's decision reads its qualified target" do
+      g =
+        Graph.build(
+          %{
+            "gamma" => "# Gamma\n\n- **#1 Old rule.** Superseded by gamma/part#2.\n",
+            "gamma/part" => "# Part\n\n- **#2 New rule.** Supersedes gamma#1. The rule.\n"
+          },
+          %{"gamma" => "", "gamma/part" => ""}
+        )
+
+      assert %{status: :superseded, to: [{"gamma/part", 2}], extra: ""} =
+               Graph.pointer(g, {"gamma", 1})
     end
 
     test "a pointer with more text says what it says beyond its line" do

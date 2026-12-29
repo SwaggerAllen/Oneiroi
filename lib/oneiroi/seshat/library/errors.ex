@@ -117,6 +117,14 @@ defmodule Oneiroi.Seshat.Library.Errors do
        "a pinned citation is read as it stood at its pin (seshat#146), and this one reads nothing there",
        remedy:
          "the reason says why (no such revision, no such commit, a lineage that ended); read it without the pin for the document as it is now"},
+      {:seshat_commit_unknown,
+       "a read at a commit answers the words at that commit (seshat/library#3, seshat/household#6), and the repository holds no commit by that name",
+       remedy:
+         "read it at a commit the repository holds (a review's pin, a citation's), or without one for the document as it is now"},
+      {:seshat_path_absent_at_commit,
+       "a read at a commit answers the words at that commit (seshat/library#3, seshat/household#6), and the file did not exist there",
+       remedy:
+         "read it at a commit after it was written, or without one for the document as it is now"},
       {:seshat_other_resident,
        "that citation names another resident's library, which library (action: \"read\") does not open: it reads your own",
        remedy:
@@ -133,6 +141,10 @@ defmodule Oneiroi.Seshat.Library.Errors do
        remedy: "the witness does this from the Library screen"},
       {:seshat_index_failed, "the index run did not complete; nothing of it was written",
        remedy: "read the run's reason; the next run (nightly, or by hand) tries again"},
+      {:seshat_index_refused,
+       "the store refused a file's index rows; that file is left unindexed and the rest of the run is written (seshat/library#4)",
+       remedy:
+         "read the run's code in the log; the file stays changed and the next run tries it again"},
       {:seshat_search_timed_out,
        "the library's search by meaning ran past SESHAT_SEARCH_TIMEOUT_MS through the chunk index too: exactly and then approximately, or approximately as asked (seshat#198)",
        remedy:

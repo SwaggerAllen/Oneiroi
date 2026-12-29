@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { api, READ_TIMEOUT_MS, RequestFailed, RequestTimedOut, whyFailed } from './client';
 
 // The house page's reads hung about forty seconds in production, until the
@@ -77,4 +79,45 @@ it('only the individual tool-use read sends a resident id', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+// Task #257's calls (client#43, seshat/turns#2), held to the server's own
+// routes: each request is matched against lib/oneiroi_web/routes/sunna.ex
+// (read from the repository; the suite runs from client/),
+// so a path the router has no route for fails here, as the sessions read
+// once did (`/v1/households/:household/tasks/:task/sessions`, which no
+// route matches) while the screen's tests mocked the api function.
+describe("a task's sessions and rounds reach the server's routes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The witness's routes in sunna.ex, as verb and a pattern of the full path. */
+  const routes = (() => {
+    const source = readFileSync(resolve(process.cwd(), '../lib/oneiroi_web/routes/sunna.ex'), 'utf8');
+    return [...source.matchAll(/\{:witness,\s*:(get|post|put|delete),\s*"([^"]+)"/g)].map(([, verb, path]) => ({
+      verb: verb.toUpperCase(),
+      pattern: new RegExp(`^/v1${path.replace(/:[a-z_]+/g, '[^/?]+')}(\\?.*)?$`),
+    }));
+  })();
+  const routed = (method: string, path: string) => routes.some((r) => r.verb === method && r.pattern.test(path));
+
+  it('asks for each on a route the server has', async () => {
+    const fetch = vi.fn(async (_path: string, _init?: RequestInit) => Response.json({ residents: [], worker: null, rounds: [], key: 'work-7-r1', ok: true }));
+    vi.stubGlobal('fetch', fetch);
+    await api.householdTaskSessions(7);
+    await api.householdTaskSessionOpen(7, 'r1');
+    await api.householdTaskRounds(7);
+    await api.householdTaskRoundStop(7, 'threads/work-task-7');
+    const asked = fetch.mock.calls.map(([path, init]) => ({ method: init?.method ?? 'GET', path }));
+    expect(asked).toEqual([
+      { method: 'GET', path: '/v1/household/queue/tasks/7/sessions' },
+      { method: 'POST', path: '/v1/household/queue/tasks/7/sessions/r1' },
+      { method: 'GET', path: '/v1/household/queue/tasks/7/rounds' },
+      { method: 'POST', path: '/v1/household/queue/tasks/7/rounds/stop' },
+    ]);
+    for (const a of asked) expect(routed(a.method, a.path), `${a.method} ${a.path} has no route in sunna.ex`).toBe(true);
+  });
+
+  it('would fail a path the router has no route for', () => {
+    expect(routed('GET', '/v1/households/h1/tasks/7/sessions')).toBe(false);
+  });
 });

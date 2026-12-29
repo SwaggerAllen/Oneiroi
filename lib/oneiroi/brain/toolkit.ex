@@ -239,6 +239,18 @@ defmodule Oneiroi.Brain.Toolkit do
   @doc "See `Oneiroi.Brain.Toolkit.Page.bad_from/2`."
   defexport(page_bad_from(given, unit), span: false, do: Page.bad_from(given, unit))
 
+  @doc "See `Oneiroi.Brain.Toolkit.Delivery.stored/1`."
+  defexport(delivery_stored(text), span: false, do: Delivery.stored(text))
+
+  @doc "See `Oneiroi.Brain.Toolkit.Delivery.keep_open/0`."
+  defexport(delivery_keep_open(), span: false, do: Delivery.keep_open())
+
+  @doc "See `Oneiroi.Brain.Toolkit.Delivery.keep_take/1`."
+  defexport(delivery_keep_take(previous), span: false, do: Delivery.keep_take(previous))
+
+  @doc "See `Oneiroi.Brain.Toolkit.Delivery.keep_spans/1`."
+  defexport(delivery_keep_spans(answer), span: false, do: Delivery.keep_spans(answer))
+
   @doc "See `Oneiroi.Brain.Toolkit.Page.cut/1`."
   defexport(page_cut(arg1), span: false, do: Page.cut(arg1))
 
@@ -298,6 +310,12 @@ defmodule Oneiroi.Brain.Toolkit do
 
   @doc "See `Oneiroi.Brain.Toolkit.Structure.opening/0`."
   defexport(structure_opening(), span: false, do: Structure.opening())
+
+  @doc "See `Oneiroi.Brain.Toolkit.Structure.rule/1`."
+  defexport(structure_rule(constraint), span: false, do: Structure.rule(constraint))
+
+  @doc "See `Oneiroi.Brain.Toolkit.Structure.given?/1`."
+  defexport(structure_given?(value), span: false, do: Structure.given?(value))
 
   @doc "See `Oneiroi.Brain.Toolkit.Structure.validate/3`."
   defexport(structure_validate(spec, args, context),

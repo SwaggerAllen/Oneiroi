@@ -210,7 +210,7 @@ defmodule Oneiroi.HouseholdSheetTest do
     :ok = Service.open_project(ctx.household, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.household,
         %{
           project: "p",

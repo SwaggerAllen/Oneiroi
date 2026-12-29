@@ -33,6 +33,32 @@ function Item({ item }: { item: TraversalItem }) {
   );
 }
 
+const whoseLine = { hers: 'Her expression', platform: "The platform's expression" };
+
+// A splat's run (kumbukumbu/traversal#6, brain/bookmarks#2): whose
+// expression it ran, the audience a tool splat named, and the withheld
+// line as the server projected it for this reader, each entry sealed
+// from him already left out. Only the citation, its domains and the
+// decision are named; never a withheld record's words or a route.
+function SplatHead({ splat }: { splat: NonNullable<TraversalRun['splat']> }) {
+  return (
+    <>
+      <p className={css.note}>
+        {whoseLine[splat.whose]}
+        {splat.audience ? ` · for ${splat.audience}` : ''}
+      </p>
+      {splat.withheld.length > 0 && (
+        <p className={css.note}>
+          Withheld:{' '}
+          {splat.withheld
+            .map((w) => `${w.citation} (${[w.domains.join(', '), w.decision].filter(Boolean).join('; ')})`)
+            .join(', ')}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** One run's record, as the server projected it. */
 export function TraversalRunView({ run }: { run: TraversalRun }) {
   return (
@@ -40,6 +66,7 @@ export function TraversalRunView({ run }: { run: TraversalRun }) {
       <p className={css.meta}>
         <code>{run.expression}</code>
       </p>
+      {run.splat && <SplatHead splat={run.splat} />}
       {run.continues && <p className={css.note}>Continues run {run.continues}.</p>}
       {run.refused ? (
         <p className={css.note}>Refused before it ran: {run.refused}</p>

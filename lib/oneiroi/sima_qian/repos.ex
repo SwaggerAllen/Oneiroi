@@ -25,9 +25,12 @@ defmodule Oneiroi.SimaQian.Repos do
 
   @type repo ::
           {:resident, String.t()} | {:household, String.t()} | {:workspace, String.t()}
+  # A content is bytes, or a staged file (`{:file, path}`, sima-qian#100)
+  # an adapter reads as it sends.
+  @type content :: iodata() | {:file, Path.t()}
   @type change ::
-          {:create, String.t(), iodata()}
-          | {:put, String.t(), iodata(), String.t() | nil | :any}
+          {:create, String.t(), content()}
+          | {:put, String.t(), content(), String.t() | nil | :any}
           | {:delete, String.t(), String.t() | :any}
   @type author :: %{name: String.t(), email: String.t()}
 
@@ -85,7 +88,41 @@ defmodule Oneiroi.SimaQian.Repos do
 
   @doc "One commit of `changes` under `author`; `sima_qian_repos_conflict` when a condition no longer holds."
   def write(_repo, [], _message, _author), do: {:ok, :nothing}
-  def write(repo, changes, message, author), do: client().write(repo, changes, message, author)
+
+  def write(repo, changes, message, author) do
+    client = client()
+    client.write(repo, loaded(client, changes), message, author)
+  end
+
+  # Gitea streams a staged file (sima-qian#100); the disk's adapter takes
+  # its bytes. The path is a file the backup staged under its own
+  # directory.
+  defp loaded(Oneiroi.SimaQian.Repos.Gitea, changes), do: changes
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp loaded(_client, changes) do
+    Enum.map(changes, fn
+      {:create, path, {:file, full}} -> {:create, path, File.read!(full)}
+      {:put, path, {:file, full}, base} -> {:put, path, File.read!(full), base}
+      change -> change
+    end)
+  end
+
+  @doc """
+  A blob's sha256 over `prefix` and its bytes (sima-qian#100): streamed
+  where the adapter can, so a large file's leaf never holds the file;
+  never cached, since nothing keeps its bytes.
+  """
+  def blob_hash(repo, sha, prefix) do
+    client = client()
+    Code.ensure_loaded(client)
+
+    if function_exported?(client, :blob_hash, 3) do
+      client.blob_hash(repo, sha, prefix)
+    else
+      with {:ok, bytes} <- blob(repo, sha), do: {:ok, :crypto.hash(:sha256, [prefix, bytes])}
+    end
+  end
 
   @doc """
   Deletes a repository: a succession's fork copy's, which the caller has

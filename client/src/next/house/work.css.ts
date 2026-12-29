@@ -10,6 +10,21 @@ export const pageTitle = style({ margin: 0, fontFamily: font.voice, fontWeight: 
 export const section = style({ margin: '8px 0 0', font: `500 11px ${font.mono}`, letterSpacing: '0.06em', textTransform: 'uppercase', color: vars.color.textFaint });
 
 export const segmented = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' });
+/** The Backlog's Filters row: one line that scrolls sideways on a narrow screen, never wrapping (screen:next-house). */
+export const filterRow = style({ display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', overflowX: 'auto', whiteSpace: 'nowrap', paddingBlock: 2 });
+/** A chosen filter value, removable where it can be. */
+export const chip = style({
+  minHeight: 30,
+  padding: '0 10px',
+  borderRadius: radius.pill,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.text,
+  font: `13px ${font.ui}`,
+  flexShrink: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+});
 export const segment = style({
   minHeight: 34,
   padding: '0 12px',
@@ -319,3 +334,31 @@ export const sortOrders = style({
   '@media': { '(max-width: 540px)': { gridTemplateColumns: '1fr' } },
 });
 export const sortList = style({ margin: 0, paddingLeft: 24, overflowWrap: 'anywhere', font: `14px/22px ${font.ui}` });
+
+// A backlog card's reviews (client#40): beside the card's head, below it under 380 px; each entry at least 44 px tall, a commit never wrapped.
+export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
+export const reviewEntries = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-end',
+  gap: 4,
+  minWidth: 0,
+  '@media': { '(max-width: 379px)': { flexBasis: '100%', alignItems: 'flex-start' } },
+});
+export const reviewButton = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
+  padding: '0 12px',
+  borderRadius: radius.s,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.text,
+  font: `600 14px ${font.ui}`,
+  textDecoration: 'none',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+});
+export const reviewMenu = style({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 });
+export const reviewRow = style({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 44, padding: '4px 8px', color: vars.color.text, textDecoration: 'none', overflowWrap: 'anywhere' });
+export const hash = style({ fontFamily: font.mono, whiteSpace: 'nowrap' });

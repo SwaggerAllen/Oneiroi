@@ -21,47 +21,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   alias Oneiroi.Seshat
 
   @no_house %{house: nil, candidates: [], status: :ready, lookup: %{}}
-  # The kinds with record chunks of their own (kumbukumbu/retrieval#6), read
-  # only where some evidence names them; noun parts are the rest, read
-  # from the noun book.
-  @chunked ~w(journal scenes position letter)
   # The kind a turn reads apart: her transcript turns per paragraph. Her
   # bookmarks, her house's units and her noun parts are read like the
   # records, where evidence names them.
   @apart ~w(transcript/)
-  # A noun part's citation, as its entry is named.
-  @noun_parts ~w(noun/ observation/ alias/)
   # Past every day: the embedding pass takes today's rows too.
   @far "9999-12-31"
-
-  # Days already have row owners. Repository internals, outside copies,
-  # feeds and correspondence keep their deliberate-only surfaces. Machine
-  # copies without source closure cannot be admitted on a folder label.
-  @separate ~w(journal scenes archive mail feeds external correspondence portraits nouns)
-
-  # The index by recency, with no vector (kumbukumbu#20): her bookmarks
-  # admitted in the room and the doors beside them, admitted in the
-  # queries that read them, never read whole (kumbukumbu/retrieval#7).
-  def recency(turn, carried) do
-    id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
-    locked = id |> Kumbukumbu.memory_locked_sessions() |> MapSet.to_list()
-
-    admission =
-      id |> Kumbukumbu.common_recall_admission(room, carried) |> Map.put(:locked, locked)
-
-    index = Kumbukumbu.recall_recency_index(id, admission)
-    lines = for n <- index.included, do: %{target: "bookmark/#{n}", paragraph: nil, pairs: []}
-
-    Map.put(index, :retrieval_run, %{
-      query_count: 0,
-      fallback: true,
-      paragraphs: [],
-      candidates: [],
-      placed: lines,
-      unplaced: []
-    })
-  end
 
   # The vectorless selection used by the whole-record fixtures: only
   # direct citations, supplied origins and learned connections reach it.
@@ -85,7 +50,12 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # pool's checkout and failed the turn's start (2026-12-21).
     held = repository_reads(turn, slug)
     ctx = Oneiroi.Scope.batch(fn -> snapshot(turn, slug, carried, held) end)
-    retrieve(ctx, batches(turn, queries, ctx), :live, fn -> recency(turn, carried) end)
+    # With every batch degraded there are no anchors: search was
+    # unavailable, and nothing is listed in their place
+    # (kumbukumbu/retrieval#13).
+    fallback = fn -> no_anchors(turn, slug, carried, :search_unavailable) end
+    index = retrieve(ctx, batches(turn, queries, ctx), :live, fallback)
+    finish(turn, slug, index, queries, carried)
   end
 
   # The batches a turn's paragraphs are read in (kumbukumbu#251): one for
@@ -150,8 +120,10 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     index =
       if Enum.any?(queries, &elem(&1, 1)),
         do:
-          retrieve(ctx, [%{queries: queries, key: nil}], arm, fn -> recency(turn, ctx.carried) end),
-        else: recency(turn, ctx.carried)
+          retrieve(ctx, [%{queries: queries, key: nil}], arm, fn ->
+            no_anchors(turn, ctx.slug, ctx.carried, :search_unavailable)
+          end),
+        else: no_anchors(turn, ctx.slug, ctx.carried, :no_embedding)
 
     lines =
       if index[:pieces],
@@ -214,15 +186,14 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     try do
       # A cold report face may embed and wait for its projection outside
       # the read transaction. The filings are read once for the batch.
+      vectors = Enum.map(queries, &elem(&1, 1))
+
+      # Words with no vector match no face (kumbukumbu/retrieval#13).
       matches =
-        Kumbukumbu.face_matches_many(
-          ctx.id,
-          ctx.room,
-          Enum.map(queries, &elem(&1, 1)),
-          ctx.audience,
-          ctx.mode,
-          nil
-        )
+        if Enum.all?(vectors, &is_nil/1),
+          do: Enum.map(vectors, fn _ -> [] end),
+          else:
+            Kumbukumbu.face_matches_many(ctx.id, ctx.room, vectors, ctx.audience, ctx.mode, nil)
 
       # Each paragraph's own reads come before the ranking's transaction,
       # each in one of its own: the passage and transcript scans cost in
@@ -399,16 +370,20 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     # could place with headroom for those the ranking takes and the
     # budget turns away (kumbukumbu/retrieval#5); never the whole list
     # shuffled.
-    draw = if mode == :live, do: draw(ctx, elem(hd(live).list, 1)), else: []
+    # The draw is default context's alone (kumbukumbu/retrieval#11).
+    draw =
+      if mode == :live and is_nil(ctx.splat), do: draw(ctx, elem(hd(live).list, 1)), else: []
 
-    select = fn lists ->
-      Kumbukumbu.common_recall_select_many(
-        lists,
-        draw,
-        MapSet.new(),
-        Kumbukumbu.common_recall_limits()
-      )
+    limits = splat_limits(ctx)
+
+    plain = fn lists ->
+      Kumbukumbu.common_recall_select_many(lists, draw, MapSet.new(), limits)
     end
+
+    # A named audience decides each candidate before it can anchor
+    # (kumbukumbu/retrieval#15): the withheld never anchor, and the ones
+    # that would have are named on the withheld line.
+    {select, withheld} = for_audience(ctx, plain, lists)
 
     result = select.(lists)
 
@@ -424,11 +399,37 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     doors = live |> Enum.flat_map(& &1.base.doors) |> Enum.uniq()
     index = Kumbukumbu.append_doors(index, Kumbukumbu.bookmarks_numbered(ctx.id, doors), doors)
 
-    with_holds(index, ctx.alternatives, fn docs ->
+    index
+    |> with_holds(ctx.alternatives, fn docs ->
       result = select.(for query <- prepared, do: query.(docs))
       build_index(base, result, slug, seeds, bases)
     end)
+    |> Map.put(:withheld, withheld)
   end
+
+  # K, her own when the tool names one (brain/bookmarks#2).
+  defp splat_limits(%{splat: %{k: k}}) when is_integer(k),
+    do: put_in(Kumbukumbu.common_recall_limits(), [:ranked, :lines], k)
+
+  defp splat_limits(_ctx), do: Kumbukumbu.common_recall_limits()
+
+  defp for_audience(%{audience: %{kind: _} = audience} = ctx, plain, lists) do
+    rows = lists |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq_by(& &1.citation)
+
+    {allowed, withheld} =
+      Kumbukumbu.splat_decide(ctx.id, Enum.map(rows, &{&1.citation, &1.labels}), audience)
+
+    keep = fn lists ->
+      for {words, rows} <- lists,
+          do: {words, Enum.filter(rows, &MapSet.member?(allowed, &1.citation))}
+    end
+
+    would = for e <- plain.(lists).ranked, into: MapSet.new(), do: e.candidate.citation
+    named = Enum.filter(withheld, &MapSet.member?(would, &1["citation"]))
+    {&plain.(keep.(&1)), named}
+  end
+
+  defp for_audience(_ctx, plain, _lists), do: {plain, []}
 
   # The draw's sample, made in the query by the turn's seed; a drawn
   # bookmark the first paragraph's list holds is that list's entry, as
@@ -531,7 +532,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   defp snapshot(turn, slug, carried, held) do
     id = turn.resident_id
-    room = Kumbukumbu.domain_now(id, turn.session_key)
+    room = room(turn)
     today = AgathosDaimon.local_day(AgathosDaimon.local_zone(id), Clock.now())
     # The audience a composition is made for on purpose, else none: an
     # ordinary turn recalls whole (kumbukumbu/domains#16).
@@ -566,7 +567,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       registry: %{
         prefix: Enum.map(identity, &elem(&1, 0)),
         registered: Enum.map(kinds, & &1.kind),
-        separate: @separate
+        separate: Kumbukumbu.common_recall_separate_folders()
       },
       dropped: MapSet.new(),
       details: %{}
@@ -658,6 +659,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       extra_records: extra,
       origins: origins,
       audience: audience,
+      # The splat tool's own call (brain/bookmarks#2): K, the expression
+      # and the room's limits; nil for default context.
+      splat: Map.get(turn, :splat),
       recent: recent,
       corrections: Seshat.transcript_corrections(turn) |> Enum.group_by(&{&1.key, &1.ref}),
       known:
@@ -826,7 +830,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   # the paragraph has as many as it considers.
   defp record_hits(ctx, vector, limit, known) do
     paged(limit, known, &Kumbukumbu.record_chunks_page(ctx.id, vector, &1, &2), fn page, known ->
-      targets = for %{target: t} <- page, kind(t) in @chunked or noun_part?(t), do: t
+      targets = for %{target: t} <- page, chunked?(t) or noun_part?(t), do: t
       known = load(ctx, targets, known)
       counted = for hit <- page, current?(ctx, known, hit), do: hit
 
@@ -842,7 +846,19 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  defp noun_part?(citation), do: String.starts_with?(citation, @noun_parts)
+  # The kinds common recall admits are memory's one rule (kumbukumbu#217):
+  # the records with chunks of their own (kumbukumbu/retrieval#6), read
+  # only where some evidence names them; noun parts are the rest, read
+  # from the noun book; days already have row owners, and the folders
+  # kept to their deliberate surfaces are named there.
+  defp chunked?(citation), do: kind(citation) in Kumbukumbu.common_recall_chunked_kinds()
+
+  defp noun_part?(citation),
+    do:
+      String.starts_with?(
+        citation,
+        Enum.map(Kumbukumbu.common_recall_noun_part_kinds(), &(&1 <> "/"))
+      )
 
   # The noun parts `names` name read with what they depend on
   # (seshat/library#2), and the docs, alternatives and shown digests over every
@@ -999,16 +1015,26 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp changed?(index, before, f) do
     Enum.any?(
       before.pieces -- index.pieces,
-      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+      &(&1.ref == f.subject or noun_part?(&1.ref))
     )
   end
 
   defp nouns(docs, slug) do
-    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+    # His statement and a live quoted candidate are offered as her
+    # observations are, each naming its kind of words (kumbukumbu/memory#5, #10).
+    for doc <- docs,
+        not doc.retired,
+        part <-
+          doc.names ++
+            doc.observations ++
+            Map.get(doc, :statement, []) ++
+            Enum.filter(Map.get(doc, :candidates, []), &(&1["state"] == "live")) do
       [kind, ref] = String.split(part["id"], "/", parts: 2)
       row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
-      evidence = [%{origin: part["op"], target: part["id"], path: []}]
-      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+      origin = if part["op"] == "state", do: "statement", else: part["op"]
+      evidence = [%{origin: origin, target: part["id"], path: []}]
+      source = if part["source"], do: " " <> slug <> ":" <> part["source"], else: ""
+      %{row | source: part["text"] <> source, evidence: evidence}
     end
   end
 
@@ -1056,10 +1082,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     Enum.map(rows, &authored_row(&1, admitted, slug))
   end
 
-  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
-       when kind not in ~w(noun observation alias), do: row
-
   defp authored_row(row, admitted, slug) do
+    if authored?(row), do: authored_links(row, admitted, slug), else: row
+  end
+
+  # A row whose own words may cite: a document (it has a lineage) or a
+  # noun part, by memory's one rule for the noun kinds (kumbukumbu#217).
+  defp authored?(%{lineage: nil, kind: kind}),
+    do: kind in Kumbukumbu.common_recall_noun_part_kinds()
+
+  defp authored?(_row), do: true
+
+  defp authored_links(row, admitted, slug) do
     links =
       for c <- Seshat.citation_extract(row.source || row.excerpt),
           c.slug == slug,
@@ -1207,7 +1241,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       {houses, wanted_rest} = Enum.split_with(wanted_rest, &String.starts_with?(&1, "house/"))
       {parts, wanted_rest} = Enum.split_with(wanted_rest, &noun_part?/1)
       known = noun_load(ctx, parts, known)
-      {records, documents} = Enum.split_with(wanted_rest, &(kind(&1) in @chunked))
+      {records, documents} = Enum.split_with(wanted_rest, &chunked?/1)
 
       rows =
         RecallRecords.admitted(ctx, Enum.group_by(records, &kind/1)) ++
@@ -1264,8 +1298,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
     known = words(ctx, load(ctx, named, known))
     ctx = with_nouns(ctx, known)
-    parts = noun_parts(ctx)
-    edges = Kumbukumbu.common_recall_edges(ctx.id, starts(ctx, live, loaded(known) ++ parts))
+    # Learned connections score no anchor (kumbukumbu/retrieval#12): the
+    # splat follows them out of the anchors instead (kumbukumbu/retrieval#11).
+    edges = []
 
     {lineages, destinations} =
       edges
@@ -1339,27 +1374,11 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  # The stable names the learned connections start from, for every
-  # paragraph: its seeds and the records it cites that it holds.
-  defp starts(ctx, live, rows) do
-    live
-    |> Enum.flat_map(fn e ->
-      held = ctx.rows ++ rows ++ e.read.turns
-      allowed = MapSet.new(held, & &1.citation)
-      cited = for {target, _} <- e.read.routes, MapSet.member?(allowed, target), do: target
-      seeds = for n <- e.base.seeds, MapSet.member?(allowed, "bookmark/#{n}"), do: "bookmark/#{n}"
-      Kumbukumbu.common_recall_edge_starts(ctx.slug, held, Enum.uniq(seeds ++ cited))
-    end)
-    |> Enum.uniq()
-  end
-
   # The records a document's or a noun part's words cite, as `authored/2`
   # links them.
-  defp authored_names(%{lineage: nil, kind: kind}, _) when kind not in ~w(noun observation alias),
-    do: []
-
   defp authored_names(row, slug) do
-    for c <- Seshat.citation_extract(row.source || row.excerpt),
+    for true <- [authored?(row)],
+        c <- Seshat.citation_extract(row.source || row.excerpt),
         c.slug == slug,
         is_nil(c[:malformed]),
         name = Toolkit.uses_target(c.kind, Ref.anchored(c)),
@@ -1491,6 +1510,427 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       end)
 
     Kumbukumbu.common_recall_connect_read(slug, rows, targets, edges)
+  end
+
+  # ---- the splat (kumbukumbu/retrieval#11) ----
+
+  @no_anchors %{
+    nothing_to_compare: "there was nothing to compare",
+    no_embedding: "no embedding came back for the words",
+    search_unavailable: "search was unavailable",
+    nothing_close: "nothing was close enough"
+  }
+
+  @doc """
+  Default context with no anchors (kumbukumbu/retrieval#11): `reason` is
+  `:nothing_to_compare` (no recall text, blank words), `:no_embedding`,
+  `:search_unavailable` or `:nothing_close`. The draw still builds (but
+  in a preview, which draws nothing); no traversal runs, and nothing is
+  listed by recency in the anchors' place.
+  """
+  @spec no_anchors(map(), String.t(), [String.t()], atom()) :: map()
+  def no_anchors(turn, slug, carried, reason) do
+    id = turn.resident_id
+    room = room(turn)
+    locked = Kumbukumbu.memory_locked_sessions(id)
+
+    ctx = %{
+      id: id,
+      slug: slug,
+      locked: locked,
+      admission:
+        id
+        |> Kumbukumbu.common_recall_admission(room, carried)
+        |> Map.put(:locked, MapSet.to_list(locked)),
+      seed: Map.get(turn, :recall_seed) || Base.encode16(:crypto.strong_rand_bytes(8))
+    }
+
+    # The draw is default context's alone, never the tool's
+    # (kumbukumbu/retrieval#11).
+    draw =
+      if Map.get(turn, :mode) == :preview or Map.has_key?(turn, :splat),
+        do: [],
+        else: draw(ctx, [])
+
+    result =
+      Kumbukumbu.common_recall_select_many(
+        [],
+        draw,
+        MapSet.new(),
+        Kumbukumbu.common_recall_limits()
+      )
+
+    base = %{
+      seeds: [],
+      explored: [],
+      included: [],
+      left_out: 0,
+      considered: 0,
+      paths: %{},
+      reports: %{},
+      doors: [],
+      near_misses: [],
+      traversal: nil,
+      house_status: :ready
+    }
+
+    base
+    |> build_index(result, slug, [], [])
+    |> Map.merge(%{noun_holds: [], doors: []})
+    |> no_anchor_index(reason)
+  end
+
+  defp finish(_turn, _slug, %{splat: _} = index, _queries, _carried), do: index
+
+  defp finish(_turn, _slug, %{common: []} = index, queries, _carried) do
+    reason =
+      if Enum.all?(queries, &is_nil(elem(&1, 1))), do: :no_embedding, else: :nothing_close
+
+    no_anchor_index(index, reason)
+  end
+
+  defp finish(turn, slug, index, _queries, carried) do
+    full = &full(slug, &1)
+    reports = index[:reports] || %{}
+    anchors = Enum.map(index.common, &anchor(&1, reports, full))
+
+    result =
+      Kumbukumbu.memory_splat(
+        turn.resident_id,
+        turn.session_key,
+        anchors,
+        [
+          draws: Enum.map(index.draws, &full.(&1.target)),
+          carried: Enum.map(carried, full),
+          audience: Map.get(turn, :composed_for),
+          withheld: Map.get(index, :withheld, []),
+          room: room(turn)
+        ] ++ expression_opts(turn)
+      )
+
+    splatted(turn, slug, index, anchors, result)
+  end
+
+  @doc """
+  A splat's run taken up again (kumbukumbu/traversal#6): its own
+  `anchors` (as `Oneiroi.Kumbukumbu.memory_splat/4` takes them), each
+  checked again under her rights now and dropped, never replaced, where
+  she can no longer open it; `draws` as citation sources; `carried`
+  never shown again; in `room` and for the turn's audience
+  (`composed_for`), by the turn's expression and limits (`splat`).
+  Answers the run's record with each record's labels, as `assemble/5`'s
+  traversal carries it, or `:none` when no anchor or draw is left.
+  """
+  @spec continue_splat(map(), String.t(), [map()], keyword()) ::
+          %{expression: String.t(), record: map()} | :none
+  def continue_splat(turn, slug, anchors, opts) do
+    result =
+      Kumbukumbu.memory_splat(
+        turn.resident_id,
+        turn.session_key,
+        anchors,
+        [
+          draws: Keyword.get(opts, :draws, []),
+          carried: Keyword.get(opts, :carried, []),
+          audience: Map.get(turn, :composed_for),
+          room: Keyword.fetch!(opts, :room),
+          recheck: true
+        ] ++ expression_opts(turn)
+      )
+
+    s = result.record["splat"]
+
+    if s["anchors"] == [] and s["draws"] == [] do
+      :none
+    else
+      local = &unslug(slug, &1)
+
+      keys =
+        Enum.map(s["anchors"] ++ s["placed"] ++ (s["waypoints"] || []), &local.(&1["citation"])) ++
+          Enum.map(s["draws"] || [], local)
+
+      metas = splat_metas(turn.resident_id, keys)
+      labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
+
+      record =
+        result.record
+        |> update_in(["splat", "anchors"], fn as ->
+          Enum.map(as, &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "placed"], fn ps ->
+          Enum.map(ps, &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "waypoints"], fn ws ->
+          Enum.map(ws || [], &Map.put(&1, "labels", labels.(&1)))
+        end)
+        |> update_in(["splat", "draw_labels"], fn ds ->
+          Enum.map(ds || [], &Map.put(&1, "labels", labels.(&1)))
+        end)
+
+      %{expression: result.expression, record: record}
+    end
+  end
+
+  # The expression the splat runs and whose it is (kumbukumbu/retrieval#11):
+  # the tool's call's, else her own default from her next turn on, else the
+  # platform's; and the tool's limits and audience as she named it.
+  defp expression_opts(turn) do
+    case Map.get(turn, :splat) do
+      %{} = s ->
+        Enum.reject(
+          [
+            branches: s[:branches],
+            whose: s[:whose],
+            limits: s[:limits],
+            audience_name: s[:audience_name]
+          ],
+          &is_nil(elem(&1, 1))
+        )
+
+      nil ->
+        case Kumbukumbu.splat_default(turn.resident_id) do
+          %{branches: [_ | _] = branches} -> [branches: branches, whose: "hers"]
+          _platform -> []
+        end
+    end
+  end
+
+  # The room the turn's recall is read in (kumbukumbu/retrieval#14):
+  # default context's, the conversation's current domain and the common
+  # room; the splat tool's, every domain of hers (`recall_room: :all`),
+  # as a traversal she writes reads.
+  defp room(%{recall_room: :all}), do: :all
+  defp room(turn), do: Kumbukumbu.domain_now(turn.resident_id, turn.session_key)
+
+  defp full(_slug, "house/" <> _ = target), do: target
+  defp full(slug, target), do: slug <> ":" <> target
+
+  defp unslug(slug, citation), do: String.replace_prefix(citation, slug <> ":", "")
+
+  # An anchor's why (kumbukumbu/retrieval#11): cited in the turn's words,
+  # brought by a report's face, or its similarity.
+  defp anchor(e, reports, full) do
+    why =
+      cond do
+        Enum.any?(e.origins, &(&1[:origin] == "cited")) -> "cited"
+        Map.has_key?(reports, e.target) -> "report"
+        true -> "similar"
+      end
+
+    similarity =
+      e.pairs
+      |> Enum.map(& &1[:similarity])
+      |> Enum.filter(&is_number/1)
+      |> Enum.max(fn -> nil end)
+
+    %{
+      citation: full.(e.target),
+      why: why,
+      similarity: similarity || (why == "similar" && e.score) || nil,
+      paragraph: e.paragraph,
+      filing: filing(reports[e.target])
+    }
+  end
+
+  defp filing(n) when is_integer(n), do: n
+  defp filing(%{"filing" => n}), do: n
+  defp filing([%{"filing" => n} | _]), do: n
+  defp filing(_), do: nil
+
+  defp anchor_why(%{why: "cited"}), do: "cited in this turn"
+  defp anchor_why(%{why: "report", filing: nil}), do: "brought by a report"
+  defp anchor_why(%{why: "report", filing: n}), do: "brought by report #{n}"
+
+  defp anchor_why(%{similarity: s}) when is_number(s),
+    do: "similar #{:erlang.float_to_binary(s * 1.0, decimals: 2)}"
+
+  defp anchor_why(_anchor), do: "similar"
+
+  defp reached_piece(p, target, metas),
+    do: %{
+      ref: target,
+      lineage: nil,
+      decision: nil,
+      labels: get_in(metas, [target, :labels]) || [],
+      text: p.line <> " — " <> p.why
+    }
+
+  # A reached record's return (kumbukumbu#159): every route it came by.
+  defp reached_entry(p, target, metas, reached),
+    do: %{
+      target: target,
+      origins: reached.(p.routes),
+      revision: get_in(metas, [target, :revision]),
+      labels: get_in(metas, [target, :labels]) || [],
+      score: p.rating,
+      budget: %{outcome: :reached},
+      lineage: nil,
+      deduplicated: length(p.routes) > 1,
+      paragraph: nil,
+      pairs: [],
+      projection: "common-2"
+    }
+
+  # The index as the splat leaves it: the anchors with their why-lines,
+  # then the reached room, its cut line, the doors and the footer; each
+  # placed record one return of the turn with every route it came by
+  # (kumbukumbu#159, kumbukumbu/edges#3); the run on the turn
+  # (kumbukumbu/traversal#6).
+  defp splatted(turn, slug, index, anchors, result) do
+    local = &unslug(slug, &1)
+    keys = Enum.map(result.placed, &local.(&1.citation))
+    waypoints = Enum.map(Map.get(result, :waypoints, []), local)
+    metas = splat_metas(turn.resident_id, keys ++ waypoints)
+
+    routes_of = fn citation -> Map.get(result.routes, citation, []) end
+
+    reached = fn routes ->
+      for r <- routes, r.steps != [], do: %{origin: "reached", path: wire(r, local)}
+    end
+
+    common =
+      Enum.map(index.common, fn e ->
+        %{e | origins: Enum.uniq(e.origins ++ reached.(routes_of.(full(slug, e.target))))}
+      end) ++ Enum.map(result.placed, &reached_entry(&1, local.(&1.citation), metas, reached))
+
+    draws =
+      Enum.map(index.draws, fn e ->
+        %{e | origins: Enum.uniq(e.origins ++ reached.(routes_of.(full(slug, e.target))))}
+      end)
+
+    whys = Map.new(anchors, &{local.(&1.citation), anchor_why(&1)})
+
+    anchor_pieces =
+      Enum.map(index.pieces, &%{&1 | text: &1.text <> " — " <> (whys[&1.ref] || "similar")})
+
+    reached_pieces = Enum.map(result.placed, &reached_piece(&1, local.(&1.citation), metas))
+    # A waypoint a route names joins under its own labels, beside the
+    # line that names it (kumbukumbu/domains#17).
+    waypoint_pieces = Enum.flat_map(result.placed, &waypoint_pieces(&1, local, metas))
+
+    {_head, tail} = split_footer(index.text)
+    room = if result.placed == [], do: [result.text], else: ["Reached from them:", result.text]
+    text = Enum.join(Enum.map(anchor_pieces, & &1.text) ++ room, "\n") <> "\n\n" <> tail
+    reached_numbers = for "bookmark/" <> n <- keys, do: String.to_integer(n)
+
+    seeds =
+      for %{why: "similar", citation: c} <- anchors,
+          "bookmark/" <> n <- [local.(c)],
+          do: String.to_integer(n)
+
+    record =
+      result.record
+      |> put_in(["splat", "doors"], doors(index, slug))
+      |> labelled_record(index, local, metas)
+
+    Map.merge(index, %{
+      text: text,
+      tokens: Kumbukumbu.index_tokens(text),
+      pieces: anchor_pieces ++ reached_pieces ++ waypoint_pieces,
+      common: common,
+      draws: draws,
+      included: index.included ++ reached_numbers,
+      seeds: seeds,
+      traversal: [%{expression: result.expression, record: record}],
+      splat: %{
+        reason: nil,
+        time_cut: result.time_cut,
+        placed: length(result.placed),
+        cut: length(result.cuts)
+      }
+    })
+  end
+
+  # Each anchor and draw with its own labels, as it was returned, and each
+  # reached record and waypoint with its own (kumbukumbu/traversal#6).
+  defp labelled_record(record, index, local, metas) do
+    piece_labels = Map.new(index.pieces, &{&1.ref, &1.labels})
+    draw_labels = Map.new(index.draws, &{&1.target, &1.labels || []})
+    meta_labels = &(get_in(metas, [local.(&1["citation"]), :labels]) || [])
+
+    record
+    |> update_in(["splat", "anchors"], fn anchors ->
+      Enum.map(anchors, &Map.put(&1, "labels", piece_labels[local.(&1["citation"])] || []))
+    end)
+    |> update_in(["splat", "placed"], fn placed ->
+      Enum.map(placed, &Map.put(&1, "labels", meta_labels.(&1)))
+    end)
+    |> update_in(["splat", "waypoints"], fn ws ->
+      Enum.map(ws || [], &Map.put(&1, "labels", meta_labels.(&1)))
+    end)
+    |> update_in(["splat", "draw_labels"], fn ds ->
+      Enum.map(ds || [], &Map.put(&1, "labels", draw_labels[local.(&1["citation"])] || []))
+    end)
+  end
+
+  # The metadata of the reached records and waypoints: hers in one batch,
+  # a house unit by name, never the house whole (kumbukumbu/retrieval#7).
+  defp splat_metas(_id, []), do: %{}
+
+  defp splat_metas(id, keys) do
+    {houses, own} = keys |> Enum.uniq() |> Enum.split_with(&String.starts_with?(&1, "house/"))
+
+    Map.merge(
+      if(own == [], do: %{}, else: Kumbukumbu.common_recall_metadata_many(id, own)),
+      if(houses == [], do: %{}, else: Seshat.house_metadata_named(id, houses))
+    )
+  end
+
+  defp waypoint_pieces(p, local, metas) do
+    shown = local.(p.citation)
+
+    for r <- p.routes,
+        w <- Kumbukumbu.traversal_splat_route_names(r),
+        target = local.(w),
+        target != shown,
+        uniq: true,
+        do: %{reached_piece(p, target, metas) | ref: target}
+  end
+
+  defp wire(route, local) do
+    Enum.map(route.steps, fn s ->
+      %{"from" => local.(s.from), "to" => local.(s.to), "type" => s.type, "label" => s.label}
+    end)
+  end
+
+  # The doors the anchors met, by number and domain (kumbukumbu/retrieval#14).
+  defp doors(index, slug) do
+    line =
+      index.text
+      |> String.split("\n")
+      |> Enum.find("", &String.starts_with?(&1, "Nearby in another domain:"))
+
+    named =
+      Map.new(Regex.scan(~r/#(\d+) \(([^)]*)\)/, line), fn [_, n, d] ->
+        {String.to_integer(n), d}
+      end)
+
+    for n <- index[:doors] || [],
+        do: %{"citation" => full(slug, "bookmark/#{n}"), "domain" => named[n]}
+  end
+
+  defp split_footer(text) do
+    case String.split(text, "\n\n", parts: 2) do
+      [head, tail] -> {head, tail}
+      [only] -> {"", String.trim_leading(only, "\n")}
+    end
+  end
+
+  # No anchors (kumbukumbu/retrieval#11): the reason in the room's one
+  # line, the draw kept, no traversal and no list in their place.
+  defp no_anchor_index(index, reason) do
+    {_head, tail} = split_footer(index.text)
+    tail = String.replace_prefix(tail, "0 more not shown; ", "")
+    text = "No anchors: #{@no_anchors[reason]}.\n\n" <> tail
+
+    Map.merge(index, %{
+      text: text,
+      tokens: Kumbukumbu.index_tokens(text),
+      pieces: [],
+      seeds: [],
+      traversal: [],
+      splat: %{reason: reason, time_cut: false, placed: 0, cut: 0}
+    })
   end
 
   defp build_index(base, result, slug, seeds, bases) do

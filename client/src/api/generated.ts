@@ -366,6 +366,8 @@ export interface DocThreadSummary {
 
 /** Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller. */
 export interface DocumentContext {
+  /** With `review` named (sunna/queue#3): that activity's binding, or no review here with the hold saying why; null when the read named no activity */
+  binding: ReviewBinding | null;
   /** the document's key: its citation without the pin */
   citation: string;
   house: DocThreadSummary | null;
@@ -1163,9 +1165,15 @@ export interface QueueActivity {
   /** Her secondary's runs for the step, oldest first (sunna#218); on the task page alone, null elsewhere and for a step no coder holds. */
   delegations: ({ brief?: string | null; delegation_id?: string; ended_at?: string | null; final_message?: string | null; model?: string | null; outcome?: string | null; reason?: string | null; runtime?: string; started_at?: string; turn_ref?: string; worktree?: string | null; })[] | null;
   destination: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close: unknown | null;
   imported: boolean;
   layer: number;
   /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
@@ -1231,9 +1239,15 @@ export interface QueueCard {
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines?: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by?: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close?: unknown | null;
   labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
@@ -1252,6 +1266,8 @@ export interface QueueCard {
   owner: string;
   pin: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1276,6 +1292,8 @@ export interface QueueCard {
   /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
+  /** Its task's triage (sunna/queue#6); open holds it from every line. */
+  triage: string | null;
   type: string;
   updated_at: string;
   view: QueueView;
@@ -1315,9 +1333,15 @@ export interface QueueLaterCard {
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed`, `waits on task #4`, `waiting for a code slot (4 of 4)` (sunna#215) or `waits on 163.1/q1` (sunna#225); null for a step not ready or active. */
   explanation: string | null;
+  /** The lines folds gave it (sunna/queue#9). */
+  fold_lines?: string[];
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
+  /** The filings in triage holding its close (sunna/queue#7). */
+  held_by?: number[];
+  /** Its close, recorded and waiting (sunna/queue#7, #11): why (triage or spin_off), by whom, when. */
+  held_close?: unknown | null;
   labels?: string[];
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
@@ -1336,6 +1360,8 @@ export interface QueueLaterCard {
   owner: string;
   pin: string | null;
   position: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   ready_at: string | null;
   reason: string | null;
@@ -1360,6 +1386,8 @@ export interface QueueLaterCard {
   /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
   task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
+  /** Its task's triage (sunna/queue#6); open holds it from every line. */
+  triage: string | null;
   type: string;
   /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `a code slot frees: waiting for a code slot (4 of 4)` (sunna#215), `its pull request merges`, `it is unblocked: <reason>`, `research #12 arrives, or its deadline passes at <instant>` (sunna#216), `163.1/q1 is answered or withdrawn, or something else arrives for it (sunna#225)`. */
   until: string;
@@ -1520,6 +1548,8 @@ export interface QueueQuestionListed {
   open_for: number | null;
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
@@ -1547,7 +1577,7 @@ export interface QueueRangeDiff {
 
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
-  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; title: string; })[];
+  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; priority?: number | null; title: string; })[];
 }
 
 /** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
@@ -1611,6 +1641,8 @@ export interface QueueTask {
   documents?: QueueDocument[];
   /** Its third return escalated it to the witness (sunna#203). */
   escalated: boolean;
+  /** What its filing recorded (sunna/queue#7): conversation, surface, filer, the step it is attached to or what it named, its proposed batch and labels, whether its source waits on it. */
+  filing?: unknown | null;
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
@@ -1623,20 +1655,29 @@ export interface QueueTask {
   opened_at: string;
   opened_by: string;
   outcome: string;
+  /** The folded work its steps owe (sunna/queue#10): step to the filings it owes. */
+  owes?: unknown | null;
   owner: string;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
   resolve_conflicts: boolean;
   slug: string;
   /** The activity it was found in (sunna#156), or null. */
   source_act: string | null;
-  /** The task an adjacent discovery was found in (sunna#156), or null. */
+  /** The task an adjacent discovery was found in (sunna/queue#5), or null. */
   source_task: number | null;
   status: 'open' | 'complete' | 'dropped';
   template: string | null;
   /** The version of its template it was opened from or reset onto, on its own record (sunna#90, #205). */
   template_version: number | null;
   title: string;
+  /** Its triage (sunna/queue#6): open (in triage), accepted, dropped, folded or withdrawn; null for a task triage never covered. */
+  triage?: string | null;
+  triage_decided_at?: string | null;
+  /** Its one triage decision: what, by whom, from which conversation, its note. */
+  triage_decision?: unknown | null;
 }
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
@@ -1653,6 +1694,8 @@ export interface QueueTaskPage {
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
+  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
@@ -1669,6 +1712,8 @@ export interface QueueTaskRef {
   labels?: string[];
   mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
   number: number;
+  /** 1 (Now) to 5 (Maybe never), or null for no priority (sunna/queue#16). */
+  priority?: number | null;
   project: string;
   status: string;
   title: string;
@@ -1883,6 +1928,78 @@ export interface RetrievalCount {
   returned: number;
   target: string;
   used: number;
+}
+
+/** What an approval of the review authorizes (sunna/queue#3, sunna#82, sunna#118): gated activities, its pull request's merge, or none */
+export interface ReviewAuthorizes {
+  gated: ({ act: string; artifact: string | null; destination: string | null; type: string; })[];
+  kind: 'gated' | 'merge' | 'none';
+  words: string;
+}
+
+/** A document read for one named review activity (sunna/queue#3): `hold` set when there is no review here (and the rest empty); else its revision, readability, what approving authorizes, its state's hold and each move's */
+export interface ReviewBinding {
+  /** the activity named, `<task>.<act>` */
+  activity: string;
+  authorizes: ReviewAuthorizes | null;
+  controls: ReviewControls | null;
+  hold: ReviewHold | null;
+  /** whether the document screen can display the content at that revision */
+  readable: boolean;
+  /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
+  revision: string | null;
+  state: ReviewHold | null;
+  /** why not, when not */
+  unreadable: string | null;
+}
+
+/** Each decision move's hold (sunna/queue#3): null when the caller may make it now. The decide route checks every send again. */
+export interface ReviewControls {
+  approve: ReviewHold | null;
+  changes: ReviewHold | null;
+  declined: ReviewHold | null;
+  unwaive: ReviewHold | null;
+  waive: ReviewHold | null;
+}
+
+/** One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words */
+export interface ReviewEntry {
+  act: string;
+  artifact: string | null;
+  authorizes: ReviewAuthorizes | null;
+  controls: ReviewControls | null;
+  hold: ReviewHold | null;
+  layer: number;
+  name: string | null;
+  opens: { kind: 'document' | 'pull_request' | 'activity'; url: string | null; };
+  position: number;
+  /** whether the document screen can display the content at that revision */
+  readable: boolean;
+  /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
+  revision: string | null;
+  slot: string | null;
+  state: ReviewHold | null;
+  task: number;
+  /** why not, when not */
+  unreadable: string | null;
+}
+
+/** What holds a review's decision, as the queue holds it (sunna/queue#3, #4): its kind and its words, with what it names */
+export interface ReviewHold {
+  artifact?: string | null;
+  gated?: string[];
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
+  layer?: number;
+  /** the later activities that finished or were decided past it */
+  moved?: string[];
+  /** a decided review's outcome */
+  outcome?: string;
+  questions?: string[];
+  reason?: string | null;
+  slot?: string;
+  tasks?: number[];
+  waits_on?: string[];
+  words: string;
 }
 
 /** The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run. */
@@ -2457,6 +2574,46 @@ export interface TagDefinition {
   tag_id: string;
 }
 
+/** One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it. */
+export interface TaskRound {
+  by: string | null;
+  current: string | null;
+  pass: number;
+  round_id: string;
+  started_at: string;
+  thread: string;
+}
+
+/** The rounds running in a task's threads (seshat/turns#2), the oldest first; none when nothing runs. */
+export interface TaskRounds {
+  rounds: TaskRound[];
+}
+
+/** One resident's task session (sunna/work#3, sunna/work#5), decided on the server: `readable` when its words are the caller's to read, `writable` when readable, the task open and she his own resident (with no session yet: when her yes would open hers to him); `locked_reason` the check that says no, null when none does. */
+export interface TaskSessionEntry {
+  locked_reason: 'not_agreed' | 'opened_before_consent' | 'other_witness' | '' | null;
+  name: string | null;
+  readable: boolean;
+  resident_id: string;
+  session_key: string | null;
+  state: 'open' | 'none' | 'closed';
+  writable: boolean;
+}
+
+/** A task's sessions as the caller sees them on Work's Chat (client#43): an entry for each resident on the task, then the task's worker, or null. */
+export interface TaskSessions {
+  residents: TaskSessionEntry[];
+  worker: TaskWorkerEntry | null;
+}
+
+/** The task's worker (sunna/coder#3): whose coder, its state and since when. No words and no message box; it is reached by a mention in the thread. */
+export interface TaskWorkerEntry {
+  name: string;
+  resident_id: string;
+  started_at: string | null;
+  state: 'working' | 'released' | 'lost';
+}
+
 /** One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn). */
 export interface ThreadEntry {
   at: string;
@@ -2580,7 +2737,7 @@ export interface TraversalHop {
 /** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
 export interface TraversalItem {
   citation: string;
-  kind: 'bookmark' | 'turn';
+  kind: 'bookmark' | 'turn' | 'journal' | 'scenes' | 'position' | 'letter' | 'noun' | 'observation' | 'alias' | 'statement' | 'candidate' | 'house' | 'document';
   line: string | null;
   private: boolean;
   rating: number | null;
@@ -2610,12 +2767,20 @@ export interface TraversalRun {
   reached: number;
   refused: string | null;
   revisits: number;
+  splat: TraversalSplat | null;
   turn_ref: string | null;
 }
 
 /** Every traversal run recorded on a turn, oldest first (kumbukumbu#155): default context's for the index and each one she wrote, refusals included; projected for the witness under his read rights (kumbukumbu#152). */
 export interface TraversalRuns {
   runs: TraversalRun[];
+}
+
+/** A splat's run (kumbukumbu/retrieval#11, kumbukumbu/traversal#6): whose expression ran (hers or the platform's), the audience a tool splat named (null for none), and its withheld line as this reader may read it, each entry sealed from him left out; null for any other run. */
+export interface TraversalSplat {
+  audience: string | null;
+  whose: 'hers' | 'platform';
+  withheld: TraversalWithheld[];
 }
 
 /** One connection crossed (kumbukumbu#149): its type, its label, the citing document for a co-citation, and its score. */
@@ -2626,6 +2791,13 @@ export interface TraversalStep {
   to: string;
   type: 'citation' | 'memory';
   via: string | null;
+}
+
+/** A record the audience's decision withheld (kumbukumbu/retrieval#15): its citation, the domains in conflict and the decision's id, never its words or a route. */
+export interface TraversalWithheld {
+  citation: string;
+  decision: string | null;
+  domains: string[];
 }
 
 /** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
@@ -2760,6 +2932,8 @@ export interface WorkQueue {
   /** The work purpose's budget, in nanos, when it has a cap. */
   budget: { cap: number; left: number; period: string; spent: number; } | null;
   caps: ClaudeCodeCaps;
+  /** Her yes to her witness reading her work sessions (sunna/work#3): when, where she gave it and by whose hand, hers or the platform's record of a yes she gave; null until she gives it. Only the sessions opened at or after it are his to read. */
+  consent: { by: 'resident' | 'platform'; citation: string | null; given_at: string; } | null;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
   /** While a step of a live run is held (sunna#175): every hold that applies, named as a rest names them. */

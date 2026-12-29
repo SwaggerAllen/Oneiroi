@@ -52,7 +52,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
     task = after_s.tasks[c.task]
 
     cond do
-      is_map(Map.get(task, :mark)) ->
+      # Questionable, or owing folded work: the task neither completes nor
+      # reaches its release until the mark ends or the owing step's next
+      # finish (sunna/queue#10).
+      held_open?(task) ->
         events
 
       task.status == "open" and Rules.graph_complete?(task, after_s.acts) ->
@@ -68,6 +71,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
         events
     end
   end
+
+  defp held_open?(task),
+    do: is_map(Map.get(task, :mark)) or map_size(Map.get(task, :owes) || %{}) > 0
 
   # Her later reviews waived as they become ready, under her standing
   # waiver on the task (sunna#181): a waiver may open the next layer, so

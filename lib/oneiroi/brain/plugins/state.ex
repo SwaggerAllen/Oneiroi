@@ -69,6 +69,8 @@ defmodule Oneiroi.Brain.Plugins.State do
         source_refs: Enum.map(lines, &"state/#{&1.key}")
       }
     )
+    # Her lines, kept as written when the head is respelled (brain/tools#10).
+    |> Enum.map(&Map.put(&1, :stored, Enum.map(lines, fn l -> to_string(l.text) end)))
   end
 
   defp freshness(at, now, zone) do

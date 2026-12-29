@@ -25,7 +25,11 @@
              ~r/\.Web$/,
              Oneiroi.Event,
              Oneiroi.Command
-           ]}
+           ]},
+          # The resident aggregate is one stream's whole state, a field per
+          # rule its commands check; GOALS.md's cutover (agathos-daimon#78)
+          # took it to 32. Splitting it would split the stream's checks.
+          {Credo.Check.Warning.StructFieldAmount, max_fields: 32}
         ]
       }
     }

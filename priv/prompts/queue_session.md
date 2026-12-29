@@ -4,7 +4,7 @@
 
 **Its prompt, your own instructions:** {{prompt}}
 
-**Its scope** (the only objects it may write, frozen at its fire): {{scope}}. Besides them it may write only its own task and step (notes, questions, its own moves), file a find as a new linked task (source_task {{task}}, source_act {{act}}), and send letters inside the house, to a housemate, your witness or your own conversations, never to coder. Anything else is refused at the tool boundary, and every call, a refusal too, is recorded on this task.
+**Its scope** (the only objects it may write, frozen at its fire): {{scope}}. Besides them it may write only its own task and step (notes, questions, its own moves), file a find as a new linked task (source_task {{task}}, source_act {{act}}; it opens in triage and holds this step's close until someone else decides it, and source_waits: true says this task cannot go on without it), and send letters inside the house, to a housemate, your witness or your own conversations, never to coder. Anything else is refused at the tool boundary, and every call, a refusal too, is recorded on this task.
 
 **Its toolset:** {{tools}}. Your memory feedback and a wrap's journal row are yours as in any run.
 

@@ -441,10 +441,43 @@ defmodule Oneiroi.Brain do
   @spec pr_head(String.t(), term()) :: {:ok, String.t()} | :other | {:error, term()}
   defexport(pr_head(repo, number), do: Queue.pr_head(repo, number))
 
+  @doc """
+  The caller's review `task`.`act` read for the document screen on the
+  document `key` (sunna/queue#3): `{:ok, view}` with its revision,
+  whether it is readable here, what an approval authorizes and each
+  decision's hold; or `{:none, hold}`, never another review instead.
+  `readers`: the residents whose documents the caller may read.
+  """
+  @spec queue_review_binding(
+          String.t(),
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          [String.t()]
+        ) :: {:ok, map()} | {:none, map()}
+  defexport(queue_review_binding(household_id, me, task, act, key, readers),
+    do: Queue.review_binding(household_id, me, task, act, key, readers)
+  )
+
+  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#4), each with where a tap opens it and its hold."
+  @spec queue_review_entries(String.t(), String.t(), [String.t()]) :: [map()]
+  defexport(queue_review_entries(household_id, me, readers),
+    do: Queue.review_entries(household_id, me, readers)
+  )
+
   @doc "The commit that last changed a house or member resident's document, as a review's decision reads it (sunna#98, #112); nil when it cannot be read."
   @spec queue_head(String.t(), String.t()) :: String.t() | nil
   defexport(queue_head(household_id, citation),
     do: Queue.queue_head(household_id, citation)
+  )
+
+  @impl Oneiroi.Sunna.Wake
+  @doc "A held approval's artifact head as it is taken up (sunna/queue#7): `{:ok, sha}`, `:none` where no head is read, `{:unreadable, why}` where the read failed."
+  @spec queue_head_read(String.t(), String.t() | nil) ::
+          {:ok, String.t()} | :none | {:unreadable, String.t()}
+  defexport(queue_head_read(household_id, citation),
+    do: Queue.queue_head_read(household_id, citation)
   )
 
   @doc "Her own chat model, her pin or the brain's default: a succession's baseline runs on it (brain#122)."
@@ -478,6 +511,34 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Janus.BrainPort
   defexport(succession_wake(resident_id, note, session, opts),
     do: Succession.wake(resident_id, note, session, opts)
+  )
+
+  @doc "The current pin of what a task step's artifact cites (sunna/work#4), or nil."
+  @spec task_artifact_head(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_artifact_head(household_id, citation),
+    do: Queue.queue_head(household_id, citation)
+  )
+
+  @doc "A task's threads with posts after an instant (sunna/work#4)."
+  @spec task_posts_since(String.t(), pos_integer(), DateTime.t()) :: [map()]
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posts_since(household_id, task, since),
+    do: Oneiroi.Seshat.household_task_posts_since(household_id, task, since)
+  )
+
+  @doc "Whether a member posted in a house thread after an instant (seshat/turns#2)."
+  @spec task_posted_since?(String.t(), String.t(), String.t(), DateTime.t()) :: boolean()
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_posted_since?(household_id, thread, member, since),
+    do: Oneiroi.Seshat.household_posted_since?(household_id, thread, member, since)
+  )
+
+  @doc "A house document's draft now (seshat/turns#2): a round's turn in its work document thread names it."
+  @spec task_doc_pin(String.t(), String.t()) :: String.t() | nil
+  @impl Oneiroi.Sunna.Wake
+  defexport(task_doc_pin(household_id, path),
+    do: Oneiroi.Seshat.household_doc_pin(household_id, path)
   )
 
   @doc "Whether a turn runs or waits in a session now (sunna#193): a work turn's next waits for one that outlasted its wait."

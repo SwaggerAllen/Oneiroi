@@ -24,12 +24,15 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Records
   alias Oneiroi.Sunna.Queue.Restream
+  alias Oneiroi.Sunna.Queue.ReviewHolds
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Queue.Sessions, as: QueueSessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
   alias Oneiroi.Sunna.Queue.Task.Listening
   alias Oneiroi.Sunna.Queue.Templates
+  alias Oneiroi.Sunna.Queue.TriageDesk
+  alias Oneiroi.Sunna.Queue.TriageSort
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
@@ -66,7 +69,10 @@ defmodule Oneiroi.Sunna.Queue do
   # This subsystem's cron, `{queue, schedule, worker}`, gathered by `Oneiroi.Sunna.oban_queues/0` (apsu#93).
   def cron,
     do: [
-      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.BatchMigration}
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.BatchMigration},
+      # The release's one sort into triage (sunna/queue#14); a repeat
+      # leaves what it sorted.
+      {:sunna_work, "@reboot", Oneiroi.Sunna.Queue.TriageSort}
     ]
 
   @doc "Runs a job queued under `Oneiroi.Sunna.BatchMigration`, the old name of `BatchMigration` (one release)."
@@ -193,6 +199,23 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.task/2`."
   defexport(task(household_id, number), do: Reads.task(household_id, number))
 
+  @doc "See `ReviewHolds.read/5`."
+  defexport(review_read(household_id, task, act, me, key),
+    do: ReviewHolds.read(household_id, task, act, me, key)
+  )
+
+  @doc "See `ReviewHolds.entries/2`."
+  defexport(review_entries(household_id, me), do: ReviewHolds.entries(household_id, me))
+
+  @doc "See `ReviewHolds.controls/2`."
+  defexport(review_controls(read, revision),
+    span: false,
+    do: ReviewHolds.controls(read, revision)
+  )
+
+  @doc "See `ReviewHolds.authorizes/1`."
+  defexport(review_authorizes(read), span: false, do: ReviewHolds.authorizes(read))
+
   @doc "See `Reads.tasks/1`."
   defexport(tasks(household_id), do: Reads.tasks(household_id))
 
@@ -223,6 +246,9 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Restream.ensure/1`."
   defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
+
+  @doc "See `Service.restore_offer/3`."
+  defexport(restore_offer(h, n, actor), do: Service.restore_offer(h, n, actor))
 
   @doc "See `Service.action/5`."
   defexport(action(h, action, args, actor, opts),
@@ -397,9 +423,54 @@ defmodule Oneiroi.Sunna.Queue do
     do: Service.open_project(household_id, attrs, actor)
   )
 
+  @doc "See `TriageDesk.list/2`."
+  defexport(triage_list(household_id, opts), do: TriageDesk.list(household_id, opts))
+
+  @doc "See `TriageDesk.count/1`."
+  defexport(triage_count(household_id), do: TriageDesk.count(household_id))
+
+  @doc "See `TriageDesk.accept/5`."
+  defexport(triage_accept(household_id, n, attrs, actor, ctx),
+    do: TriageDesk.accept(household_id, n, attrs, actor, ctx)
+  )
+
+  @doc "See `TriageDesk.accept_many/5`."
+  defexport(triage_accept_many(household_id, numbers, attrs, actor, ctx),
+    do: TriageDesk.accept_many(household_id, numbers, attrs, actor, ctx)
+  )
+
+  @doc "See `TriageDesk.fold/5`."
+  defexport(triage_fold(household_id, n, attrs, actor, ctx),
+    do: TriageDesk.fold(household_id, n, attrs, actor, ctx)
+  )
+
+  @doc "See `TriageDesk.drop/5`."
+  defexport(triage_drop(household_id, n, note, actor, ctx),
+    do: TriageDesk.drop(household_id, n, note, actor, ctx)
+  )
+
+  @doc "See `TriageDesk.accept_standing/3`."
+  defexport(triage_accept_standing(household_id, n, why),
+    do: TriageDesk.accept_standing(household_id, n, why)
+  )
+
+  @doc "See `TriageDesk.reconcile/1`."
+  defexport(triage_reconcile(household_id), do: TriageDesk.reconcile(household_id))
+
+  @doc "See `TriageSort.preview/0`."
+  defexport(triage_sort_preview(), do: TriageSort.preview())
+
+  @doc "See `TriageSort.sort/1`."
+  defexport(triage_sort(household_id), do: TriageSort.sort(household_id))
+
   @doc "See `Service.open_task/3`."
   defexport(open_task(household_id, attrs, actor),
     do: Service.open_task(household_id, attrs, actor)
+  )
+
+  @doc "See `Service.withdraw_held_close/5`."
+  defexport(withdraw_held_close(household_id, task, act, note, actor),
+    do: Service.withdraw_held_close(household_id, task, act, note, actor)
   )
 
   @doc "See `Service.own_layer/5`."

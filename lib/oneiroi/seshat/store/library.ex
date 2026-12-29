@@ -268,6 +268,8 @@ defmodule Oneiroi.Seshat.Store.IndexRun do
     field(:embedded, :integer, default: 0)
     field(:chunks, :integer, default: 0)
     field(:missing, :integer, default: 0)
+    # The files whose index rows the store refused, path => its code (seshat/library#4).
+    field(:refused, :map, default: %{})
     field(:by_kind, :string)
   end
 

@@ -155,6 +155,17 @@ defmodule Oneiroi.AgathosDaimon.Commands do
     use Oneiroi.Command, fields: [:id, :session_key, :turn_ref]
   end
 
+  # The cutover of GOALS.md (kumbukumbu/memory#11): refused unless the file
+  # is still the one the migration read (`source_sha`, the SHA-256 of its
+  # content, "" for none).
+  defmodule CutOverGoals do
+    use Oneiroi.Command, fields: [:id, :migration, :source_sha, :content, :sections]
+  end
+
+  defmodule RenderGoals do
+    use Oneiroi.Command, fields: [:id, :content]
+  end
+
   defmodule ProposeSoulEdit do
     use Oneiroi.Command, decision: true, fields: [:id, :ref, :file, :content]
   end

@@ -98,7 +98,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   `attrs`: `kind` (correction or not_found), `reason`, `other` (with
   other), `account`, and `confirm` (the preview's code); a correction's
   `subject`, `old`, `new` and optional `version` (the base it read); a
-  not-found's `what`, `looked_cited`, `looked_named` and `found`. `turn`
+  not-found's `what`, `looked_cited`, `looked_run` (splat runs,
+  seshat/memory_reports#3), `looked_named` and `found`. `turn`
   is the filing turn (`%{turn_ref}`) for her, nil for his route.
 
   Answers `{:ok, %{filed: false, preview: report}}` when not confirmed,
@@ -125,7 +126,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
          {:ok, row, private} <- noun_subject(id, a["subject"], reason.reason),
          {:ok, report} <- report("handling", reason, account, "noun", private) do
       effect = Annotations.effect_handling(reason.reason, row, room(id, turn))
-      p = preview(report, effect, a)
+      p = his_part(preview(report, effect, a), row)
 
       if p.confirm == a["confirm"] do
         command = %C.FileMemory{
@@ -150,6 +151,19 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
     end
   end
 
+  # A hold on one of his statement parts or a quoted candidate acts on
+  # her own reads alone (seshat/memory_reports#4): she is told so before
+  # she confirms.
+  defp his_part(p, %{"op" => op}) when op in ~w(state candidate),
+    do:
+      Map.put(
+        p,
+        :his_words,
+        "This names his words. Held, it stays out of your own read, search and retrieval of the goal or project until you withdraw the report; the rendering of GOALS.md still shows it while it is on his list, and nothing changes his words, status or domain."
+      )
+
+  defp his_part(p, _), do: p
+
   defp noun_subject(id, subject, reason) do
     {docs, _} = Library.noun_book_read(id, :resident, :outside)
     events = Enum.flat_map(docs, & &1.history)
@@ -159,7 +173,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       case reason do
         "wrong_alias" -> ~w(alias)
         "should_have_merged" -> ~w(merge propose_merge)
-        _ -> ~w(create first alias observe merge propose_merge summary)
+        # His statement part or a quoted candidate (seshat/memory_reports#4).
+        _ -> ~w(create first alias observe merge propose_merge summary state candidate)
       end
 
     if row && row["op"] in allowed do
@@ -283,13 +298,15 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
          {:ok, account} <- account(attrs),
          {:ok, what} <- required_text(attrs["what"], "what is what you looked for, in your words"),
          {:ok, cited} <- cited_places(resident_id, attrs["looked_cited"]),
+         {:ok, runs} <- run_places(resident_id, attrs["looked_run"]),
          {:ok, named} <- named_places(attrs["looked_named"]),
-         :ok <- some_place(cited, named),
+         :ok <- some_place(cited ++ runs, named),
          {:ok, found} <- found(resident_id, reason.reason, attrs["found"]),
          {:ok, target} <- found_target(resident_id, found),
          record_kind = if(target, do: target.record_kind, else: "record"),
          private =
            Enum.map(cited, &{"a place you looked", &1}) ++
+             Enum.map(runs, &{"a splat run you looked in", &1.written}) ++
              Enum.map(named, &{"a search you named by hand", &1}) ++
              if(found, do: [{"where it turned up", found}], else: []) ++
              [{"what you looked for", what}],
@@ -303,7 +320,10 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
           file_not_found(resident_id, actor, %{
             effect: effect,
             what: what,
-            looked: Enum.map(cited, &%{"cited" => &1}) ++ Enum.map(named, &%{"named" => &1}),
+            looked:
+              Enum.map(cited, &%{"cited" => &1}) ++
+                Enum.map(runs, &%{"cited" => &1.written, "run" => &1.run}) ++
+                Enum.map(named, &%{"named" => &1}),
             found: found,
             record_kind: record_kind,
             reason: reason,
@@ -917,6 +937,21 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       else: MemorySubjects.place(resident_id, place)
   end
 
+  # A splat's run she names as where she looked (seshat/memory_reports#3),
+  # resolved under her own read rights and nothing run or recorded.
+  defp run_places(_resident_id, nil), do: {:ok, []}
+
+  defp run_places(resident_id, places) when is_list(places) do
+    Enum.reduce_while(places, {:ok, []}, fn place, {:ok, runs} ->
+      case MemorySubjects.run_place(resident_id, place) do
+        {:ok, run} -> {:cont, {:ok, runs ++ [run]}}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
+
+  defp run_places(resident_id, _other), do: MemorySubjects.run_place(resident_id, nil)
+
   defp named_places(nil), do: {:ok, []}
 
   defp named_places(places) when is_list(places) do
@@ -931,7 +966,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   defp some_place([], []),
     do:
       args(
-        "name where you looked: looked_cited (citations) or looked_named (each search as you would describe it)"
+        "name where you looked: looked_cited (citations), looked_run (a splat's run) or looked_named (each search as you would describe it)"
       )
 
   defp some_place(_cited, _named), do: :ok

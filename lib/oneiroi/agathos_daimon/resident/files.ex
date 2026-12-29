@@ -52,7 +52,9 @@ defmodule Oneiroi.AgathosDaimon.Resident.Files do
       Commands.AcceptSoulEdit,
       Commands.WithdrawSoulEdit,
       Commands.DeclineSoulEdit,
-      Commands.RecordGiftRead
+      Commands.RecordGiftRead,
+      Commands.CutOverGoals,
+      Commands.RenderGoals
     ]
 
   @doc "The events this part folds."
@@ -68,7 +70,10 @@ defmodule Oneiroi.AgathosDaimon.Resident.Files do
       Events.SoulEditAccepted,
       Events.SoulEditDeclined,
       Events.SoulEditWithdrawn,
-      Events.SoulEditApplied
+      Events.SoulEditApplied,
+      Events.SoulEditClosed,
+      Events.GoalsCutOver,
+      Events.GoalsRendered
     ]
 
   # ---- execute ----
@@ -118,8 +123,62 @@ defmodule Oneiroi.AgathosDaimon.Resident.Files do
     end
   end
 
+  # Once cut over, GOALS.md takes no write and no proposal from either
+  # party, by any route (agathos-daimon#78, #79): the refusal names the
+  # documents where each section now lives.
+  def execute(%{goals: %{}} = r, %{file: "GOALS.md"} = c)
+      when is_struct(c, Commands.WriteFile) or is_struct(c, Commands.ProposeSoulEdit),
+      do: {:error, goals_rendered(r)}
+
   def execute(%{} = r, %Commands.WriteFile{} = c) do
     with :ok <- write_ok(c), do: write_file(r, c, Soul.soul_content(c.file, c.content))
+  end
+
+  # The cutover (kumbukumbu/memory#11): once, and only over the file the
+  # migration read; an open proposal on GOALS.md is closed by it.
+  def execute(%{goals: %{}}, %Commands.CutOverGoals{}), do: []
+
+  def execute(%{} = r, %Commands.CutOverGoals{} = c) do
+    if sha(Map.get(r.files, "GOALS.md")) == c.source_sha do
+      closed =
+        for {ref, %{state: :open, file: "GOALS.md"}} <- Enum.sort(r.proposals),
+            do: %Events.SoulEditClosed{
+              actor: c.actor,
+              at: c.at,
+              id: r.id,
+              ref: ref,
+              note:
+                "Closed by GOALS.md's cutover to goal and project documents; its words stay in this proposal for him to write as statement parts."
+            }
+
+      [
+        %Events.GoalsCutOver{
+          actor: c.actor,
+          at: c.at,
+          id: r.id,
+          migration: c.migration,
+          content: c.content,
+          sections: c.sections
+        }
+        | closed
+      ]
+    else
+      {:error,
+       Error.new(:agathos_daimon_goals_moved, :agathos_daimon_resident_goals_moved,
+         file: "GOALS.md"
+       )}
+    end
+  end
+
+  def execute(%{goals: nil}, %Commands.RenderGoals{}),
+    do:
+      {:error,
+       Error.new(:agathos_daimon_goals_not_cut_over, :agathos_daimon_resident_goals_not_cut_over)}
+
+  def execute(%{} = r, %Commands.RenderGoals{} = c) do
+    if Map.get(r.files, "GOALS.md") == c.content,
+      do: [],
+      else: %Events.GoalsRendered{actor: c.actor, at: c.at, id: r.id, content: c.content}
   end
 
   # Once: the second captured turn is not a second first contact.
@@ -311,10 +370,40 @@ defmodule Oneiroi.AgathosDaimon.Resident.Files do
   def apply(%{} = r, %Events.SoulEditWithdrawn{} = e),
     do: put_in(r.proposals[e.ref].state, :withdrawn)
 
+  def apply(%{} = r, %Events.SoulEditClosed{} = e),
+    do: put_in(r.proposals[e.ref].state, :closed)
+
+  def apply(%{} = r, %Events.GoalsCutOver{} = e),
+    do: %{
+      r
+      | goals: %{migration: e.migration, sections: e.sections || []},
+        files: Map.put(r.files, "GOALS.md", e.content)
+    }
+
+  def apply(%{} = r, %Events.GoalsRendered{} = e),
+    do: %{r | files: Map.put(r.files, "GOALS.md", e.content)}
+
   def apply(%{} = r, %Events.SoulEditApplied{} = e),
     do: %{r | files: Map.put(r.files, e.file, e.content)}
 
   # ---- helpers ----
+
+  @doc "The SHA-256 of a file's content as the cutover compares it, \"\" for none."
+  def sha(nil), do: ""
+  def sha(content), do: :crypto.hash(:sha256, content) |> Base.encode16(case: :lower)
+
+  defp goals_rendered(r) do
+    named =
+      for s <- r.goals.sections,
+          do: "#{s["heading"] || s[:heading]} (#{s["noun"] || s[:noun]})"
+
+    Error.new(:agathos_daimon_goals_rendered, :agathos_daimon_resident_goals_rendered,
+      file: "GOALS.md",
+      named:
+        "GOALS.md is rendered from his statements; each section now lives in its goal or project document: " <>
+          if(named == [], do: "none yet", else: Enum.join(named, "; "))
+    )
+  end
 
   defp notes?(notes) when is_list(notes), do: Enum.all?(notes, &note?/1)
   defp notes?(_notes), do: false

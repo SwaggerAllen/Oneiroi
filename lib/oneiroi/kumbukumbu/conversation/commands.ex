@@ -267,6 +267,13 @@ defmodule Oneiroi.Kumbukumbu.Conversation.Commands do
     use Oneiroi.Command, decision: true, fields: [:id, :resident_id, :session_key]
   end
 
+  # A session opened open, locked once afterwards (sunna/work#3): her work
+  # sessions opened before her yes to her witness reading them. The
+  # platform's; nothing once it is private or she has shared it.
+  defmodule MakeSessionPrivate do
+    use Oneiroi.Command, fields: [:id, :resident_id, :session_key]
+  end
+
   # Reacts (kumbukumbu#56), on `reacts-<resident_id>`; `id` is the resident.
   defmodule React do
     # The witness's react on one of her messages: `target` is
@@ -293,5 +300,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation.Commands do
         :continues,
         :record
       ]
+  end
+
+  # Her own default expression for the splat (brain/bookmarks#2), or nil
+  # to clear it; `id` is the resident.
+  defmodule SetSplatDefault do
+    use Oneiroi.Command, fields: [:id, :branches]
   end
 end

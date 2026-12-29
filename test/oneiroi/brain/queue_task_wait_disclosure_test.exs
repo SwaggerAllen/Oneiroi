@@ -106,7 +106,7 @@ defmodule Oneiroi.Brain.QueueTaskWaitDisclosureTest do
 
   defp open(ctx, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.household,
         %{
           project: "p",

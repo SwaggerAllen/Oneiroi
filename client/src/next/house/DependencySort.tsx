@@ -79,7 +79,7 @@ export function DependencySort({ batch, witness, tasks, names, last, onClose }: 
             </div>
           </div>
           {error && <p role="alert" className={css.refused}>{saidOf(error)}</p>}
-          {!witness && <p className={css.note}>Only a witness arranges the backlog.</p>}
+          {!witness && <p className={css.note}>Only a witness applies a sort.</p>}
           <div className={css.row}>
             {error ? (
               <button type="button" className={css.primary} onClick={() => { apply.reset(); void preview.refetch(); }}>Recompute</button>

@@ -160,7 +160,8 @@ defmodule OneiroiWeb.RetrievalPatternsRoutesTest do
 
     refute Jason.encode!(first) =~ "private-reach-anchor"
     refute Jason.encode!(first) =~ "These private words"
-    refute Jason.encode!(first) =~ "271"
+    # As a whole number: a random slug (lily-271429) may hold the digits.
+    refute Jason.encode!(first) =~ ~r/(?<![0-9])271(?![0-9])/
 
     assert first ==
              ctx.viewer |> login() |> get(reach_path(ctx, "visible-anchor")) |> json_response(200)

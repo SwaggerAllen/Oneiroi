@@ -33,8 +33,58 @@ defmodule OneiroiWeb.LibraryController do
 
     conn
     |> put_resp_header("cache-control", "no-store")
-    |> json(%{documents: docs, proposals: Enum.uniq(proposals -- decided)})
+    |> json(%{
+      documents: docs,
+      proposals: Enum.uniq(proposals -- decided),
+      goals: goals(id, rows)
+    })
   end
+
+  # His GOALS.md list, his framing and the migration's summary
+  # (agathos-daimon#78, kumbukumbu/memory#11): his own, read whole.
+  defp goals(id, rows) do
+    rows = Seshat.noun_book_live(id, rows)
+
+    %{
+      cut_over: not is_nil(Oneiroi.AgathosDaimon.goals_cut_over(id)),
+      list: Seshat.goals_list(rows),
+      framing: Seshat.goals_framing_all(rows),
+      migrated: Enum.find(rows, &(&1["op"] == "migrated"))
+    }
+  end
+
+  # His own acts on a goal or project (kumbukumbu/memory#7): starting
+  # one, his statement, its domains, his answers, his list and framing, and
+  # merging or splitting two nouns that both carry his statement.
+  @statement_ops ~w(create state withdraw domain answer_wording confirm rewrite dismiss adopt decline_offer list framing sign_side merge split)
+  @statement_fields ~w(op noun name kind part text status replaced_by revises domain person accept statement_part side entries group other links)
+
+  operation(:statement,
+    summary:
+      "The witness writes his own statement on a goal or project, and answers what is offered to him",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"One act of his", "application/json",
+       %Schema{
+         type: :object,
+         required: [:op],
+         properties: %{op: %Schema{type: :string, enum: @statement_ops}}
+       }},
+    responses: [ok: {"The rows written", "application/json", %Schema{type: :object}}]
+  )
+
+  def statement(conn, %{"id" => id, "op" => op} = params) when op in @statement_ops do
+    case Seshat.noun_write(id, Map.take(params, @statement_fields), actor(conn)) do
+      {:ok, rows} -> json(conn, %{rows: rows})
+      other -> refused(conn, other)
+    end
+  end
+
+  def statement(conn, _),
+    do:
+      conn
+      |> put_status(422)
+      |> json(%{error: "Name one of his acts: " <> Enum.join(@statement_ops, ", ") <> "."})
 
   operation(:noun_kind,
     summary: "Decide a proposed noun kind",
@@ -54,8 +104,7 @@ defmodule OneiroiWeb.LibraryController do
 
     case Seshat.noun_write(id, %{"op" => op, "kind" => kind}, actor(conn)) do
       {:ok, _} -> json(conn, %{agreed: agree})
-      {:error, why} when is_binary(why) -> conn |> put_status(422) |> json(%{error: why})
-      other -> respond(conn, other)
+      other -> refused(conn, other)
     end
   end
 
@@ -89,17 +138,26 @@ defmodule OneiroiWeb.LibraryController do
   end
 
   operation(:show,
-    summary: "A document: its row, its content, its references resolved now, its discussions",
-    parameters: [id: [in: :path, type: :string], path: [in: :path, type: :string]],
+    summary:
+      "A document: its row, its content, its references resolved now, its discussions; `at` a commit of her repository reads its words at that commit (seshat/library#3), an unknown commit or one without the path refused by name, never answered at her latest; `commit` names the commit answered and `head` the one that last changed the path",
+    parameters: [
+      id: [in: :path, type: :string],
+      path: [in: :path, type: :string],
+      at: [in: :query, type: :string, required: false]
+    ],
     responses: [ok: {"the document", "application/json", %Schema{type: :object}}]
   )
 
-  def show(conn, %{"id" => id, "path" => path}) do
+  def show(conn, %{"id" => id, "path" => path} = params) do
     path = Enum.join(path, "/")
 
-    case Seshat.document(id, path) do
-      {:ok, %{document: row, content: content, discussions: discussions}} ->
+    case read_at(id, path, params["at"]) do
+      {:ok, %{document: row, content: content, discussions: discussions} = read} ->
         json(conn, %{
+          # The commit answered and the one that last changed the path
+          # (seshat/library#3): the same at her latest.
+          commit: read.commit,
+          head: read.head,
           document: document(row),
           content: content,
           use_citations:
@@ -119,6 +177,17 @@ defmodule OneiroiWeb.LibraryController do
 
       other ->
         respond(conn, other)
+    end
+  end
+
+  # A commit names a version, never a reader (seshat/library#3): read at
+  # it when one is given, else at her latest.
+  defp read_at(id, path, at) when is_binary(at) and at != "", do: Seshat.document_at(id, path, at)
+
+  defp read_at(id, path, _latest) do
+    with {:ok, read} <- Seshat.document(id, path) do
+      head = Seshat.document_last_changed(id, read.document.path)
+      {:ok, Map.merge(read, %{commit: head, head: head})}
     end
   end
 
@@ -753,4 +822,12 @@ defmodule OneiroiWeb.LibraryController do
       by: r.by_kind
     }
   end
+
+  # A refusal of one of his acts says which check fired, the words the
+  # page shows him (seshat_noun_invalid names the part, source or
+  # recorder it refused).
+  defp refused(conn, {:error, %{kind: :seshat_noun_invalid, details: details} = e}),
+    do: error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+  defp refused(conn, other), do: respond(conn, other)
 end

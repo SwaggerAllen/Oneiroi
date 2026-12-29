@@ -143,6 +143,95 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
     end
   end
 
+  @doc """
+  A splat's run she names as where she looked (seshat/memory_reports#3):
+  `%{"turn" => citation, "run" => number, "expression" => text}`, the
+  turn left out for a run made with no turn open. Resolved under her own
+  read rights (`Kumbukumbu.traversal_run_cited/4`) and nothing run or
+  recorded: `{:ok, place}`, the place as she cited it, with `written`,
+  the one line it reads as; or the check that fired, refused by name.
+  """
+  @spec run_place(String.t(), term()) ::
+          {:ok, %{written: String.t(), run: map()}} | {:error, Error.t()}
+  def run_place(resident_id, %{"run" => n, "expression" => e} = place)
+      when is_integer(n) and n > 0 and is_binary(e) do
+    turn = place["turn"]
+
+    cond do
+      Map.keys(place) -- ~w(turn run expression) != [] ->
+        run_args()
+
+      String.trim(e) == "" ->
+        run_args()
+
+      not (is_nil(turn) or (is_binary(turn) and String.trim(turn) != "")) ->
+        run_args()
+
+      true ->
+        resident_id |> Kumbukumbu.traversal_run_cited(turn, n, e) |> run_resolved()
+    end
+  end
+
+  def run_place(_resident_id, _place), do: run_args()
+
+  defp run_resolved({:ok, %{turn: turn, number: n, expression: e}}) do
+    written = if(turn, do: "#{turn}, run #{n}: #{e}", else: "run #{n}: #{e}")
+    {:ok, %{written: written, run: %{"turn" => turn, "number" => n, "expression" => e}}}
+  end
+
+  defp run_resolved({:args, why}),
+    do: {:error, Error.new(:seshat_memory_args, :seshat_memory_subjects_run_turn, named: why)}
+
+  defp run_resolved({:not_hers, turn}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_not_yours, :seshat_memory_subjects_run_other,
+         named:
+           "the run's turn #{turn} is not a turn of hers: no one files about another resident's memory"
+       )}
+
+  defp run_resolved({:unopened, turn}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_run_turn_unresolved,
+         named: "the run's turn #{turn} does not resolve"
+       )}
+
+  defp run_resolved({:no_run, n}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_run_missing,
+         named: "no run of yours has the number #{n}"
+       )}
+
+  defp run_resolved({:not_splat, n}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_run_not_splat,
+         named:
+           "run #{n} is not a splat's run (default context's or the splat tool's): cite another traversal in looked_cited"
+       )}
+
+  defp run_resolved({:other_turn, n}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_run_other_turn,
+         named: "run #{n} was not made on that turn"
+       )}
+
+  defp run_resolved({:other_expression, n}),
+    do:
+      {:error,
+       Error.new(:seshat_memory_unresolved, :seshat_memory_subjects_run_expression,
+         named: "run #{n} ran another expression: name the expression it ran, as it ran"
+       )}
+
+  defp run_args,
+    do:
+      args(
+        "looked_run is a list of splat runs, each its run number, the expression it ran and, when it ran in a turn, that turn's citation (<slug>:transcript/<conversation>/<turn>)"
+      )
+
   # ---- naming ----
 
   defp target(resident_id, name) do
@@ -198,6 +287,19 @@ defmodule Oneiroi.Seshat.MemoryReports.MemorySubjects do
   defp read(_, "alias/" <> _, _), do: noun_correction()
   defp read(_, "noun/" <> _, _), do: noun_correction()
   defp read(_, "observation/" <> _, _), do: noun_correction()
+
+  defp read(_, "statement/" <> _, _),
+    do:
+      never(
+        "His statement is his words: no correction changes them (kumbukumbu/memory#10); she records an observation beside them."
+      )
+
+  defp read(_, "candidate/" <> _, _),
+    do:
+      never(
+        "A quoted candidate is his words: no correction changes them (kumbukumbu/memory#10); she records an observation beside them."
+      )
+
   defp read(_, "portraits/" <> _, _), do: noun_correction()
 
   defp read(resident_id, "bookmark/" <> n, _old) do

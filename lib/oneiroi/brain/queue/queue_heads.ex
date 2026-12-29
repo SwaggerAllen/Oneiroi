@@ -48,6 +48,56 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     end
   end
 
+  @doc """
+  The head as a held approval is checked against when it is taken up
+  (sunna/queue#7): `{:ok, sha}`; `:none` where the platform reads no head
+  for what the citation names (none, a slot, a pinned citation, another
+  repository's pull request, an external page), so the pin named at
+  approval stands alone; `{:unreadable, why}` where it reads one and the
+  read failed, which is never taken for an unmoved head.
+  """
+  @spec read(String.t(), String.t() | nil) ::
+          {:ok, String.t()} | :none | {:unreadable, String.t()}
+  def read(_household_id, nil), do: :none
+
+  def read(household_id, citation) when is_binary(citation) do
+    cond do
+      String.starts_with?(citation, "slot:") -> :none
+      String.contains?(citation, "@") -> :none
+      String.starts_with?(citation, "house/") -> found(house(household_id, citation), citation)
+      String.starts_with?(citation, "succession/") -> succession_read(household_id, citation)
+      pr = pull_of(citation) -> pull_read(pr)
+      resident_slug?(household_id, citation) -> found(resident(household_id, citation), citation)
+      true -> :none
+    end
+  end
+
+  defp found(sha, _citation) when is_binary(sha), do: {:ok, sha}
+  defp found(nil, citation), do: {:unreadable, "no commit could be read for #{citation}"}
+
+  defp succession_read(key, citation) do
+    case Seshat.queue_workspace(key) do
+      %{kind: :succession, cite_prefix: prefix} when is_binary(prefix) ->
+        if String.starts_with?(citation, prefix),
+          do: found(succession(key, citation), citation),
+          else: :none
+
+      _other ->
+        :none
+    end
+  end
+
+  defp pull_read([_all, repo, number] = pr) do
+    case Pulls.head(repo, number) do
+      {:ok, sha} -> {:ok, sha}
+      :other -> :none
+      {:error, e} -> {:unreadable, "pull request #{repo}##{number}'s head: " <> said(e, pr)}
+    end
+  end
+
+  defp said(%{meaning: meaning}, _pr) when is_binary(meaning), do: meaning
+  defp said(_e, [citation, _repo, _number]), do: "#{citation} could not be read"
+
   @doc "Where a citation points: `:house` (the queue's own workspace, a succession's citation in its own queue among them), `:resident` (a member resident's file) or `:other`, which the platform cannot read."
   @spec place(String.t(), String.t()) :: :house | :resident | :other
   def place(household_id, citation) do
@@ -194,6 +244,17 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
          id when is_binary(id) <- resident_by_slug(household_id, slug),
          {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path(rest), 1) do
       sha
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The member resident and the file a resident's citation names, `{id, path}` (`.md` added when it has no extension), or nil."
+  @spec resident_file(String.t(), String.t()) :: {String.t(), String.t()} | nil
+  def resident_file(household_id, citation) do
+    with [slug, rest] <- String.split(citation, ":", parts: 2),
+         id when is_binary(id) <- resident_by_slug(household_id, slug) do
+      {id, path(rest)}
     else
       _ -> nil
     end

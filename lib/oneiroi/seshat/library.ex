@@ -29,6 +29,7 @@ defmodule Oneiroi.Seshat.Library do
 
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.Errors
+  alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
@@ -142,7 +143,13 @@ defmodule Oneiroi.Seshat.Library do
   def oban_queues,
     do: [
       {:seshat_nouns,
-       concurrency: 1, cron: [{"*/10 * * * *", Oneiroi.Seshat.Library.NounHistoryImportWorker}]}
+       concurrency: 1,
+       cron: [
+         {"*/10 * * * *", Oneiroi.Seshat.Library.NounHistoryImportWorker},
+         # GOALS.md's cutover (kumbukumbu/memory#11): every resident past
+         # first contact whose GOALS.md is still a file, queued each sweep.
+         {"5-59/10 * * * *", Oneiroi.Seshat.Library.GoalsMigrationWorker}
+       ]}
     ]
 
   @doc false
@@ -199,6 +206,16 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "One document: its row and its content as on disk. The one read of a document's text, the witness's (`GET .../library/documents/*path`) and the resident's (`library_read`) alike. A path the registry lacks is `seshat_not_adopted` when the file is there under a kind's folder and `seshat_no_such_document` when it is not; a registered document whose file is gone is `seshat_document_missing`, never \"no such document\", because the registry holding it is the fact that matters."
   defexport(documents_fetch(resident_id, path), do: Documents.fetch(resident_id, path))
+
+  @doc "One document read at a commit of her repository (seshat/library#3): its words then, the commit answered and the one that last changed the path; an unknown commit, or one without the path, refused by name."
+  defexport(documents_fetch_at(resident_id, path, commit),
+    do: Documents.fetch_at(resident_id, path, commit)
+  )
+
+  @doc "The commit that last changed a path of her repository, or nil."
+  defexport(documents_last_changed(resident_id, path),
+    do: Documents.last_changed(resident_id, path)
+  )
 
   @doc "The SHA-256 of a file's bytes, hex, lower case: what decides a re-embed."
   defexport(documents_hash(content), span: false, do: Documents.hash(content))
@@ -405,6 +422,21 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "Delegates to `Library.Nouns.write/3`."
   defexport(nouns_write(id, attrs, actor), do: Nouns.write(id, attrs, actor))
+
+  @doc "GOALS.md rendered from his statements for `reader` (`:dyad` or an audience), agathos-daimon#78."
+  defexport(goals_render(id, reader), do: Goals.render(id, reader))
+
+  @doc "Migrates her GOALS.md to goal and project nouns and cuts it over, once (kumbukumbu/memory#11)."
+  defexport(goals_migrate(id), do: Goals.migrate(id))
+
+  @doc "His GOALS.md list among the rows (agathos-daimon#78)."
+  defexport(goals_list(rows), span: false, do: Goals.list(rows))
+
+  @doc "Every framing version among the rows, with whether it is current or offered (agathos-daimon#78)."
+  defexport(goals_framing_all(rows), span: false, do: Goals.framing_all(rows))
+
+  @doc "The rows a reader may see: a GOALS.md migration's only once cut over to it (kumbukumbu/memory#11)."
+  defexport(noun_book_live(id, rows), do: NounBook.live(id, rows))
 
   @doc "Delegates to `Library.Nouns.write/4`."
   defexport(nouns_write(id, attrs, actor, pass), do: Nouns.write(id, attrs, actor, pass))

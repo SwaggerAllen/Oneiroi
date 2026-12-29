@@ -65,10 +65,21 @@ defmodule Oneiroi.Sunna.Tick.Worker do
 
     quiet = quiet_of(settings)
     outcomes = outcomes(resident_id, day, checkins)
+    yesterday = local |> DateTime.to_date() |> Date.add(-1) |> Date.to_iso8601()
+    held = outcomes(resident_id, yesterday, checkins)
 
     ready = Checkins.resident_tick(resident_id)
 
     for checkin <- checkins, ready == :ok do
+      # Yesterday's occurrence still held (sunna#13): quiet hours or the
+      # digest's wait that crossed midnight end today, and it is claimed
+      # once, for the day it was due. Quiet hours and the digest's wait
+      # are each under a day, so no hold reaches further back.
+      with {reason, _until} = outcome when reason in [:quiet, :deferred] <-
+             Map.get(held, checkin.key) do
+        Checkins.checkin_step(resident_id, checkin, yesterday, local, quiet, outcome, @actor)
+      end
+
       Checkins.checkin_step(
         resident_id,
         checkin,

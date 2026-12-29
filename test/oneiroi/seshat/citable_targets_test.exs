@@ -23,7 +23,9 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations.AtWrite
   alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.RebuildMark
+  alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue.Reads
@@ -183,7 +185,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     end
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -281,7 +283,7 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     :ok = Service.define_template(ctx.h, "flow", %{title: "Flow", layers: layers}, ctx.andrew)
 
     {:ok, t} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "q",
@@ -577,6 +579,37 @@ defmodule Oneiroi.Seshat.CitableTargetsTest do
     [own, apart] = String.split(out, "Its steps and questions, cited:")
     assert own =~ "cites #{q(ctx)}:task/#{n}"
     assert apart =~ "step/#{n}.1"
+  end
+
+  # A house task's short form names the citing file's house (seshat/citations#3):
+  # in her own file, her house's; in the house's own, the house's. Before,
+  # it named no scope, and its empty slug refused her whole index run and
+  # the house's commit's occurrences (2026-12-28).
+  test "T<n> in her file and in the house's is her house's task, and its cited-by lists both",
+       ctx do
+    n = open(ctx, [[step(ctx, "Draft")]])
+
+    assert {:ok, %{indexed: true}} =
+             Seshat.write(ctx.lily.id, "writing/t.md", "On T#{n}.\n", ctx.lily.actor)
+
+    assert [%{slug: slug, kind: "task", identity: identity}] =
+             Scope.resident(ctx.lily.id, fn ->
+               Tables.references("writing/t.md")
+             end)
+
+    assert slug == q(ctx) and identity == "#{n}"
+
+    {:ok, _} =
+      Seshat.household_post(ctx.andrew, %{"title" => "On the task", "content" => "Who has T#{n}?"})
+
+    key = PathHistory.key({:household, ctx.h})
+
+    assert [%{slug: ^slug}] =
+             Scope.platform(fn -> Tables.house_scope_references(key) end)
+             |> Enum.filter(&(&1.target == "T#{n}"))
+
+    out = run(ctx.lily, "library_cited_by", %{target: "#{q(ctx)}:task/#{n}"})
+    assert out =~ "writing/t.md"
   end
 
   # The refusal and the canonical store are on once both marks are set

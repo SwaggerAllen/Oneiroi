@@ -79,7 +79,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     :ok = Sunna.queue_open_project(h, %{slug: "p", name: "P"}, me)
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -509,7 +509,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     me = Actor.new(:resident, who, "fake/model")
 
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -1513,7 +1513,10 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     %{key: kb} = run_of(ctx.id, b)
     test = self()
 
-    # Each turn's call waits until both have read the line.
+    # Each turn's call waits until both have read the line. A call waits
+    # longer for the go than the test waits for both calls: a turn that left
+    # alone first would spend the money, and the other, arriving late on a
+    # loaded runner, would read none left and never call.
     Oneiroi.ToolCallFixture.script(
       fn _ ->
         send(test, {:in, self()})
@@ -1521,7 +1524,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
         receive do
           :go -> {:ok, "Where it stands."}
         after
-          10_000 -> {:ok, "Where it stands."}
+          45_000 -> {:ok, "Where it stands."}
         end
       end,
       for: ctx.id
@@ -1540,7 +1543,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
             (receive do
                {:in, pid} -> pid
              after
-               15_000 -> flunk("a turn never called")
+               30_000 -> flunk("a turn never called")
              end)
 
     Enum.each(pids, &send(&1, :go))
@@ -1601,6 +1604,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defp prompt_fields,
     do: %{
+      brief: "",
+      authority: "",
       name: "Lily",
       act: "1.1",
       type: "draft",
@@ -1616,6 +1621,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       guidance: "",
       questions: "",
       asking: "",
+      reads: ", which your witness can read",
       resting: "",
       turns: 3,
       turn: 2,

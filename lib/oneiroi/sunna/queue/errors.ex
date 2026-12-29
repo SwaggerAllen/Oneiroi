@@ -63,6 +63,12 @@ defmodule Oneiroi.Sunna.Queue.Errors do
        "the template reset is only for a task that has not started (sunna#205): it has an approval, an answer, a filled slot, a finished activity, a taken step or an open question",
        remedy:
          "reset its documents first, which rebuilds it as not started, or leave it on its version"},
+      {:sunna_queue_restore_refused,
+       "a dropped task is restored only by its owner or a witness, on the house queue, when it was dropped unstarted and is not archived, a check-in's or a delegated session's (sunna/queue#19)",
+       remedy: "read the reason the answer names; open a new task for work that had started"},
+      {:sunna_queue_house_only,
+       "this act is the house queue's alone; a succession workspace's queue is as it was (sunna/queue#20)",
+       remedy: "call it without space: succession, on the house queue"},
       {:sunna_queue_reset_no_template,
        "the template reset rebuilds a task from its template's current version, and this task was opened from no template (sunna#205)",
        remedy: "name a template of the house's to reset it onto, or edit its layers instead"},
@@ -166,7 +172,25 @@ defmodule Oneiroi.Sunna.Queue.Errors do
        "a task waits on other tasks that exist, never on itself, and never closing a loop of waits at any length (sunna#144)",
        remedy: "name a different task, or leave the task unwaiting"},
       {:sunna_queue_not_waiting, "the task does not wait on that task",
-       remedy: "read the task: its head names what it waits on"}
+       remedy: "read the task: its head names what it waits on"},
+      # Triage (sunna/queue#5 to #14).
+      {:sunna_queue_in_triage,
+       "a task in triage is worked by no one until it is accepted (sunna/queue#6)",
+       remedy: "have a witness, or a resident from her main conversation, accept it first"},
+      {:sunna_queue_step_held,
+       "a step held by a filing in triage cannot be skipped, promoted past it, or reset under it (sunna/queue#7)",
+       remedy: "decide the filing named (accept, fold or drop) first"},
+      {:sunna_queue_owed_work,
+       "a step owing folded work holds the reviews after it until its next finish (sunna/queue#10)",
+       remedy:
+         "send the review back (changes or declined) to the owing step, or do the work and finish the owing step"},
+      {:sunna_queue_triage_decided, "a filing has one triage decision (sunna/queue#6)",
+       remedy: "read the task: it names who decided it and when"},
+      {:sunna_queue_triage_refused,
+       "a triage move was refused by the check it names (sunna/queue#6, #7, #12)",
+       remedy: "change what the refusal names and try again"},
+      {:sunna_queue_fold_refused, "a fold was refused by the check it names (sunna/queue#9)",
+       remedy: "change what the refusal names, read the source again, or accept or drop instead"}
     ]
   end
 end

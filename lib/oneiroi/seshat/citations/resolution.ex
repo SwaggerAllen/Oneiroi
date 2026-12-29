@@ -280,7 +280,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp own(reader, r, %{kind: kind} = c, opts, how)
-       when kind in ~w(noun observation alias portraits) do
+       when kind in ~w(noun observation alias statement candidate portraits) do
     view = if how == :witness, do: {:witness, reader.actor.id}, else: opts[:audience] || :resident
     noun(r, c, view, opts[:annotation_room] || [])
   end
@@ -333,12 +333,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp day_row(r, kind, day, n) do
     ref = "#{day}/#{n}"
 
-    rows =
-      Scope.resident(r.id, fn ->
-        if kind == "journal", do: Tables.journal_entries(day), else: Tables.scenes(day)
-      end)
-
-    case Enum.find(rows, &(to_string(&1.number) == n)) do
+    case Enum.find(day_rows(r, kind, day, n), &(to_string(&1.number) == n)) do
       nil ->
         unnamed(:missing_row, kind: kind, ref: ref)
 
@@ -358,6 +353,18 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
         )
     end
   end
+
+  # The one row by its day and number, never the day whole: a day's
+  # rows grow with the corpus (kumbukumbu/retrieval#7).
+  defp day_rows(r, kind, day, n) do
+    case Integer.parse(n) do
+      {number, ""} -> Scope.resident(r.id, fn -> rows_at(r.id, kind, [{day, number}]) end)
+      _ -> []
+    end
+  end
+
+  defp rows_at(id, "journal", keys), do: Tables.journal_entries_at(id, keys)
+  defp rows_at(id, _scenes, keys), do: Tables.scenes_at(id, keys)
 
   defp day_labels(id, "scenes", row) do
     Kumbukumbu.common_recall_scene_labels(id, [row])[{row.from_turn, row.to_turn}]
@@ -934,7 +941,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   # path. Anything else, existing or not, is "not published to you".
   # Records, transcripts and outside sources are never published.
   defp housemates(_, owner, %{kind: kind} = c, _)
-       when kind in ~w(noun observation alias portraits) do
+       when kind in ~w(noun observation alias statement candidate portraits) do
     case Gaia.resident_household(owner.id) do
       %{id: id} -> noun(owner, c, Kumbukumbu.audience("household", id), :outside)
       _ -> reason(:not_published)

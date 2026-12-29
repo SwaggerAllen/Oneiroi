@@ -53,7 +53,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
 
   defp open(ctx, slug, layers, owner \\ nil) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

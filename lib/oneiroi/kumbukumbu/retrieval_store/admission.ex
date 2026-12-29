@@ -49,7 +49,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   """
   @type t :: %{
           optional(:locked) => [String.t()],
-          room: %{person: String.t(), domain: String.t()} | nil,
+          room: %{person: String.t(), domain: String.t()} | :all | nil,
           carried: [String.t()],
           persons: [String.t()],
           declared: [map()]
@@ -77,7 +77,10 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   `:bookmark`'s rule and of the room's split, its own domain or the
   common room, each `%{number, held: false}` and its row's columns.
   """
-  @spec bookmarks_in_room(Ecto.Queryable.t(), t(), map() | nil) :: Ecto.Query.t()
+  @spec bookmarks_in_room(Ecto.Queryable.t(), t(), map() | :all | nil) :: Ecto.Query.t()
+  def bookmarks_in_room(base, admission, :all),
+    do: from(r in admitted(base, :bookmark, admission), select_merge: %{held: false})
+
   def bookmarks_in_room(base, admission, room) do
     json = room_json(room)
 
@@ -95,7 +98,20 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
   to the ranked set, every bookmark's admission ran again for each of
   hers it was matched against.
   """
-  @spec bookmark_doors(Ecto.Queryable.t(), t(), map() | nil) :: Ecto.Query.t()
+  @spec bookmark_doors(Ecto.Queryable.t(), t(), map() | :all | nil) :: Ecto.Query.t()
+  def bookmark_doors(base, admission, :all) do
+    from(r in subquery(bookmarks_in_room(base, admission, :all)),
+      select: %{
+        resident_id: r.resident_id,
+        number: r.number,
+        line: r.line,
+        summary: r.summary,
+        weight: r.weight,
+        held: false
+      }
+    )
+  end
+
   def bookmark_doors(base, admission, room) do
     json = room_json(room)
     {person, domain} = room(admission.room)
@@ -200,7 +216,16 @@ defmodule Oneiroi.Kumbukumbu.RetrievalStore.Admission do
     do: Repo.all(admitted(base, rule, admission), Nearest.savepoint())
 
   defp room(%{person: person, domain: domain}), do: {person, domain}
+  defp room(:all), do: every_domain()
   defp room(_common), do: {nil, nil}
+
+  @doc """
+  The room of her own deliberate reach, every domain of hers
+  (kumbukumbu/retrieval#14), as the database's check names it: `*` for
+  the person and the domain. Nothing private reaches it.
+  """
+  @spec every_domain() :: {String.t(), String.t()}
+  def every_domain, do: {"*", "*"}
 
   defp labelled(base, :journal, _admission),
     do:

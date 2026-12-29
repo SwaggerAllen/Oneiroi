@@ -17,7 +17,9 @@ defmodule Oneiroi.Seshat.Events.MemoryFiled do
   `proposal` number and its `proposer`.
 
   A not-found (#140): `what` she looked for, `looked` (each place a
-  `%{"cited" => citation}` or a `%{"named" => her words}`), and `found`,
+  `%{"cited" => citation}`, a splat's run as `%{"cited" => the line it
+  reads as, "run" => %{"turn", "number", "expression"}}`
+  (seshat/memory_reports#3), or a `%{"named" => her words}`), and `found`,
   where it turned up; no notice.
 
   Both: `account`, the filer's short account, and `report`, the platform

@@ -85,7 +85,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.andrew)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -128,7 +128,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     pinned = cite <> "@" <> String.slice(read_at, 0, 12)
 
     {:ok, m} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",
@@ -176,7 +176,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     :ok = Service.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.wren)
 
     {:ok, n} =
-      Service.open_task(
+      Oneiroi.Fixtures.queue_open_task(
         ctx.h,
         %{
           project: "p",

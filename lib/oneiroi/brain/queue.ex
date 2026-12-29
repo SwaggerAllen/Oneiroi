@@ -161,6 +161,7 @@ defmodule Oneiroi.Brain.Queue do
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueDocs
   alias Oneiroi.Brain.Queue.QueueHeads
+  alias Oneiroi.Brain.Queue.Reviews
 
   @doc "See `Oneiroi.Brain.Queue.HouseQueue.take/4`."
   defexport(queue_take(household_id, task, act, actor),
@@ -243,6 +244,21 @@ defmodule Oneiroi.Brain.Queue do
 
   @doc "The head commit of what `citation` names in this household, or nil."
   defexport(queue_head(household_id, arg1), do: QueueHeads.head(household_id, arg1))
+
+  @doc "See `Oneiroi.Brain.Queue.Reviews.binding/6`."
+  defexport(review_binding(household_id, me, task, act, key, readers),
+    do: Reviews.binding(household_id, me, task, act, key, readers)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.Reviews.entries/3`."
+  defexport(review_entries(household_id, me, readers),
+    do: Reviews.entries(household_id, me, readers)
+  )
+
+  @doc "See `Oneiroi.Brain.Queue.QueueHeads.read/2`."
+  defexport(queue_head_read(household_id, citation),
+    do: QueueHeads.read(household_id, citation)
+  )
 
   @doc "See `Oneiroi.Brain.Queue.Pulls.head/2`."
   defexport(pr_head(repo, number), do: Pulls.head(repo, number))

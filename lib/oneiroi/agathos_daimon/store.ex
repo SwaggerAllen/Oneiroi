@@ -108,6 +108,8 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:written_at, :utc_datetime_usec)
       # Out of her prefix since (agathos-daimon#50), nil while given.
       field(:retired_at, :utc_datetime_usec)
+      # GOALS.md's cutover (agathos-daimon#78): the migration it renders from.
+      field(:rendered_from, :string)
     end
 
     @type t :: %__MODULE__{}

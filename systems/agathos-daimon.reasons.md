@@ -42,6 +42,8 @@ character sheet." Recording it from the turn rather than the capture
 keeps the resident system from reading memory's stream; the aggregate
 taking it once is what makes the brain's every-turn call harmless.
 
+Text until PR #485.
+
 ## #13
 A rendered file cannot drift from its template, and an event that
 carried `AGENTS.md` would freeze a build artefact into a resident's
@@ -51,6 +53,8 @@ history.
 Spec §6.10: the soul "alone" in its own commit; the identity files are
 one self, given and proposed together, and a stray file fails the
 backup run (sima-qian#7), so they needed a class.
+
+Text until PR #485.
 
 ## #15
 Spec §6.4 and §3.1 name the event and its reason; "told honestly" is
@@ -411,6 +415,8 @@ their only profile; the first resident to migrate should not take it from
 the rest.
 Text until PR #417.
 
+Text until PR #485.
+
 ## #51
 
 The household is a commons made under a contract, and a member joins it
@@ -530,3 +536,18 @@ A session writes in her name across the house queue and her library, so whether 
 
 ## #76
 Dyad and conversation were never decided: nothing inside the dyad is. Listing them as audience kinds let a policy name them to no effect. A stored policy that names one keeps meaning what it always meant, which is nothing.
+
+## #77
+A builder who files a find needs to know at that moment that her own close may wait on it and that she may say the source needs it; the template is read every turn.
+
+## #78
+His goals are his testimony and are now kept as his statement parts, so the file becomes a view of them: the prefix keeps his considered words every turn, what she observes comes back by retrieval, and an edit to the file is refused rather than guessed into statement parts, which could rewrite his words in a way neither chose. A rendering per audience keeps a hidden part hidden on every surface. Readers by heading keep working.
+
+## #79
+The proposal flow put her between him and his own goals, which the goal and project nouns now hold as his words. The other identity files are hers and keep the flow.
+
+## #80
+Taking the goals out of her prefix stays her choice; after the cutover the thing in the prefix is the rendering, and the documents behind it stay hers to recall.
+
+## #81
+The export and the backup carry what the prefix reads, which for GOALS.md after the cutover is the rendering.

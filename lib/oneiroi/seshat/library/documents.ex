@@ -320,6 +320,66 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end
   end
 
+  @doc """
+  Her document's words at a commit of her repository (seshat/library#3):
+  as `fetch/2` reads it, the words those the file had at `commit`, with
+  `commit` the full sha answered and `head` the commit that last changed
+  the path. A commit her repository does not hold, or one at which the
+  path did not exist, is refused by name, never answered at her latest.
+  Who may read is the caller's, unchanged.
+  """
+  def fetch_at(resident_id, path, commit) when is_binary(commit) do
+    with {:ok, path} <- normalize(resident_id, path),
+         {:ok, row} <- registered(resident_id, path, SimaQian.repo_text(repo(resident_id), path)),
+         {:ok, full} <- known_commit(resident_id, path, commit),
+         {:ok, content} <- words_at(resident_id, path, full) do
+      {:ok,
+       %{
+         document: row,
+         content: content,
+         discussions: discussions(resident_id, path),
+         commit: full,
+         head: last_changed(resident_id, path)
+       }}
+    end
+  end
+
+  @doc "The commit that last changed `path` in her repository, or nil."
+  def last_changed(resident_id, path) do
+    case SimaQian.repo_log(repo(resident_id), path, 1) do
+      {:ok, [%{sha: sha} | _]} -> sha
+      _none -> nil
+    end
+  end
+
+  defp known_commit(resident_id, path, commit) do
+    case SimaQian.repo_resolve(repo(resident_id), String.trim(commit)) do
+      {:ok, full} ->
+        {:ok, full}
+
+      {:error, _absent_or_ambiguous} ->
+        {:error,
+         Error.new(:seshat_commit_unknown, :seshat_documents_read_at_unknown,
+           path: path,
+           commit: commit
+         )}
+    end
+  end
+
+  defp words_at(resident_id, path, full) do
+    case SimaQian.repo_text_at(repo(resident_id), full, path) do
+      text when is_binary(text) ->
+        {:ok, text}
+
+      nil ->
+        {:error,
+         Error.new(:seshat_path_absent_at_commit, :seshat_documents_read_at_absent,
+           path: path,
+           commit: full
+         )}
+    end
+  end
+
   # The files one `SimaQian.repo_blobs/2` call reads, as the index reads them.
   @words_batch 250
 

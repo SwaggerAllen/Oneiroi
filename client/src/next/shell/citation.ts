@@ -11,7 +11,7 @@
 export const GRAMMAR_VERSION = 5;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
-export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'noun', 'alias', 'observation', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
+export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'noun', 'alias', 'observation', 'statement', 'candidate', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
 
 /** A queue's targets after `house/` or `succession/` (sunna#223). */
 export const QUEUE_KINDS: readonly string[] = ['task', 'step', 'question'];

@@ -3,13 +3,21 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { holdersOf, nameOf, type Names } from './queueText';
+import { holdersOf, nameOf, REORDER_REASON, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 
-export function Classification({ task, labels, names }: { task: QueueTask; labels: QueueOverview['labels']; names: Names }) {
+/** A priority's level, by its number and name (sunna/queue#16, client#45). */
+const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
+const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
+
+export function Classification({ task, labels, names, page = false }: { task: QueueTask; labels: QueueOverview['labels']; names: Names; page?: boolean }) {
   const m = task.mark;
+  const { space } = useQueueSpace();
+  const priority = priorityWords(task.priority);
   return <>
+    {space.kind === 'house' && page && <span className={css.meta}>{priority ? 'Priority ' + priority : 'no priority'}</span>}
     {!!task.labels?.length && <span className={css.meta}>{task.labels.map(l => labels?.[l]?.retired ? l + ' (retired)' : l).join(' · ')}</span>}
+    {space.kind === 'house' && !page && priority && <span className={css.meta}>{priority}</span>}
     {task.batch_rule && <span className={css.note}>Matches {task.batch_rule}</span>}
     {m && <aside style={{ borderInlineStart: '4px solid #d79a23', padding: '8px 12px', background: '#d79a231c' }}>
       <strong>Questionable · {nameOf(names,m.marker)} asks {nameOf(names,m.answerer)}</strong>
@@ -22,8 +30,9 @@ export function Classification({ task, labels, names }: { task: QueueTask; label
 }
 
 export function TaskClassification({ page, overview: q, names }: { page: QueueTaskPage; overview: QueueOverview; names: Names }) {
-  const {api,key} = useQueueSpace();
+  const {api,key,space} = useQueueSpace();
   const act = useAction(key);
+  const [restored,setRestored] = useState<Restored>();
   const [move,setMove] = useState('');
   const [words,setWords] = useState('');
   const [answerer,setAnswerer] = useState('');
@@ -32,7 +41,9 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
   const [recommendation,setRecommendation] = useState('drop');
   const t = page.task;
   const m = t.mark;
-  const owner = t.owner === q.me || q.me.startsWith('witness:');
+  const witness = q.me.startsWith('witness:');
+  const house = space.kind === 'house';
+  const owner = t.owner === q.me || witness;
   const holder = page.layers.flat().some(a => holdersOf(q.me).includes(a.assignee));
   const run = (action: string, args: object) => void act.run(async () => {
     await api.queueAction({action, task: t.number, ...args});
@@ -46,8 +57,22 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
     run('mark_answer',{answer: move,note: words,...(move === 'proceed_revised' ? {outcome,class: kind} : {})});
   };
   const option = (id: string,title: string) => <button type="button" className={css.secondary} onClick={() => {setMove(id);setWords('');act.clear();}}>{title}</button>;
+  const restore = () => void act.run(async () => { setRestored(await api.queueAction<Restored>({action: 'restore', task: t.number})); });
   return <div className={css.column}>
-    <Classification task={t} labels={q.labels} names={names}/>
+    <Classification task={t} labels={q.labels} names={names} page/>
+    {house && witness && t.status === 'open' && <select aria-label="Priority" value={t.priority ?? 'none'} disabled={act.busy} onChange={e => run('task_priority',{priority: e.target.value})}>
+      <option value="none">No priority</option>
+      {[1,2,3,4,5].map(p => <option key={p} value={p}>{priorityWords(p)}</option>)}
+    </select>}
+    {house && t.status === 'dropped' && page.restore && (page.restore.offered
+      ? <div className={css.column}>
+          <p className={css.note}>{t.triage === 'dropped' || t.triage === 'withdrawn'
+            ? 'Restore brings it back to triage, attached to nothing, to be decided again; what its drop released stays released.'
+            : 'Restore brings it back loose at the bottom of the backlog; what its drop released stays released.'}</p>
+          <button type="button" className={css.primary} disabled={act.busy} onClick={restore}>Restore</button>
+        </div>
+      : <p className={css.note}>Not restored: {page.restore.reason}</p>)}
+    {restored && <RestoredLines r={restored}/>}
     {(owner || holder) && <div className={css.row}>
       {Object.entries(q.labels ?? {}).map(([label,info]) => {
         const has = t.labels?.includes(label);
@@ -86,14 +111,30 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
   </div>;
 }
 
+type Wait = {on: number; to?: number; reason?: string | null; why?: string};
+type Restored = {task: number; into?: string; released?: number[]; waits_stand?: Wait[]; waits_cleared?: Wait[]; waits_moved?: Wait[]};
+
+/** What a restore says (sunna/queue#19): where it came back, what its drop released, and its own waits. */
+function RestoredLines({ r }: { r: Restored }) {
+  return <div className={css.column} role="status">
+    <p>Restored #{r.task}{r.into === 'triage' ? ', back in triage, attached to nothing' : ''}.</p>
+    {!!r.released?.length && <p>Its drop released {r.released.map(n => '#' + n).join(', ')}, which stay released.</p>}
+    {r.waits_stand?.map(w => <p key={'s' + w.on}>Still waits on #{w.on}{w.reason ? ': ' + w.reason : ''}</p>)}
+    {r.waits_cleared?.map(w => <p key={'c' + w.on}>No longer waits on #{w.on}: {w.why}</p>)}
+    {r.waits_moved?.map(w => <p key={'m' + w.on}>Waits on #{w.to} in place of #{w.on}, folded into it</p>)}
+  </div>;
+}
+
 type Preview = {preview: string; add: QueueTask[]; remove: QueueTask[]; held: QueueTask[]};
-export function BatchControls({batch,rule='',name,top,open,done}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void}) {
+export function BatchControls({batch,rule='',name,top,open,done,locked=false}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void;locked?: boolean}) {
   const {api,key} = useQueueSpace();
   const act = useAction(key);
   const [text,setText] = useState(rule);
   const [note,setNote] = useState('');
   const [preview,setPreview] = useState<Preview>();
   const args = batch ? {batch} : {position: top ? 'top' : 'bottom'};
+  // Under a Backlog filter a batch's Manage batch stays, disabled with the reason, and opens nothing (screen:next-house).
+  if (locked) return <details open={false}><summary aria-disabled="true" aria-describedby={REORDER_REASON} onClick={e => e.preventDefault()}>Manage batch</summary></details>;
   const read = async () => setPreview(await api.queueAction<Preview>({action:'batch_preview',rule:text,...args}));
   const save = () => void act.run(async () => {
     try {

@@ -87,7 +87,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
   defp task!(h, me, resident_id, witness_id, slug) do
     {:ok, n} =
-      Sunna.queue_open_task(
+      Oneiroi.Fixtures.queue_open_task(
         h,
         %{
           project: "p",
@@ -264,8 +264,14 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
     rows = Sunna.queue_task(ctx.h, n).history
     letters = chat_letters(ctx)
 
-    {:ok, [_]} =
-      TaskWakes.post(ctx.h, n, %{poster: ctx.andrew, thread: "threads/work-task-#{n}", reply: 3})
+    # Another session's post outside a round wakes her (sunna/wakes#5).
+    {:ok, %{woken: [_]}} =
+      TaskWakes.post(ctx.h, n, %{
+        poster: "resident:#{Ecto.UUID.generate()}",
+        thread: "threads/work-task-#{n}",
+        reply: 3,
+        origin: "session"
+      })
 
     args = %{"recipient" => "resident:#{ctx.id}", "kind" => "post"}
     assert_enqueued([worker: TaskPostWorker, args: args], 1_000)
@@ -332,7 +338,13 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
     key = "wS3ss10nK3yFixtur3_x1Q"
     assert Sunna.work_session(other.id, ctx.h, 7) == nil
 
-    assert %{released_reason: "complete", act: "7.1"} =
+    # Its turn's end and the pins it saw (sunna/work#4), kept on the row.
+    assert %{
+             released_reason: "complete",
+             act: "7.1",
+             last_turn_ended_at: ~U[2026-12-08 12:30:00.000000Z],
+             pins_seen: %{"house/home:doc/brief.md" => "0123456789abcdef"}
+           } =
              Oneiroi.Scope.resident(other.id, fn ->
                Store.work_session_by_key(key)
              end)
