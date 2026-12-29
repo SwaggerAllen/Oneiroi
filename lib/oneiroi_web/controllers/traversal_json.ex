@@ -246,7 +246,7 @@ defmodule OneiroiWeb.TraversalJSON do
         kind: %Schema{
           type: :string,
           enum:
-            ~w(bookmark turn journal scenes position letter noun observation alias house document)
+            ~w(bookmark turn journal scenes position letter noun observation alias statement candidate house document)
         },
         rating: nullable(:number),
         route: ref("TraversalRoute"),

@@ -253,7 +253,47 @@ superseded one marked beside what superseded it, a disagreement shown as
 held), its links and backlinks, and its history under the one label every
 reader sees. The witness's view shows only the parts his reads reach,
 with nothing marking what is absent, and offers no control that writes a
-noun. The witness decides proposed kinds in the list.
+noun but his own statement's on a goal or project (below). The witness decides proposed kinds in the list.
+
+On a goal or project (kumbukumbu/memory#4 to kumbukumbu/memory#11,
+agathos-daimon#78), goal being a kind beside project, the document shows
+three kinds of words, each labelled as what it is: the witness's
+statement under **Your statement** (each part named, what it is, why it
+matters, done looks like or status, his, dated), quoted candidates (his
+words in quotation marks with the cited turn, labelled not confirmed by
+him, confirmed, rewritten or dismissed by him), and **Her observations**,
+each part showing its domain (kumbukumbu/memory#9).
+There the witness's view offers the controls for his own statement and
+nothing else: **Change**, **Withdraw** and **Set its domain** on each
+current part, a part picker with **Write this part** (or a status picker
+with **Set status**), **Accept** or **Decline** on her proposed wording,
+**Confirm**, **Rewrite** (the candidate's words to edit, and a domain
+choice of the common room and his declared domains, preset to the
+candidate's own domain and whose life it is, sent with the rewrite) or
+**Dismiss** on a live candidate, **Adopt as
+yours** or **Decline** on a line she wrote that the migration offered
+him, **Sign off** on the side she proposes for a part of his on a split,
+**Merge with** another goal or project that carries his statement, and
+**Split this merge** on a merged one. A status part offers no **Change**:
+it changes only through the status picker, which asks what replaces it
+when he sets it replaced. The noun list opens with **Your GOALS.md
+list**: his goals and projects and his framing in the order he keeps,
+with **Up**, **Down**, **Take off the list** on a goal or project and on
+a framing part he withdrew (shown as withdrawn), **Add** for each goal or
+project with a statement not on it, each framing part's words with its
+domain (the one his narrowing left it) and **Change**, **Withdraw** and
+**Set its domain**, **Write framing** for a new framing part, and
+**Start a goal or project** (a name, goal or project, its first part,
+and a domain choice for the name and first part together, the common
+room or one of his declared domains, preset to the common room), each new one
+joining the end of the list.
+Under **Lines she wrote, offered to you** it gathers every line of hers
+the migration offered him and he has not answered, framing lines and
+lines on each goal or project alike (each naming the goal or project it
+is on), with **Adopt as yours** or **Decline**. A refusal shows its own words above the page.
+A domain choice offers only the domains the agreement declares as his
+(another person's the server refuses him); a form's words stay until
+the act succeeds, then it clears and closes.
 
 **Events** (kumbukumbu/memory#12 to kumbukumbu/memory#24,
 seshat/memory_reports#5; built in PR #486). Event is a kind. An event's

@@ -250,6 +250,28 @@ defmodule Oneiroi.AgathosDaimon.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :ref]
   end
 
+  defmodule GoalsCutOver do
+    # GOALS.md cut over to goal and project nouns (agathos-daimon#78,
+    # kumbukumbu/memory#11): the migration whose rows are now visible, the
+    # rendering for her and him that replaces the file's content, and the
+    # sections it made, each its heading and the noun it now lives in, so
+    # a refused write can name them.
+    use Oneiroi.Event, version: 1, fields: [:id, :migration, :content, :sections]
+  end
+
+  defmodule GoalsRendered do
+    # GOALS.md rendered again from his statements after a change to them
+    # (agathos-daimon#78): the rendering for her and him.
+    use Oneiroi.Event, version: 1, fields: [:id, :content]
+  end
+
+  defmodule SoulEditClosed do
+    # A witness's GOALS.md proposal still open at the cutover, closed by it
+    # (kumbukumbu/memory#11); its words stay in its history and the note
+    # tells both of them why.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :ref]
+  end
+
   defmodule SoulEditApplied do
     # The file as written after first contact: by the resident accepting
     # a proposal (`ref` set) or editing on its own (`ref` nil). One

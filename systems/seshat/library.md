@@ -28,6 +28,12 @@ paths:
   - test/oneiroi/seshat/nouns_test.exs
   - test/oneiroi/seshat/event_memory_test.exs
   - test/oneiroi/seshat/event_privacy_property_test.exs
+  - test/oneiroi/seshat/goals_test.exs
+  - test/oneiroi/seshat/goals_candidates_test.exs
+  - test/oneiroi/seshat/goals_controls_test.exs
+  - test/oneiroi/seshat/goals_migration_shape_test.exs
+  - test/oneiroi/seshat/goals_privacy_test.exs
+  - test/oneiroi/seshat/goals_noninterference_test.exs
   - test/oneiroi/seshat/palette_test.exs
   - test/oneiroi/seshat/publishing_test.exs
   - test/oneiroi/seshat/rendered_golden_test.exs

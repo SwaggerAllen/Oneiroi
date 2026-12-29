@@ -118,14 +118,14 @@ defmodule Oneiroi.Seshat.Library.NounBook do
     end
   end
 
-  def save(id, {rows, base}, changes, actor) do
+  def save(id, {rows, base}, changes, actor, opts \\ []) do
     all = rows ++ changes
-    before = copies(rows)
+    before = if opts[:all_copies], do: %{}, else: copies(live(id, rows))
 
     # Only the side files the changes moved: rewriting every noun's on
     # each observation made a write cost the whole book.
     copies =
-      for {path, text} <- copies(all), Map.get(before, path) != text do
+      for {path, text} <- copies(live(id, all)), Map.get(before, path) != text do
         {:put, path, text, :any}
       end
 
@@ -223,6 +223,36 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
   defp side_path("noun/" <> ref), do: "nouns/" <> ref <> ".json"
 
+  @doc """
+  The rows a reader may see of `rows`: a GOALS.md migration's rows only
+  once her GOALS.md is cut over to that migration (kumbukumbu/memory#11),
+  so nothing an unfinished or superseded run made is visible anywhere.
+  """
+  def live(id, rows) do
+    if Enum.any?(rows, &is_binary(&1["migration"])),
+      do: live_as(rows, AgathosDaimon.goals_cut_over(id)),
+      else: rows
+  end
+
+  @doc "`live/2` as if her GOALS.md were cut over to `cut`."
+  def live_as(rows, cut),
+    do: Enum.reject(rows, &(is_binary(&1["migration"]) and &1["migration"] != cut))
+
+  @doc "Whether a row reaches `reader`: `:dyad` (her and him, every part), her witness's direct read, or an audience."
+  def reach_predicate(_id, :dyad, _rows), do: fn _ -> true end
+
+  # Past the dyad with no audience named: the common room's parts alone,
+  # never a domain's, so it is narrower than any audience's own.
+  def reach_predicate(id, :past_dyad, rows) do
+    protected = protected_sources(id, rows)
+
+    fn e ->
+      e["labels"] in [[%{"kind" => "common_room"}], []] and not MapSet.member?(protected, e["id"])
+    end
+  end
+
+  def reach_predicate(id, reader, rows), do: predicate(id, reader, rows)
+
   def row(op, noun, actor, fields) do
     prefix = if op in ~w(first observe), do: "observation", else: op
 
@@ -243,6 +273,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
   def read(id, reader, room \\ []) do
     {events, _} = load(id)
+    events = live(id, events)
     filings = if reader == :resident and events != [], do: filings(id, room), else: []
     holds = for f <- filings, f.effect["state"] == "active", do: hold(f)
     visible = predicate(id, reader, events)
@@ -255,6 +286,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   # transaction loads it first, since the load reads the repository.
   def ambient(id, room, scope, book \\ nil) do
     {events, _} = book || load(id)
+    events = live(id, events)
     inputs = for e <- events, do: %{citation: e["id"], labels: e["labels"]}
     admitted = Kumbukumbu.common_recall_admit(id, inputs, room)
     allowed = MapSet.new(admitted, & &1.citation)
@@ -504,7 +536,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
   def docs(reach) do
     entries = reach.rows |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1))
-    events = Enum.map(entries, & &1.row)
+    events = live(reach.id, Enum.map(entries, & &1.row))
     allowed = for e <- entries, e.admitted, into: MapSet.new(), do: e.row["id"]
     limits = for e <- events, e["op"] == "narrow", into: %{}, do: {e["part"], e["id"]}
     protected = protected_sources(reach.id, events)
@@ -568,6 +600,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
 
     reach = if backlinks, do: linking(reach), else: reach
     events = reach.rows |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1).row)
+    events = live(id, events)
     filings = if reader == :resident and events != [], do: filings(id, room), else: []
     holds = for f <- filings, f.effect["state"] == "active", do: hold(f)
     visible = predicate(id, reader, events)
@@ -602,6 +635,7 @@ defmodule Oneiroi.Seshat.Library.NounBook do
   """
   def embeddable(id) do
     {events, _} = load(id)
+    events = live(id, events)
     protected = protected_sources(id, events)
 
     NounView.project(events, fn e ->

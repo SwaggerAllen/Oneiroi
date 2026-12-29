@@ -131,7 +131,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         |> Annotations.effect_handling(row, room(id, turn))
         |> event_effect(id, reason.reason, row)
 
-      p = preview(report, effect, a)
+      p = his_part(preview(report, effect, a), row)
 
       if p.confirm == a["confirm"] do
         command = %C.FileMemory{
@@ -177,6 +177,19 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
 
   defp event_effect(effect, _id, _reason, _row), do: effect
 
+  # A hold on one of his statement parts or a quoted candidate acts on
+  # her own reads alone (seshat/memory_reports#4): she is told so before
+  # she confirms.
+  defp his_part(p, %{"op" => op}) when op in ~w(state candidate),
+    do:
+      Map.put(
+        p,
+        :his_words,
+        "This names his words. Held, it stays out of your own read, search and retrieval of the goal or project until you withdraw the report; the rendering of GOALS.md still shows it while it is on his list, and nothing changes his words, status or domain."
+      )
+
+  defp his_part(p, _), do: p
+
   defp noun_subject(id, subject, "occurrence_miscomputed") do
     {docs, _} = Library.noun_book_read(id, :resident, :outside)
     events = Enum.flat_map(docs, & &1.history)
@@ -198,7 +211,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         "wrong_alias" -> ~w(alias)
         "should_have_merged" -> ~w(merge propose_merge)
         "observation_misplaced" -> ~w(place)
-        _ -> ~w(create first alias observe merge propose_merge summary)
+        # His statement part or a quoted candidate (seshat/memory_reports#4).
+        _ -> ~w(create first alias observe merge propose_merge summary state candidate)
       end
 
     if row && row["op"] in allowed do

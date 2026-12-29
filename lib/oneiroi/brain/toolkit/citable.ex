@@ -29,7 +29,9 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
       "the identity files change one deliberate change at a time, in words chosen for them",
     question: "a question leaves as its words to a reader of its own; a document is cited in it",
     decision:
-      "the record of a decision in the decider's words; a document is attached by citation"
+      "the record of a decision in the decider's words; a document is attached by citation",
+    quoted:
+      "his whole sentence, verbatim from the turn its source cites and checked against it (kumbukumbu/memory#5); never a document's words"
   }
 
   @table %{
@@ -282,9 +284,10 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"schedule", "work_session_share"} => [name: ~w(session_key), note: ~w(note)],
     {"noun", "record"} => [
       statement: ~w(text refers),
+      quoted: ~w(quote),
       choice: ~w(op kind status),
       name:
-        ~w(noun source observed other supersedes disagrees domain person part from until changes at occurrence with zone proposal)
+        ~w(noun source observed other supersedes disagrees domain person part side from until changes at occurrence with zone proposal)
     ],
     {"seed", "cite"} => [statement: ~w(intention journal resume stance), name: ~w(turn)],
     {"seed", "graduate"} => [choice: ~w(door to_kind), name: ~w(door_turn to_id), note: ~w(note)],

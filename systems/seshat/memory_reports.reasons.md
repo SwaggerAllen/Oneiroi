@@ -53,6 +53,10 @@ An effect's confinement to its domain is a rule of the record, and stays. The cl
 
 The not-found door is where she says what should have come; with the splat building default context, the place she looked is the splat's run, and naming it exactly lets the filing be checked against what ran. It runs nothing again because the filing is a statement, not a search.
 
+## #4
+The memory-surface check reaches goals only if she can report a wrong match on whatever matched, and his words now match too. A report is about the system's handling, so its hold reaches what the system does with his words and never the words, nor what he shares. Example 14 of the goals proposal, a wrong match reported on his statement, cannot be filed without it: the door as built names only her parts. Closing that here replaces the proposal's plan of an implement waiting on another task to close it. Holding his part out of her own read is the hold seshat#176 already gives every part, so she is told it before she files, and his list keeps the rendering whole.
+
+
 ## #5
 A miscomputed occurrence and a misplaced observation hold out different things, and a named reason is what lets an effect act; folded into other they would hold nothing and the fourth check would go unmet. The occurrence stays citable because a citation must always resolve; only the surfaces that would show a wrong time are held.
 

@@ -105,6 +105,9 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents do
   fold(%Events.SoulEditDeclined{} = e, m, &Files.fold(&1, e, m))
   fold(%Events.SoulEditWithdrawn{} = e, m, &Files.fold(&1, e, m))
   fold(%Events.SoulEditApplied{} = e, m, &Files.fold(&1, e, m))
+  fold(%Events.SoulEditClosed{} = e, m, &Files.fold(&1, e, m))
+  fold(%Events.GoalsCutOver{} = e, m, &Files.fold(&1, e, m))
+  fold(%Events.GoalsRendered{} = e, m, &Files.fold(&1, e, m))
   fold(%Events.GiftReadGiven{} = e, m, &Files.fold(&1, e, m))
 
   # ---- the soul lines ----

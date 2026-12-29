@@ -252,6 +252,26 @@ defmodule Oneiroi.AgathosDaimon do
   @spec file_past_dyad(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(file_past_dyad(id, name), do: Files.file_past_dyad(id, name))
 
+  @doc "Cuts GOALS.md over to its rendering once, over the file the migration read (kumbukumbu/memory#11)."
+  defexport(cut_over_goals(id, migration, source_sha, content, sections),
+    do: Files.cut_over_goals(id, migration, source_sha, content, sections)
+  )
+
+  @doc "GOALS.md rendered again from his statements (agathos-daimon#78)."
+  defexport(render_goals(id, content), do: Files.render_goals(id, content))
+
+  @doc "The migration GOALS.md was cut over to, nil while it is a file (agathos-daimon#78)."
+  defexport(goals_cut_over(id), do: Files.goals_cut_over(id))
+
+  @doc "GOALS.md's versions from her stream, oldest first, each with who wrote its words (kumbukumbu/memory#11)."
+  defexport(goals_history(id), do: Files.goals_history(id))
+
+  @doc "The SHA-256 a cutover compares GOALS.md's content by, \"\" for none."
+  defexport(goals_sha(content),
+    span: false,
+    do: Oneiroi.AgathosDaimon.Resident.Files.sha(content)
+  )
+
   @doc "The open soul-edit proposals, oldest first."
   @spec edit_proposals(String.t()) :: [Oneiroi.AgathosDaimon.Store.SoulEdit.t()]
   defexport(edit_proposals(id), do: Files.proposals(id))
