@@ -734,7 +734,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         deprecated(housed(name, args, turn))
 
       {:error, e} ->
-        not_done() <> e.meaning <> " " <> e.remedy
+        Enum.join([not_done() <> e.meaning | List.wrap(e.remedy)], " ")
     end
   end
 

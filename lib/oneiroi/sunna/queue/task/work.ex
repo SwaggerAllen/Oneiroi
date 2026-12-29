@@ -489,17 +489,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   end
 
   # A done activity whose plugin refuses a reopen, or one skipped for
-  # having nothing to do, refuses it, saying why (sunna/queue#33).
+  # having nothing to do, refuses it, saying why (sunna/queue#33), by the
+  # one check a retry and a review's return ask too (sunna/queue#46).
   defp plugin_reopens(act) do
-    case Rules.gates_reopen_refused(act) do
-      nil ->
-        :ok
-
-      why ->
-        {:error,
-         Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
-           named: "#{act.id} cannot be reopened: #{why}"
-         )}
+    case Rules.gates_reopen_refusal(act) do
+      nil -> :ok
+      refused -> {:error, refused}
     end
   end
 
@@ -545,12 +540,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
       do:
         {:error,
-         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-           named: platform_words(act),
-           whole: true
+         advised(
+           Error.new(platform_kind(act), :sunna_queue_finish_release,
+             named: platform_words(act),
+             whole: true
+           )
          )},
       else: :ok
   end
+
+  # Its reason says what to do, skip it with a note, so it carries no
+  # remedy of its kind's: the release's merge would not fit a check-in's
+  # step, and said after the reason it would say it twice (sunna/queue#45).
+  defp advised(e), do: %{e | remedy: nil}
 
   # A review ends by its decision (sunna/queue#23): a person's Failed on
   # one is refused, and Block stays open; the work line's own fail of a
@@ -567,6 +569,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   end
 
   defp not_failed_review(_act, _actor), do: :ok
+
+  # A release's refusal is a release's; any other step the platform ends
+  # has a kind of its own, never the release's (sunna/queue#45).
+  defp platform_kind(act) do
+    if Rules.plugins_key(act) == "queue.release",
+      do: :sunna_queue_release_by_platform,
+      else: :sunna_queue_finish_by_platform
+  end
 
   defp platform_words(act) do
     if Rules.plugins_key(act) == "queue.release",

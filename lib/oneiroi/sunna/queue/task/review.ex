@@ -632,17 +632,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # A return that would put back a step whose plugin refuses a reopen as
   # it stands, or one skipped for having nothing to do, is refused, and
   # nothing is recorded (sunna/queue#32): the reviewer blocks her review
-  # with her reason instead.
+  # with her reason instead. Whether it may be put back is the one check
+  # the step's own Reopen asks, said in its words (sunna/queue#46).
   defp returns_allowed(s, act, returned) do
-    case Enum.find_value(returned, &((why = Rules.gates_reopen_refused(s.acts[&1])) && {&1, why})) do
+    case Enum.find_value(returned, &((e = Rules.gates_reopen_refusal(s.acts[&1])) && {&1, e})) do
       nil ->
         :ok
 
-      {id, why} ->
+      {id, reopen} ->
         {:error,
          Error.new(:sunna_queue_return_refused, :sunna_queue_decide_return_reopen_refused,
            named:
-             "#{act.id}'s return would put #{id} back to waiting, and #{id} cannot be reopened: #{why}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
+             "#{act.id}'s return would put #{id} back to waiting, and #{Keyword.fetch!(reopen.details, :named)}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
          )}
     end
   end

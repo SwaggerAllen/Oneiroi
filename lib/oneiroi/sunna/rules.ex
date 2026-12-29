@@ -361,6 +361,9 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `Gates.reopen_refused/1`."
   defexport(gates_reopen_refused(act), span: false, do: Gates.reopen_refused(act))
 
+  @doc "See `Gates.reopen_refusal/1`."
+  defexport(gates_reopen_refusal(act), span: false, do: Gates.reopen_refusal(act))
+
   @doc "See `Gates.drop_words/1`."
   defexport(gates_drop_words(act), span: false, do: Gates.drop_words(act))
 

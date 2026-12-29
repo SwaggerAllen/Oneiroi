@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   found past reviews standing between them (`guard_layer/3`).
   """
 
+  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Rules.Plugins
 
   @doc "The action a review in front of an activity must name: its plugin's external action, else its type."
@@ -600,18 +601,46 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   """
   @spec reopen_refused(map()) :: String.t() | nil
   def reopen_refused(act) do
-    cond do
-      get(act, :status) == "done" ->
-        case Plugins.resolve(act) do
-          %{returns: %{reopen: {:refused, words}}} -> words
-          _allowed -> nil
-        end
+    status = get(act, :status)
 
-      get(act, :status) == "skipped" and is_binary(get(act, :nothing_to_do)) ->
+    cond do
+      status == "skipped" and is_binary(get(act, :nothing_to_do)) ->
         "it was skipped because it had nothing to do (#{get(act, :nothing_to_do)})"
+
+      status in ~w(done skipped) ->
+        plugin_refuses(Plugins.resolve(act), status)
 
       true ->
         nil
+    end
+  end
+
+  # A plugin's return rule refuses a done step's reopen, and a skipped
+  # one's where it names skipped too (`reopen_refused_from`): a check-in
+  # reply, done or skipped, is never run again (sunna/checkins#7).
+  defp plugin_refuses(%{returns: %{reopen: {:refused, words}} = returns}, status) do
+    if status in Map.get(returns, :reopen_refused_from, ["done"]), do: words
+  end
+
+  defp plugin_refuses(_allowed, _status), do: nil
+
+  @doc """
+  The one check of whether a finished step may be put back to waiting
+  (sunna/queue#46): nil when its plugin's return rule allows it, else the
+  refusal that every path putting it back gives, in the same words — the
+  task's Reopen, a scheduled step's retry and a review's return to it
+  (sunna/queue#32, #33, sunna/checkins#5).
+  """
+  @spec reopen_refusal(map()) :: Error.t() | nil
+  def reopen_refusal(act) do
+    case reopen_refused(act) do
+      nil ->
+        nil
+
+      why ->
+        Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
+          named: "#{get(act, :id) || get(act, :act_id)} cannot be reopened: #{why}"
+        )
     end
   end
 

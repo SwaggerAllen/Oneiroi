@@ -90,7 +90,7 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   # step, the document, what it lacks, before the rule it broke. A named
   # part its check gives as the whole reason (`whole: true`) is said
   # alone: the kind's general rule after it would recite the rulebook
-  # (brain/toolkit#2).
+  # (brain/toolkit#2), then its remedy, where it carries one.
   def text({:error, %{meaning: meaning, remedy: remedy} = e}) do
     details =
       case e do
@@ -112,10 +112,15 @@ defmodule Oneiroi.Brain.Toolkit.Common do
           sentence(meaning)
       end
 
-    not_done() <> lead <> " " <> sentence(upcase_first(remedy))
+    not_done() <> lead <> remedied(remedy)
   end
 
   def text({:error, reason}), do: not_done() <> "that did not work: #{inspect(reason)}"
+
+  # A refusal whose reason already says what to do carries no remedy
+  # (sunna/queue#45): nothing is said after it.
+  defp remedied(nil), do: ""
+  defp remedied(remedy), do: " " <> sentence(upcase_first(remedy))
 
   def sentence(text),
     do: if(String.ends_with?(text, [".", "?", "!"]), do: text, else: text <> ".")

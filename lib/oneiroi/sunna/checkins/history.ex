@@ -130,11 +130,16 @@ defmodule Oneiroi.Sunna.Checkins.History do
   def retry(id, key, actor) do
     case Steps.work(id).checkin_runs[key] do
       nil ->
+        # Nothing to do: reading the schedule would not retry it
+        # (sunna/queue#45).
         {:error,
-         Error.new(:sunna_no_such_checkin, :sunna_checkin_legacy,
-           named: "No recorded run to retry. Legacy check-ins cannot be retried.",
-           whole: true
-         )}
+         %{
+           Error.new(:sunna_no_such_checkin, :sunna_checkin_legacy,
+             named: "No recorded run to retry. Legacy check-ins cannot be retried.",
+             whole: true
+           )
+           | remedy: nil
+         }}
 
       r ->
         if (actor.kind == :resident and actor.id == id) or

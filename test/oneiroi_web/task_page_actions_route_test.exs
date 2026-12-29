@@ -259,8 +259,20 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
       ~r/a queue entry is well formed/i,
       ~r/does not hold it already/i,
       ~r/the activity is not where the move needs it/i,
-      ~r/a release step is done by the platform alone/i
+      ~r/a release step is done by the platform alone/i,
+      # and each kind's remedy where it does not fit the case
+      # (sunna/queue#45): a release's merge, an earlier layer's wait.
+      ~r/release staging into main/i,
+      ~r/a layer opens when every activity before it/i
     ]
+
+    # The remedy a refused press carries: the case's own, or none.
+    remedy = fn n, act, move, body ->
+      ctx.conn
+      |> post("/v1/household/queue/tasks/#{n}/activities/#{act}/#{move}", body)
+      |> json_response(422)
+      |> get_in(["error", "remedy"])
+    end
 
     alone = fn said, reason ->
       assert said =~ reason
@@ -292,6 +304,10 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
 
     assert press.(m, "#{m}.1", "assign", %{assignee: "resident:#{ctx.lily.id}"}) == s3
 
+    # Its kind's remedy fits it, and is kept.
+    assert remedy.(m, "#{m}.1", "assign", %{assignee: "resident:#{ctx.lily.id}"}) ==
+             "assign it to another member, or leave it with its holder"
+
     alone.(
       tool.(%{task: m, act: "#{m}.1", move: "assign", assignee: "resident:#{ctx.lily.id}"}),
       s3
@@ -315,7 +331,17 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     ends = "#{r}.1 is finished by the platform as its run ends; skip it with a note instead."
     assert listed.(r, "#{r}.1", lily, "finish") == :left_out
     assert press.(r, "#{r}.1", "finish", %{note: "done"}) == ends
-    alone.(tool.(%{task: r, act: "#{r}.1", move: "finish", note: "done"}), ends)
+    # Its reason says what to do: no release remedy after it.
+    assert remedy.(r, "#{r}.1", "finish", %{note: "done"}) == nil
+    # A kind of its own, never a release's.
+    assert %{"error" => %{"kind" => "sunna_queue_finish_by_platform"}} =
+             ctx.conn
+             |> post("/v1/household/queue/tasks/#{r}/activities/#{r}.1/finish", %{note: "done"})
+             |> json_response(422)
+
+    said = tool.(%{task: r, act: "#{r}.1", move: "finish", note: "done"})
+    alone.(said, ends)
+    assert String.ends_with?(said, ends)
 
     # A step the schedule runs, blocked by its run's cuts.
     # Near the real time, so the signed-in session still holds.
@@ -338,6 +364,168 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     ran = "The schedule runs this step and the platform ends it. Retry a failed or blocked step."
     assert listed.(run.task, run.act, ctx.andrew, "finish") == [ran]
     assert press.(run.task, run.act, "finish", %{note: "done"}) == ran
-    alone.(tool.(%{task: run.task, act: run.act, move: "finish", note: "done"}), ran)
+    assert remedy.(run.task, run.act, "finish", %{note: "done"}) == nil
+    said = tool.(%{task: run.task, act: run.act, move: "finish", note: "done"})
+    alone.(said, ran)
+    assert String.ends_with?(said, ran)
+  end
+
+  # sunna/queue#46: a step's Reopen and a review's return to it are one
+  # check, offered and accepted together or held in the same words. The
+  # case found by hand: a check-in reply skipped in an ordinary task, a
+  # review after it; the page refused Reopen as an unreadable run while
+  # the review's return was offered and reopened it.
+  test "a step's Reopen and a review's return to it: one check, one answer", ctx do
+    id = ctx.andrew.id
+    doc = "house/#{ctx.house}:doc/#{@plan}"
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "reply-review",
+          title: "Reply, then read",
+          outcome: "read",
+          layers: [
+            [%{name: "Reply", type: "checkin-reply", assignee: "resident:#{ctx.lily.id}"}],
+            [%{name: "Read it", type: "review", assignee: "witness:#{id}", artifact: doc}]
+          ]
+        },
+        ctx.andrew
+      )
+
+    :ok = Sunna.queue_skip(ctx.h, n, "#{n}.1", "not today", ctx.andrew)
+    {reopen, return} = offers(ctx, n, "#{n}.1", "#{n}.2")
+
+    named = "#{n}.1 cannot be reopened: a done or skipped check-in reply can't be reopened"
+    assert {:held, [words]} = reopen
+    assert String.starts_with?(words, named)
+    refute words =~ "could not be read"
+    assert {:held, ^named} = return
+
+    # The press says the list's words; the return is refused and the step
+    # stays skipped.
+    assert ctx.conn
+           |> post("/v1/household/queue/tasks/#{n}/activities/#{n}.1/reopen", %{note: "again"})
+           |> json_response(422)
+           |> get_in(["error", "meaning"]) == words
+
+    assert %{"error" => %{"kind" => "sunna_queue_return_refused", "meaning" => meaning}} =
+             ctx.conn
+             |> post("/v1/household/queue/tasks/#{n}/activities/#{n}.2/decide", %{
+               outcome: "changes",
+               note: "Say more",
+               return_to: "#{n}.1"
+             })
+             |> json_response(422)
+
+    assert meaning =~ named
+    assert %{status: "skipped"} = step(ctx, n, "#{n}.1")
+  end
+
+  # sunna/queue#46 over every step kind a task opened by hand can hold: the
+  # task page's Reopen of a finished step and a review's return to it
+  # agree, both offered or both held in the step's one refusal.
+  test "property: for every step kind, Reopen and the review's return agree", ctx do
+    id = ctx.andrew.id
+    doc = "house/#{ctx.house}:doc/#{@plan}"
+    verbs = for m <- Oneiroi.Sunna.Rules.Plugins.all(), v <- m.verbs, v != "review", do: v
+
+    seen =
+      for verb <- Enum.uniq(verbs),
+          holder <- ["resident:#{ctx.lily.id}", "witness:#{id}", "unknown"],
+          ending <- [:skip, :finish],
+          reduce: [] do
+        acc ->
+          step = %{name: "Work", type: verb, assignee: holder, artifact: doc}
+          review = %{name: "Read it", type: "review", assignee: "witness:#{id}", artifact: doc}
+
+          opened =
+            Fixtures.queue_open_task(
+              ctx.h,
+              %{
+                project: "p",
+                slug: "k-#{System.unique_integer([:positive])}",
+                title: verb,
+                outcome: "agreed",
+                layers: [[step], [review]]
+              },
+              ctx.andrew
+            )
+
+          with {:ok, n} <- opened,
+               :ok <- finish_first(ctx, n, holder, ending),
+               %{status: s} when s in ~w(done skipped) <- step(ctx, n, "#{n}.1") do
+            {reopen, return} = offers(ctx, n, "#{n}.1", "#{n}.2")
+
+            case {reopen, return} do
+              {:offered, :offered} ->
+                :ok
+
+              {{:held, words}, {:held, named}} ->
+                assert Enum.any?(words, &String.starts_with?(&1, named)),
+                       inspect({verb, words, named})
+
+              other ->
+                flunk("#{verb} (#{ending}) disagrees: #{inspect(other)}")
+            end
+
+            [{verb, ending, if(reopen == :offered, do: :offered, else: :held)} | acc]
+          else
+            _unopened -> acc
+          end
+      end
+
+    kinds = MapSet.new(seen, &elem(&1, 0))
+    missing = MapSet.difference(MapSet.new(~w(checkin-reply checkin-thread draft)), kinds)
+    assert MapSet.size(missing) == 0, inspect({missing, kinds})
+    assert Enum.any?(seen, &match?({_, _, :held}, &1))
+    assert Enum.any?(seen, &match?({_, _, :offered}, &1))
+  end
+
+  defp step(ctx, n, act),
+    do: Sunna.queue_task(ctx.h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == act))
+
+  defp finish_first(ctx, n, _holder, :skip),
+    do: Sunna.queue_skip(ctx.h, n, "#{n}.1", "skip", ctx.andrew)
+
+  defp finish_first(ctx, n, "resident:" <> rid, :finish) do
+    her = Actor.new(:resident, rid)
+
+    with :ok <- Service.take(ctx.h, n, "#{n}.1", her),
+         do: Service.finish(ctx.h, n, "#{n}.1", %{note: "done"}, her)
+  end
+
+  defp finish_first(ctx, n, _witness, :finish) do
+    with :ok <- Service.take(ctx.h, n, "#{n}.1", ctx.andrew),
+         do: Service.finish(ctx.h, n, "#{n}.1", %{note: "done"}, ctx.andrew)
+  end
+
+  # The task page's Reopen of `act` for the witness, and the return to it
+  # of review `review` as the document screen reads it: `:offered`, or
+  # `{:held, words}`; the return's held words are the step's own
+  # refusal, as its Reopen names it.
+  defp offers(ctx, n, act, review) do
+    entry =
+      Enum.find(Sunna.queue_actions(ctx.h, n, ctx.andrew).steps[act], &(&1.action == "reopen"))
+
+    reopen =
+      if entry.enabled, do: :offered, else: {:held, Enum.map(entry.reasons, & &1.words)}
+
+    {:ok, read} = Sunna.queue_review_read(ctx.h, n, review, "witness:#{ctx.andrew.id}")
+    target = Enum.find(Sunna.queue_review_returns(read).targets, &(&1.act == act))
+
+    return =
+      case target.hold do
+        nil ->
+          :offered
+
+        %{words: words} ->
+          [_, named] = Regex.run(~r/back to waiting, and (.*?); if you cannot approve/, words)
+          {:held, named}
+      end
+
+    {reopen, return}
   end
 end

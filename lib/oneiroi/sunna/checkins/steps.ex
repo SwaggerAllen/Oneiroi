@@ -488,10 +488,18 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp retry_ok(_, nil, _, _, _), do: refused("Unknown step")
 
+  # A finished step is put back only past the one check its Reopen and a
+  # review's return ask too (sunna/queue#46), in its words, before its run
+  # is judged: a done or skipped check-in reply is refused whether or not
+  # a run of it can be read, naming the run where one can. One its plugin lets reopen reopens as the
+  # queue reopens it; a failed or blocked one reads its last run.
   defp retry_ok(t, a, note, actor, expected) do
-    if one_turn?(a),
-      do: retry_run(t, a, latest(t.household_id, a), note, actor, expected),
-      else: :line
+    cond do
+      refused = Rules.gates_reopen_refusal(a) -> {:error, finished_by(refused, t, a)}
+      is_nil(expected) and a.status in ["done", "skipped"] -> :line
+      one_turn?(a) -> retry_run(t, a, latest(t.household_id, a), note, actor, expected)
+      true -> :line
+    end
   end
 
   defp retry_run(_t, a, nil, _note, _actor, expected), do: unreadable(expected || a.act_id)
@@ -508,9 +516,6 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       not retry_note?(note) ->
         refused("A retry needs a note")
 
-      a.status in ["done", "skipped"] ->
-        reopen_refused(a, r)
-
       a.status not in ["failed", "blocked"] ->
         Work.checkin_run_refuse(r)
 
@@ -519,18 +524,21 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  # A done or skipped step whose plugin refuses a reopen refuses it,
-  # naming the run that finished it (sunna/checkins#5).
-  defp reopen_refused(a, r) do
-    case manifest(a) do
-      %{returns: %{reopen: {:refused, words}}} ->
-        {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_checkin_reopen_refused,
-           named: "#{String.capitalize(words)}: #{Work.checkin_run_describe(r)}"
-         )}
+  # The one check's words, then the run that finished the step where one
+  # can be read (sunna/checkins#5): a reply with no run, as in a task
+  # opened by hand, says the check's words alone.
+  defp finished_by(e, t, a) do
+    case one_turn?(a) && latest(t.household_id, a) do
+      %{} = r ->
+        named = Keyword.fetch!(e.details, :named)
 
-      _ ->
-        Work.checkin_run_refuse(r)
+        %{
+          e
+          | details: Keyword.put(e.details, :named, "#{named}: #{Work.checkin_run_describe(r)}")
+        }
+
+      _none ->
+        e
     end
   end
 

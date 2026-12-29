@@ -261,13 +261,18 @@ defmodule Oneiroi.Sunna.Queue.Task do
        do: :ok
 
   defp platform_move(_),
+    # Its reason says what to do, so the not-ready remedy (wait for the
+    # layer before) is not said after it (sunna/queue#45).
     do:
       {:error,
-       Error.new(:sunna_queue_not_ready, :sunna_queue_schedule_runs_step,
-         named:
-           "The schedule runs this step and the platform ends it. Retry a failed or blocked step.",
-         whole: true
-       )}
+       %{
+         Error.new(:sunna_queue_not_ready, :sunna_queue_schedule_runs_step,
+           named:
+             "The schedule runs this step and the platform ends it. Retry a failed or blocked step.",
+           whole: true
+         )
+         | remedy: nil
+       }}
 
   defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)
   defp dispatch_part(part, s, c), do: Rests.around(s, c, &decide(part, &1, &2), &apply/2)

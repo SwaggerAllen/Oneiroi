@@ -81,9 +81,12 @@ defmodule Oneiroi.Sunna.Rules.Plugins.Checkin do
         ],
         close: :platform,
         # A failed or blocked reply may be reopened, by the task's owner,
-        # a witness or her (brain#89); a done or skipped one may not.
+        # a witness or her (brain#89); a done or skipped one may not
+        # (sunna/checkins#7), nor may a review's return put it back
+        # (sunna/queue#32, #46).
         returns: %{
-          reopen: {:refused, "a done check-in reply can't be reopened"},
+          reopen: {:refused, "a done or skipped check-in reply can't be reopened"},
+          reopen_refused_from: ["done", "skipped"],
           retry: :holder
         },
         run: %{turns_to: :main_chat, turn_bound: 1, owes_finish: false, unwakeable: :skip},

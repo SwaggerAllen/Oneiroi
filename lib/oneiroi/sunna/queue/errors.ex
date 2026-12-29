@@ -223,6 +223,9 @@ defmodule Oneiroi.Sunna.Queue.Errors do
        "a step's close waits for its own open questions (sunna#197): its finish, skip, promote and every review decision on it, and a layer edit removing it, wait while one is open; its work goes on, on the lean",
        remedy:
          "wait for the answerer's answer (queue (action: \"answer\")), or have the asker, the task's owner or a witness withdraw it (queue (action: \"question_withdraw\")) or supersede it (queue (action: \"question\") with supersedes); a block or a fail stays allowed"},
+      {:sunna_queue_finish_by_platform,
+       "a step its plugin has the platform close (a check-in's, an influencer's) is finished by the platform as its run ends, never by hand (sunna/queue#43)",
+       remedy: "skip it with a note instead"},
       {:sunna_queue_release_by_platform,
        "a release step is done by the platform alone, once main contains the commit that merged its pull request into staging (sunna#161)",
        remedy:

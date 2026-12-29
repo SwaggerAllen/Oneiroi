@@ -50,6 +50,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
     :sunna_queue_review_decides,
     :sunna_queue_not_a_review,
     :sunna_queue_release_by_platform,
+    :sunna_queue_finish_by_platform,
     :sunna_queue_promote_by_promotion,
     :sunna_queue_not_a_merge_review,
     :sunna_queue_merge_pass_refused

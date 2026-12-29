@@ -17,7 +17,7 @@ The helpers a family needs to say, check and answer a call as every other family
 
 The read contract, the citable table, the cut and the reach are `systems/brain/tools.md`'s.
 
-- **#2 A tool's refusal whose named part is a whole reason says it alone, then its remedy.** (Adds to brain#132.) A refusal that names a part opens with it, then the rule and its remedy, each a sentence (brain#132). When the check gives the named part as its whole reason, the rule of its kind is not said after it: the tool says that reason, then the remedy. A named part that only names something keeps the rule after it. The queue's list and a refused press say the same (sunna/queue#45).
+- **#2 A tool's refusal whose named part is a whole reason says it alone, then its remedy.** (Adds to brain#132.) A refusal that names a part opens with it, then the rule and its remedy, each a sentence (brain#132). When the check gives the named part as its whole reason, the rule of its kind is not said after it: the tool says that reason, then the remedy where the refusal carries one; one whose reason already says what to do carries none, and the tool ends with the reason (sunna/queue#45). A named part that only names something keeps the rule after it. The queue's list and a refused press say the same (sunna/queue#45).
 
 ## Depends on
 

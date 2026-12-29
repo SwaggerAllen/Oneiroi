@@ -410,6 +410,8 @@ A done pass cannot draw again and a done reply cannot run again, so a return tha
 
 The check-in's refusal of a reopen was the one rule a single kind of step held alone; stated as a plugin's return rule it serves any step whose work cannot be done twice. The rest of sunna#116 is unchanged.
 
+Text until PR #489.
+
 ## #34
 
 Enabling makes something possible and does nothing else, so a household can turn a plugin on without its gates, templates or schedules moving under it. Preconditions are shown rather than hidden so the witness sees what is missing. Disabling refuses while anything depends on the plugin because a task or a schedule left pointing at a disabled plugin would have no rules at all.
@@ -464,6 +466,10 @@ An assign to the present holder changed nothing a person meant to change, yet it
 ## #25
 
 Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
+
+## #46
+
+Two paths put a finished step back to waiting, its Reopen and a review's return, and they answered differently for the same step: a check-in reply skipped in a task opened by hand, with a review after it, had its Reopen refused as a run that could not be read (its reopen went to the retry, which found no run), while the document screen offered the review's return and the return reopened it. sunna/checkins#7 already said a done or skipped reply refuses a reopen, so the return was the wrong one and the Reopen right for the wrong reason. Asked once, by the plugin's return rule, before any run is read, both paths refuse in the same words or allow together. The retry still names the run that finished the step after those words where it can read one (sunna/checkins#3, example 18); the return, decided on the task's state alone, says the words without it.
 
 ## #45
 

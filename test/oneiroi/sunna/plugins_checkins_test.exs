@@ -311,7 +311,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     :ok = start(r)
     :ok = finish(r, {:ok, %{}})
     assert {:error, e} = Sunna.queue_reopen(c.h, r.task, r.act, "Again", c.a)
-    assert inspect(e) =~ "done check-in reply can't be reopened"
+    assert inspect(e) =~ "done or skipped check-in reply can't be reopened"
     assert inspect(e) =~ r.run_id
   end
 
@@ -850,7 +850,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
                her
              )
 
-    assert inspect(e) =~ "done check-in reply can't be reopened"
+    assert inspect(e) =~ "done or skipped check-in reply can't be reopened"
 
     assert :ok =
              Sunna.queue_decide(
