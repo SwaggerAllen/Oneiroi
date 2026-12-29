@@ -6,7 +6,9 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
   its commit and gives its words only when \`pinned=true\`), a bookmark, a
   letter, a transcript turn and the house's task, step and question
   targets; a document's versions; the house's thread read and search;
-  her search; the reach read; the queue overview and a question's read.
+  her search, a noun's hits in it and the reach read's hold of a noun's
+  path; a classified thread's reply hits; the queue overview and a
+  question's read.
   Each test pins the fields the client reads, so the picker's mocks can
   be held to them.
 
@@ -293,6 +295,73 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
     assert key == ctx.chat
   end
 
+  # 195.10: her search answers a noun as a document hit at the noun's path,
+  # one per matching name or observation, and the reach read holds that
+  # path, which is no file. The picker leaves both out (client#48).
+  test "her search answers a noun as document hits at its path; the reach read holds it", ctx do
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.chat, "t1", nil, nil, ctx.andrew)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.chat,
+        "t1",
+        Clock.now(),
+        [
+          %{role: :assistant, content: "The heron again.", sent_at: Clock.now(), actor: ctx.brain}
+        ],
+        ctx.brain
+      )
+
+    source = "transcript/#{ctx.chat}/t1"
+
+    {:ok, [%{"noun" => noun} | _]} =
+      Seshat.noun_write(
+        ctx.id,
+        %{"op" => "create", "text" => "Heron", "kind" => "person", "source" => source},
+        ctx.brain
+      )
+
+    {:ok, _} =
+      Seshat.noun_write(
+        ctx.id,
+        %{
+          "op" => "observe",
+          "text" => "The heron fished at dawn",
+          "noun" => noun,
+          "source" => source
+        },
+        ctx.brain
+      )
+
+    {:ok, _} = Seshat.write(ctx.id, "design/heron.md", "# Heron\n\nThe heron fished.", ctx.lily)
+    "noun/" <> _ = noun
+
+    for scope <- ~w(everything records) do
+      %{"results" => results} =
+        ctx.conn
+        |> get("/v1/residents/#{ctx.id}/search", %{q: "heron", scope: scope})
+        |> json_response(200)
+        |> captured("search_nouns_#{scope}")
+
+      nouns = Enum.filter(results, &(&1["ref"]["path"] == noun))
+      assert [_, _] = nouns, scope
+
+      for n <- nouns do
+        assert %{"type" => "document", "title" => "Heron", "at" => at, "score" => nil} = n
+        assert is_binary(at)
+        assert Enum.sort(Map.keys(n)) == ~w(at ref score snippet title type)
+      end
+
+      assert Enum.any?(results, &(&1["ref"]["path"] == "design/heron.md")), scope
+    end
+
+    assert %{"documents" => [%{"path" => ^noun, "reach" => "held", "commit" => nil}]} =
+             ctx.conn
+             |> post("/v1/residents/#{ctx.id}/household/reach", %{paths: [noun]})
+             |> json_response(200)
+  end
+
   test "the reach read", ctx do
     {:ok, _} = Seshat.write(ctx.id, "design/week.md", "Words.\n", ctx.lily)
     {:ok, _} = Seshat.classify(ctx.id, "design/week.md", nil, nil, "common", ctx.lily)
@@ -350,6 +419,54 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
              |> captured("household_search")
 
     assert %{"type" => "thread", "path" => ^path, "title" => "Plans", "snippet" => _} = hit
+
+    # 195.10: a classified thread's matching replies are hits of their own on
+    # the thread's path, typed a thread; their kind, unit and citation name
+    # the reply (the picker lists each as the reply, keyed by its unit).
+    {:ok, walk} =
+      Seshat.household_post(ctx.andrew, %{
+        "title" => "Walk",
+        "content" => "The egret walk.",
+        "domains" => ["common-room"]
+      })
+
+    for words <- ["Bring the egret lens.", "Egret tea."] do
+      {:ok, _} =
+        Seshat.household_reply(ctx.andrew, walk.path, %{
+          "content" => words,
+          "domains" => ["common-room"]
+        })
+    end
+
+    %{"results" => egret} =
+      ctx.conn
+      |> get("/v1/household/search", %{q: "egret", scope: "everything"})
+      |> json_response(200)
+      |> captured("household_search_replies")
+
+    "threads/" <> walk_id = walk.path
+    unit = "thread/" <> walk_id
+
+    assert [
+             %{"type" => "thread", "kind" => "thread", "unit" => ^unit},
+             %{
+               "type" => "thread",
+               "kind" => "reply",
+               "unit" => u1,
+               "citation" => c1,
+               "author" => _
+             },
+             %{"type" => "thread", "kind" => "reply", "unit" => u2, "citation" => c2}
+           ] = Enum.sort_by(egret, &{&1["kind"] != "thread", &1["unit"]})
+
+    assert Enum.all?(
+             egret,
+             &(&1["path"] == walk.path and &1["title"] == "Walk" and is_binary(&1["at"]))
+           )
+
+    assert {u1, u2} == {unit <> "/1", unit <> "/2"}
+    assert c1 =~ ~r"^house/#{ctx.house}:thread/#{walk_id}/1@[0-9a-f]{12}$"
+    assert c2 =~ ~r"^house/#{ctx.house}:thread/#{walk_id}/2@[0-9a-f]{12}$"
 
     assert %{"results" => [charter]} =
              ctx.conn

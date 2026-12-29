@@ -43,14 +43,30 @@ export interface Row {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-const houseRow = (h: HouseHit): Row => ({
-  key: `house:${h.path}`,
-  kind: h.type === 'thread' ? 'threads' : 'docs',
-  target: { kind: 'house', type: h.type, path: h.path, title: h.title, hit: h.citation ?? null },
-  title: h.title || `${h.type} ${h.path}`,
-  snippet: h.snippet,
-  at: h.at,
-});
+/** A reply's hit: the search types it a thread, its kind and unit saying it is the reply, numbered at the unit's end. */
+const replyOf = (h: HouseHit): number | undefined => {
+  const m = h.kind === 'reply' ? /\/(\d+)$/.exec(h.unit ?? '') : null;
+  return m ? Number(m[1]) : undefined;
+};
+
+/** A house hit's row, keyed by its unit: a thread's matching replies are hits of their own on the thread's path. */
+const houseRow = (h: HouseHit): Row => {
+  const reply = replyOf(h);
+  return {
+    key: `house:${h.unit ?? h.path}`,
+    kind: h.type === 'thread' ? 'threads' : 'docs',
+    target: { kind: 'house', type: h.type, path: h.path, title: h.title, hit: h.citation ?? null, ...(reply !== undefined ? { replyNo: reply } : {}) },
+    title: reply !== undefined ? [h.title || h.path, `#${reply}`, h.author].filter(Boolean).join(' · ') : h.title || `${h.type} ${h.path}`,
+    snippet: h.snippet,
+    at: h.at,
+  };
+};
+
+/** A thread's own row, which opens its replies; a reply's row does not. */
+const opensReplies = (t: Target) => t.kind === 'house' && t.type === 'thread' && t.replyNo === undefined;
+
+/** A noun's hit: her search answers each matching name, observation or summary as a document at the noun's path, which is no file (195.10). Nouns are not offered here. */
+const isNoun = (r: SearchResult) => r.type === 'document' && r.ref.path.startsWith('noun/');
 
 function residentRow(who: Who, r: SearchResult): Row | null {
   switch (r.type) {
@@ -76,7 +92,7 @@ function factsOf(row: Row): string[] {
   let workspace: string | null;
   switch (t.kind) {
     case 'house':
-      kind = t.type === 'thread' ? 'Thread' : t.type === 'charter' ? 'Charter' : 'Document';
+      kind = t.replyNo !== undefined ? 'Reply' : t.type === 'thread' ? 'Thread' : t.type === 'charter' ? 'Charter' : 'Document';
       workspace = 'The house';
       break;
     case 'reply':
@@ -308,7 +324,7 @@ export function CitationPicker({
           : Promise.resolve([] as SearchResult[]),
       ]);
       rows.push(...houseHits.map(houseRow));
-      if (scope.kind === 'resident') for (const r of ownHits) {
+      if (scope.kind === 'resident') for (const r of ownHits.filter((h) => !isNoun(h))) {
         const row = residentRow(scope.who, r);
         if (row) rows.push(row);
       }
@@ -317,7 +333,7 @@ export function CitationPicker({
         const found = await Promise.all(
           others.map(async (who) => {
             try {
-              const hits = await api.search(who.id, term, 'records').then((r) => r.results.filter((h) => h.type === 'document'), noAnswer);
+              const hits = await api.search(who.id, term, 'records').then((r) => r.results.filter((h) => h.type === 'document' && !isNoun(h)), noAnswer);
               const docs = (hits ?? []).flatMap((h) => (h.type === 'document' ? [h] : []));
               if (docs.length === 0) return { who, docs, reach: null, error: undefined };
               const reach = await api.householdReach(who.id, docs.slice(0, 50).map((d) => d.ref.path)).catch(noAnswer);
@@ -336,7 +352,7 @@ export function CitationPicker({
               continue;
             }
             const hit = docs.find((x) => x.ref.path === d.path);
-            rows.push({ key: `doc:${who.slug}:${d.path}`, kind: 'docs', target: { kind: 'doc', owner: who, path: d.path, title: hit?.title, reach: d.reach }, title: hit?.title || d.path, snippet: hit?.snippet, reach: d.reach, owner: who });
+            rows.push({ key: `doc:${who.slug}:${d.path}`, kind: 'docs', target: { kind: 'doc', owner: who, path: d.path, title: hit?.title, reach: d.reach }, title: hit?.title || d.path, snippet: hit?.snippet, reach: d.reach, owner: who, at: hit?.at });
           }
         }
       }
@@ -444,7 +460,7 @@ export function CitationPicker({
       // Enter selects and never inserts.
       e.preventDefault();
       if (activeRow) select(activeRow);
-    } else if (e.key === 'ArrowRight' && !replies && activeRow?.target.kind === 'house' && activeRow.target.type === 'thread' && (!input || input.selectionStart === input.value.length)) {
+    } else if (e.key === 'ArrowRight' && !replies && !!activeRow && opensReplies(activeRow.target) && (!input || input.selectionStart === input.value.length)) {
       e.preventDefault();
       openReplies(activeRow);
     } else if (e.key === 'ArrowLeft' && replies) {
@@ -605,7 +621,7 @@ export function CitationPicker({
                     {row.snippet && <span className={css.optionText}>{row.snippet}</span>}
                     {row.read && !row.read.ok && <span className={css.optionText}>{row.read.reason}</span>}
                   </span>
-                  {!replies && row.target.kind === 'house' && row.target.type === 'thread' && (
+                  {!replies && opensReplies(row.target) && (
                     <button
                       type="button"
                       tabIndex={-1}

@@ -18,7 +18,7 @@ export type Reach = 'open' | 'promotable';
 
 /** What a result points at: nothing here is a citation until its read confirms one. */
 export type Target =
-  | { kind: 'house'; type: 'thread' | 'document' | 'charter'; path: string; title?: string | null; hit?: string | null }
+  | { kind: 'house'; type: 'thread' | 'document' | 'charter'; path: string; title?: string | null; hit?: string | null; replyNo?: number }
   | { kind: 'reply'; thread: string; scope: string; id: string; number: number; commit: string; title: string; author: string; first: string; body: string; at?: string | null }
   | { kind: 'doc'; owner: Who; path: string; title?: string | null; reach?: Reach }
   | { kind: 'record'; owner: Who; type: 'bookmark' | 'letter' | 'transcript'; ref: string; title?: string | null; snippet?: string | null; at?: string | null }
@@ -77,6 +77,7 @@ export const WORDS = {
   noServer: "Can't form the full citation: this server's name isn't set",
   scene: "Scenes can't be cited yet",
   unsupported: "This result can't be cited here",
+  replyGone: "This reply isn't in the thread as it stands now",
   noFollow: "Can't look up queue numbers here",
 } as const;
 
@@ -135,7 +136,7 @@ export function replyNumber(post: HousePost): number | null {
  * the house's own citation of it naming that thread or document at that
  * commit (and the hit's, where the hit carries one).
  */
-export function checkHouseRead(doc: HouseDoc, path: string, hit?: string | null): { scope: string; kind: 'thread' | 'doc'; ref: string; commit: string } | { error: string } {
+export function checkHouseRead(doc: HouseDoc, path: string, hit?: string | null, reply?: number): { scope: string; kind: 'thread' | 'doc'; ref: string; commit: string } | { error: string } {
   if (!doc.cited_as) return { error: WORDS.unnamed };
   const commit = doc.commit ?? '';
   if (!COMMIT.test(commit)) return { error: WORDS.unconfirmed };
@@ -145,7 +146,9 @@ export function checkHouseRead(doc: HouseDoc, path: string, hit?: string | null)
   if (o.kind !== want.kind || o.ref !== want.ref || !o.pin || !commit.startsWith(o.pin)) return { error: WORDS.unconfirmed };
   if (hit) {
     const h = parse(hit, STORED);
-    if (!h || h.form !== 'house' || h.scope !== o.scope || h.kind !== o.kind || h.identity !== o.identity) return { error: WORDS.unconfirmed };
+    // A reply's hit names the reply: its thread's identity and its number.
+    const identity = reply === undefined ? o.identity : `${o.identity}/${reply}`;
+    if (!h || h.form !== 'house' || h.scope !== o.scope || h.kind !== o.kind || h.identity !== identity) return { error: WORDS.unconfirmed };
   }
   return { scope: o.scope, kind: o.kind, ref: o.ref, commit };
 }
@@ -179,8 +182,14 @@ export async function readTarget(t: Target, ctx: ReadContext): Promise<Read> {
         return { ok: false, reason: WORDS.scene, title: t.title };
       case 'house': {
         const doc = await api.householdRead(t.path);
-        const checked = checkHouseRead(doc, t.path, t.hit);
+        const checked = checkHouseRead(doc, t.path, t.hit, t.replyNo);
         if ('error' in checked) return { ok: false, reason: checked.error, title: doc.title || t.title || t.path };
+        if (t.replyNo !== undefined) {
+          // A reply's hit: the reply by its number from the replies of this one read, at its commit.
+          const r = repliesOf(doc, checked.scope, checked.commit).find((x) => x.number === t.replyNo);
+          if (!r) return { ok: false, reason: WORDS.replyGone, title: doc.title || t.title || t.path };
+          return titled(`${r.scope}:thread/${r.id}/${r.number}`, r.commit, ctx, { title: replyTitle(r), notices: [], excerpt: excerptOf(r.body) });
+        }
         return titled(`${checked.scope}:${checked.kind}/${checked.ref}`, checked.commit, ctx, {
           title: doc.title || t.title || `${checked.kind} ${checked.ref}`,
           notices: [],

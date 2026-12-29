@@ -1211,7 +1211,7 @@ describe('round 3 (195.10 at 057cf688): tasks by title, what a result is, and re
       base({
         householdSearch: { q: 'river', scope: 'everything', results: [hit('thread', 'threads/river', 'River thread'), { ...hit('document', 'plans/river.md', 'River plan'), at: '2026-11-02T09:00:00Z' }] },
         search: ((id: string, q: string, scope: string) => {
-          if (id !== 'r1') return { q, scope, results: scope === 'records' ? [{ type: 'document', ref: { path: 'design/sea.md' }, title: 'Scarlett sea', snippet: '', at: null, score: 1 }] : [] };
+          if (id !== 'r1') return { q, scope, results: scope === 'records' ? [{ type: 'document', ref: { path: 'design/sea.md' }, title: 'Scarlett sea', snippet: '', at: '2026-10-30T09:00:00Z', score: 1 }] : [] };
           const results =
             scope === 'letters'
               ? [{ type: 'letter', ref: { number: 2 }, title: 'River letter', snippet: '', at: '2026-10-27T12:00:00Z', score: null }]
@@ -1238,7 +1238,8 @@ describe('round 3 (195.10 at 057cf688): tasks by title, what a result is, and re
     fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
     expect(await factsOf('River thread')).toBe('Thread · The house');
     expect(await factsOf('River plan')).toBe('Document · The house · 2026-11-02');
-    expect(await factsOf('Scarlett sea')).toBe('Document · Scarlett');
+    // A housemate's document carries the date its hit answered (195.10 round 4, item 1).
+    expect(await factsOf('Scarlett sea')).toBe('Document · Scarlett · 2026-10-30');
   });
 
   it('example 37 (item 2): Recent rows say their kind and workspace; a typed number and a task row theirs', async () => {
@@ -1413,5 +1414,165 @@ describe('round 3 (195.10 at 057cf688): tasks by title, what a result is, and re
     typeIn('195');
     const row = await option(/task 195/);
     expect(within(row).getByText("Can't look up queue numbers here")).toBeTruthy();
+  });
+});
+
+describe('round 4 (195.10 at bedda72d): what each hit really is, and every field it carries', () => {
+  // A noun hit as her search answers it (test/oneiroi_web/citation_picker_follow_routes_test.exs pins the shape):
+  // typed a document, its path the noun's, one hit per matching name, observation or summary.
+  const nounHit = (id: string, name: string, text: string) => ({ type: 'document', ref: { path: `noun/${id}` }, title: name, snippet: text, at: '2026-10-26T12:00:00Z', score: null });
+  const doc = (path: string, title: string, at: string | null = null) => ({ type: 'document', ref: { path }, title, snippet: '', at, score: 1 });
+  const N1 = 'de976127-1efc-4465-b4a5-8b82be0252a6';
+  const gen = (seed: number) => (n: number) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+
+  it('item 2 (a): her search answering a noun twice beside a real document lists only the document', async () => {
+    mount(base({ search: bySearchScope({ q: 'heron', scope: 'everything', results: [doc('design/heron.md', 'Heron notes'), nounHit(N1, 'Heron', 'Heron'), nounHit(N1, 'Heron', 'The heron fished at dawn')] }) }), HER);
+    openPicker();
+    typeIn('heron');
+    await option(/Heron notes/);
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.queryByText('The heron fished at dawn')).toBeNull();
+  });
+
+  it('item 2 (b): a search answering only noun hits says "Nothing found."', async () => {
+    mount(base({ search: bySearchScope({ q: 'heron', scope: 'everything', results: [nounHit(N1, 'Heron', 'Heron'), nounHit(N1, 'Heron', 'The heron fished at dawn')] }) }), HER);
+    openPicker();
+    typeIn('heron');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it("item 2 (c): filter on, a housemate's noun hit is neither sent to the reach read nor counted as held", async () => {
+    const asked: string[][] = [];
+    mount(
+      base({
+        search: ((id: string, q: string, scope: string) => ({ q, scope, results: id === 'r2' && scope === 'records' ? [doc('design/sea.md', 'Scarlett sea'), nounHit(N1, 'Heron', 'Heron'), nounHit(N1, 'Heron', 'The heron')] : [] })) as never,
+        // As the server answers: a path with no file is held.
+        householdReach: ((_id: string, paths: string[]) => {
+          asked.push(paths);
+          return { documents: paths.map((p) => (p.startsWith('noun/') ? { path: p, commit: null, reach: 'held' } : { path: p, commit: C2, reach: 'promotable' })) };
+        }) as never,
+      }),
+      HER,
+    );
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('heron');
+    await option(/Scarlett sea/);
+    expect(asked).toEqual([['design/sea.md']]);
+    expect(screen.queryByText(/can't be shared here/)).toBeNull();
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('item 2 (c): a housemate with only noun hits is not asked the reach read at all', async () => {
+    const reach = vi.fn(() => ({ documents: [] }));
+    mount(base({ search: ((id: string, q: string, scope: string) => ({ q, scope, results: id === 'r2' ? [nounHit(N1, 'Heron', 'Heron')] : [] })) as never, householdReach: reach as never }), HER);
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('heron');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+    expect(reach).not.toHaveBeenCalled();
+    expect(screen.queryByText(/can't be shared here/)).toBeNull();
+  });
+
+  it('item 2, as a property: noun hits mixed into her search and each housemate\'s change nothing listed, asked or counted', async () => {
+    const rand = gen(19510);
+    const REACH = ['open', 'promotable', 'held'] as const;
+    type Hit = { path: string; reach?: (typeof REACH)[number]; noun?: boolean };
+    async function view(mine: Hit[], theirs: Hit[]) {
+      cleanup();
+      const asked: string[] = [];
+      const shape = (h: Hit) => (h.noun ? nounHit(h.path, `Noun ${h.path}`, `seen ${h.path}`) : doc(h.path, `Doc ${h.path}`, '2026-10-29T00:00:00Z'));
+      mount(
+        base({
+          search: ((id: string, q: string, scope: string) => ({ q, scope, results: scope === 'letters' ? [] : (id === 'r1' ? mine : theirs).map(shape) })) as never,
+          householdReach: ((_id: string, paths: string[]) => {
+            asked.push(...paths);
+            return { documents: paths.map((p) => { const d = theirs.find((x) => !x.noun && x.path === p); return d && d.reach !== 'held' ? { path: p, commit: C2, reach: d.reach } : { path: p, commit: null, reach: 'held' }; }) };
+          }) as never,
+        }),
+        HER,
+      );
+      openPicker();
+      fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+      typeIn('doc');
+      await waitFor(() => expect(screen.queryByText('Searching…')).toBeNull());
+      await new Promise((r) => setTimeout(r, 10));
+      const ids = screen.queryAllByRole('option').map((o) => o.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      return { rows: screen.queryAllByRole('option').map((o) => o.textContent), text: document.body.textContent ?? '', asked };
+    }
+    const hits = (prefix: string) => {
+      const out: Hit[] = [];
+      for (let i = 0; i < 1 + rand(4); i += 1) {
+        if (rand(2) === 0) {
+          const id = `${prefix}${rand(2)}`;
+          for (let k = 0; k <= rand(2); k += 1) out.push({ path: id, noun: true });
+        } else out.push({ path: `design/${prefix}${i}.md`, reach: REACH[rand(3)] });
+      }
+      return out;
+    };
+    for (let round = 0; round < 8; round += 1) {
+      const mine = hits('m');
+      const theirs = hits('t');
+      const full = await view(mine, theirs);
+      const plain = await view(mine.filter((h) => !h.noun), theirs.filter((h) => !h.noun));
+      expect(full.rows, `round ${round}: ${JSON.stringify({ mine, theirs })}`).toEqual(plain.rows);
+      expect(full.asked.some((p) => p.startsWith('noun/'))).toBe(false);
+      expect(full.text).not.toContain('Noun ');
+      const held = theirs.filter((h) => !h.noun && h.reach === 'held').length;
+      if (held > 0) expect(full.text).toContain(`${held} ${held === 1 ? "document can't" : "documents can't"} be shared here`);
+      else expect(full.text).not.toContain("be shared here");
+    }
+  });
+
+  // A reply hit as the house search answers it (the routes test pins it): typed a thread, kind reply, its own unit and a citation of the reply.
+  const replyHit = (n: number, snippet: string) => ({ type: 'thread' as const, kind: 'reply', path: 'threads/plans', title: 'Plans', author: "Lily's witness", at: '2026-10-27T08:00:00Z', snippet, unit: `thread/plans/${n}`, citation: `house/strut:thread/plans/${n}@${'e'.repeat(12)}`, revision: 'e'.repeat(40) });
+  const threadHit = { ...hit('thread', 'threads/plans', 'Plans'), unit: 'thread/plans' };
+
+  it('sweep: a reply hit is listed as the reply, its own row, and inserts the reply pinned at the read made now', async () => {
+    const read = vi.fn((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1), reply(2, 'Wren', 'Heron tea.')] }));
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [threadHit, replyHit(1, 'Bring the heron lens.'), replyHit(2, 'Heron tea.')] }, householdRead: read as never }));
+    openPicker();
+    typeIn('heron');
+    await option(/Plans · #2/);
+    const opts = screen.getAllByRole('option');
+    expect(opts).toHaveLength(3);
+    expect(new Set(opts.map((o) => o.id)).size).toBe(3);
+    expect(within(opts[0]).getByTestId('row-facts').textContent).toBe('Thread · The house');
+    expect(within(opts[1]).getByTestId('row-facts').textContent).toBe('Reply · The house · 2026-10-27');
+    expect(within(opts[2]).getByTestId('row-facts').textContent).toBe('Reply · The house · 2026-10-27');
+    // Only the thread's own row opens its replies.
+    expect(within(opts[0]).queryByText(/Replies ›/)).toBeTruthy();
+    expect(within(opts[2]).queryByText(/Replies ›/)).toBeNull();
+    fireEvent.click(opts[2]);
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:thread/plans/2@${A}`);
+    expect(screen.getByRole('region', { name: 'Preview' }).textContent).toContain('Plans · #2 · Wren · Heron tea.');
+    expect(read).toHaveBeenCalledTimes(1);
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:thread/plans/2@${A}`);
+  });
+
+  it('sweep: a reply hit the read no longer has fails in words and inserts nothing', async () => {
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [replyHit(3, 'Gone now.')] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1)] })) as never }));
+    openPicker();
+    typeIn('heron');
+    fireEvent.click(await option(/Plans · #3/));
+    expect(await screen.findByText("This reply isn't in the thread as it stands now")).toBeTruthy();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("sweep: a reply hit whose citation names another thread's reply is not confirmed", async () => {
+    const other = { ...replyHit(1, 'Elsewhere.'), citation: `house/strut:thread/other/1@${'e'.repeat(12)}` };
+    mount(base({ householdSearch: { q: 'heron', scope: 'everything', results: [other] }, householdRead: ((path: string) => houseDoc(path, 'Plans', A, { replies: [reply(1)] })) as never }));
+    openPicker();
+    typeIn('heron');
+    fireEvent.click(await option(/Plans · #1/));
+    await waitFor(() => expect(screen.queryByText('Reading…')).toBeNull());
+    expect(screen.queryByTestId('citation-preview')).toBeNull();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
   });
 });
