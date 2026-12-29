@@ -124,17 +124,15 @@ defmodule Oneiroi.Sunna.Queue.Checks do
   # The refusals of this gate, which no state of the task's own lifts.
   @spent_sites [
     :sunna_queue_reopen_out_of_runs,
-    :sunna_queue_own_layer_out_of_runs,
-    :sunna_queue_reopen_skipped_out_of_runs,
-    :sunna_queue_own_layer_skipped_out_of_runs
+    :sunna_queue_own_layer_out_of_runs
   ]
 
   # A step blocked for running out of runs reopens only by the
   # give-back's own reopen (sunna/work#7), from anyone, a witness
-  # included, by a reopen or a move to its own layer alike. A step
-  # skipped while it was out of runs, whose skip started its count over,
-  # is reopened by a witness alone, read from the task's history.
-  defp spent(page, c, actor, opts) do
+  # included, by a reopen or a move to its own layer alike. A skip, a
+  # return to waiting and a changed outcome start its count over as
+  # before, left as they are (198.8/q3).
+  defp spent(page, c, _actor, opts) do
     a = page && Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
 
     cond do
@@ -144,10 +142,6 @@ defmodule Oneiroi.Sunna.Queue.Checks do
       match?(%{status: "blocked"}, a) and Rules.out_of_runs?(a.reason) ->
         {:error, spent_refusal(c, ran_out_words(c.act))}
 
-      match?(%{status: "skipped"}, a) and actor.kind != :witness and
-          skipped_spent?(page, c.act) ->
-        {:error, skipped_refusal(c, skipped_words(c.act))}
-
       true ->
         :queue
     end
@@ -155,9 +149,6 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   defp ran_out_words(act),
     do: "#{act} ran out of runs: a witness gives the runs back on its task, and that reopens it"
-
-  defp skipped_words(act),
-    do: "#{act} was skipped while it was out of runs: a witness reopens it, and its runs with it"
 
   defp spent_refusal(%C.MoveToOwnLayer{}, named),
     do:
@@ -167,34 +158,6 @@ defmodule Oneiroi.Sunna.Queue.Checks do
 
   defp spent_refusal(_reopen, named),
     do: Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs, named: named)
-
-  defp skipped_refusal(%C.MoveToOwnLayer{}, named),
-    do:
-      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_own_layer_skipped_out_of_runs,
-        named: named
-      )
-
-  defp skipped_refusal(_reopen, named),
-    do:
-      Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_skipped_out_of_runs,
-        named: named
-      )
-
-  # What moves a step, as its history records it.
-  @status_moves ["taken", "done", "skipped", "blocked", "failed", "reopened", "released"] ++
-                  ["returned to waiting", "waived", "decided"]
-
-  # Its latest skip came while it was blocked for running out of runs:
-  # the move before that skip in its history is the line's spent block.
-  defp skipped_spent?(page, act) do
-    moves =
-      for r <- Map.get(page, :history) || [], r.act_id == act, r.what in @status_moves, do: r
-
-    case moves |> Enum.reverse() |> Enum.drop_while(&(&1.what != "skipped")) do
-      [_skip, %{what: "blocked", note: note} | _] -> Rules.out_of_runs?(note)
-      _none -> false
-    end
-  end
 
   # ---- the check, nothing written ----
 

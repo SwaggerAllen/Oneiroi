@@ -166,8 +166,8 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
         spent!(c, n, id(n, 1))
         n
       end,
-      # Skipped while out of runs, its count started over (198.8/q3's lean):
-      # a witness alone reopens it.
+      # Skipped while out of runs, its count started over; its owner may
+      # reopen it, left as it is (198.8/q3).
       "skipped out of runs" => fn c ->
         n = shared(c)
         spent!(c, n, id(n, 1))
@@ -925,7 +925,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
 
   @own_moves ~w(reopen own_layer skip take finish fail block assign hand_off)
 
-  describe "a step out of runs leaves its block by the give-back alone" do
+  describe "a step out of runs: no reopen of its block but the give-back's" do
     test "S1: Move to its own layer on a step out of runs is refused from anyone, writing nothing; after the give-back it moves",
          c do
       n = Map.fetch!(fixtures(), "out of runs, sharing its layer").(c)
@@ -955,38 +955,13 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
       refute entry(step_list(c, n, 1, c.w), "own_layer")
     end
 
-    test "skipped while out of runs, a witness alone reopens it (198.8/q3, on the lean)", c do
+    test "path a, left as it is: skipped while out of runs, its owner reopens it (198.8/q3)", c do
       n = Map.fetch!(fixtures(), "skipped out of runs").(c)
-
-      for {press, site} <- [
-            {&Service.reopen/5, :sunna_queue_reopen_skipped_out_of_runs},
-            {&Service.own_layer/5, :sunna_queue_own_layer_skipped_out_of_runs}
-          ],
-          who <- [c.l, c.s] do
-        before = record(c, n)
-        assert {:error, e} = press.(c.h, n, id(n, 1), "again", who)
-        # Her task's owner meets the gate; the holder never could.
-        if who == c.l, do: assert(e.site == site)
-        assert record(c, n) == before
-      end
-
-      reopen = entry(step_list(c, n, 1, c.l), "reopen")
-      refute reopen.enabled
-      assert [%{words: words}] = reopen.reasons
-      assert words =~ "skipped while it was out of runs: a witness reopens it"
-      assert entry(step_list(c, n, 1, c.w), "reopen").enabled
-      :ok = Service.reopen(c.h, n, id(n, 1), "again", c.w)
-      assert status_of(c, n, 1) == "pending"
-    end
-
-    test "a skip that came after the give-back, or of a step never out of runs, reopens for its owner",
-         c do
-      n = Map.fetch!(fixtures(), "skipped").(c)
+      assert entry(step_list(c, n, 1, c.l), "reopen").enabled
       :ok = Service.reopen(c.h, n, id(n, 1), "again", c.l)
+      assert status_of(c, n, 1) == "pending"
 
-      m = Map.fetch!(fixtures(), "out of runs, sharing its layer").(c)
-      :ok = Sunna.queue_runs_back(c.h, m, id(m, 1), "go again", c.w)
-      :ok = Service.skip(c.h, m, id(m, 1), "not needed", c.l)
+      m = Map.fetch!(fixtures(), "skipped").(c)
       :ok = Service.reopen(c.h, m, id(m, 1), "again", c.l)
     end
 
@@ -1002,7 +977,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
     # Path c, found while checking every clause that starts a count over
     # (198.10's item 2): an outcome changed through a mark's revise sends
     # every step of the task back to waiting, a spent one included, and
-    # the task's owner may answer it so. Left as it is, on the lean
+    # the task's owner may answer it so. Left as it is, as answered
     # (198.8/q3): the whole task is redone on a new outcome.
     test "path c, left as it is: the owner's changed outcome sends a step out of runs back to waiting",
          c do
@@ -1035,18 +1010,18 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
 
     # The rule as a property: whatever members other than a witness do to
     # the step itself, in any order, a step out of runs never runs again
-    # (pending, ready or active) without the give-back.
-    property "no member's own moves on the step run it again", c do
+    # (pending, ready or active) without the give-back. A skip is left
+    # out: it leaves the block, and its reopen is left as it is (198.8/q3).
+    property "no member's own moves on the step, a skip aside, run it again", c do
       check all(
               moves <-
                 list_of(
                   tuple({
                     frequency([{3, constant(:owner)}, {1, member_of(~w(holder other)a)}]),
-                    # The moves that reopen it weigh most: a skip then a
-                    # reopen is the sequence to find.
+                    # The moves that reopen it weigh most.
                     frequency([
-                      {4, member_of(~w(skip reopen own_layer))},
-                      {1, member_of(@own_moves)}
+                      {4, member_of(~w(reopen own_layer))},
+                      {1, member_of(@own_moves -- ["skip"])}
                     ])
                   }),
                   min_length: 2,
@@ -1060,7 +1035,7 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
         for {who, move} <- moves do
           _ = own_move(c, n, move, Map.fetch!(%{owner: c.l, holder: c.s, other: c.o}, who))
           status = status_of(c, n, 1)
-          assert status in ~w(blocked skipped), inspect({moves, move, who, status})
+          assert status == "blocked", inspect({moves, move, who, status})
         end
       end
     end

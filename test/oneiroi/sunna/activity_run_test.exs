@@ -612,9 +612,9 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   end
 
   # 198.10 (sunna/work#7): the other ways a spent step ran again, through
-  # the line itself. Skipped while out of runs, its count starts over, so
-  # her reopen of it is refused (198.8/q3's lean) and a witness's opens it.
-  test "skipped while out of runs, only a witness reopens it, and the line takes it again", ctx do
+  # the line itself. Skipped while out of runs, its count starts over, and
+  # her own reopen opens it again, left as it is (198.8/q3).
+  test "skipped while out of runs, her reopen opens it and the line takes it again", ctx do
     act = "#{ctx.n}.1"
     spend(ctx, act)
     assert :blocked_spent = Loop.check(ctx.id)
@@ -622,11 +622,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     :ok = Sunna.queue_skip(ctx.h, ctx.n, act, "not this one", ctx.me)
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
 
-    assert {:error, %{site: :sunna_queue_reopen_skipped_out_of_runs}} =
-             Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.me)
-
-    assert status(ctx, act) == "skipped"
-    :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.andrew)
+    :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.me)
     assert {:started, ^act} = Loop.check(ctx.id)
   end
 
