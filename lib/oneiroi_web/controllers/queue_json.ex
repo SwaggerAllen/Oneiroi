@@ -1299,7 +1299,7 @@ defmodule OneiroiWeb.QueueJSON do
           additionalProperties: false,
           required: [:offered, :reason],
           description:
-            "Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
+            "Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
           properties: %{
             offered: %Schema{type: :boolean},
             reason: %Schema{type: :string, nullable: true}

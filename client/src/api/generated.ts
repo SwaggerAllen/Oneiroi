@@ -1808,7 +1808,7 @@ export interface QueueTaskPage {
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
-  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  /** Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
   restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;

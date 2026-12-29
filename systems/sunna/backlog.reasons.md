@@ -82,3 +82,6 @@ Text until PR #483.
 
 ## #11
 A task that was in the backlog when it was dropped comes back there on its restore, loose at the bottom as an entry never arranged is, so a restore is one more way into the backlog and restored tasks one more kind of entry listed after the arranged ones. Priority joins a rule batch's match because a rule batch reads it (sunna/backlog#6). An accept is held to never unscheduling, and counts as her own placement, for sunna/backlog#5's reasons. Everything else stands for sunna/backlog#3's reasons.
+
+## #12
+The witness asked, on 2026-12-29, for priority in triage as well. The accept is the decision that classifies a filing, so its priority is given there rather than by a second act after it; a rule batch over priority would otherwise claim the task by its old value and move it again on the next set. It is checked with the accept's other checks for sunna/backlog#11's reason: no task is ever half accepted. Nothing given keeps each one's own, so accepting several together never clears a priority someone gave one of them in triage.

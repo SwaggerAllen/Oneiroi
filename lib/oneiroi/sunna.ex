@@ -1350,7 +1350,7 @@ defmodule Oneiroi.Sunna do
     do: Queue.priority_offer(h, n, actor, opts)
   )
 
-  @doc "Whether a dropped task's page offers Restore, and why not (client#45, sunna/queue#19)."
+  @doc "Whether a dropped task's page offers Restore, and why not (client#59, sunna/queue#19)."
   @spec queue_restore_offer(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           %{offered: boolean(), reason: String.t() | nil} | nil
   defexport(queue_restore_offer(h, n, actor), do: Queue.restore_offer(h, n, actor))

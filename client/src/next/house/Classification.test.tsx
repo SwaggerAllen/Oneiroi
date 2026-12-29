@@ -63,7 +63,7 @@ describe('priority', () => {
   });
 });
 
-// Restore on a dropped task's page (client#45, sunna/queue#19).
+// Restore on a dropped task's page (client#59, sunna/queue#19).
 describe('restore', () => {
   it('says what restore does, then names what its drop released and its waits', async () => {
     vi.spyOn(api, 'queueAction').mockResolvedValue({

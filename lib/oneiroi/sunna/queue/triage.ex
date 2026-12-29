@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   alias Oneiroi.Sunna.Backlog
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Queue.Plugins
   alias Oneiroi.Sunna.Queue.Reads
@@ -108,18 +109,15 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     if ctx.house do
       state = household(h)
       board = live(h)
-
-      Map.new(numbers, fn n ->
-        case ask_priority(h, state, board, n, :keep, actor, ctx) do
-          :ok -> {n, %{offered: true, reason: nil}}
-          {:error, e} -> {n, %{offered: false, reason: reason(e)}}
-        end
-      end)
+      Map.new(numbers, &{&1, offer(ask_priority(h, state, board, &1, :keep, actor, ctx))})
     end
   end
 
+  defp offer(:ok), do: %{offered: true, reason: nil}
+  defp offer({:error, e}), do: %{offered: false, reason: reason(e)}
+
   defp household(h),
-    do: Commanded.aggregate_state(Oneiroi.Commanded, Oneiroi.Sunna.Queue.Household, "queue-#{h}")
+    do: Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
 
   defp ask_priority(h, state, board, n, value, actor, ctx) do
     context = priority_context(h, n, board, ctx)
@@ -136,7 +134,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       context: context
     }
 
-    case Oneiroi.Sunna.Queue.Household.execute(state, command) do
+    case Household.execute(state, command) do
       {:error, _} = refused -> refused
       _events -> :ok
     end
@@ -850,7 +848,7 @@ defmodule Oneiroi.Sunna.Queue.Triage do
   defp closed_words("dropped"), do: "was dropped"
 
   @doc """
-  Whether the task page offers Restore (client#45, sunna/queue#19): nil
+  Whether the task page offers Restore (client#59, sunna/queue#19): nil
   for a task not dropped or a succession's; otherwise its task's own
   decision, asked without dispatching, offered or refused with its words.
   """

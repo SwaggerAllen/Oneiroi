@@ -48,10 +48,12 @@ paths:
   - test/oneiroi/sunna/queue_triage_desk_test.exs
   - test/oneiroi/sunna/queue_triage_examples_test.exs
   - test/oneiroi/sunna/queue_triage_sort_test.exs
+  - test/oneiroi/sunna/triage_priority_test.exs
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
   - test/oneiroi_web/review_button_routes_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs
+  - test/oneiroi_web/triage_priority_routes_test.exs
 scope: The house queue: projects, templates, tasks, layers and steps, reviews, documents, promotions, waits and releases.
 ---
 
@@ -189,6 +191,9 @@ The household's queue stream and each task's stream, their snapshot and the one-
   - *What it does.* It grants nothing and changes no holder, template, layer, gate or permission. It never moves a task by itself: only a rule batch over it does (sunna/backlog#6, sunna/backlog#7), and that move is on the task's history with its cause. A template change (sunna/queue#18) and a restore (sunna/queue#19) keep it.
   - *Shown.* On each task's card on the Backlog and on its page, where a witness sets and clears it (client#45), and in every queue read that carries a task's labels. The flat list filters by it (sunna/backlog#9).
   - *Recorded.* Each set or clear is a line on the task's history: who, when, the old value and the new.
+- **#46 Whether a reader may set a task's priority is the set's own check, asked without writing, and the triage read carries each task's priority.** (Adds to sunna/queue#16 and sunna/queue#20.)
+  - *The offer.* A task's page, and each entry of the triage read when it names its reader, say whether that reader may set the task's priority now and, when not, why, in the words the set itself would refuse with: the household's decision on leaving the priority as it is, asked as the set asks it and never written. So it is offered exactly where a set would be accepted: a witness's or a resident's on a live task or one in triage of the house queue, never a coder's or the platform's, nor on a finished or dropped task. A succession workspace's queue carries no offer (sunna/queue#20).
+  - *The triage read.* Each task in triage carries its priority as it stands, none when it has none, beside its decisions; the priority control is no decision, so a filing folding into its source still takes a priority as any task in triage does.
 - **#17 A task carries labels from the house's label set; a label classifies and grants nothing, and any resident labels a live task.** (Supersedes sunna#229.)
   - *The set.* The house has one label set, a short list of names each with a one-line meaning, readable by every member. It starts with `feature`, `bug` and `future-work`. A witness adds a label to the set or retires one, each an attributed act with a note on the house queue's history; anyone else is refused, naming the witness. A retired label stays on the tasks that carry it, shown retired, and can no longer be added to a task. Retiring a label changes no saved rule (sunna/backlog#7).
   - *On a task.* A task carries zero or more labels from the set. The task's owner, a member holding one of its activities, or a witness adds or removes one, and so does any resident on a live task, whoever owns it, her change held to sunna/backlog#5's *Never unschedule*; a resident's coder gains nothing by this, and a label it gives under the holder's check is held to *Never unschedule* as hers is. Anyone else is refused, naming who may. Adding an unknown or retired label is refused, naming it. Each add or remove is a line on the task's history: who, when, which label. Labels show on the task's card before its layer line and on its page, and every queue read that carries a task carries its labels.
