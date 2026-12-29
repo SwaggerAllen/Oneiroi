@@ -26,6 +26,11 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  GateAct,
+  GateSheet,
+  ActivityPluginListed,
+  TemplateSchedules,
+  ScheduleBody,
   QueueTask,
   QueueQuestionListed,
   QueueQuestionsFilter,
@@ -1015,6 +1020,12 @@ export function queueRoutes(base: string) {
       start_layer?: number;
       links?: string[];
     }) => call<{ number: number }>('POST', `${base}/tasks`, task),
+    /** The gate act on a task (sunna/queue#29): one add or one drop, with its note. */
+    queueGate: (task: number, gate: GateAct) => call<{ ok: true; act_id?: string }>('POST', `${base}/tasks/${task}/gates`, gate),
+    /** A template's gate sheet (sunna/queue#29): its reviews and drops, each with what is valid now. */
+    queueTemplateGates: (name: string) => call<GateSheet>('GET', `${base}/templates/${encodeURIComponent(name)}/gates`),
+    /** The gate act on a template: tasks opened afterwards take it, open ones keep theirs. */
+    queueTemplateGate: (name: string, gate: GateAct) => call<{ ok: true; act_id?: string }>('POST', `${base}/templates/${encodeURIComponent(name)}/gates`, gate),
     queueMove: (task: number, act: string, move: QueueMove, fields: Record<string, unknown> = {}) =>
       call<{ ok: true }>('POST', `${base}/tasks/${task}/activities/${encodeURIComponent(act)}/${move}`, fields),
     queueFillSlot: (task: number, slot: string, artifact: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/slots`, { slot, artifact }),
@@ -1320,6 +1331,15 @@ export const api = {
   setHouseCheckin: (key: string, label: string, time: string) =>
     call<HouseCheckins>('PUT', `/v1/household/checkins/${encodeURIComponent(key)}`, { label, time }),
   removeHouseCheckin: (key: string, note: string) => call<HouseCheckins>('DELETE', `/v1/household/checkins/${encodeURIComponent(key)}`, { note }),
+  // The household's activity plugins (sunna/queue#34): listed to members, enabled and disabled by a witness.
+  activityPlugins: () => call<{ plugins: ActivityPluginListed[] }>('GET', '/v1/household/queue/plugins'),
+  enableActivityPlugin: (key: string, note: string, asks?: Record<string, string>) =>
+    call<{ ok: true }>('POST', `/v1/household/queue/plugins/${encodeURIComponent(key)}/enable`, { note, ...(asks ? { asks } : {}) }),
+  disableActivityPlugin: (key: string, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/plugins/${encodeURIComponent(key)}/disable`, { note }),
+  // Schedules that name a template (sunna/checkins#3, #6): a witness's.
+  templateSchedules: () => call<TemplateSchedules>('GET', '/v1/household/schedules'),
+  setTemplateSchedule: (key: string, body: ScheduleBody) => call<{ ok: true }>('PUT', `/v1/household/schedules/${encodeURIComponent(key)}`, body),
+  removeTemplateSchedule: (key: string, clock: ScheduleBody['clock'], note: string) => call<{ ok: true }>('DELETE', `/v1/household/schedules/${encodeURIComponent(key)}`, { clock, note }),
   houseForResident: (residentId: string) => call<HouseCheckins>('GET', `/v1/residents/${residentId}/schedule/house`),
   setHousePrompt: (residentId: string, key: string, prompt: string, parts?: string[]) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/house/${encodeURIComponent(key)}`, { prompt, ...(parts ? { parts } : {}) }),

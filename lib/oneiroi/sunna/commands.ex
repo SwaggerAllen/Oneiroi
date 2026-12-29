@@ -35,6 +35,9 @@ defmodule Oneiroi.Sunna.Commands do
   @doc "See `TaskRouter.dispatch_sited/1`."
   defexport(task_dispatch(command), do: TaskRouter.dispatch_sited(command))
 
+  @doc "See `TaskRouter.refusal/1`: a task's move refused or not, writing nothing."
+  defexport(task_refusal(command), do: TaskRouter.refusal(command))
+
   @doc "See `WorkRouter.dispatch_sited/1`."
   defexport(work_dispatch(command), do: WorkRouter.dispatch_sited(command))
 end

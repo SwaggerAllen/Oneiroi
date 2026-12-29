@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Task.Binding
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
@@ -49,6 +50,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       C.TakeActivity,
       C.FinishActivity,
       C.SkipActivity,
+      C.SkipNothingToDo,
       C.BlockActivity,
       C.ReopenActivity,
       C.FailActivity
@@ -82,7 +84,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- live(s, task, act),
          :ok <- not_review(act),
-         :ok <- not_release(act),
+         :ok <- not_release(act, c.actor),
          :ok <- promoted(act, c.promoted),
          :ok <- may_work(task, act, c.actor),
          :ok <- close_waits(s, act),
@@ -109,6 +111,43 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       completing(s, [skipped], c, &apply/2)
     end
   end
+
+  # The platform's skip of the steps with nothing to do (sunna/queue#35):
+  # one act, the platform's alone, each step checked on the state the
+  # skips before it leave, so a review is skipped only once the gated step
+  # it guards is; nothing is recorded as approved.
+  def execute(%{} = s, %C.SkipNothingToDo{actor: %{kind: :job, id: "plugins"}} = c) do
+    c.skips
+    |> List.wrap()
+    |> Enum.reduce_while({s, []}, fn %{"act" => act, "words" => words}, {state, events} ->
+      with {:ok, task, a} <- activity(state, c.task, act),
+           :ok <- unfinished(a),
+           :ok <- not_guarding(state, task, a),
+           :ok <- close_waits(state, a) do
+        skipped = %E.ActivitySkipped{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act,
+          note: "Nothing to do: " <> words,
+          nothing_to_do: words
+        }
+
+        {:cont, {apply(state, skipped), events ++ [skipped]}}
+      else
+        refused -> {:halt, refused}
+      end
+    end)
+    |> case do
+      {_state, []} -> []
+      {_state, events} -> completing(s, events, c, &apply/2)
+      refused -> refused
+    end
+  end
+
+  def execute(%{}, %C.SkipNothingToDo{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_nothing_skip_not_yours)}
 
   def execute(%{} = s, %C.BlockActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
@@ -167,6 +206,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   # ---- apply ----
 
+  # A finish under a drop, folded here for the completion read after it;
+  # its part is the gates' (sunna/queue#30).
+  def apply(%{} = s, %E.DropFinishRecorded{} = e), do: Gates.apply(s, e)
+
   def apply(%{} = s, %E.ActivityTaken{} = e),
     do: put_act(s, e.act, status: "active", assignee: e.assignee)
 
@@ -174,7 +217,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     do: put_act(s, e.act, status: "done", waits_on: nil)
 
   def apply(%{} = s, %E.ActivitySkipped{} = e),
-    do: put_act(s, e.act, status: "skipped", waits_on: nil)
+    do: put_act(s, e.act, status: "skipped", waits_on: nil, nothing_to_do: e.nothing_to_do)
 
   def apply(%{} = s, %E.ActivityBlocked{} = e) do
     s = put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
@@ -195,7 +238,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         awaiting_merge: false,
         awaiting_release: false,
         waived_by: nil,
-        waived_from: nil
+        waived_from: nil,
+        nothing_to_do: nil
       )
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),
@@ -257,9 +301,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp taken(act, c) do
     assignee =
       cond do
-        act.type == "checkin-thread" and c.actor.kind == :job -> "platform"
-        Rules.assignee_unknown?(act.assignee) -> me(c.actor)
-        true -> act.assignee
+        c.actor.kind == :job and Rules.platform_run?(act) ->
+          "platform"
+
+        # A platform plugin's step its own job runs (sunna/work#9).
+        match?(%{kind: :job, id: "plugins"}, c.actor) and Rules.assignee_unknown?(act.assignee) ->
+          "platform"
+
+        Rules.assignee_unknown?(act.assignee) ->
+          me(c.actor)
+
+        true ->
+          act.assignee
       end
 
     %E.ActivityTaken{
@@ -288,7 +341,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
       completing(
         s,
-        [done | repointed(s, task, act, c) ++ redrafted(s, task, act, c)],
+        [done | Gates.finish_under_drop(s, task, act, c)] ++
+          repointed(s, task, act, c) ++ redrafted(s, task, act, c),
         c,
         &apply/2
       )
@@ -424,10 +478,27 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         may_work(task, act, actor)
 
       act.status in ~w(done skipped) ->
-        with :ok <- may_edit(task, actor), do: nothing_past(s, task, act)
+        with :ok <- may_edit(task, actor),
+             :ok <- plugin_reopens(act),
+             do: nothing_past(s, task, act)
 
       true ->
         {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_not_stuck)}
+    end
+  end
+
+  # A done activity whose plugin refuses a reopen, or one skipped for
+  # having nothing to do, refuses it, saying why (sunna/queue#33).
+  defp plugin_reopens(act) do
+    case Rules.gates_reopen_refused(act) do
+      nil ->
+        :ok
+
+      why ->
+        {:error,
+         Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
+           named: "#{act.id} cannot be reopened: #{why}"
+         )}
     end
   end
 
@@ -455,47 +526,68 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_block_not_live)}
   end
 
-  defp not_review(%{type: "review"}),
-    do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)}
+  # Its close rule is its plugin's (sunna/queue#27): a review's is the
+  # decision (sunna#170).
+  defp not_review(act) do
+    if Rules.plugins_close(act) == :decision,
+      do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)},
+      else: :ok
+  end
 
-  defp not_review(_act), do: :ok
+  # A step whose plugin closes it as the platform (sunna/queue#43) is
+  # finished by the platform's own jobs alone: a release once main
+  # contains the commit that merged its pull request into staging
+  # (sunna#161), a check-in's or an influencer's step by its run
+  # (sunna/checkins#3, xenia#27). A person skips it with a note, never
+  # finishes it.
+  defp not_release(act, actor) do
+    if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
+      do:
+        {:error,
+         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+           named: platform_words(act)
+         )},
+      else: :ok
+  end
 
-  # A release is done by the platform alone, when main contains the
-  # commit that merged its pull request into staging (sunna#161); a
-  # person skips it with a note, never finishes it.
-  defp not_release(%{type: "release"} = act),
-    do:
-      {:error,
-       Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-         named:
-           "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead"
-       )}
-
-  defp not_release(_act), do: :ok
+  defp platform_words(act) do
+    if Rules.plugins_key(act) == "queue.release",
+      do:
+        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead",
+      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead"
+  end
 
   # Scarlett's second guard: a promotion to the house is finished only by
   # the promotion, which runs the library's audience check on its own.
-  defp promoted(%{type: "promote-to-house"}, copy) do
-    if Rules.words?(copy, 300),
+  defp promoted(act, copy) do
+    if Rules.plugins_close(act) != :promotion or Rules.words?(copy, 300),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_promote_by_promotion, :sunna_queue_finish_promote)}
   end
 
-  defp promoted(_act, _copy), do: :ok
-
   defp may_work(task, act, actor) do
     mine = me(actor)
 
-    if actor.kind == :witness or work_line?(actor) or member_may_work?(task, act, mine),
-      do: :ok,
-      else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_activity_not_yours)}
+    if actor.kind == :witness or work_line?(actor) or platform_closes?(act, actor) or
+         member_may_work?(task, act, mine),
+       do: :ok,
+       else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_activity_not_yours)}
   end
 
   # Her work line's own job (sunna#109): it fails the activity a stop
   # ended, on her behalf, its actor saying it was the line, not she.
-  defp work_line?(%{kind: :job, id: "checkins"}), do: true
+  defp work_line?(%{kind: :job, id: "schedule"}), do: true
   defp work_line?(%{kind: :job, id: "sunna_work"}), do: true
+  # A plugin step's run, started by its holder (sunna/work#9).
+  defp work_line?(%{kind: :job, id: "plugins"}), do: true
   defp work_line?(_actor), do: false
+
+  # A step whose plugin's platform closes it (influencer's pass, ended by
+  # its run, and its delivery, once its set has settled; xenia#27, #30).
+  defp platform_closes?(act, %{kind: :platform}),
+    do: match?(%{close: close} when close in [:platform, :settled], Rules.plugins_resolve(act))
+
+  defp platform_closes?(_act, _actor), do: false
 
   defp member_may_work?(_task, _act, nil), do: false
 
@@ -508,7 +600,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # could work an activity but never skip one), or an optional
   # activity's assignee. A review guarding the next layer stays unskipped
   # whoever asks (sunna#82).
-  defp may_skip(%{scheduled: true}, _, %{kind: :job, id: "checkins"}), do: :ok
+  defp may_skip(%{scheduled: true}, _, %{kind: :job, id: "schedule"}), do: :ok
+  # A step its holder cannot be woken for, whose plugin skips it (sunna/work#9).
+  defp may_skip(_task, _act, %{kind: :job, id: "plugins"}), do: :ok
 
   defp may_skip(task, act, actor) do
     mine = me(actor)

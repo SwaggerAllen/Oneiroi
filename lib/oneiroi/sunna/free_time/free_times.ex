@@ -1,10 +1,10 @@
 defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   @moduledoc """
-  Free time and the night (sunna#14, #26, #31, #34, #57): a slot run in a
+  Free time and the night (sunna#14, #26, #31, #34, sunna/checkins#10): a slot run in a
   private conversation of its own on the free-time line, carried on a turn
   at a time while the line has money and the slot has turns, closed by its
   planning turn; the floor that rests a thin slot; and the night's chain of
-  housekeeping passes (scenes, people, behaviour, presence) before it.
+  housekeeping passes (scenes, people, behaviour) before it.
   """
 
   alias Oneiroi.Actor
@@ -150,11 +150,15 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
     end
   end
 
-  # The night's chain (sunna#57; the witness, 2026-11-13: separate,
-  # chained sessions): scenes, then people, then behaviour, then free
-  # time. Each pass is a housekeeping conversation of its own with its own
-  # turn bound; one that fails, skips or ends hands on to the next.
-  @night ["scene", "people", "behaviour", "presence"]
+  # The night's chain (sunna/checkins#10; the witness, 2026-11-13:
+  # separate, chained sessions): scenes, then people, then behaviour, then
+  # free time. Each pass is a housekeeping conversation of its own with
+  # its own turn bound; one that fails, skips or ends hands on to the
+  # next. Presence is no link: its pass is a plugin's step (xenia#26).
+  @night ["scene", "people", "behaviour"]
+
+  @doc "The night's chain of passes before free time (sunna/checkins#10)."
+  def night_chain, do: @night
 
   defp after_pass(resident_id, day, slot, pass) do
     case Enum.drop_while(@night, &(&1 != pass)) do
@@ -171,8 +175,12 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
   link of the chain. A port with no such note, or a day with nothing for
   the pass, skips straight on.
   """
+  # A presence pass queued before it left the chain hands straight on.
+  def night_pass(resident_id, "presence", day, slot, _key, _n),
+    do: after_pass(resident_id, day, slot, "presence")
+
   def night_pass(resident_id, pass, day, slot, key, n)
-      when pass in ["people", "behaviour", "presence"] do
+      when pass in ["people", "behaviour"] do
     port = Config.fetch!(:sunna, :wake)
 
     with true <- Code.ensure_loaded?(port) and function_exported?(port, :night_pass_note, 4),
@@ -197,7 +205,6 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
 
   defp night_turns("people"), do: Config.fetch!(:sunna, :people_turns)
   defp night_turns("behaviour"), do: Config.fetch!(:sunna, :behaviour_turns)
-  defp night_turns("presence"), do: Config.fetch!(:sunna, :presence_turns)
 
   defp scene_session(_resident_id, _row, key) when is_binary(key), do: {:ok, key}
 

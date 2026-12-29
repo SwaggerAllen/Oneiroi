@@ -24,9 +24,15 @@ defmodule Oneiroi.Sunna.Work.Worker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Sunna.Ports
   alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.StepRuns
 
-  # A check-in step runs on this worker; the check-ins above provide it.
-  def run(%{"checkin_step" => _} = args), do: Ports.impl!(:checkin_step).perform_step(args)
+  # A scheduled task's one-turn step runs on this worker (sunna/checkins#5);
+  # the subsystem above provides it. The argument keeps its first name so
+  # a job queued before the rename still runs.
+  def run(%{"checkin_step" => _} = args), do: Ports.impl!(:scheduled_steps).perform_step(args)
+
+  # A plugin step's run, started by its holder (sunna/work#9, #10).
+  def run(%{"step_run" => _} = args), do: StepRuns.perform(args)
 
   def run(%{"resident_id" => resident_id, "turn" => "check"}) do
     case Loop.check(resident_id) do

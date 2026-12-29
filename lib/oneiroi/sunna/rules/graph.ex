@@ -39,6 +39,8 @@ defmodule Oneiroi.Sunna.Rules.Graph do
   was live at the cutover, and nothing reads them now.
   """
 
+  alias Oneiroi.Sunna.Rules.Gates
+
   @finished ~w(done skipped)
   @gated ~w(send publish spend merge)
   # A promotion needs no review in front of it (sunna#105; the witness,
@@ -168,35 +170,13 @@ defmodule Oneiroi.Sunna.Rules.Graph do
     do: "Task ##{task} no longer waits on task ##{on}."
 
   @doc """
-  The shape rule (§6.1) over a task's layers as proposed: a gated activity
-  sits only in the layer directly after one holding a review of the same
-  artifact, naming the gated activity's destination and action. Returns
-  the ids of the gated activities that break it; `[]` means the shape holds.
-  `specs` maps id → activity spec.
+  The shape rule (sunna/queue#28) over a task's layers as proposed: a
+  gated activity sits only in the layer directly after one holding a
+  review that guards it (`Gates.guards?/2`), unless a recorded drop
+  names it (`excused`). Returns the ids of the gated activities that
+  break it; `[]` means the shape holds. `specs` maps id → activity spec.
   """
-  def shape_errors(layers, specs) do
-    layers
-    |> Enum.with_index()
-    |> Enum.flat_map(fn {layer, i} ->
-      for id <- layer, gated?(specs[id]), not reviewed?(layers, specs, i, specs[id]), do: id
-    end)
-  end
-
-  defp gated?(%{type: type}), do: type in @gated
-  defp gated?(_spec), do: false
-
-  defp reviewed?(_layers, _specs, 0, _gated), do: false
-
-  defp reviewed?(layers, specs, i, gated) do
-    layers
-    |> Enum.at(i - 1)
-    |> Enum.any?(fn id ->
-      r = specs[id]
-
-      r[:type] == "review" and r[:artifact] == gated[:artifact] and
-        r[:destination] == gated[:destination] and r[:action] == gated[:type]
-    end)
-  end
+  def shape_errors(layers, specs, excused \\ []), do: Gates.shape_errors(layers, specs, excused)
 
   defp finished?(%{status: status}), do: status in @finished
   defp finished?(nil), do: false

@@ -4,8 +4,21 @@
 
 defmodule Oneiroi.Sunna.Commands.SetCheckin do
   use Oneiroi.Command,
-    fields: [:id, :key, :label, :time, :day, :parts, :prompt],
-    bounds: [key: 64, label: 120, prompt: 4_000]
+    fields: [
+      :id,
+      :key,
+      :label,
+      :time,
+      :day,
+      :parts,
+      :prompt,
+      :template,
+      :project,
+      :roles,
+      :holds,
+      :settings
+    ],
+    bounds: [key: 64, label: 120, prompt: 4_000, template: 80, project: 64]
 end
 
 defmodule Oneiroi.Sunna.Commands.DeleteCheckin do
@@ -16,8 +29,38 @@ defmodule Oneiroi.Sunna.Commands.CutOverCheckins do
   use Oneiroi.Command, fields: [:id]
 end
 
+defmodule Oneiroi.Sunna.Commands.ConvertCheckins do
+  # sunna/checkins#9: `schedules`, what each unconverted key is made with.
+  use Oneiroi.Command, fields: [:id, :schedules]
+end
+
 defmodule Oneiroi.Sunna.Commands.ChangeCheckinRun do
-  use Oneiroi.Command, fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason]
+  # `data`: what an `opened` action records on the run (sunna/checkins#8).
+  use Oneiroi.Command,
+    fields: [:id, :household, :task, :act, :run_id, :action, :turn, :reason, :data]
+end
+
+defmodule Oneiroi.Sunna.Commands.ChangeStepRun do
+  # A step's run on the holder's work stream (sunna/work#10); `run_id`
+  # on a claim is the run it follows, nil for the first.
+  use Oneiroi.Command,
+    fields: [
+      :id,
+      :household,
+      :task,
+      :act,
+      :run_id,
+      :action,
+      :turn,
+      :turn_ref,
+      :cause,
+      :reason,
+      :plugin,
+      :bound,
+      :folder,
+      :session_key,
+      :data
+    ]
 end
 
 defmodule Oneiroi.Sunna.Commands.FireCheckin do

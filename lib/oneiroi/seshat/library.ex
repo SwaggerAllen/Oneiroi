@@ -18,7 +18,9 @@ defmodule Oneiroi.Seshat.Library do
       Oneiroi.Seshat.Citations,
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Tables,
-      Oneiroi.SimaQian
+      Oneiroi.SimaQian,
+      # A write's live plugin run (sunna/queue#39): the work kind's guard.
+      Oneiroi.Sunna
     ],
     exports: [
       # oneiroi:allow unwrapped_export behaviour MemoryReports implements, found through the ports registry
@@ -49,6 +51,7 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.Theme
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.Versions
+  alias Oneiroi.Seshat.Library.WorkFiles
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
@@ -274,6 +277,9 @@ defmodule Oneiroi.Seshat.Library do
   defexport(documents_words(resident_id, files, paths),
     do: Documents.words(resident_id, files, paths)
   )
+
+  @doc "One operation on her work/ files for the platform's runs (seshat/kinds#2, sunna/queue#39, #40): see `WorkFiles.run/3`."
+  defexport(work_files(resident_id, op, args), do: WorkFiles.run(resident_id, op, args))
 
   @doc "Writes a file through the flow (`core: true` for a kind the platform writes, `note:` for what the writer says of this version, seshat#54); returns the path, the kind, whether anything changed, and whether the index ran clean."
   defexport(documents_write(resident_id, path, content, actor, opts),

@@ -9,7 +9,8 @@ defmodule Oneiroi.Seshat.Household.Handlers.QueueIndex do
   is one render.
 
   It also keeps each house queue task's one thread (seshat#128, #131):
-  opened on the task's opening, and the platform's line for a pin change
+  opened on the task's opening, a gate act's line (sunna/queue#29), and
+  the platform's line for a pin change
   (a promotion repointing, a slot filled, a pull request attached), a
   review's decision and a merge, each keyed by its event's number so a
   replay writes it once. A succession's queue has no task threads; its
@@ -70,6 +71,19 @@ defmodule Oneiroi.Seshat.Household.Handlers.QueueIndex do
   def handle(%Oneiroi.Sunna.Events.WorkSessionReleased{space: "house"} = e, metadata),
     do: session_line(e, "released her session on this task (#{e.reason})", metadata)
 
+  # The gate act (sunna/queue#29): one line in the task's thread,
+  # `<actor> dropped gate <id>: <note>` (or added), the actor named when
+  # the worker writes it; keyed by its event's number, written once.
+  def handle(%Oneiroi.Sunna.Events.Queue.GateDropped{} = e, metadata) do
+    gate_line(e, "drop", field(e.review, :id), metadata)
+    index(e, metadata)
+  end
+
+  def handle(%Oneiroi.Sunna.Events.Queue.GateAdded{} = e, metadata) do
+    gate_line(e, "add", e.act, metadata)
+    index(e, metadata)
+  end
+
   # A sort writes one history line for each changed position (sunna#247).
   def handle(%Oneiroi.Sunna.Events.Queue.BatchSorted{} = e, metadata) do
     for {old, n} <- Enum.zip(e.before, e.after), old != n do
@@ -99,6 +113,24 @@ defmodule Oneiroi.Seshat.Household.Handlers.QueueIndex do
     end
 
     index(event, metadata)
+  end
+
+  defp gate_line(e, change, review, metadata) do
+    Jobs.enqueue(
+      TaskThreadWorker,
+      %{
+        "op" => "gate",
+        "household_id" => e.id,
+        "task" => e.task,
+        "key" => "event:#{metadata[:event_number]}",
+        "change" => change,
+        "review" => review,
+        "note" => e.note,
+        "actor_kind" => to_string(field(e.actor, :kind)),
+        "actor_id" => field(e.actor, :id)
+      },
+      schedule_in: 2
+    )
   end
 
   defp session_line(e, words, metadata) do

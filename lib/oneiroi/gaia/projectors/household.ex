@@ -274,10 +274,51 @@ defmodule Oneiroi.Gaia.Projectors.Household do
     Multi.insert(
       multi,
       :checkin,
-      %HouseCheckin{household_id: e.id, key: e.key, label: e.label, time: e.time, set_at: e.at},
-      on_conflict: [set: [label: e.label, time: e.time, set_at: e.at]],
+      %HouseCheckin{
+        household_id: e.id,
+        key: e.key,
+        label: e.label,
+        time: e.time,
+        template: e.template,
+        project: e.project,
+        roles: e.roles,
+        settings: e.settings,
+        set_at: e.at
+      },
+      on_conflict: [
+        set: [
+          label: e.label,
+          time: e.time,
+          template: e.template,
+          project: e.project,
+          roles: e.roles,
+          settings: e.settings,
+          set_at: e.at
+        ]
+      ],
       conflict_target: [:household_id, :key]
     )
+  end)
+
+  fold(%Events.HouseCheckinsConverted{} = e, _metadata, fn multi ->
+    e.schedules
+    |> List.wrap()
+    |> Enum.with_index()
+    |> Enum.reduce(multi, fn {s, i}, multi ->
+      key = s[:key] || s["key"]
+
+      Multi.update_all(
+        multi,
+        {:converted, i},
+        # oneiroi:allow projector_scope: one household and key
+        from(c in HouseCheckin, where: c.household_id == ^e.id and c.key == ^key),
+        set: [
+          template: s[:template] || s["template"],
+          project: s[:project] || s["project"],
+          roles: s[:roles] || s["roles"] || %{}
+        ]
+      )
+    end)
   end)
 
   fold(%Events.HouseCheckinRemoved{} = e, _metadata, fn multi ->

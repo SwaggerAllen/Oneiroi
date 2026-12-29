@@ -11,6 +11,7 @@ import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { TriageCount, TriageLink, TriageView } from './Triage';
 import { Backlog } from './Backlog';
+import { ActivityPlugins } from './Plugins';
 import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
@@ -222,6 +223,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <Templates overview={q} />
       <BackfillPanel overview={q} />
       <Setup overview={q} />
+      <ActivityPlugins overview={q} />
     </>
   );
 }
@@ -714,3 +716,4 @@ function Setup({ overview: q }: { overview: QueueOverview }) {
     </Card>
   );
 }
+

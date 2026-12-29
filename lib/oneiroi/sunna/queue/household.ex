@@ -30,8 +30,9 @@ defmodule Oneiroi.Sunna.Queue.Household do
   alias Oneiroi.Sunna.Rules
 
   defstruct projects: %{},
-            checkin_names: [],
             templates: %{},
+            # each template's recorded drops (sunna/queue#30)
+            template_drops: %{},
             next_task: 1,
             tasks: %{},
             cut_over: false,
@@ -44,7 +45,13 @@ defmodule Oneiroi.Sunna.Queue.Household do
             backlog_revision: "",
             opened_here: [],
             restreamed: false,
-            work_runs: nil
+            work_runs: nil,
+            # The activity plugins enabled here (sunna/queue#34): unit →
+            # version; the built-ins are enabled without an entry.
+            plugins: %{},
+            # Unit → the resident its enable names, for a unit whose
+            # enable binds its tasks to one (xenia#26).
+            bound: %{}
 
   # A task's events, on this stream from before the split (sunna#124):
   # folded by the task's own aggregate now, passed through here.
@@ -71,18 +78,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   ]
 
   # ---- projects and templates ----
-
-  @checkins ~w(resident-checkin house-checkin)
-  def execute(_, %C.DefineTemplate{name: name, actor: a})
-      when name in @checkins and (a.kind != :job or a.id != "checkins"), do: reserved()
-
-  def execute(_, %C.CloseProject{slug: "check-ins"}), do: reserved()
-
-  def execute(_, %C.OpenProject{slug: "check-ins", actor: a})
-      when a.kind != :job or a.id != "checkins", do: reserved()
-
-  def execute(_, %C.OpenTask{project: p, template: t, checkin: nil})
-      when p == "check-ins" or t in @checkins, do: reserved()
 
   # A delegated session's project and template are the fire's alone
   # (sunna#264): a task opens in `sessions` only by a fire, and a fire
@@ -125,43 +120,10 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
-  def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
-    case Rules.template_layers(c.layers) do
-      {:ok, layers} ->
-        cond do
-          not (Rules.slug?(c.name) and Rules.words?(c.title, 120)) ->
-            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
-
-          # A template is held to who builds as a task is (sunna#121, after
-          # #117): an implement fixed to a member could never open.
-          named = Rules.builder_fault(Rules.template_holders(layers), c.builders, nil) ->
-            {:error,
-             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
-
-          # A question is asked beside a step of a task, never written into
-          # a template (sunna#157).
-          named = Rules.question_fault(Rules.template_holders(layers)) ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
-               named: named
-             )}
-
-          true ->
-            %E.TemplateDefined{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              name: c.name,
-              title: String.trim(c.title),
-              layers: layers
-            }
-        end
-
-      :shape ->
-        {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
-
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+  def execute(%__MODULE__{} = s, %C.DefineTemplate{} = c) do
+    case gate_refusal(s, c, c.layers) do
+      nil -> define_template(s, c)
+      refusal -> refusal
     end
   end
 
@@ -173,17 +135,87 @@ defmodule Oneiroi.Sunna.Queue.Household do
     n = s.next_task
 
     with :ok <- task_head_ok(s, c),
-         {:ok, _layers} <- Rules.opening(c, n) do
+         {:ok, layers} <- Rules.opening(c, n),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(List.flatten(layers), enabled(s)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_task_enabled, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault(List.flatten(layers), s.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_task_bound, named: &1)
+           ) do
       %E.TaskNumbered{
         actor: c.actor,
         at: c.at,
         id: c.id,
         number: n,
         project: c.project,
-        slug: c.slug
+        slug: c.slug,
+        # A task a schedule opens has no backlog place (sunna/checkins#5):
+        # read off what opened it, as every reader of a backlog place
+        # reads it (sunna/queue#36).
+        placed: Rules.backlog_place?(c)
       }
     end
   end
+
+  # ---- activity plugins (sunna/queue#34) ----
+
+  # A witness's act alone, enabling a unit the registry knows whose every
+  # precondition is met; the same version again is nothing. It changes
+  # nothing else: no task, template, schedule, name or file.
+  def execute(%__MODULE__{} = s, %C.EnablePlugin{actor: %{kind: :witness}} = c) do
+    with :ok <- not_builtin_enable(c.key),
+         {:ok, version} <- unit_version(c.key),
+         :ok <- preconditions_met(c.key, c.preconditions),
+         :ok <- binding_given(c.key, c.asks) do
+      if s.plugins[c.key] == version,
+        do: [],
+        else: %E.ActivityPluginEnabled{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          key: c.key,
+          version: version,
+          asks: c.asks || %{},
+          note: c.note
+        }
+    end
+  end
+
+  # Refused while an open task holds one of its activities or a schedule
+  # names a template holding one, each named with the way out; never
+  # editing a schedule, a template or a task.
+  def execute(%__MODULE__{} = s, %C.DisablePlugin{actor: %{kind: :witness}} = c) do
+    with :ok <- not_builtin_disable(c.key),
+         {:ok, _version} <- unit_version(c.key),
+         :ok <- no_task_holds(c.key, c.holding),
+         :ok <- no_schedule_names(s, c.key, c.schedules) do
+      case s.plugins[c.key] do
+        nil ->
+          []
+
+        version ->
+          %E.ActivityPluginDisabled{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            key: c.key,
+            version: version,
+            note: c.note
+          }
+      end
+    end
+  end
+
+  def execute(%__MODULE__{}, %mod{}) when mod in [C.EnablePlugin, C.DisablePlugin],
+    do:
+      {:error,
+       Error.new(:sunna_queue_plugin_witness_only, :sunna_queue_plugin_witness_only,
+         named: "enabling or disabling an activity plugin is a witness's act, on the app"
+       )}
 
   # ---- the move to a stream per task (sunna#126) ----
 
@@ -354,7 +386,6 @@ defmodule Oneiroi.Sunna.Queue.Household do
   # ---- apply ----
 
   def apply(%__MODULE__{} = s, %E.ProjectOpened{} = e) do
-    s = if e.slug == "check-ins", do: record_checkin_name(s, e.slug, e.actor), else: s
     %{s | projects: Map.put(s.projects, e.slug, %{status: "open", owner: e.owner})}
   end
 
@@ -362,17 +393,23 @@ defmodule Oneiroi.Sunna.Queue.Household do
     do: %{s | projects: Map.update!(s.projects, e.slug, &%{&1 | status: "closed"})}
 
   def apply(%__MODULE__{} = s, %E.TemplateDefined{} = e) do
-    s = if e.name in @checkins, do: record_checkin_name(s, e.name, e.actor), else: s
-    %{s | templates: Map.put(s.templates, e.name, e.layers)}
+    %{
+      s
+      | templates: Map.put(s.templates, e.name, e.layers),
+        template_drops: Map.put(s.template_drops, e.name, List.wrap(e.drops))
+    }
   end
 
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
   def apply(%__MODULE__{} = s, %E.TaskNumbered{} = e),
-    do: numbered(s, e.number, e.project, e.slug)
+    do: numbered(s, e.number, e.project, e.slug, e.placed != false)
 
   def apply(%__MODULE__{} = s, %E.TaskOpened{} = e),
-    do: %{numbered(s, e.number, e.project, e.slug) | opened_here: [e.number | s.opened_here]}
+    do: %{
+      numbered(s, e.number, e.project, e.slug, is_nil(e.checkin))
+      | opened_here: [e.number | s.opened_here]
+    }
 
   def apply(%__MODULE__{} = s, %E.QueueRestreamed{}), do: %{s | restreamed: true}
 
@@ -426,6 +463,19 @@ defmodule Oneiroi.Sunna.Queue.Household do
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
   def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{runs: runs}), do: %{s | work_runs: runs}
 
+  def apply(%__MODULE__{} = s, %E.ActivityPluginEnabled{key: k, version: v} = e) do
+    bound =
+      case Rules.plugins_bound_resident(k, e.asks) do
+        nil -> Map.delete(s.bound || %{}, k)
+        who -> Map.put(s.bound || %{}, k, who)
+      end
+
+    %{s | plugins: Map.put(s.plugins || %{}, k, v), bound: bound}
+  end
+
+  def apply(%__MODULE__{} = s, %E.ActivityPluginDisabled{key: k}),
+    do: %{s | plugins: Map.delete(s.plugins || %{}, k), bound: Map.delete(s.bound || %{}, k)}
+
   # The check that refuses a household's M, in order, or nil: nil clears
   # it; a value is a whole number, at most the platform's bound, at least
   # the platform's default and the household's resident count, each named
@@ -461,12 +511,164 @@ defmodule Oneiroi.Sunna.Queue.Household do
     end
   end
 
-  defp numbered(s, n, project, slug),
+  defp numbered(s, n, project, slug, placed),
     do: %{
       s
       | next_task: n + 1,
-        tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug})
+        tasks: Map.put(s.tasks, n, %{number: n, project: project, slug: slug, placed: placed})
     }
+
+  # ---- activity plugins' checks (sunna/queue#34) ----
+
+  defp no_question(nil), do: :ok
+
+  defp no_question(named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_template_question, named: named)}
+
+  # A template's steps held to their plugins: each plugin one, serving its
+  # verb (sunna/queue#27) and enabled here (#34); its settings each one
+  # its plugin lets the template give, a witness's only from a witness
+  # (#36); a fixed holder one its manifest names (#26).
+  # A question is asked beside a step of a task, never written into a
+  # template (sunna#157).
+  defp template_steps_ok(s, c, layers) do
+    steps = Rules.template_holders(layers)
+
+    with :ok <- no_question(Rules.question_fault(steps)),
+         :ok <-
+           Rules.fault_ok(
+             Rules.plugin_fault(steps),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_plugin, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(steps, enabled(s)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_template_enabled, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.settings_fault(steps, :template, c.actor.kind == :witness),
+             &Error.new(:sunna_queue_setting_refused, :sunna_queue_template_setting, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.holder_fault(steps),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_template_holder, named: &1)
+           ),
+         do:
+           Rules.fault_ok(
+             Rules.bound_fault(steps, s.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_template_bound, named: &1)
+           )
+  end
+
+  # A unit whose enable binds its tasks to one resident is enabled only
+  # naming her (xenia#26); that she is a resident of the household is
+  # read at the edge.
+  defp binding_given(key, asks) do
+    with true <- Rules.plugins_binding_required?(key),
+         name when is_binary(name) <- Rules.plugins_binding_ask(key),
+         who = Rules.plugins_bound_resident(key, asks),
+         false <- is_binary(who) and String.starts_with?(who, "resident:") do
+      {:error,
+       Error.new(:sunna_queue_plugin_asks, :sunna_queue_plugin_bound_resident,
+         named: "#{key}'s enable names the resident its tasks are bound to (#{name})"
+       )}
+    else
+      _given_or_none -> :ok
+    end
+  end
+
+  @doc "Whether an enable unit is enabled in a household's state: a built-in always (sunna/queue#34)."
+  def enabled?(s, unit), do: Rules.plugins_builtin?(unit) or Map.has_key?(s.plugins || %{}, unit)
+
+  @doc "The enable units enabled in a household's state, the built-ins first."
+  def enabled(s), do: Rules.plugins_builtin_units() ++ Map.keys(s.plugins || %{})
+
+  defp unit_version(key) do
+    case Rules.plugins_of_unit(key) do
+      [] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_refused, :sunna_queue_plugin_unknown,
+           named: "no activity plugin is #{key}"
+         )}
+
+      manifests ->
+        {:ok, manifests |> Enum.map(& &1.version) |> Enum.max()}
+    end
+  end
+
+  defp not_builtin_enable(key) do
+    if Rules.plugins_builtin?(key),
+      do:
+        {:error,
+         Error.new(:sunna_queue_plugin_builtin, :sunna_queue_plugin_builtin_enable,
+           named: "#{key} is built in: it is enabled in every household"
+         )},
+      else: :ok
+  end
+
+  defp not_builtin_disable(key) do
+    if Rules.plugins_builtin?(key),
+      do:
+        {:error,
+         Error.new(:sunna_queue_plugin_builtin, :sunna_queue_plugin_builtin_disable,
+           named:
+             "#{key} is built in and cannot be disabled; a check-in stops when its schedule is removed"
+         )},
+      else: :ok
+  end
+
+  defp preconditions_met(key, preconditions) do
+    case Enum.reject(List.wrap(preconditions), &get(&1, :met)) do
+      [] ->
+        :ok
+
+      [missing | _] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_conditional, :sunna_queue_plugin_precondition,
+           named: "#{key} cannot be enabled until #{get(missing, :words)} is met",
+           missing: get(missing, :key)
+         )}
+    end
+  end
+
+  defp no_task_holds(_key, holding) when holding in [nil, []], do: :ok
+
+  defp no_task_holds(key, holding) do
+    tasks = holding |> Enum.sort() |> Enum.map_join(", ", &"##{&1}")
+
+    {:error,
+     Error.new(:sunna_queue_plugin_in_use, :sunna_queue_plugin_disable_tasks,
+       named:
+         "#{key} is held by open tasks #{tasks}; finish or drop each (a task whose schedule was removed never expires) before disabling it",
+       tasks: holding
+     )}
+  end
+
+  defp no_schedule_names(s, key, schedules) do
+    named =
+      for sched <- List.wrap(schedules),
+          template = get(sched, :template),
+          layers = s.templates[template],
+          is_list(layers),
+          Enum.any?(List.flatten(layers), &(Rules.plugins_unit(get(&1, :plugin) || "") == key)),
+          do: {get(sched, :schedule), template}
+
+    case named do
+      [] ->
+        :ok
+
+      [{schedule, template} | _] ->
+        {:error,
+         Error.new(:sunna_queue_plugin_in_use, :sunna_queue_plugin_disable_schedule,
+           named:
+             "the schedule #{schedule} names the template #{template}, which holds a step of #{key}; remove the schedule or point it at another template first"
+         )}
+    end
+  end
 
   # ---- shared readers ----
 
@@ -498,19 +700,84 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   # ---- checks ----
 
-  # Replay establishes provenance even for names taken before cutover.
-  defp record_checkin_name(s, name, %{kind: :job, id: "checkins"}),
-    do: %{s | checkin_names: [name | List.delete(s.checkin_names, name)]}
+  # The template's drops after this definition: the gate act's, else the
+  # ones it holds (sunna/queue#30).
+  defp template_drops(_s, %{gate: %{}, drops: drops}), do: List.wrap(drops)
+  defp template_drops(s, c), do: Map.get(s.template_drops, c.name) || []
 
-  defp record_checkin_name(s, name, _),
-    do: %{s | checkin_names: List.delete(s.checkin_names, name)}
+  defp gate_refusal(s, c, layers) do
+    old = s.templates[c.name]
+    change = Rules.gates_reviews(layers) != Rules.gates_reviews(old || [])
 
-  defp reserved,
-    do:
-      {:error,
-       Error.new(:sunna_queue_not_yours, :sunna_checkin_reserved,
-         named: "Check-ins are opened only by the schedule"
-       )}
+    cond do
+      is_nil(old) ->
+        nil
+
+      is_nil(c.gate) and change ->
+        {:error,
+         Error.new(:sunna_queue_gate_act_required, :sunna_queue_template_gates,
+           named:
+             Rules.gates_gate_act_words(
+               "the definition changes the reviews of the template #{c.name}"
+             )
+         )}
+
+      is_map(c.gate) and get(c.gate, :change) == "drop" and c.actor.kind != :witness ->
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_template_gate_witness_only,
+           named:
+             "dropping a gate on the template #{c.name} is the witness's alone; ask him with a queue question"
+         )}
+
+      true ->
+        nil
+    end
+  end
+
+  # A template's gates change only by the gate act (sunna/queue#29): a
+  # redefinition, a reset to its starter included, that changes its
+  # reviews is refused (`gate_refusal/3`, first); a new template is no
+  # change.
+  defp define_template(s, c) do
+    drops = template_drops(s, c)
+
+    case Rules.template_layers(c.layers, drops) do
+      {:ok, layers} ->
+        cond do
+          not (Rules.slug?(c.name) and Rules.words?(c.title, 120)) ->
+            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
+
+          # A template is held to who builds as a task is (sunna#121, after
+          # #117): an implement fixed to a member could never open.
+          named = Rules.builder_fault(Rules.template_holders(layers), c.builders, nil) ->
+            {:error,
+             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
+
+          # Its steps' plugins, settings and holders (sunna/queue#43 to
+          # #36), and no question in it (sunna#157).
+          match?({:error, _}, checked = template_steps_ok(s, c, layers)) ->
+            checked
+
+          true ->
+            %E.TemplateDefined{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              name: c.name,
+              title: String.trim(c.title),
+              layers: layers,
+              drops: drops,
+              gate: c.gate
+            }
+        end
+
+      :shape ->
+        {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
+
+      :error ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+    end
+  end
 
   defp sessions_only,
     do:
@@ -608,7 +875,9 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
   defp entry(_s, _e), do: nil
 
-  defp rankable?(s, n), do: match?(%{project: p} when p != "check-ins", s.tasks[n])
+  # Only a task with a backlog place is ranked (sunna/checkins#5).
+  # A task numbered before the flag (an older event or snapshot) reads as placed.
+  defp rankable?(s, n), do: is_map(s.tasks[n]) and Map.get(s.tasks[n], :placed) != false
 
   defp batch_entry(s, batch, tasks, open) do
     tasks = List.wrap(tasks)

@@ -51,6 +51,9 @@ defmodule Oneiroi.Sunna.Queue.Task do
     awaited and settled, a release awaited and settled (sunna#161);
   - `QueueTask.Layers`: the layers edited, an activity moved to a layer
     of its own;
+  - `QueueTask.Gates`: the gate act, a review added or dropped, and the
+    drops it records (sunna/queue#29, #30), carried from a template as
+    the task opens;
   - `QueueTask.Documents`: documents attached and detached, a slot filled;
   - `QueueTask.Closing`: the task dropped, archived, completed or
     noted (sunna#159);
@@ -100,6 +103,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   alias Oneiroi.Sunna.Queue.Task.Binding
   alias Oneiroi.Sunna.Queue.Task.Closing
   alias Oneiroi.Sunna.Queue.Task.Documents
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Queue.Task.Holders
   alias Oneiroi.Sunna.Queue.Task.Layers
   alias Oneiroi.Sunna.Queue.Task.Listening
@@ -125,6 +129,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
     Holders,
     Review,
     Layers,
+    Gates,
     Documents,
     Closing,
     Waits,
@@ -171,12 +176,16 @@ defmodule Oneiroi.Sunna.Queue.Task do
         source: c.source,
         checkin: c.checkin,
         template_version: c.template_version,
-        session: c.session
+        session: c.session,
+        timing: c.timing,
+        settings: c.settings || frozen_settings(c.layers, layers),
+        opened_by: c.opened_by
       }
 
-      # An agent's filing, or a witness's own, is recorded with its
-      # opening (sunna/queue#6).
-      [opened | Triage.filed(c)]
+      # Its template's drops come with its layers (sunna/queue#30); an agent's
+      # filing, or a witness's own, is recorded with its opening
+      # (sunna/queue#6).
+      [opened | Gates.carried(%{c | task: n}, layers) ++ Triage.filed(c)]
     end
   end
 
@@ -221,23 +230,42 @@ defmodule Oneiroi.Sunna.Queue.Task do
     |> Workers.around(s, c, &apply/2)
   end
 
+  # A task a schedule opened (sunna/checkins#5): a step whose plugin's
+  # close is the platform's (sunna/queue#43) is moved by the schedule
+  # alone, apart from the queue's ordinary skip, block and drop and
+  # triage's hold on it; a retry
+  # is a reopen, which goes through the schedule. Every other step moves
+  # by the queue's ordinary rules.
   defp scheduled_move(s, c) do
-    case s.tasks[Map.get(c, :task)] do
-      %{scheduled: true} -> checkin_move(c)
+    with %{scheduled: true} <- s.tasks[Map.get(c, :task)],
+         %{} = act <- s.acts[Map.get(c, :act)],
+         %{close: :platform} <- Rules.plugins_resolve(act) do
+      platform_move(c)
+    else
       _ -> :ok
     end
   end
 
-  defp checkin_move(%{actor: %{kind: :job, id: "checkins"}}), do: :ok
+  defp platform_move(%{actor: %{kind: :job, id: "schedule"}}), do: :ok
+  # A step started by its holder (sunna/work#9), its run's moves.
+  defp platform_move(%{actor: %{kind: :job, id: "plugins"}}), do: :ok
 
-  defp checkin_move(%type{})
+  defp platform_move(%type{})
        when type in [C.NoteTask, C.DropTask, C.SkipActivity, C.BlockActivity], do: :ok
 
-  defp checkin_move(_),
+  # Triage's hold on the step a filing names, and its held close taken up
+  # or returned (sunna/queue#7): a filing from a step the schedule runs
+  # holds its close as from any other.
+  defp platform_move(%type{})
+       when type in [C.HoldStep, C.ReleaseHold, C.TakeHeldClose, C.WithdrawHeldClose],
+       do: :ok
+
+  defp platform_move(_),
     do:
       {:error,
-       Error.new(:sunna_queue_not_ready, :sunna_checkin_schedule_only,
-         named: "The schedule runs this check-in. Retry a failed or blocked step."
+       Error.new(:sunna_queue_not_ready, :sunna_queue_schedule_runs_step,
+         named:
+           "The schedule runs this step and the platform ends it. Retry a failed or blocked step."
        )}
 
   defp dispatch_part(Rests, s, c), do: Rests.execute(s, c)
@@ -262,7 +290,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
     acts =
       for {layer, i} <- Enum.with_index(e.layers), spec <- layer, into: s.acts do
         act = Acts.activity_from(spec, e.number, i < start)
-        {act.id, act}
+        {act.id, Map.put(act, :settings, setting_of(e.settings, act.id))}
       end
 
     task = %{
@@ -284,7 +312,11 @@ defmodule Oneiroi.Sunna.Queue.Task do
       escalation: nil,
       reruns: [],
       held: nil,
-      removed: %{}
+      removed: %{},
+      # What it hands its steps (sunna/queue#36): its timing, and what
+      # opened it when no person did; nil for each on an older task.
+      timing: e.timing,
+      opened_from: e.opened_by
     }
 
     task = if e.session, do: Session.opened(task, e.session), else: task
@@ -312,4 +344,22 @@ defmodule Oneiroi.Sunna.Queue.Task do
       part -> part
     end
   end
+
+  defp setting_of(settings, id), do: Rules.step_settings(settings, id)
+
+  # Each step's settings as the opening gave them (sunna/queue#36),
+  # frozen into the task by activity id; nil when none has any.
+  defp frozen_settings(given, numbered) when is_list(given) do
+    pairs =
+      for {raw, step} <- Enum.zip(List.flatten(given), List.flatten(numbered)),
+          is_map(raw),
+          %{} = s <- [Rules.get(raw, :settings)],
+          s != %{},
+          into: %{},
+          do: {step.id, Map.new(s, fn {k, v} -> {to_string(k), v} end)}
+
+    if pairs == %{}, do: nil, else: pairs
+  end
+
+  defp frozen_settings(_given, _numbered), do: nil
 end

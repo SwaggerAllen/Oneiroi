@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Oneiroi.Triage.Preview do
   Reads every house queue and prints, for each live task triage covers
   and the sort has not yet seen, whether it stays in the backlog
   (accepted, with why) or goes to triage, unattached. It writes nothing.
-  A check-in's task, a delegated session's task and a succession
+  A schedule's task, a delegated session's task and a succession
   workspace's queue are never listed.
   """
   use Mix.Task

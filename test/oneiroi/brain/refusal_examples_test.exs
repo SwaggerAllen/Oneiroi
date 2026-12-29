@@ -251,10 +251,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           ["memory", "splat_default", "memory_splat_default", "deny"]
         ]
 
-    # Task #257 (sunna/work#3) adds her yes and her share, denied to runners.
+    # Task #150 (brain/queue#3) adds the activity plugins' read and the gate act;
+    # task #257 (sunna/work#3) her yes and her share, denied to runners.
     additions =
       additions ++
         [
+          ["queue", "activity_plugins", "activity_plugin_list", "deny"],
+          ["queue", "gate", "queue_gate", "allow"],
           ["schedule", "work_consent", "work_consent", "deny"],
           ["schedule", "work_session_share", "work_session_share", "deny"]
         ]
@@ -290,13 +293,14 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       assert Enum.any?(defn.function.parameters.oneOf, &(&1.properties.action.const == "list"))
     end
 
-    # Exclude task #146's and task #258's new actions to compare the rebuilt
-    # queue exactly. definitions_golden covers the full current queue.
+    # Exclude task #146's, task #150's activity plugins' read and gate act (brain/queue#3)
+    # and task #258's new actions to compare the rebuilt queue exactly.
+    # definitions_golden covers the full current queue.
     # Task #257's schedule actions (sunna/work#3) likewise.
     rows =
       registry(
         Enum.map(reads ++ writes ++ ["task_list" | triage], &("queue_" <> &1)) ++
-          ~w(work_consent work_session_share)
+          ["activity_plugin_list", "queue_gate", "work_consent", "work_session_share"]
       )
 
     for {style, expanded} <- [{"expanded", :all}, {"folded", []}] do
@@ -308,10 +312,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       # changed definitions after the rebuilt release, as did #153 (the queue's
       # triage and task_open's filing), and kumbukumbu#245
       # the transcript search's (its approximate argument), seshat#198 the
-      # library search's. definitions_golden pins their current bytes.
+      # library search's, and task #150 presence's (brain/bookmarks#3: both
+      # actions name their pass) and the queue's (its edit cites
+      # sunna/queue#31, its opening and templates the plugins' fields).
+      # definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library queue),
+          name not in ~w(contract platform document household transcript library presence queue),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

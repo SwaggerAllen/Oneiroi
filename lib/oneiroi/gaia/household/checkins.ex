@@ -24,6 +24,7 @@ defmodule Oneiroi.Gaia.Household.Checkins do
       Commands.SetHouseCheckin,
       Commands.RemoveHouseCheckin,
       Commands.ScheduleHouseCheckin,
+      Commands.ConvertHouseCheckins,
       Commands.RecordHouseCheckinFired
     ]
 
@@ -36,6 +37,7 @@ defmodule Oneiroi.Gaia.Household.Checkins do
       Events.HouseCheckinRemoved,
       Events.HouseCheckinsCutOver,
       Events.HouseCheckinScheduled,
+      Events.HouseCheckinsConverted,
       Events.HouseCheckinFired
     ]
 
@@ -66,6 +68,27 @@ defmodule Oneiroi.Gaia.Household.Checkins do
 
       true ->
         struct!(Events.HouseCheckinScheduled, Map.from_struct(c))
+    end
+  end
+
+  # Once per household (sunna/checkins#9), by the platform's job: every
+  # key without a template gets what the command says it is made with.
+  def execute(%{} = h, %Commands.ConvertHouseCheckins{} = c) do
+    cond do
+      c.actor.kind != :job ->
+        {:error, Error.new(:gaia_checkin_invalid, :gaia_checkin_convert_actor)}
+
+      h.checkins_converted ->
+        []
+
+      true ->
+        schedules =
+          for s <- List.wrap(c.schedules),
+              key = s[:key] || s["key"],
+              match?(%{template: nil}, schedule(h.checkins[key])),
+              do: s
+
+        %Events.HouseCheckinsConverted{actor: c.actor, at: c.at, id: c.id, schedules: schedules}
     end
   end
 
@@ -103,7 +126,40 @@ defmodule Oneiroi.Gaia.Household.Checkins do
   def apply(%{} = h, %Events.HouseholdClockSet{} = e), do: %{h | zone: e.zone}
 
   def apply(%{} = h, %Events.HouseCheckinSet{} = e),
-    do: %{h | checkins: Map.put(h.checkins, e.key, %{label: e.label, time: e.time})}
+    do: %{
+      h
+      | checkins:
+          Map.put(h.checkins, e.key, %{
+            label: e.label,
+            time: e.time,
+            template: e.template,
+            project: e.project,
+            roles: e.roles,
+            settings: e.settings
+          })
+    }
+
+  def apply(%{} = h, %Events.HouseCheckinsConverted{} = e) do
+    checkins =
+      Enum.reduce(e.schedules || [], h.checkins, fn s, acc ->
+        key = s[:key] || s["key"]
+
+        case acc do
+          %{^key => c} ->
+            Map.merge(c, %{
+              template: s[:template] || s["template"],
+              project: s[:project] || s["project"],
+              roles: s[:roles] || s["roles"] || %{}
+            })
+            |> then(&Map.put(acc, key, &1))
+
+          _ ->
+            acc
+        end
+      end)
+
+    %{h | checkins_converted: true, checkins: checkins}
+  end
 
   def apply(%{} = h, %Events.HouseCheckinRemoved{} = e),
     do: %{h | checkins: Map.delete(h.checkins, e.key)}
@@ -112,6 +168,10 @@ defmodule Oneiroi.Gaia.Household.Checkins do
     do: %{h | fired: MapSet.put(h.fired, {e.key, e.day})}
 
   # ---- helpers ----
+
+  # A house check-in's schedule fields, nil on one set before version 2.
+  defp schedule(nil), do: nil
+  defp schedule(c), do: Map.merge(%{template: nil, project: nil, roles: nil, settings: nil}, c)
 
   defp current?(%{label: label, time: time}, %{"label" => label, "time" => time}), do: true
   defp current?(_, _), do: false
@@ -128,7 +188,15 @@ defmodule Oneiroi.Gaia.Household.Checkins do
           not (is_binary(c.label) and String.trim(c.label) != "") ->
         {:error, Error.new(:gaia_checkin_invalid, :gaia_household_checkin_invalid)}
 
-      Map.get(h.checkins, c.key) == %{label: String.trim(c.label), time: c.time} ->
+      schedule(Map.get(h.checkins, c.key)) ==
+          %{
+            label: String.trim(c.label),
+            time: c.time,
+            template: c.template,
+            project: c.project,
+            roles: c.roles,
+            settings: c.settings
+          } ->
         []
 
       true ->
@@ -138,7 +206,11 @@ defmodule Oneiroi.Gaia.Household.Checkins do
           id: c.id,
           key: c.key,
           label: String.trim(c.label),
-          time: c.time
+          time: c.time,
+          template: c.template,
+          project: c.project,
+          roles: c.roles,
+          settings: c.settings
         }
     end
   end

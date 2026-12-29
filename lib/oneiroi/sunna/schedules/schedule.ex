@@ -15,6 +15,8 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     :id,
     checkins: %{},
     cutover: nil,
+    # Whether its check-ins were made schedules (sunna/checkins#9).
+    converted: false,
     claimed: %{},
     settled: MapSet.new(),
     free_times: nil,
@@ -67,6 +69,21 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
 
   def execute(_, %Commands.CutOverCheckins{}), do: []
 
+  # Once per stream (sunna/checkins#9): every key without a template
+  # gets what the command says it is made with; a key the command does
+  # not name, or one that names a template already, is left as it is.
+  def execute(%{converted: true}, %Commands.ConvertCheckins{}), do: []
+
+  def execute(%__MODULE__{checkins: checkins}, %Commands.ConvertCheckins{} = c) do
+    schedules =
+      for s <- List.wrap(c.schedules),
+          key = s[:key] || s["key"],
+          match?(%{template: nil}, Map.get(checkins, key)),
+          do: s
+
+    %Events.CheckinsConverted{actor: c.actor, at: c.at, id: c.id, schedules: schedules}
+  end
+
   # Her words for a house check-in (sunna#65): the witness's to set.
   def execute(%__MODULE__{}, %Commands.SetHousePrompt{actor: %{kind: k}}) when k != :witness,
     do: {:error, Error.new(:sunna_not_allowed, :sunna_house_prompt_party)}
@@ -102,6 +119,9 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
         {:error,
          Error.new(:sunna_parts_invalid, :sunna_checkin_parts_invalid, parts: Parts.keys())}
 
+      not holds_ok?(c.holds) ->
+        {:error, Error.new(:sunna_schedule_holds_invalid, :sunna_schedule_holds_invalid)}
+
       not Map.has_key?(checkins, c.key) ->
         %Events.CheckinSet{
           actor: c.actor,
@@ -112,7 +132,12 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
           time: c.time,
           day: c.day,
           parts: c.parts,
-          prompt: c.prompt
+          prompt: c.prompt,
+          template: c.template,
+          project: c.project,
+          roles: c.roles,
+          holds: c.holds,
+          settings: c.settings
         }
 
       same_checkin?(checkins[c.key], c) ->
@@ -128,7 +153,12 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
           time: c.time,
           day: c.day,
           parts: c.parts,
-          prompt: c.prompt
+          prompt: c.prompt,
+          template: c.template,
+          project: c.project,
+          roles: c.roles,
+          holds: c.holds,
+          settings: c.settings
         }
     end
   end
@@ -701,22 +731,42 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
             parts: e.parts,
             prompt: e.prompt,
             changed_day: e.day,
-            outcomes: %{}
+            outcomes: %{},
+            template: e.template,
+            project: e.project,
+            roles: e.roles,
+            holds: e.holds,
+            settings: e.settings
           })
     }
 
   def apply(%__MODULE__{} = s, %Events.CheckinChanged{} = e) do
     update_in(
       s.checkins[e.key],
-      &Map.merge(&1, %{
-        outcomes: Map.reject(&1.outcomes, fn {_, v} -> match?({:deferred, _}, v) end),
-        label: e.label,
-        time: e.time,
-        parts: e.parts,
-        prompt: e.prompt,
-        changed_day: e.day
-      })
+      &(Map.merge(&1, %{
+          outcomes: Map.reject(&1.outcomes, fn {_, v} -> match?({:deferred, _}, v) end),
+          label: e.label,
+          time: e.time,
+          parts: e.parts,
+          prompt: e.prompt,
+          changed_day: e.day
+        })
+        |> schedule_fields(e))
     )
+  end
+
+  def apply(%__MODULE__{} = s, %Events.CheckinsConverted{} = e) do
+    checkins =
+      Enum.reduce(e.schedules || [], s.checkins, fn sched, acc ->
+        key = sched[:key] || sched["key"]
+
+        case acc do
+          %{^key => c} -> Map.put(acc, key, schedule_fields(c, sched))
+          _ -> acc
+        end
+      end)
+
+    %{s | converted: true, checkins: checkins}
   end
 
   def apply(%__MODULE__{} = s, %Events.CheckinDeleted{} = e),
@@ -892,7 +942,30 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
   defp same_checkin?(was, c),
     do:
       was.label == c.label and was.time == c.time and Map.get(was, :parts) == c.parts and
-        Map.get(was, :prompt) == c.prompt
+        Map.get(was, :prompt) == c.prompt and Map.get(was, :template) == c.template and
+        Map.get(was, :project) == c.project and Map.get(was, :roles) == c.roles and
+        Map.get(was, :holds) == c.holds and Map.get(was, :settings) == c.settings
+
+  # A schedule's own fields (sunna/checkins#3), from a v3 set or change or
+  # from the conversion; a v2 change, which carries none, keeps them. Its
+  # steps' settings (sunna/queue#36) from a v4 one.
+  defp schedule_fields(c, from) do
+    Enum.reduce([:template, :project, :roles, :holds, :settings], c, fn k, acc ->
+      case Map.get(from, k, Map.get(from, Atom.to_string(k))) do
+        nil -> Map.put_new(acc, k, nil)
+        v -> Map.put(acc, k, v)
+      end
+    end)
+  end
+
+  # A resident's schedule's holds (sunna/checkins#6): quiet hours and the
+  # digest, each at most once; none is a schedule held by nothing.
+  defp holds_ok?(nil), do: true
+
+  defp holds_ok?(holds),
+    do:
+      is_list(holds) and holds == Enum.uniq(holds) and
+        Enum.all?(holds, &(&1 in ["quiet_hours", "digest"]))
 
   # The parts a note carries are the catalog's keys, each once.
   defp parts_ok?(parts),

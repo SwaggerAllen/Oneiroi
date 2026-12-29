@@ -66,14 +66,14 @@ defmodule Oneiroi.HouseCheckinsTest do
   defp tick(h) do
     :ok = Seshat.tick_house_checkins(h)
 
-    for job <- all_enqueued(worker: TurnWorker, args: %{checkin_step: h}) do
-      assert :ok = perform_job(TurnWorker, job.args)
+    for job <- all_enqueued(worker: Oneiroi.Sunna.Work.Worker, args: %{checkin_step: h}) do
+      assert :ok = perform_job(Oneiroi.Sunna.Work.Worker, job.args)
     end
   end
 
   defp scheduled_note(ctx, r) do
-    [job] = all_enqueued(worker: TurnWorker, args: %{checkin_step: r.id})
-    assert :ok = perform_job(TurnWorker, job.args)
+    [job] = all_enqueued(worker: Oneiroi.Sunna.Work.Worker, args: %{checkin_step: r.id})
+    assert :ok = perform_job(Oneiroi.Sunna.Work.Worker, job.args)
     {:ok, _, [note | _]} = Kumbukumbu.transcript({:account, ctx.household}, r.chat)
     note.content
   end

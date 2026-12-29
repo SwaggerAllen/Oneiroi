@@ -41,6 +41,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
 
   @doc "The commands this part decides."
@@ -60,8 +61,32 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
          {:ok, layers, removed} <- edited_layers(s, task, c.layers),
          :ok <- no_question_added(layers),
          :ok <- removed_without_open(s, removed),
-         :ok <- edited_shape_ok(layers),
-         :ok <- edit_builders(changed_holders(s, layers), c.builders) do
+         :ok <- reviews_kept(s, task, layers),
+         :ok <- edited_shape_ok(layers, Gates.excused(task)),
+         :ok <-
+           Rules.fault_ok(
+             Rules.plugin_fault(List.flatten(layers)),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_plugin, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.enabled_fault(
+               List.flatten(layers),
+               c.enabled || Rules.plugins_builtin_units()
+             ),
+             &Error.new(:sunna_queue_plugin_refused, :sunna_queue_edit_enabled, named: &1)
+           ),
+         :ok <- edit_builders(changed_holders(s, layers), c.builders),
+         :ok <-
+           Rules.fault_ok(
+             Rules.holder_fault(changed_holders(s, layers)),
+             &Error.new(:sunna_queue_holder_refused, :sunna_queue_edit_holder, named: &1)
+           ),
+         :ok <-
+           Rules.fault_ok(
+             Rules.bound_fault(changed_holders(s, layers), c.bound),
+             &Error.new(:sunna_queue_bound_refused, :sunna_queue_edit_bound, named: &1)
+           ) do
       edited = %E.LayersEdited{
         actor: c.actor,
         at: c.at,
@@ -227,7 +252,16 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   defp changed(%{status: "pending"} = old, entry) do
     fields = spec_fields()
     given = Map.take(entry, fields ++ Enum.map(fields, &Atom.to_string/1))
-    merged = Map.merge(Map.take(old, fields), Map.new(given, fn {k, v} -> {to_key(k), v} end))
+    asked = Map.new(given, fn {k, v} -> {to_key(k), v} end)
+    merged = Map.merge(Map.take(old, fields), asked)
+
+    # A new verb without a plugin named opens as the new verb's own
+    # (sunna/queue#27), never keeping the old verb's plugin.
+    merged =
+      if Map.get(asked, :type, old.type) != old.type and not Map.has_key?(asked, :plugin),
+        do: Map.put(merged, :plugin, nil),
+        else: merged
+
     Rules.spec_of(merged, old.id)
   end
 
@@ -269,8 +303,26 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
     end)
   end
 
-  defp edited_shape_ok(layers) do
-    case Rules.shape_fault(layers) do
+  # No edit changes the set of reviews (sunna/queue#31): that is the gate
+  # act's alone (sunna/queue#29); a review's holder still changes here.
+  defp reviews_kept(s, task, layers) do
+    case Rules.gates_review_change(s.acts, List.flatten(task.layers), layers) do
+      nil ->
+        :ok
+
+      what ->
+        {:error,
+         Error.new(:sunna_queue_gate_act_required, :sunna_queue_edit_gates,
+           named:
+             Rules.gates_gate_act_words(
+               "the edit changes task ##{task.number}'s reviews: #{what}"
+             )
+         )}
+    end
+  end
+
+  defp edited_shape_ok(layers, excused) do
+    case Rules.shape_fault(layers, excused) do
       nil -> :ok
       fault -> edit_shape_refusal(fault)
     end
@@ -422,6 +474,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
   # The task's layers with the activity out of its own and in a new layer
   # directly after it, held to the shape rule (sunna#82) as an edit is.
   defp own_layers(s, task, act) do
+    excused = Gates.excused(task)
+
     i = Rules.graph_layer_of(task, act.id)
 
     layers =
@@ -431,10 +485,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Layers do
 
     specs =
       Enum.map(layers, fn layer ->
-        Enum.map(layer, &(s.acts[&1] |> Map.take(spec_fields()) |> Map.put(:id, &1)))
+        Enum.map(layer, &(s.acts[&1] |> Map.take([:plugin | spec_fields()]) |> Map.put(:id, &1)))
       end)
 
-    case Rules.shape_fault(specs) do
+    case Rules.shape_fault(specs, excused) do
       nil ->
         {:ok, layers}
 

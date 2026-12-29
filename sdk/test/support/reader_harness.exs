@@ -16,9 +16,11 @@ defmodule Oneiroi.SDK.ReaderHarness do
       wrote, nothing once `procs-empty` exists, and fails once
       `procs-fail` exists;
     * `curl` answers Oneiroi's reads from files under `api/` and records
-      every write in `posts`;
+      every write in `posts`, and each write's body in `bodies`;
     * `ONEIROI_CLAUDE` and `node` record the model and the presence
       sender in `models`, naming the profile the run gave the browser;
+      `node` prints `node-answer` as the sender's results when there is
+      one (`sender_answers/2`);
     * `ONEIROI_READER_HOOK` pauses a run or a sign-in at a named point
       while `pause-<point>` names a prefix of what it concerns, until the
       test writes `go-<point>`, and runs `act-<point>` first when there is
@@ -45,10 +47,7 @@ defmodule Oneiroi.SDK.ReaderHarness do
     write_exec(Path.join(bin, "open"), "#!/bin/sh\necho \"open $*\" >> \"#{root}/opened\"\n")
     write_exec(Path.join(bin, "curl"), curl_shim(root))
 
-    write_exec(
-      Path.join(bin, "node"),
-      "#!/bin/sh\necho \"node $3\" >> \"#{root}/models\"\necho '[]'\n"
-    )
+    write_exec(Path.join(bin, "node"), node_shim(root))
 
     write_exec(Path.join(root, "claude"), claude_shim(root))
     write_exec(Path.join(root, "procs"), procs_shim(root))
@@ -290,6 +289,23 @@ defmodule Oneiroi.SDK.ReaderHarness do
   @doc "The `--model` each headless run was started with, one line a run (`none` when absent)."
   def model_flags(ctx), do: read(Path.join(ctx.root, "model-flags"))
   def posts(ctx), do: read(Path.join(ctx.root, "posts"))
+
+  @doc "Each write's method, path and JSON body, in order."
+  def bodies(ctx) do
+    ctx.root
+    |> Path.join("bodies")
+    |> read()
+    |> String.split("\n", trim: true)
+    |> Enum.map(fn line ->
+      [method, path, body] = String.split(line, " ", parts: 3)
+      {method, path, JSON.decode!(body)}
+    end)
+  end
+
+  @doc "What the presence sender prints, for a run with the `node` shim."
+  def sender_answers(ctx, results),
+    do: File.write!(Path.join(ctx.root, "node-answer"), JSON.encode!(results))
+
   def started(ctx), do: read(Path.join(ctx.root, "started"))
   def opened(ctx), do: read(Path.join(ctx.root, "opened"))
 
@@ -423,6 +439,15 @@ defmodule Oneiroi.SDK.ReaderHarness do
     |> String.replace("ROOT", root)
   end
 
+  defp node_shim(root) do
+    ~S"""
+    #!/bin/sh
+    echo "node $3" >> "ROOT/models"
+    if [ -f "ROOT/node-answer" ]; then cat "ROOT/node-answer"; else echo '[]'; fi
+    """
+    |> String.replace("ROOT", root)
+  end
+
   defp procs_shim(root) do
     """
     #!/bin/sh
@@ -443,7 +468,8 @@ defmodule Oneiroi.SDK.ReaderHarness do
       case "$1" in
         -X) method="$2"; shift ;;
         -o) out="$2"; shift ;;
-        -K | -H | --max-time | -w | --data-binary) shift ;;
+        --data-binary) body="${2#@}"; shift ;;
+        -K | -H | --max-time | -w) shift ;;
         *) url="$1" ;;
       esac
       shift
@@ -451,6 +477,7 @@ defmodule Oneiroi.SDK.ReaderHarness do
     path="${url#http://oneiroi.test}"
     if [ "$method" != GET ]; then
       echo "$method $path" >> "$root/posts"
+      [ -n "$body" ] && { printf '%s %s ' "$method" "$path"; jq -c . "$body" 2> /dev/null || tr '\n' ' ' < "$body"; echo; } >> "$root/bodies"
       echo '{}' > "$out"; printf 200; exit 0
     fi
     if [ -f "$root/api$path.json" ]; then cp "$root/api$path.json" "$out"; printf 200

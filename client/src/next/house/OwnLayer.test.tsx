@@ -45,6 +45,13 @@ describe('own layer (sunna#131)', () => {
 });
 
 describe('reopen a skipped step (sunna#132)', () => {
+  it('is disabled with the server\'s words when its plugin refuses a reopen, or it was skipped with nothing to do (sunna/queue#33)', () => {
+    const once = [[{ act_id: '1.1', status: 'done', reopen_refused: 'its work cannot be done twice' }], [a('1.2', 'pending')]];
+    render(<ReopenFinished layers={once} actId="1.1" note="again" busy={false} onReopen={() => {}} />);
+    expect((screen.getByRole('button', { name: 'Reopen' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/1\.1 cannot be reopened: its work cannot be done twice/)).toBeTruthy();
+  });
+
   it('reopens past later work blocked, saying it returns to waiting', () => {
     const onReopen = vi.fn();
     render(<ReopenFinished layers={task22} actId="22.2" note="share it properly" busy={false} onReopen={onReopen} />);
