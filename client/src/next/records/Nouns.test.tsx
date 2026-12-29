@@ -15,6 +15,13 @@ it('opens the projected history with cited links and no noun write controls', ()
   expect(open).toHaveBeenCalledWith('noun/2');
 });
 
+it('shows a placement in the history by its words, never its reason record whole', () => {
+  const place = { id: 'place/1', actor: 'platform', op: 'place', recorded: '2026-12-11', reason: { words: 'tomorrow', source_time: '2026-12-09T21:00:00Z', version: 'pattern/1' } };
+  const doc = { noun: 'noun/1', name: 'Thursday group', sides: ['noun/1'], kind: 'event', retired: false, full: true, aliases: [], summary: null, history_label: 'The history as this reading reaches it', history: [place], backlinks: [], observations: [] };
+  render(<NounPage doc={doc} docs={[doc]} open={vi.fn()} />);
+  expect(screen.getByText(/· place tomorrow/)).toBeTruthy();
+});
+
 it('shows an event as records: its pattern in words, each occurrence due with what was said in order, and no write control', () => {
   const page = {
     form: 'recurring' as const, zone: 'Europe/London', quiet: false, times: [],

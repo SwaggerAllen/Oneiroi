@@ -8,6 +8,10 @@ import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
 import * as css from './records.css';
 
+// A placement's reason is its record (the words, the source time, the
+// version, kumbukumbu/memory#16): the history shows its words.
+const reasonText = (r: NounPart['reason']) => (typeof r === 'string' ? r : r?.words);
+
 type Props = { residentId: string; target: string; onOpen: (path: string) => void; onBack: () => void };
 // An act; a form keeps his words until what it returns settles without a refusal.
 type Act = (act: NounStatementAct) => Promise<unknown> | void;
@@ -267,7 +271,7 @@ export function NounPage({ doc, docs, open, act, busy = false, domains = [] }: {
     </article>)}
     {doc.backlinks.map(b => <div key={b.observation}>Cited by {link(b.noun)}</div>)}
     <h2 className={css.cardHeading}>{doc.history_label}</h2>
-    {doc.history.map(e => <p key={e.id}>{e.recorded} · {e.actor} · {e.op.replaceAll('_', ' ')} {e.reason} {e.state}</p>)}
+    {doc.history.map(e => <p key={e.id}>{e.recorded} · {e.actor} · {e.op.replaceAll('_', ' ')} {reasonText(e.reason)} {e.state}</p>)}
   </>;
 }
 

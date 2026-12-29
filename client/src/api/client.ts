@@ -2337,7 +2337,7 @@ export interface BookmarkProposal {
 export type NounPart = {
   id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
   inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
-  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string | { words?: string; source_time?: string; version?: string };
   // A goal or project's parts (kumbukumbu/memory#5): his statement, a
   // quoted candidate, a proposed wording or side, an offered line.
   noun?: string | null; part?: string; status?: string; label?: string; written_by?: string; written_at?: string;
