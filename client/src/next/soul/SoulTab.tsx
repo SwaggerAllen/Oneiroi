@@ -89,6 +89,8 @@ function Root() {
   const pins = (bookmarks.data ?? []).filter((b) => b.pinned_at).sort((a, b) => a.number - b.number);
   const model = residents.data?.find((r) => r.id === id)?.chat_model;
   const filesByName = new Map((files.data ?? []).map((f) => [f.name, f.content]));
+  // GOALS.md once cut over is rendered from his statements (agathos-daimon#78).
+  const rendered = new Set((files.data ?? []).filter((f) => f.rendered).map((f) => f.name));
   const editsWaiting = new Set((edits.data ?? []).map((e) => e.file));
   const yoursOpen = (edits.data?.length ?? 0) + (bookmarkProposals.data?.length ?? 0);
   const tagsWaiting = proposedTags(tags.data ?? []).length;
@@ -146,11 +148,15 @@ function Root() {
               {openFile === f && (
                 <div className={css.fileBody}>
                   {filesByName.has(f) ? <Markdown text={filesByName.get(f) ?? ''} onCite={() => undefined} /> : <p className={css.note}>Not written yet.</p>}
-                  <div className={css.buttons}>
-                    <button type="button" className={css.small} onClick={() => push(`edit/${f}`)}>
-                      Propose an edit
-                    </button>
-                  </div>
+                  {rendered.has(f) ? (
+                    <p className={css.note}>Rendered from your statements on her goal and project documents: change them there, in Records.</p>
+                  ) : (
+                    <div className={css.buttons}>
+                      <button type="button" className={css.small} onClick={() => push(`edit/${f}`)}>
+                        Propose an edit
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

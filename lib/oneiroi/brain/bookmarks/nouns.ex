@@ -10,8 +10,15 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     slug = Map.get(turn, :slug)
     ref = if slug, do: String.replace_prefix(asked, slug <> ":", ""), else: asked
 
-    if String.starts_with?(ref, ["noun/", "observation/", "alias/", "portraits/"]),
-      do: hd(String.split(ref, ~r/[@#]/))
+    if String.starts_with?(ref, [
+         "noun/",
+         "observation/",
+         "alias/",
+         "statement/",
+         "candidate/",
+         "portraits/"
+       ]),
+       do: hd(String.split(ref, ~r/[@#]/))
   end
 
   def specs do
@@ -21,12 +28,12 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
     [
       Toolkit.spec_new(
         "noun_record",
-        "Create a placeholder with text (name), kind (person, place, group, project, idea or other), source. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.",
+        "Create a placeholder with text (name), kind (person, place, group, project, goal, idea or other), source; for a goal or project that came up in what your witness said, add quote: his whole sentence, verbatim, with source the turn it is in, and it is recorded as a quoted candidate, unconfirmed until he confirms, rewrites or dismisses it (a date in it schedules nothing). Candidate records such a quote (text, source) on an existing goal or project. His statement on a goal or project (what it is, why, done looks like, status), his GOALS.md list, confirming a candidate and adopting a migrated line are his alone: propose_wording (noun, part: his statement part's id, text) proposes a new wording for him to accept; propose_side (noun, part, side) proposes where a part he wrote after a merge goes when it is split. Merge two nouns that both carry his statement only by propose_merge. For observe or alias give noun, text and source (transcript/session/turn, journal/day/number, seed/number or a citation). Optional observed date, narrower domain and person, inference, supersedes or disagrees observation id, links to noun ids. Grow at will. Summary takes text and cites observation ids. Merge into noun from other, propose_merge with text explaining why, or decline_merge. After merge write using the side's noun id for a later split. Narrow a part by id. Propose_kind takes kind. Ephemeral takes text.",
         %{
           op: %{
             type: "string",
             enum:
-              ~w(create alias observe grow ephemeral retire restore kind merge split propose_merge decline_merge summary narrow propose_kind)
+              ~w(create alias observe grow ephemeral retire restore kind merge split propose_merge decline_merge summary narrow propose_kind candidate propose_wording propose_side)
           },
           noun: str,
           text: str,
@@ -41,14 +48,16 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
           person: str,
           part: str,
           links: refs,
-          cites: refs
+          cites: refs,
+          quote: str,
+          side: str
         },
         [:op],
         kind: :write
       ),
       Toolkit.spec_new(
         "noun_read",
-        "Read a noun by its noun or observation id, including its current reading and history.",
+        "Read a noun by its noun, observation, statement or candidate id, including its current reading and history; a goal or project shows his statement, quoted candidates and your observations, each labelled.",
         %{noun: str},
         [:noun],
         kind: :read
@@ -108,11 +117,11 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
         offer = if doc.growth_offered, do: " Growth offered.", else: ""
 
         text =
-          "[#{h.noun}] #{h.name} matched #{h.match["op"]} #{h.match["id"]}: #{h.match["text"]}.#{offer}"
+          "[#{h.noun}] #{h.name} matched #{h.words} #{h.match["id"]}: #{h.match["text"]}.#{offer}"
 
         note(turn, h.match)
         note(turn, hd(doc.names))
-        evidence = %{origins: [%{origin: h.match["op"], target: h.match["id"], path: []}]}
+        evidence = %{origins: [%{origin: origin(h.match), target: h.match["id"], path: []}]}
         Toolkit.delivery_unit(text, h.match["id"], :hit, evidence)
       end
 
@@ -124,10 +133,16 @@ defmodule Oneiroi.Brain.Bookmarks.Nouns do
   end
 
   defp matches(docs, "") do
-    for doc <- docs, not doc.retired, do: %{noun: doc.noun, name: doc.name, match: hd(doc.names)}
+    for doc <- docs,
+        not doc.retired,
+        do: %{noun: doc.noun, name: doc.name, match: hd(doc.names), words: "name"}
   end
 
   defp matches(docs, q), do: Seshat.noun_matches(docs, q)
+
+  # Which kind of words matched, in the retrieval record (kumbukumbu/memory#10).
+  defp origin(%{"op" => "state"}), do: "statement"
+  defp origin(%{"op" => op}), do: op
 
   # Only in the resident's composing context, and only in a composition
   # made for a named audience on purpose (kumbukumbu/memory#3): an

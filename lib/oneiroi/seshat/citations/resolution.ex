@@ -280,7 +280,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp own(reader, r, %{kind: kind} = c, opts, how)
-       when kind in ~w(noun observation alias portraits) do
+       when kind in ~w(noun observation alias statement candidate portraits) do
     view = if how == :witness, do: {:witness, reader.actor.id}, else: opts[:audience] || :resident
     noun(r, c, view, opts[:annotation_room] || [])
   end
@@ -941,7 +941,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   # path. Anything else, existing or not, is "not published to you".
   # Records, transcripts and outside sources are never published.
   defp housemates(_, owner, %{kind: kind} = c, _)
-       when kind in ~w(noun observation alias portraits) do
+       when kind in ~w(noun observation alias statement candidate portraits) do
     case Gaia.resident_household(owner.id) do
       %{id: id} -> noun(owner, c, Kumbukumbu.audience("household", id), :outside)
       _ -> reason(:not_published)

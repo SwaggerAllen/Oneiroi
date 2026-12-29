@@ -75,6 +75,48 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Files do
   def fold(multi, %Events.SoulEditWithdrawn{} = e, _metadata),
     do: decide_edit(multi, e, "withdrawn")
 
+  def fold(multi, %Events.SoulEditClosed{} = e, _metadata),
+    do: decide_edit(multi, e, "closed")
+
+  # GOALS.md's content becomes its rendering for her and him, and the row
+  # names the migration it was cut over to (agathos-daimon#78).
+  def fold(multi, %Events.GoalsCutOver{} = e, _metadata) do
+    Multi.insert(
+      multi,
+      :goals_cut_over,
+      %IdentityFile{
+        resident_id: e.id,
+        name: "GOALS.md",
+        content: e.content,
+        origin: "authored",
+        rendered_from: e.migration,
+        written_by_kind: "platform",
+        written_at: e.at
+      },
+      on_conflict: [
+        set: [
+          content: e.content,
+          rendered_from: e.migration,
+          written_by_kind: "platform",
+          written_by_id: nil,
+          written_at: e.at
+        ],
+        inc: [version: 1]
+      ],
+      conflict_target: [:resident_id, :name]
+    )
+  end
+
+  def fold(multi, %Events.GoalsRendered{} = e, _metadata) do
+    Multi.update_all(
+      multi,
+      :goals_rendered,
+      from(f in IdentityFile, where: f.resident_id == ^e.id and f.name == "GOALS.md"),
+      set: [content: e.content, written_by_kind: "platform", written_by_id: nil, written_at: e.at],
+      inc: [version: 1]
+    )
+  end
+
   # An applied edit keeps the seed's origin: the row says where the file
   # first came from and who wrote it last; the log says everything.
   def fold(multi, %Events.SoulEditApplied{} = e, _metadata),

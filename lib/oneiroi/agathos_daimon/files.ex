@@ -16,6 +16,7 @@ defmodule Oneiroi.AgathosDaimon.Files do
   alias Oneiroi.AgathosDaimon.Agreements
   alias Oneiroi.AgathosDaimon.Commands
   alias Oneiroi.AgathosDaimon.Error
+  alias Oneiroi.AgathosDaimon.Events
   alias Oneiroi.AgathosDaimon.Resident
   alias Oneiroi.AgathosDaimon.Router
   alias Oneiroi.AgathosDaimon.SoulLines
@@ -207,6 +208,87 @@ defmodule Oneiroi.AgathosDaimon.Files do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
+  # ---- GOALS.md's cutover (agathos-daimon#78, kumbukumbu/memory#11) ----
+
+  @doc """
+  Cuts GOALS.md over to its rendering, once, if the file is still the one
+  whose SHA-256 the migration read; closes an open GOALS.md proposal.
+  """
+  def cut_over_goals(resident_id, migration, source_sha, content, sections) do
+    command = %Commands.CutOverGoals{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: resident_id,
+      migration: migration,
+      source_sha: source_sha,
+      content: content,
+      sections: sections
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc "GOALS.md rendered again after his statements changed; nothing when unchanged."
+  def render_goals(resident_id, content) do
+    command = %Commands.RenderGoals{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: resident_id,
+      content: content
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc "The migration GOALS.md was cut over to, nil while it is a file."
+  def goals_cut_over(resident_id) do
+    Scope.resident(resident_id, fn ->
+      case Store.file("GOALS.md") do
+        %{rendered_from: cut} -> cut
+        nil -> nil
+      end
+    end)
+  end
+
+  @doc """
+  GOALS.md's history from her stream, oldest first: each version's
+  content, who wrote its words (a witness's accepted proposal is his),
+  when, and the seed's origin, so a migration can tell who wrote each
+  line (kumbukumbu/memory#11).
+  """
+  def goals_history(resident_id) do
+    case Oneiroi.EventStore.stream_forward("resident-" <> resident_id, 0, read_batch_size: 200) do
+      {:error, _} ->
+        []
+
+      events ->
+        events
+        |> Enum.map(& &1.data)
+        |> Enum.reduce({%{}, []}, fn
+          %Events.SoulEditProposed{file: "GOALS.md"} = e, {by, acc} ->
+            {Map.put(by, e.ref, e.actor), acc}
+
+          %Events.SeedFileWritten{file: "GOALS.md"} = e, {by, acc} ->
+            {by, [version(e, e.actor, e.origin) | acc]}
+
+          %Events.SoulEditApplied{file: "GOALS.md"} = e, {by, acc} ->
+            {by, [version(e, Map.get(by, e.ref, e.actor), "authored") | acc]}
+
+          _, state ->
+            state
+        end)
+        |> elem(1)
+        |> Enum.reverse()
+    end
+  end
+
+  defp version(e, actor, origin),
+    do: %{content: e.content, by: author(actor), at: e.at, origin: origin}
+
+  defp author(%Actor{kind: kind, id: id}), do: "#{kind}:#{id}"
+  defp author(%{"kind" => kind, "id" => id}), do: "#{kind}:#{id}"
+  defp author(_), do: "platform"
+
   # ---- reads ----
 
   @doc "The resident's identity files as rows, by name, the soul rendered with its line markers."
@@ -235,7 +317,14 @@ defmodule Oneiroi.AgathosDaimon.Files do
 
       {row, files} ->
         # A file she retired is not given (agathos-daimon#50).
-        written = for f <- files, is_nil(f.retired_at), into: %{}, do: {f.name, f.content}
+        # A cut-over GOALS.md with nothing on his list renders empty, and
+        # an empty rendering is not given (agathos-daimon#78).
+        written =
+          for f <- files,
+              is_nil(f.retired_at),
+              f.content != "",
+              into: %{},
+              do: {f.name, f.content}
 
         ordered =
           for name <- Resident.files(), content = Map.get(written, name), do: {name, content}
@@ -289,7 +378,27 @@ defmodule Oneiroi.AgathosDaimon.Files do
     end
   end
 
+  def file_past_dyad(resident_id, "GOALS.md" = name) do
+    case file(resident_id, name) do
+      # Rendered per audience past the dyad by its reader (agathos-daimon#78):
+      # the dyad's rendering is never copied out whole.
+      {:ok, %{rendered_from: cut}} when is_binary(cut) ->
+        {:error, goals_rendered_past_dyad()}
+
+      other ->
+        other
+    end
+  end
+
   def file_past_dyad(resident_id, name), do: file(resident_id, name)
+
+  defp goals_rendered_past_dyad,
+    do:
+      Error.new(:agathos_daimon_goals_rendered, :agathos_daimon_files_goals_past_dyad,
+        file: "GOALS.md",
+        named:
+          "GOALS.md is rendered for each audience from his statements: read that audience's rendering"
+      )
 
   # The soul is read with its markers so a line can be cited by what the
   # reader sees (`<slug>:soul/<n>`) and an edit of the rendered file
@@ -306,9 +415,9 @@ defmodule Oneiroi.AgathosDaimon.Files do
   # Which proposals a read asks for (agathos-daimon#43).
   @edit_states %{
     open: ~w(open),
-    answered: ~w(accepted declined),
+    answered: ~w(accepted declined closed),
     withdrawn: ~w(withdrawn),
-    all: ~w(open accepted declined withdrawn)
+    all: ~w(open accepted declined withdrawn closed)
   }
 
   @doc "The soul-edit proposals `which` names, oldest first (agathos-daimon#43)."

@@ -126,6 +126,10 @@ The memory reports stream, `memory-reports-<resident_id>`; her filings, proposal
   - *The witness* reads the place as she cited it, the turn's citation, the run's number and the expression, never the run's results through it.
   - *With T84.* T84, a turn's citation as a place on its own, was not built first. This build makes the door accept the transcript form of a turn's citation only as a splat run's turn, given with the run's number and expression; a turn's citation standing alone in that form is still T84's.
 
+- **#4 A handling report may name one of his statement parts or a quoted candidate on a goal or project, and acts on the system's handling alone.** Adds to seshat#176. Beside the subjects seshat#176 names, a handling report about a goal or project noun may name, by its id, a statement part of his or a quoted candidate (kumbukumbu/memory#5), with seshat#176's closed reasons. A hold on one acts on her retrieval, search and noun reads as seshat#176's holds do, and never on a rendering of GOALS.md (agathos-daimon#78), on another reader's view, or on the part's words, status or domain: a wrong domain reported on his part holds it and changes no domain, since only he sets his parts' domains (kumbukumbu/memory#9). So a wrong match reported on one of his statement parts keeps that part out of her own read of the goal or project document until she withdraws the report, while the rendering of GOALS.md still shows it if the goal is on his list. The preview (seshat#185) tells her this before she confirms the filing. Its platform report is gaia#82's, naming a noun document and carrying none of his words. It is no new report kind; the effect readback (seshat#185 to seshat#187, and #2) reads it as it reads any.
+
+  Built in PR #485 by `Oneiroi.Seshat.MemoryReports`, tested in `test/oneiroi/seshat/goals_test.exs`.
+
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/seshat/memory_reports.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, seshat/annotations, seshat/journal, seshat/kinds, seshat/library, seshat/provenance.

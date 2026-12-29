@@ -1015,16 +1015,26 @@ defmodule Oneiroi.Brain.Plugins.Recall do
   defp changed?(index, before, f) do
     Enum.any?(
       before.pieces -- index.pieces,
-      &(&1.ref == f.subject or String.starts_with?(&1.ref, ~w(noun/ observation/ alias/)))
+      &(&1.ref == f.subject or noun_part?(&1.ref))
     )
   end
 
   defp nouns(docs, slug) do
-    for doc <- docs, not doc.retired, part <- doc.names ++ doc.observations do
+    # His statement and a live quoted candidate are offered as her
+    # observations are, each naming its kind of words (kumbukumbu/memory#5, #10).
+    for doc <- docs,
+        not doc.retired,
+        part <-
+          doc.names ++
+            doc.observations ++
+            Map.get(doc, :statement, []) ++
+            Enum.filter(Map.get(doc, :candidates, []), &(&1["state"] == "live")) do
       [kind, ref] = String.split(part["id"], "/", parts: 2)
       row = candidate(kind, ref, part["text"], part["labels"], part["recorded"])
-      evidence = [%{origin: part["op"], target: part["id"], path: []}]
-      %{row | source: part["text"] <> " " <> slug <> ":" <> part["source"], evidence: evidence}
+      origin = if part["op"] == "state", do: "statement", else: part["op"]
+      evidence = [%{origin: origin, target: part["id"], path: []}]
+      source = if part["source"], do: " " <> slug <> ":" <> part["source"], else: ""
+      %{row | source: part["text"] <> source, evidence: evidence}
     end
   end
 
@@ -1072,10 +1082,18 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     Enum.map(rows, &authored_row(&1, admitted, slug))
   end
 
-  defp authored_row(%{lineage: nil, kind: kind} = row, _, _)
-       when kind not in ~w(noun observation alias), do: row
-
   defp authored_row(row, admitted, slug) do
+    if authored?(row), do: authored_links(row, admitted, slug), else: row
+  end
+
+  # A row whose own words may cite: a document (it has a lineage) or a
+  # noun part, by memory's one rule for the noun kinds (kumbukumbu#217).
+  defp authored?(%{lineage: nil, kind: kind}),
+    do: kind in Kumbukumbu.common_recall_noun_part_kinds()
+
+  defp authored?(_row), do: true
+
+  defp authored_links(row, admitted, slug) do
     links =
       for c <- Seshat.citation_extract(row.source || row.excerpt),
           c.slug == slug,
@@ -1358,11 +1376,9 @@ defmodule Oneiroi.Brain.Plugins.Recall do
 
   # The records a document's or a noun part's words cite, as `authored/2`
   # links them.
-  defp authored_names(%{lineage: nil, kind: kind}, _) when kind not in ~w(noun observation alias),
-    do: []
-
   defp authored_names(row, slug) do
-    for c <- Seshat.citation_extract(row.source || row.excerpt),
+    for true <- [authored?(row)],
+        c <- Seshat.citation_extract(row.source || row.excerpt),
         c.slug == slug,
         is_nil(c[:malformed]),
         name = Toolkit.uses_target(c.kind, Ref.anchored(c)),

@@ -2766,7 +2766,7 @@ export interface TraversalHop {
 /** A record a hop kept: its rating (the unclamped sum, kumbukumbu#150), its first route, how many routes reach it (the first included) and up to KUMBUKUMBU_TRAVERSAL_ROUTES others; a bookmark's line as the witness reads it, null and private for one made in a private session (kumbukumbu#62). */
 export interface TraversalItem {
   citation: string;
-  kind: 'bookmark' | 'turn' | 'journal' | 'scenes' | 'position' | 'letter' | 'noun' | 'observation' | 'alias' | 'house' | 'document';
+  kind: 'bookmark' | 'turn' | 'journal' | 'scenes' | 'position' | 'letter' | 'noun' | 'observation' | 'alias' | 'statement' | 'candidate' | 'house' | 'document';
   line: string | null;
   private: boolean;
   rating: number | null;

@@ -70,6 +70,9 @@ defmodule Oneiroi.AgathosDaimon.Resident do
     # write of `SOUL.md` is diffed against (spec §6.17, P39).
     soul: [],
     first_contact: nil,
+    # GOALS.md's cutover (agathos-daimon#78): the migration it switched to
+    # and each section's noun, nil while GOALS.md is a file.
+    goals: nil,
     proposals: %{},
     chat_model: nil,
     model_told: true,
