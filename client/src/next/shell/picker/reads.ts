@@ -19,7 +19,7 @@ export type Reach = 'open' | 'promotable';
 /** What a result points at: nothing here is a citation until its read confirms one. */
 export type Target =
   | { kind: 'house'; type: 'thread' | 'document' | 'charter'; path: string; title?: string | null; hit?: string | null }
-  | { kind: 'reply'; thread: string; scope: string; id: string; number: number; commit: string; title: string; author: string; first: string; body: string }
+  | { kind: 'reply'; thread: string; scope: string; id: string; number: number; commit: string; title: string; author: string; first: string; body: string; at?: string | null }
   | { kind: 'doc'; owner: Who; path: string; title?: string | null; reach?: Reach }
   | { kind: 'record'; owner: Who; type: 'bookmark' | 'letter' | 'transcript'; ref: string; title?: string | null; snippet?: string | null; at?: string | null }
   | { kind: 'queue'; type: 'task' | 'step' | 'question'; ref: string }
@@ -61,6 +61,10 @@ export interface ReadContext {
   taskTitle?: (n: number) => Promise<string | null>;
   /** The house's read failed: a queue target can't be named, and says why. */
   houseFailed?: unknown;
+  /** The residents' read failed: a house input has no resident to follow a queue target through, and says why. */
+  residentsFailed?: unknown;
+  /** The account's read failed: this server's name is unknown, not unset, and says why. */
+  accountFailed?: unknown;
 }
 
 /** A result's reach in words, repeated in the preview (client#50). */
@@ -73,6 +77,7 @@ export const WORDS = {
   noServer: "Can't form the full citation: this server's name isn't set",
   scene: "Scenes can't be cited yet",
   unsupported: "This result can't be cited here",
+  noFollow: "Can't look up queue numbers here",
 } as const;
 
 const COMMIT = /^[0-9a-f]{7,40}$/;
@@ -112,6 +117,8 @@ const excerptOf = (text: string | null | undefined) => {
 
 /** A titled answer from a formed string: the string, or the refusal carrying the title so the preview still shows it. */
 function titled(short: string, pin: string | null, ctx: ReadContext, rest: Omit<Confirmed, 'ok' | 'citation'>): Read {
+  // No name because the account read failed is that failure, never "this server's name isn't set".
+  if (!ctx.server && ctx.accountFailed !== undefined) return { ok: false, reason: `Couldn't read your account: ${whyFailed(ctx.accountFailed)}`, title: rest.title, notices: rest.notices, excerpt: rest.excerpt, unchecked: true };
   const f = form(short, pin, ctx.server);
   if ('error' in f) return { ok: false, reason: f.error, title: rest.title, notices: rest.notices, excerpt: rest.excerpt };
   return { ok: true, citation: f.ok, ...rest };
@@ -149,7 +156,7 @@ export function repliesOf(doc: HouseDoc, scope: string, commit: string): Extract
   return (doc.replies ?? []).flatMap((post) => {
     const number = replyNumber(post);
     if (number === null) return [];
-    return [{ kind: 'reply' as const, thread: doc.path, scope, id, number, commit, title: doc.title, author: post.meta?.by ?? 'someone', first: firstLine(post.body), body: post.body }];
+    return [{ kind: 'reply' as const, thread: doc.path, scope, id, number, commit, title: doc.title, author: post.meta?.by ?? 'someone', first: firstLine(post.body), body: post.body, at: post.meta?.at ?? null }];
   });
 }
 
@@ -240,7 +247,8 @@ async function readRecord(t: Extract<Target, { kind: 'record' }>, ctx: ReadConte
 async function readQueue(t: Extract<Target, { kind: 'queue' }>, ctx: ReadContext): Promise<Read> {
   if (ctx.houseFailed !== undefined) return { ok: false, reason: `Couldn't read the house: ${whyFailed(ctx.houseFailed)}`, unchecked: true };
   if (!ctx.house) return { ok: false, reason: WORDS.unnamed };
-  if (!ctx.followAs) return { ok: false, reason: WORDS.unsupported };
+  // No resident to follow through: the residents' read failed (its reason, unchecked), or there really is none (A9's words).
+  if (!ctx.followAs) return ctx.residentsFailed !== undefined ? { ok: false, reason: `Couldn't read your residents: ${whyFailed(ctx.residentsFailed)}`, unchecked: true } : { ok: false, reason: WORDS.noFollow };
   const typed = `house/${ctx.house}:${t.type}/${t.ref}`;
   const f = await api.citationFollow(ctx.followAs, typed);
   if (!f.resolved) return { ok: false, reason: (f.reason && QUEUE_WORDS[f.reason]) || f.words || 'Not found', gone: true };

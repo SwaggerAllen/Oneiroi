@@ -151,6 +151,10 @@ const typeIn = (q: string) => fireEvent.change(search(), { target: { value: q } 
 const option = (name: RegExp | string) => screen.findByRole('option', { name });
 const preview = () => screen.findByTestId('citation-preview');
 const insertButton = () => screen.getByRole('button', { name: 'Insert' });
+/** A row's title: what its option is named by, apart from its facts (kind, workspace, date). */
+const titleOf = (o: HTMLElement) => document.getElementById(o.getAttribute('aria-labelledby') ?? '')?.textContent ?? null;
+/** A row's facts line (O4), by its title. */
+const factsOf = async (name: RegExp | string) => within(await option(name)).getByTestId('row-facts').textContent;
 
 beforeEach(() => {
   wide = true;
@@ -696,7 +700,7 @@ describe('screen:next-shell, the citation picker', () => {
     openPicker();
     typeIn('river');
     await option(/Lily doc/);
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Lily bookmark', 'Lily doc', 'Lily letter']);
+    expect(screen.getAllByRole('option').map(titleOf)).toEqual(['Lily bookmark', 'Lily doc', 'Lily letter']);
     fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
     await option(/Scarlett doc/);
     const names = screen.getAllByRole('option').map((o) => o.textContent ?? '');
@@ -1145,5 +1149,269 @@ describe('properties (CLAUDE.md: an audience rule tested as a property)', () => 
       const held = docs.filter((d) => d.reach === 'held').length;
       if (held > 0) expect(full.text).toContain(`${held} ${held === 1 ? "document can't" : "documents can't"} be shared here`);
     }
+  });
+});
+
+describe('round 3 (195.10 at 057cf688): tasks by title, what a result is, and reads not yet made or failed', () => {
+  const refuse = (status: number) => Promise.reject(new RequestFailed(status, { kind: 'test', meaning: `refused ${status}`, request_id: 't' }));
+  const never = () => new Promise<never>(() => undefined);
+  const taskFollow = ((_id: string, c: string) => followOk(c, { label: 'task #195 The picker (house/strut), open', opens: queueOpens('task', 195), content: 'Task #195 The picker' })) as never;
+
+  it('example 36 (item 1): the Tasks chip with words filters the queue read by title, runs no text search, and its row follows', async () => {
+    const houseSearch = vi.fn(() => ({ q: 'picker', scope: 'everything', results: [] }));
+    const follow = vi.fn(taskFollow as (id: string, c: string) => unknown);
+    mount(base({ householdSearch: houseSearch as never, citationFollow: follow as never }));
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    typeIn('picker');
+    fireEvent.click(await option('#195 The picker'));
+    expect(screen.queryByRole('option', { name: /#55/ })).toBeNull();
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:task/195`);
+    expect(follow).toHaveBeenCalledWith('r1', 'house/strut:task/195');
+    expect(houseSearch).not.toHaveBeenCalled();
+    fireEvent.click(insertButton());
+    expect(setter).toHaveBeenCalledWith('box', `house/strut@${SRV}:task/195`);
+  });
+
+  it('example 36 (item 1): in her Chat too, the Tasks chip with words searches nothing of hers', async () => {
+    const search = vi.fn(bySearchScope({ q: '', scope: 'everything', results: [] }) as (id: string, q: string, s: string) => unknown);
+    mount(base({ search: search as never }), HER);
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    typeIn('old');
+    expect(await option('#55 Old work')).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /#195/ })).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('example 36 (item 1): no task title matching says "Nothing found."', async () => {
+    mount(base());
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    typeIn('nowhere');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('example 36 (item 1): a failed queue read with words typed says why, not "Nothing found.", and Retry lists the match', async () => {
+    let down = true;
+    mount(base({ queue: (() => (down ? refuse(500) : { tasks: [{ number: 195, title: 'The picker', status: 'open' }] })) as never }));
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    typeIn('picker');
+    expect(await screen.findByText(/The queue could not be read: the server answered with an error \(500\)\./)).toBeTruthy();
+    expect(screen.queryByText('Nothing found.')).toBeNull();
+    down = false;
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
+    expect(await option('#195 The picker')).toBeTruthy();
+  });
+
+  it('example 37 (item 2): each search result says its kind, its workspace and its date where the hit has one; never a guessed date', async () => {
+    mount(
+      base({
+        householdSearch: { q: 'river', scope: 'everything', results: [hit('thread', 'threads/river', 'River thread'), { ...hit('document', 'plans/river.md', 'River plan'), at: '2026-11-02T09:00:00Z' }] },
+        search: ((id: string, q: string, scope: string) => {
+          if (id !== 'r1') return { q, scope, results: scope === 'records' ? [{ type: 'document', ref: { path: 'design/sea.md' }, title: 'Scarlett sea', snippet: '', at: null, score: 1 }] : [] };
+          const results =
+            scope === 'letters'
+              ? [{ type: 'letter', ref: { number: 2 }, title: 'River letter', snippet: '', at: '2026-10-27T12:00:00Z', score: null }]
+              : [
+                  { type: 'bookmark', ref: { number: 1 }, title: 'River mark', snippet: '', at: '2026-10-26T12:00:00Z', score: 1 },
+                  { type: 'document', ref: { path: 'design/river.md' }, title: 'River doc', snippet: '', at: null, score: 1 },
+                  { type: 'transcript', ref: { session_key: 's', turn_ref: 't', cursor: 'c' }, title: 'River talk', snippet: 'we spoke', at: '2026-10-25T08:00:00Z', score: 1, domain: null },
+                  { type: 'scene', ref: { day: '2026-10-24', id: null, path: 'scenes/x.md' }, title: 'River scene', snippet: '', at: null, score: 1 },
+                ];
+          return { q, scope, results };
+        }) as never,
+        householdReach: { documents: [{ path: 'design/sea.md', commit: C2, reach: 'promotable' }] },
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('river');
+    expect(await factsOf('River mark')).toBe('Bookmark · Lily · 2026-10-26');
+    expect(await factsOf('River doc')).toBe('Document · Lily');
+    expect(await factsOf('River letter')).toBe('Letter · Lily · 2026-10-27');
+    expect(await factsOf(/River talk/)).toBe('Transcript turn · Lily · 2026-10-25');
+    expect(await factsOf('River scene')).toBe('Scene · Lily');
+    // With the filter on in her Chat, a house thread says it is the house's, and a housemate's document whose.
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    expect(await factsOf('River thread')).toBe('Thread · The house');
+    expect(await factsOf('River plan')).toBe('Document · The house · 2026-11-02');
+    expect(await factsOf('Scarlett sea')).toBe('Document · Scarlett');
+  });
+
+  it('example 37 (item 2): Recent rows say their kind and workspace; a typed number and a task row theirs', async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:doc/plans/week.md`, title: 'Week', scope: 'house' });
+    mount(base({ householdRead: ((p: string) => houseDoc(p, 'The week')) as never, citationFollow: taskFollow }));
+    openPicker();
+    expect(await factsOf('The week')).toBe('Document · The house');
+    typeIn('195');
+    expect(await factsOf(/#195/)).toBe('Task · The house');
+    typeIn('');
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    expect(await factsOf('#55 Old work')).toBe('Task · The house');
+  });
+
+  it('example 37 (item 2): a reply says it is a reply in the house, with its date', async () => {
+    mount(base({ householdSearch: { q: 'plans', scope: 'everything', results: [hit('thread', 'threads/plans', 'Plans')] }, householdRead: ((p: string) => houseDoc(p, 'Plans', A, { replies: [reply(1)] })) as never }));
+    openPicker();
+    typeIn('plans');
+    await option(/Plans/);
+    fireEvent.click(screen.getByRole('button', { name: 'Replies ›' }));
+    expect(await factsOf(/#1 · Scarlett/)).toBe('Reply · The house · 2026-10-26');
+  });
+
+  it('example 38 (item 3): while the residents read is pending, words typed say "Searching…", never "Nothing found."', async () => {
+    mount(base({ residents: never as never }));
+    openPicker();
+    typeIn('week');
+    expect(await screen.findByText('Searching…')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Searching…')).toBeTruthy();
+    expect(screen.queryByText('Nothing found.')).toBeNull();
+  });
+
+  it('example 38 (item 3): while the house read is pending, a typed number and the Tasks chip say "Searching…", and nothing claims the house has no name', async () => {
+    mount(base({ householdShelf: never as never, citationFollow: taskFollow }));
+    openPicker();
+    typeIn('195');
+    expect(await screen.findByText('Searching…')).toBeTruthy();
+    typeIn('');
+    fireEvent.click(screen.getByRole('button', { name: 'Tasks' }));
+    expect(await screen.findByText('Searching…')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(screen.queryByText('Nothing found.')).toBeNull();
+    expect(screen.queryByText('This house has no name for citations yet')).toBeNull();
+  });
+
+  it("example 38 (item 3): beside a housemate's failed search, only the failure: no \"Nothing found.\"", async () => {
+    mount(base({ search: ((id: string, q: string, scope: string) => (id === 'r2' ? refuse(500) : { q, scope, results: [] })) as never }), HER);
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('week');
+    expect(await screen.findByText(/Scarlett's documents could not be read/)).toBeTruthy();
+    expect(screen.queryByText('Nothing found.')).toBeNull();
+  });
+
+  it('example 38 (item 3, sweep): filter on with the residents read failed, housemates went unsearched: only that failure, no "Nothing found."', async () => {
+    mount(base({ residents: (() => refuse(500)) as never }), HER);
+    openPicker();
+    fireEvent.click(screen.getByRole('button', { name: 'This workspace' }));
+    typeIn('week');
+    expect(await screen.findByText(/Your residents could not be read/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Searching…')).toBeNull());
+    expect(screen.queryByText('Nothing found.')).toBeNull();
+  });
+
+  it('example 38 (item 3): a search that answered nothing still says "Nothing found."', async () => {
+    mount(base());
+    openPicker();
+    typeIn('week');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+  });
+
+  it("example 38 (item 3, sweep): while the account read is pending, words typed say \"Searching…\" and no read can claim this server's name isn't set", async () => {
+    mount(base({ me: never as never, householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }));
+    openPicker();
+    typeIn('week');
+    expect(await screen.findByText('Searching…')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    expect(screen.queryByText(/this server's name isn't set/)).toBeNull();
+  });
+
+  it('example 38 (item 3, sweep): while the account read is pending, Recent says it is checking, never that it is off', async () => {
+    mount(base({ me: never as never }));
+    openPicker();
+    expect(await screen.findByText('Checking your recent citations…')).toBeTruthy();
+    expect(screen.queryByText(/Recent is off/)).toBeNull();
+  });
+
+  it("example 38 (item 3, sweep): with the account read failed, a result says that failure, never that this server's name isn't set", async () => {
+    mount(base({ me: (() => refuse(500)) as never, householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: ((p: string) => houseDoc(p, 'The week')) as never }));
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    expect(await screen.findByText("Couldn't read your account: the server answered with an error (500)")).toBeTruthy();
+    expect(screen.queryByText(/this server's name isn't set/)).toBeNull();
+    expect((insertButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("example 38 (item 4): a typed number failed by the house's read reads again when the house's Retry succeeds", async () => {
+    let down = true;
+    mount(base({ householdShelf: (() => (down ? refuse(500) : { slug: 'strut', contract: '', total: 0, from: 0, next: null, threads: [], documents: [] })) as never, citationFollow: taskFollow }));
+    openPicker();
+    typeIn('195');
+    expect((await screen.findAllByText("Couldn't read the house: the server answered with an error (500)")).length).toBeGreaterThan(0);
+    down = false;
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(await option('#195 The picker'));
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:task/195`);
+  });
+
+  it('example 38 (item 4): selecting again a row whose read failed unchecked runs the read again', async () => {
+    let down = true;
+    const read = vi.fn((p: string) => (down ? refuse(503) : houseDoc(p, 'The week')));
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: read as never }));
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    expect(await screen.findByText(/Couldn't read it: /)).toBeTruthy();
+    down = false;
+    fireEvent.click(await option(/The week/));
+    expect((await preview()).textContent).toMatch(/^house\/strut@oneiroi\.example:doc\/plans\/week\.md@a{40}$/);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('example 38 (item 4): selecting again a typed number whose follow failed unchecked follows again, and its row says the new answer', async () => {
+    let down = true;
+    mount(base({ citationFollow: ((id: string, c: string) => (down ? refuse(502) : (taskFollow as (i: string, c: string) => unknown)(id, c))) as never }));
+    openPicker();
+    typeIn('195');
+    const row = await option(/task 195/);
+    expect(within(row).getByText(/Couldn't read it: /)).toBeTruthy();
+    down = false;
+    fireEvent.click(row);
+    expect((await preview()).textContent).toBe(`house/strut@${SRV}:task/195`);
+    expect(await option('#195 The picker')).toBeTruthy();
+  });
+
+  it("example 38 (item 4): a confirmed or refused read is not run again by selecting it again", async () => {
+    const read = vi.fn((p: string) => houseDoc(p, 'The week'));
+    mount(base({ householdSearch: { q: 'week', scope: 'everything', results: [hit('document', 'plans/week.md', 'The week')] }, householdRead: read as never }));
+    openPicker();
+    typeIn('week');
+    fireEvent.click(await option(/The week/));
+    await preview();
+    fireEvent.click(await option(/The week/));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("example 38 (item 5): a house input with the residents read failed: a typed number gives that read's reason, unchecked", async () => {
+    mount(base({ residents: (() => refuse(500)) as never, citationFollow: taskFollow }));
+    openPicker();
+    typeIn('195');
+    const row = await option(/task 195/);
+    expect(within(row).getByText("Couldn't read your residents: the server answered with an error (500)")).toBeTruthy();
+    expect(screen.queryByText("This result can't be cited here")).toBeNull();
+  });
+
+  it("example 38 (item 5): a house input with the residents read failed counts Recent's queue entries unchecked, and keeps them", async () => {
+    remember('a1', SRV, { citation: `house/strut@${SRV}:task/195`, title: 'The picker', scope: 'house' });
+    mount(base({ residents: (() => refuse(500)) as never, citationFollow: taskFollow }));
+    openPicker();
+    expect(await screen.findByText(/1 recent citation couldn't be checked/)).toBeTruthy();
+    expect(loadRecent('a1', SRV)).toHaveLength(1);
+  });
+
+  it("example 38 (item 5): with no resident at all, a typed number says A9's words", async () => {
+    mount(base({ residents: [] as never, me: { account_id: 'a1', email: 'w@x', residents: [], server: SRV } }));
+    openPicker();
+    typeIn('195');
+    const row = await option(/task 195/);
+    expect(within(row).getByText("Can't look up queue numbers here")).toBeTruthy();
   });
 });

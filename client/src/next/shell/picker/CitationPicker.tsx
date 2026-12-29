@@ -35,6 +35,8 @@ export interface Row {
   snippet?: string | null;
   reach?: Reach;
   owner?: Who;
+  /** The hit's date, where the search answered one (`at` may be null: then none is shown, never a guess). */
+  at?: string | null;
   /** A read already made in this opening (a typed number's follow, a Recent entry's, a reply's thread read): selecting it reads nothing more. */
   read?: Read;
 }
@@ -47,24 +49,67 @@ const houseRow = (h: HouseHit): Row => ({
   target: { kind: 'house', type: h.type, path: h.path, title: h.title, hit: h.citation ?? null },
   title: h.title || `${h.type} ${h.path}`,
   snippet: h.snippet,
+  at: h.at,
 });
 
 function residentRow(who: Who, r: SearchResult): Row | null {
   switch (r.type) {
     case 'document':
-      return { key: `doc:${who.slug}:${r.ref.path}`, kind: 'docs', target: { kind: 'doc', owner: who, path: r.ref.path, title: r.title }, title: r.title || r.ref.path, snippet: r.snippet, owner: who };
+      return { key: `doc:${who.slug}:${r.ref.path}`, kind: 'docs', target: { kind: 'doc', owner: who, path: r.ref.path, title: r.title }, title: r.title || r.ref.path, snippet: r.snippet, owner: who, at: r.at };
     case 'bookmark':
-      return { key: `bookmark:${who.slug}:${r.ref.number}`, kind: 'records', target: { kind: 'record', owner: who, type: 'bookmark', ref: String(r.ref.number), title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet };
+      return { key: `bookmark:${who.slug}:${r.ref.number}`, kind: 'records', target: { kind: 'record', owner: who, type: 'bookmark', ref: String(r.ref.number), title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet, owner: who, at: r.at };
     case 'letter':
-      return { key: `letter:${who.slug}:${r.ref.number}`, kind: 'letters', target: { kind: 'record', owner: who, type: 'letter', ref: String(r.ref.number), title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet };
+      return { key: `letter:${who.slug}:${r.ref.number}`, kind: 'letters', target: { kind: 'record', owner: who, type: 'letter', ref: String(r.ref.number), title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet, owner: who, at: r.at };
     case 'transcript': {
       const ref = `${r.ref.session_key}/${r.ref.turn_ref}`;
-      return { key: `transcript:${who.slug}:${ref}`, kind: 'records', target: { kind: 'record', owner: who, type: 'transcript', ref, title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet };
+      return { key: `transcript:${who.slug}:${ref}`, kind: 'records', target: { kind: 'record', owner: who, type: 'transcript', ref, title: r.title, snippet: r.snippet, at: r.at }, title: r.title, snippet: r.snippet, owner: who, at: r.at };
     }
     case 'scene':
-      return { key: `scene:${who.slug}:${r.ref.path}`, kind: 'scene', target: { kind: 'scene', title: r.title }, title: r.title, snippet: r.snippet };
+      return { key: `scene:${who.slug}:${r.ref.path}`, kind: 'scene', target: { kind: 'scene', title: r.title }, title: r.title, snippet: r.snippet, owner: who, at: r.at };
   }
 }
+
+/** What a row is (O4): its kind, the workspace it belongs to and, where the hit carries one, its date. */
+function factsOf(row: Row): string[] {
+  const t = row.target;
+  let kind: string;
+  let workspace: string | null;
+  switch (t.kind) {
+    case 'house':
+      kind = t.type === 'thread' ? 'Thread' : t.type === 'charter' ? 'Charter' : 'Document';
+      workspace = 'The house';
+      break;
+    case 'reply':
+      kind = 'Reply';
+      workspace = 'The house';
+      break;
+    case 'queue':
+      kind = t.type === 'task' ? 'Task' : t.type === 'step' ? 'Step' : 'Question';
+      workspace = 'The house';
+      break;
+    case 'doc':
+      kind = 'Document';
+      workspace = t.owner.name;
+      break;
+    case 'record':
+      kind = t.type === 'bookmark' ? 'Bookmark' : t.type === 'letter' ? 'Letter' : 'Transcript turn';
+      workspace = t.owner.name;
+      break;
+    case 'scene':
+      kind = 'Scene';
+      workspace = row.owner?.name ?? null;
+      break;
+  }
+  const date = row.at && /^\d{4}-\d{2}-\d{2}/.test(row.at) ? row.at.slice(0, 10) : null;
+  return [kind, workspace, date].filter((x): x is string => !!x);
+}
+
+const taskRow = (t: { number: number; title: string }): Row => ({ key: `task:${t.number}`, kind: 'tasks', target: { kind: 'queue', type: 'task', ref: String(t.number) }, title: `#${t.number} ${t.title}` });
+
+const typedRow = (t: Extract<Target, { kind: 'queue' }>, read: Read): Row => ({ key: `queue:${t.type}:${t.ref}`, kind: 'tasks', target: t, title: read.ok ? read.title : (read.title ?? `${t.type} ${t.ref}`), read });
+
+/** A read that failed for a reason other than access or absence: it may be run again. */
+const isUnchecked = (read: Read | null | undefined) => !!read && !read.ok && !!read.unchecked;
 
 const chipHas = (chip: Chip, kind: RowKind) => chip === 'any' || chip === kind || (chip === 'records' && kind === 'scene');
 
@@ -142,17 +187,21 @@ export function CitationPicker({
       house,
       followAs,
       houseFailed: shelf.isError ? shelf.error : undefined,
+      residentsFailed: residentsQuery.isError ? residentsQuery.error : undefined,
+      accountFailed: me.isError ? me.error : undefined,
       taskTitle: async (n: number) => {
         const overview = await qc.fetchQuery({ queryKey: ['citation-picker', opening, 'queue'], queryFn: api.queue, staleTime: Infinity, gcTime: 0 });
         return overview.tasks.find((t) => t.number === n)?.title ?? null;
       },
     }),
-    [server, house, followAs, shelf.isError, shelf.error, qc, opening],
+    [server, house, followAs, shelf.isError, shelf.error, residentsQuery.isError, residentsQuery.error, me.isError, me.error, qc, opening],
   );
-  const ready = shelf.isFetched && residentsQuery.isFetched;
+  // Nothing is read until the account, the house and the residents have answered: a pending read is never a name missing.
+  const ready = shelf.isFetched && residentsQuery.isFetched && me.isFetched;
 
   // ---- Recent (client#49) ----
-  const recentOff = me.isError ? null : !server ? "Recent is off: this server's name isn't set" : !account ? "Recent is off: your account isn't known" : null;
+  // Only an account read that succeeded can say Recent is off; a pending one says nothing yet, a failed one its failure.
+  const recentOff = !me.isSuccess ? null : !server ? "Recent is off: this server's name isn't set" : !account ? "Recent is off: your account isn't known" : null;
   const showRecent = term === '' && (chip === 'any' || chip === 'recent') && !replies;
   const recent = useQuery({
     queryKey: ['citation-picker', opening, 'recent', reaching],
@@ -240,7 +289,8 @@ export function CitationPicker({
   }
 
   // ---- search ----
-  const searching = term.length >= 2 && !typed && !replies && chip !== 'recent';
+  // Under the Tasks chip, words filter the queue read by title: no text search runs.
+  const searching = term.length >= 2 && !typed && !replies && chip !== 'recent' && chip !== 'tasks';
   const results = useQuery({
     queryKey: ['citation-picker', opening, 'search', term, reaching],
     enabled: searching && ready,
@@ -295,21 +345,23 @@ export function CitationPicker({
   });
 
   // A task, step or question typed by number: one follow, its row titled from it.
+  // Its key carries how the account, house and residents reads stand, so a Retry of one that failed reads it again.
+  const typedKey = ['citation-picker', opening, 'typed', typed?.type, typed?.ref, me.status, shelf.status, residentsQuery.status];
   const typedRead = useQuery({
-    queryKey: ['citation-picker', opening, 'typed', typed?.type, typed?.ref],
+    queryKey: typedKey,
     enabled: !!typed && ready && !replies,
     ...local,
     queryFn: async (): Promise<Row> => {
       const t = typed as Extract<Target, { kind: 'queue' }>;
-      const read = await readTarget(t, ctx);
-      return { key: `queue:${t.type}:${t.ref}`, kind: 'tasks', target: t, title: read.ok ? read.title : (read.title ?? `${t.type} ${t.ref}`), read };
+      return typedRow(t, await readTarget(t, ctx));
     },
   });
 
-  // The Tasks chip lists the queue read fresh when the chip opens; a row is only a pointer to its follow.
+  // The Tasks chip lists the queue read fresh when the chip opens, words typed filtering it by title; a row is only a pointer to its follow.
+  const taskList = chip === 'tasks' && !typed && !replies;
   const tasks = useQuery({
     queryKey: ['citation-picker', opening, 'queue', 'list'],
-    enabled: chip === 'tasks' && !typed && !replies,
+    enabled: taskList && ready,
     ...local,
     queryFn: api.queue,
   });
@@ -323,7 +375,7 @@ export function CitationPicker({
       const doc = await api.householdRead(t.path);
       const checked = checkHouseRead(doc, t.path, t.hit);
       if ('error' in checked) return { error: checked.error, rows: [] as Row[] };
-      return { error: null, rows: repliesOf(doc, checked.scope, checked.commit).map((r): Row => ({ key: `reply:${r.thread}/${r.number}`, kind: 'threads', target: r, title: replyTitle(r), snippet: r.first })) };
+      return { error: null, rows: repliesOf(doc, checked.scope, checked.commit).map((r): Row => ({ key: `reply:${r.thread}/${r.number}`, kind: 'threads', target: r, title: replyTitle(r), snippet: r.first, at: r.at })) };
     },
   });
 
@@ -331,26 +383,28 @@ export function CitationPicker({
   if (replies) rows = thread.data?.rows ?? [];
   else if (typed) rows = typedRead.data ? [typedRead.data] : [];
   else if (showRecent) rows = recent.data?.rows ?? [];
-  else if (chip === 'tasks' && term.length < 2)
-    rows = (tasks.data?.tasks ?? []).map((t) => ({ key: `task:${t.number}`, kind: 'tasks', target: { kind: 'queue', type: 'task', ref: String(t.number) }, title: `#${t.number} ${t.title}` }));
+  else if (taskList) rows = (tasks.data?.tasks ?? []).filter((t) => t.title.toLowerCase().includes(term.toLowerCase())).map(taskRow);
   else if (searching) rows = (results.data?.rows ?? []).filter((r) => chipHas(chip, r.kind));
-  else if (chip === 'tasks') rows = (tasks.data?.tasks ?? []).filter((t) => `#${t.number} ${t.title}`.toLowerCase().includes(term.toLowerCase())).map((t) => ({ key: `task:${t.number}`, kind: 'tasks', target: { kind: 'queue', type: 'task', ref: String(t.number) }, title: `#${t.number} ${t.title}` }));
 
   const activeAt = Math.max(0, rows.findIndex((r) => r.key === activeKey));
   const activeRow = rows[activeAt] ?? null;
 
   const select = (row: Row) => {
-    // Selecting what is already selected does nothing more: no second read.
-    if (selected?.row.key === row.key) return;
+    // Selecting what is already selected does nothing more: no second read, unless its read is in hand and unchecked.
+    if (selected?.row.key === row.key && !isUnchecked(selected.read)) return;
     const token = ++reading.current;
     setExcerpt(false);
-    if (row.read) {
+    // A read made in this opening is used as it is, unless it failed unchecked: then it runs again.
+    if (row.read && !isUnchecked(row.read)) {
       setSelected({ row, read: row.read });
       return;
     }
     setSelected({ row, read: null });
     void readTarget(row.target, ctx).then((read) => {
-      if (reading.current === token) setSelected({ row, read });
+      if (reading.current !== token) return;
+      // A typed number's row shows its read: the new answer replaces the one cached.
+      if (row.target.kind === 'queue' && row.key === typedRead.data?.key) qc.setQueryData(typedKey, typedRow(row.target, read));
+      setSelected({ row, read });
     });
   };
 
@@ -416,7 +470,17 @@ export function CitationPicker({
   const notices = read ? (read.ok ? read.notices : (read.notices ?? [])) : [];
   const title = read ? (read.ok ? read.title : (read.title ?? selected?.row.title)) : selected?.row.title;
   const excerptText = read ? (read.ok ? read.excerpt : (read.excerpt ?? null)) : null;
-  const loading = (searching && results.isFetching) || (!!typed && typedRead.isFetching) || (!!replies && thread.isFetching) || (chip === 'tasks' && tasks.isFetching);
+  // Pending (not yet run, its reads still out, or running) says "Searching…"; only a read that answered can find nothing.
+  const pendingOf = (q: { isPending: boolean; isFetching: boolean }) => q.isPending || q.isFetching;
+  const loading = replies ? pendingOf(thread) : typed ? pendingOf(typedRead) : searching ? pendingOf(results) : taskList ? pendingOf(tasks) : false;
+  const answered = replies
+    ? thread.isSuccess && !thread.data.error
+    : searching
+      ? // With the filter on and the residents read failed, housemates' documents went unsearched: no "Nothing found." beside that failure.
+        results.isSuccess && results.data.failures.length === 0 && !(reaching && residentsQuery.isError)
+      : taskList
+        ? tasks.isSuccess
+        : false;
   const held = searching ? (results.data?.held ?? 0) : 0;
 
   const place = wide && anchor ? (anchor.top > window.innerHeight / 2 ? { bottom: window.innerHeight - anchor.top + 6 } : { top: anchor.bottom + 6 }) : null;
@@ -479,7 +543,7 @@ export function CitationPicker({
             ))}
           </div>
           {showRecent && recentOff && <p className={css.note}>{recentOff}</p>}
-          {showRecent && !recentOff && recent.isFetching && <p className={css.note}>Checking your recent citations…</p>}
+          {showRecent && !recentOff && !me.isError && pendingOf(recent) && <p className={css.note}>Checking your recent citations…</p>}
           {showRecent && !recent.isFetching && (recent.data?.gone ?? 0) > 0 && (
             <p className={css.note}>
               {recent.data?.gone} recent {plural(recent.data?.gone ?? 0, 'citation is', 'citations are')} no longer available
@@ -509,7 +573,7 @@ export function CitationPicker({
           {replies && thread.isError && <Failed what="The replies" error={thread.error} onRetry={() => thread.refetch()} />}
           {chip === 'tasks' && !typed && !replies && tasks.isError && <Failed what="The queue" error={tasks.error} onRetry={() => tasks.refetch()} />}
           {loading && <p className={css.note}>Searching…</p>}
-          {!loading && (searching || replies) && rows.length === 0 && !thread.data?.error && !(searching && results.isError) && !(replies && thread.isError) && <p className={css.note}>Nothing found.</p>}
+          {!loading && answered && rows.length === 0 && <p className={css.note}>Nothing found.</p>}
           <ul id={listId} role="listbox" aria-label="Results" className={css.list} tabIndex={rows.length > 0 ? 0 : -1} onKeyDown={onListKey}>
             {rows.map((row, i) => {
               const dim = row.kind === 'scene';
@@ -520,6 +584,8 @@ export function CitationPicker({
                   role="option"
                   aria-selected={selected?.row.key === row.key}
                   aria-disabled={dim || undefined}
+                  aria-labelledby={`${optionId(row)}-title`}
+                  aria-describedby={`${optionId(row)}-facts`}
                   data-active={i === activeAt ? 'true' : undefined}
                   className={css.option}
                   onClick={() => {
@@ -528,7 +594,12 @@ export function CitationPicker({
                   }}
                 >
                   <span className={css.optionBody}>
-                    <span className={css.optionTitle}>{row.title}</span>
+                    <span id={`${optionId(row)}-title`} className={css.optionTitle}>
+                      {row.title}
+                    </span>
+                    <span id={`${optionId(row)}-facts`} className={css.optionText} data-testid="row-facts">
+                      {factsOf(row).join(' · ')}
+                    </span>
                     {dim && <span className={css.optionText}>Scenes can't be cited yet</span>}
                     {row.reach && <span className={css.reach}>{reachWords(row.reach, row.owner)}</span>}
                     {row.snippet && <span className={css.optionText}>{row.snippet}</span>}
