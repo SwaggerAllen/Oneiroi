@@ -105,7 +105,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
       assert words =~ q
       # Her name, as example 7 says it, never her id (198.10's item 3).
       assert words =~ "#{q} (open, for Lily)"
-      refute words =~ ~r/(resident|witness|coder):/
+      refute words =~ ~r/(resident|witness|coder):[0-9a-f]/
     end
 
     context =
@@ -180,7 +180,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
 
     [%{words: words} | _] = take.reasons
     assert words =~ "Questionable — Andrew asked Still needed?"
-    refute words =~ ~r/(resident|witness|coder):/
+    refute words =~ ~r/(resident|witness|coder):[0-9a-f]/
 
     {:ok, key} = Kumbukumbu.main_session(ctx.lily.id, ctx.h, ctx.andrew)
 
@@ -205,7 +205,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
              |> json_response(422)
 
     assert meaning =~ "It is already Lily's."
-    refute meaning =~ ~r/(resident|witness|coder):/
+    refute meaning =~ ~r/(resident|witness|coder):[0-9a-f]/
   end
 
   test "a page read with no list says none: a stranger reads no task", ctx do

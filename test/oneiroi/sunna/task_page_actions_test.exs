@@ -1040,11 +1040,19 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
       check all(
               moves <-
                 list_of(
-                  tuple({member_of(~w(owner holder other)a), member_of(@own_moves)}),
-                  min_length: 1,
+                  tuple({
+                    frequency([{3, constant(:owner)}, {1, member_of(~w(holder other)a)}]),
+                    # The moves that reopen it weigh most: a skip then a
+                    # reopen is the sequence to find.
+                    frequency([
+                      {4, member_of(~w(skip reopen own_layer))},
+                      {1, member_of(@own_moves)}
+                    ])
+                  }),
+                  min_length: 2,
                   max_length: 5
                 ),
-              max_runs: 12
+              max_runs: 20
             ) do
         n = shared(c)
         spent!(c, n, id(n, 1))

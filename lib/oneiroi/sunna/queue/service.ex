@@ -332,6 +332,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
          {:ok, _opened} <- TaskMoves.dispatch_move(%{command | task: n}) do
       {:ok, n}
     end
+    |> then(&Checks.named(command.id, &1))
   end
 
   # The version of its template a task copies (sunna#90, #205), held on

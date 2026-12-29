@@ -536,7 +536,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     n = task!(ctx, [[draft(ctx, ctx.plan)], [review(ctx, ctx.plan)]])
     :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
     {:ok, _} = Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
-    words = "Questionable — #{ctx.me} asked Why?"
+    words = "Questionable — Andrew asked Why?"
 
     b = context(ctx, ctx.plan, "#{n}.2")["binding"]
     assert %{"kind" => "marked", "words" => ^words} = b["state"]
