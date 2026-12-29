@@ -22,6 +22,15 @@ it('shows a placement in the history by its words, never its reason record whole
   expect(screen.getByText(/· place tomorrow/)).toBeTruthy();
 });
 
+it('shows her detach in the history as a detach, and an attachment as an attach', () => {
+  const attach = { id: 'attach/1', actor: 'resident:r', op: 'attach', recorded: '2026-12-11', occurrences: ['a'] };
+  const detach = { id: 'attach/2', actor: 'resident:r', op: 'attach', recorded: '2026-12-12', occurrences: [] };
+  const doc = { noun: 'noun/1', name: 'Thursday group', sides: ['noun/1'], kind: 'event', retired: false, full: true, aliases: [], summary: null, history_label: 'The history as this reading reaches it', history: [attach, detach], backlinks: [], observations: [] };
+  render(<NounPage doc={doc} docs={[doc]} open={vi.fn()} />);
+  expect(screen.getByText(/2026-12-11 · resident:r · attach/)).toBeTruthy();
+  expect(screen.getByText(/2026-12-12 · resident:r · detach/)).toBeTruthy();
+});
+
 it('shows an event as records: its pattern in words, each occurrence due with what was said in order, and no write control', () => {
   const page = {
     form: 'recurring' as const, zone: 'Europe/London', quiet: false, times: [],

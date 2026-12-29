@@ -102,6 +102,7 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
       tuple({constant(:join), integer(0..7), integer(0..7)}),
       tuple({constant(:propose_join), integer(0..7), integer(0..7)}),
       tuple({constant(:end), member_of(~w(2026-12-09 2026-12-20))}),
+      tuple({constant(:detach), integer(0..7)}),
       constant(:merge),
       constant(:split)
     ])
@@ -230,6 +231,14 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
       }
 
       if op == :propose_join, do: Map.put(f, :pass, true), else: f
+    end
+  end
+
+  # Her detach of an observation an earlier act wrote: always common, it
+  # rests on what it takes off (kumbukumbu/memory#16, #19).
+  defp fields({:detach, i}, s) do
+    with {:ok, rows} <- done(s, i, :observe) do
+      %{"op" => "attach", "noun" => s.n, "part" => id(rows, "observe"), "occurrences" => []}
     end
   end
 
@@ -495,7 +504,21 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
     pattern_common: [{:change, "tue", "2026-12-15", false}, {:correct, 0, "wed", false}],
     # A placement her private change keeps from being made: the household
     # reads the observation as one of the event as a whole, and nothing more.
-    unplaced: [{:change, "mon", "2026-11-24", true}, {:observe, "today", "2026-12-03", false}]
+    unplaced: [{:change, "mon", "2026-11-24", true}, {:observe, "today", "2026-12-03", false}],
+    # A detach of a placement both readers see, and of one her private
+    # change keeps from being made, so it rests on the observation alone.
+    detach_placed: [{:observe, "today", "2026-12-10", false}, {:detach, 0}],
+    detach_unplaced: [
+      {:change, "mon", "2026-11-24", true},
+      {:observe, "today", "2026-12-03", false},
+      {:detach, 1}
+    ],
+    # A detach of a placement on an occurrence a private status holds.
+    detach_held: [
+      {:status, "cancelled", "2026-12-10", true},
+      {:observe, "today", "2026-12-10", false},
+      {:detach, 1}
+    ]
   ]
 
   for {name, acts} <- @fixed do
@@ -541,7 +564,8 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
         do: names[r["occurrence"]]
   end
 
-  # No row the household reads may be extra or read differently, and its
+  # No row the household reads may be extra or read differently (but for
+  # naming, among what it requires, a missing row allowed as below), and its
   # fold and recall must be the same. A row may be missing only where the
   # private acts kept one of the platform's own consequences from being
   # written at all (a row the platform wrote, or a mint), or where it
@@ -554,13 +578,15 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
     extra = Map.keys(seen.rows) -- Map.keys(want.rows)
     missing = Map.keys(want.rows) -- Map.keys(seen.rows)
 
+    allowed = allowed(missing, want.rows)
+
     changed =
       for {k, row} <- seen.rows,
           Map.has_key?(want.rows, k),
-          excuse(want.rows[k], excused) != excuse(row, excused),
+          same(want.rows[k], excused, allowed) != same(row, excused, allowed),
           do: k
 
-    unexplained = missing -- allowed(missing, want.rows)
+    unexplained = missing -- allowed
     accounted = accounted(missing, want.rows)
     file = System.get_env("EVENT_PRIVACY_LESS")
 
@@ -581,8 +607,8 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
                changed,
                "\n",
                &diff(
-                 pretty(excuse(want.rows[&1], excused)),
-                 pretty(excuse(seen.rows[&1], excused))
+                 pretty(same(want.rows[&1], excused, allowed)),
+                 pretty(same(seen.rows[&1], excused, allowed))
                )
              )
 
@@ -599,6 +625,19 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
 
     assert seen_recall == want_recall,
            report <> "recall:\n" <> inspect({want_recall, seen_recall}, pretty: true)
+  end
+
+  # A row as compared: excused as below, and without the missing rows the
+  # comparison allows among what it requires, since a row resting on a
+  # platform consequence the private acts kept from being written (a
+  # detach of a placement never made) rests on less, and shows no more.
+  defp same(row, excused, allowed) do
+    row = excuse(row, excused)
+
+    case row["requires"] do
+      list when is_list(list) -> Map.put(row, "requires", list -- allowed)
+      _ -> row
+    end
   end
 
   # A mint a private act wrote first, without its `for` and recorded time.

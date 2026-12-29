@@ -85,7 +85,7 @@ defmodule Oneiroi.Seshat.Library.Events do
           |> Enum.drop_while(&(&1["id"] != placement))
           |> Enum.any?(fn r ->
             (r["op"] == "attach" and r["part"] == place["part"]) or
-              (r["op"] == "confirm" and r["part"] == placement)
+              (r["op"] == "confirm_placement" and r["part"] == placement)
           end)
 
       nil ->

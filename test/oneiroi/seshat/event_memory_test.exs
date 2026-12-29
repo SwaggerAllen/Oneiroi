@@ -4129,4 +4129,290 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert {:error, e} = Seshat.memory_report(c.id, a, c.actor, %{turn(c) | session_key: nil})
     assert inspect(e) =~ "Name the noun part"
   end
+
+  # ---- 65.10r10: confirm, slots given without seconds, detach, her attachment first ----
+
+  defp readback(c, f), do: Seshat.memory_readback(c.id, filing(c, f.number), turn(c))
+
+  defp route_history(c, n) do
+    c.account
+    |> OneiroiWeb.ConnCase.login()
+    |> Phoenix.ConnTest.dispatch(OneiroiWeb.Endpoint, :get, "/v1/residents/#{c.id}/nouns")
+    |> Phoenix.ConnTest.json_response(200)
+    |> Map.fetch!("documents")
+    |> Enum.find(&(&1["noun"] == n))
+    |> Map.fetch!("history")
+  end
+
+  defp whole?(c, n, obs, reader \\ :resident) do
+    d = doc(c, n, reader)
+    Enum.any?(EventView.of_the_whole(d.event, d.observations), &(&1["id"] == obs))
+  end
+
+  defp detach(c, n, obs),
+    do: c |> write("attach", %{"noun" => n, "part" => obs, "occurrences" => []}) |> id("attach")
+
+  defp pass_place(c, n, obs, words),
+    do: write(c, "place", %{"noun" => n, "part" => obs, "refers" => words}, "people")
+
+  test "65.10r10 1: confirming a placement she reported misplaced ends the report lapsed, through noun_write",
+       c do
+    {n, obs, place} = placed_tomorrow(c)
+    f = file(c, "observation_misplaced", place)
+    assert readback(c, f).effect.state == "active"
+
+    write(c, "confirm_placement", %{"noun" => n, "part" => place})
+
+    back = readback(c, f)
+    assert back.effect.state == "lapsed"
+    assert back.effect.text =~ "overtaken"
+    assert %{how: "explicit"} = placed(c, n, obs)
+    refute whole?(c, n, obs)
+  end
+
+  test "65.10r10 2: a remap to a slot given without seconds is stored with them, and the day lists one entry",
+       c do
+    {n, _thu} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    tue = tue_change(c, n)
+
+    rows =
+      write(c, "remap", %{
+        "noun" => n,
+        "occurrence" => held,
+        "slot" => %{"version" => tue, "start" => "2026-12-15T19:00"}
+      })
+
+    occ = occ_id(held)
+    assert [%{occurrence: %{occurrence: ^occ}}] = on(c, "2026-12-15")
+    assert row(rows, "remap")["slot"] == %{"version" => tue, "start" => "2026-12-15T19:00:00"}
+    assert read(c, n, held).citation == held
+    assert read(c, n, held).time =~ "2026-12-15"
+  end
+
+  test "65.10r10 2: a pass's remap proposal given without seconds is stored with them, and accepting it lists the day once",
+       c do
+    {n, _thu} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    tue = tue_change(c, n)
+
+    assert {:ok, rows} =
+             pass_remap(c, n, held, %{"version" => tue, "start" => "2026-12-22T19:00"})
+
+    proposal = row(rows, "propose_remap")
+    write(c, "accept", %{"noun" => n, "proposal" => proposal["id"]})
+    occ = occ_id(held)
+    assert [%{occurrence: %{occurrence: ^occ}}] = on(c, "2026-12-22")
+    assert proposal["slot"] == %{"version" => tue, "start" => "2026-12-22T19:00:00"}
+  end
+
+  test "65.10r10 2: a candidate considering a held slot no longer generated, given without seconds, is kept",
+       c do
+    {n, thu} = group(c)
+    held = cite(c, n, "2026-12-24T19:00")
+    tue_change(c, n)
+    obs = holiday(c, n)
+
+    assert {:ok, rows} =
+             considered(c, n, obs, [
+               %{"version" => thu, "start" => "2026-12-24T19:00"},
+               "2026-12-22T19:00"
+             ])
+
+    cand = row(rows, "placement_candidate")
+    assert "#{thu}@2026-12-24T19:00:00" in cand["considered"]
+    assert [%{part: ^obs}] = doc(c, n).event.candidates
+    assert EventView.occurrence(doc(c, n).event, occ_id(held))
+  end
+
+  test "65.10r10 2: an unreadable start or a version that is no id is refused by name, writing nothing",
+       c do
+    {n, thu} = group(c)
+    held = cite(c, n, "2026-12-17T19:00")
+    tue = tue_change(c, n)
+    obs = holiday(c, n)
+    before = length(history(c))
+
+    for {slot, words} <- [
+          {%{"version" => tue, "start" => "next tuesday"},
+           "A slot's start is its local day and time"},
+          {%{"version" => tue, "start" => 7}, "A slot's start is its local day and time"},
+          {%{"version" => %{"id" => tue}, "start" => "2026-12-22T19:00"},
+           "A slot's version is a pattern version's id."},
+          {%{"version" => 3, "start" => "2026-12-22T19:00"},
+           "A slot's version is a pattern version's id."}
+        ] do
+      for {op, fields} <- [
+            {"remap", %{"occurrence" => held, "slot" => slot}},
+            {"propose_remap", %{"occurrence" => held, "slot" => slot, "evidence" => [c.source]}},
+            {"placement_candidate", %{"part" => obs, "considered" => [slot, "2026-12-22T19:00"]}}
+          ] do
+        a = Map.merge(%{"op" => op, "noun" => n, "source" => c.source}, fields)
+        pass = if op == "remap", do: nil, else: "people"
+        assert {:error, e} = Seshat.noun_write(c.id, a, c.actor, pass), op
+        assert inspect(e) =~ words, op
+      end
+    end
+
+    assert length(history(c)) == before
+    assert thu
+  end
+
+  test "65.10r10 4: a detach after a placement reads as the whole, shows in the history and ends a misplaced report lapsed",
+       c do
+    {n, obs, place} = placed_tomorrow(c)
+    f = file(c, "observation_misplaced", place)
+    [occ] = doc(c, n).event.occurrences
+
+    d = detach(c, n, obs)
+
+    assert placed(c, n, obs) == nil
+    assert whole?(c, n, obs)
+
+    assert %{"op" => "attach", "occurrences" => []} =
+             Enum.find(doc(c, n).history, &(&1["id"] == d))
+
+    assert place in Enum.find(history(c), &(&1["id"] == d))["requires"]
+    assert Enum.any?(route_history(c, n), &(&1["id"] == d))
+    assert EventRecall.occurrence(doc(c, n), occ.id, "Etc/UTC").observations == []
+
+    back = readback(c, f)
+    assert back.effect.state == "lapsed"
+  end
+
+  test "65.10r10 4: a detach after her attachment or her about reads as the whole", c do
+    {n, _} = group(c)
+    attached = observe(c, n, "Went") |> id("observe")
+    write(c, "attach", %{"noun" => n, "part" => attached, "occurrences" => ["2026-12-10T19:00"]})
+
+    about =
+      c
+      |> observe(n, "Went again", %{"about" => ["2026-12-10T19:00"]})
+      |> id("observe")
+
+    for obs <- [attached, about] do
+      assert %{how: "explicit"} = placed(c, n, obs)
+      d = detach(c, n, obs)
+      assert placed(c, n, obs) == nil
+      assert whole?(c, n, obs)
+      assert Enum.any?(doc(c, n).history, &(&1["id"] == d))
+    end
+
+    [occ] = doc(c, n).event.occurrences
+    assert EventRecall.occurrence(doc(c, n), occ.id, "Etc/UTC").observations == []
+  end
+
+  test "65.10r10 4: a detach closes a candidate", c do
+    {n, _} = group(c)
+    obs = holiday(c, n)
+    assert {:ok, _} = considered(c, n, obs, ["2026-12-17T19:00", "2026-12-24T19:00"])
+    assert [_] = doc(c, n).event.candidates
+
+    detach(c, n, obs)
+    assert doc(c, n).event.candidates == []
+  end
+
+  test "65.10r10 4: a detach rests on what it takes off: the household sees none of a private attachment's, and does of a common one's",
+       c do
+    n = event(c, "Thursday group")
+    weekly(c, n, ["thu"], ["19:00"], "2026-11-01", %{"source" => c.private})
+    obs = observe(c, n, "Went") |> id("observe")
+    write(c, "attach", %{"noun" => n, "part" => obs, "occurrences" => ["2026-12-10T19:00"]})
+    d = detach(c, n, obs)
+
+    assert whole?(c, n, obs)
+    assert Enum.any?(doc(c, n).history, &(&1["id"] == d))
+    assert whole?(c, n, obs, c.house)
+    refute Enum.any?(doc(c, n, c.house).history, &(&1["op"] == "attach"))
+    refute Jason.encode!(doc(c, n, c.house)) =~ d
+
+    # Nothing attached: the detach rests on the observation alone.
+    m = event(c, "Tuesday group")
+    weekly(c, m, ["tue"], ["19:00"], "2026-11-01")
+    bare = observe(c, m, "Said of it") |> id("observe")
+    e = detach(c, m, bare)
+    assert Enum.find(history(c), &(&1["id"] == e))["requires"] == [bare]
+    assert Enum.any?(doc(c, m, c.house).history, &(&1["id"] == e))
+
+    # A common attachment: the household sees the detach.
+    other = observe(c, m, "Went") |> id("observe")
+    write(c, "attach", %{"noun" => m, "part" => other, "occurrences" => ["2026-12-08T19:00"]})
+    f = detach(c, m, other)
+    assert Enum.any?(doc(c, m, c.house).history, &(&1["id"] == f))
+    assert whole?(c, m, other, c.house)
+  end
+
+  test "65.10r10 5: a pass's later placement never overrides her about, attachment, confirmation or detach",
+       c do
+    {n, _} = group(c)
+    write(c, "grow", %{"noun" => n})
+    said = "2026-12-18T10:00:00Z"
+    ten = "2026-12-10T19:00"
+
+    about =
+      observe(c, n, "About the tenth", %{"about" => [ten], "observed" => said}) |> id("observe")
+
+    attached = observe(c, n, "Attached to the tenth", %{"observed" => said}) |> id("observe")
+    write(c, "attach", %{"noun" => n, "part" => attached, "occurrences" => [ten]})
+
+    rows = observe(c, n, "The last one", %{"refers" => "last time", "observed" => said})
+    confirmed = id(rows, "observe")
+    write(c, "confirm_placement", %{"noun" => n, "part" => id(rows, "place")})
+
+    detached =
+      observe(c, n, "The last one, again", %{"refers" => "last time", "observed" => said})
+      |> id("observe")
+
+    detach(c, n, detached)
+
+    before =
+      for o <- [about, attached, confirmed], into: %{}, do: {o, placed(c, n, o).occurrences}
+
+    for obs <- [about, attached, confirmed, detached] do
+      assert row(pass_place(c, n, obs, "the last three"), "place")
+    end
+
+    for obs <- [about, attached, confirmed] do
+      assert %{how: "explicit", occurrences: occs} = placed(c, n, obs)
+      assert occs == before[obs]
+    end
+
+    assert placed(c, n, detached) == nil
+    assert whole?(c, n, detached)
+
+    [tenth] = for o <- doc(c, n).event.occurrences, o.slot["start"] == ten <> ":00", do: o.id
+    seen = EventRecall.occurrence(doc(c, n), tenth, "Etc/UTC").observations
+    assert Enum.all?(seen, &(&1.how == "explicit"))
+    refute Enum.any?(seen, &(&1.id == detached))
+  end
+
+  test "65.10r10 5: a reader who cannot reach her attachment reads the pass's placement, where its own check lets it",
+       c do
+    {n, _} = group(c)
+    obs = observe(c, n, "Said of it", %{"observed" => "2026-12-18T10:00:00Z"}) |> id("observe")
+
+    extra =
+      write(c, "extra", %{
+        "noun" => n,
+        "when" => %{"at" => "2026-12-16T19:00"},
+        "source" => c.private
+      })
+      |> row("extra")
+
+    write(c, "attach", %{
+      "noun" => n,
+      "part" => obs,
+      "occurrences" => [n <> "#" <> extra["occurrence"]]
+    })
+
+    pass_place(c, n, obs, "last time")
+
+    assert %{how: "explicit", occurrences: [x]} = placed(c, n, obs)
+    assert x == extra["occurrence"]
+
+    assert %{how: "placed", occurrences: [seventeenth]} = placed(c, n, obs, c.house)
+
+    assert EventView.occurrence(doc(c, n, c.house).event, seventeenth).slot["start"] ==
+             "2026-12-17T19:00:00"
+  end
 end

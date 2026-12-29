@@ -215,8 +215,13 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
          {:ok, ids, mints} <- occurrences(c, List.wrap(a["occurrences"])) do
       # It carries the narrowest of what it touches: the observation and
-      # each occurrence it names (kumbukumbu/memory#19).
-      held = mints ++ Enum.map(existing_rows(c, ids), &find(c, &1))
+      # each occurrence it names; a detach, naming none, what it takes
+      # off (kumbukumbu/memory#19).
+      held =
+        if ids == [],
+          do: taken_off(c, part),
+          else: mints ++ Enum.map(existing_rows(c, ids), &find(c, &1))
+
       fields = with_side(%{"part" => part, "occurrences" => ids}, obs)
       attach = row(c, "attach", fields, [obs | held])
       {:ok, held_for(mints, attach) ++ [attach]}
@@ -274,9 +279,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
          _
        ) do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
-         slots = Enum.map(considered, &slot_key(c, &1)),
-         true <- Enum.all?(slots, &match?({:ok, _}, &1)),
-         keys = Enum.map(slots, &elem(&1, 1)),
+         {:ok, keys} <- slot_keys(c, considered),
          [] <- Enum.reject(keys, &considerable?(c, &1)) do
       # It carries and requires what it considered, each slot's version
       # and any occurrence minted there (kumbukumbu/memory#19).
@@ -288,6 +291,9 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
         refuse(
           "A considered occurrence is one a pattern version in force generates, or one already held."
         )
+
+      {:error, _} = e ->
+        e
 
       _ ->
         refuse("Name the observation and the occurrences considered, by local day and time.")
@@ -407,6 +413,18 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
 
   defp existing_rows(c, ids) do
     for id <- ids, row = minting_row(c, id), row != nil, do: row
+  end
+
+  # What a detach takes off: the observation's attachment as her reading
+  # has it (its about, an attachment, a placement or a confirmation) and
+  # the minted occurrences it named, so a reader who does not reach them
+  # sees no detach; with nothing attached, the observation alone
+  # (kumbukumbu/memory#16, #19).
+  defp taken_off(c, part) do
+    case c.doc.event.attachments[part] do
+      nil -> []
+      a -> [find(c, a.by) | Enum.map(existing_rows(c, a.occurrences), &find(c, &1))]
+    end
   end
 
   # The occurrences entries name, minting those nobody has held.
@@ -572,8 +590,27 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  defp slot_key(_c, %{"version" => _, "start" => _} = s),
-    do: {:ok, "#{s["version"]}@#{s["start"]}"}
+  defp slot_keys(c, refs) do
+    Enum.reduce_while(refs, {:ok, []}, fn ref, {:ok, keys} ->
+      case slot_key(c, ref) do
+        {:ok, key} -> {:cont, {:ok, keys ++ [key]}}
+        e -> {:halt, e}
+      end
+    end)
+  end
+
+  # A slot given as a map is keyed as the read keys it: its version's id
+  # and its start in the stored form, with seconds, so a start given as
+  # YYYY-MM-DDTHH:MM names the same slot (kumbukumbu/memory#14, #17).
+  defp slot_key(_c, %{"version" => v, "start" => _}) when not is_binary(v),
+    do: refuse("A slot's version is a pattern version's id.")
+
+  defp slot_key(_c, %{"version" => v, "start" => start}) do
+    case T.local(start) do
+      {:ok, n} -> {:ok, "#{v}@#{NaiveDateTime.to_iso8601(n)}"}
+      _ -> refuse("A slot's start is its local day and time, as YYYY-MM-DDTHH:MM.")
+    end
+  end
 
   defp slot_key(c, ref) do
     with {:ok, entry} <- at(c, ref) do

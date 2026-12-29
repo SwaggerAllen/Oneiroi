@@ -335,9 +335,14 @@ defmodule Oneiroi.Seshat.Library.EventView do
 
   # Where each observation sits: her explicit attachment, a placement
   # only while nothing later settles it and no report holds it out, and
-  # otherwise the event as a whole (kumbukumbu/memory#16). Only reached
+  # otherwise the event as a whole (kumbukumbu/memory#16). Her explicit
+  # attachment (its about, an attachment, a confirmation, or a detach,
+  # which says the event as a whole) is never overridden by a later
+  # placement; only a later act of hers changes it. Only reached
   # occurrences count; an attachment to none reached reads as one of
-  # the event as a whole (kumbukumbu/memory#19).
+  # the event as a whole (kumbukumbu/memory#19), and a reader who does
+  # not reach her attachment reads the placement, where its own check
+  # lets it.
   defp attachments(rows, visible, held_places) do
     places = for %{"op" => "place"} = r <- rows, into: %{}, do: {r["id"], r}
 
@@ -358,7 +363,11 @@ defmodule Oneiroi.Seshat.Library.EventView do
     do: Map.put(acc, p, %{occurrences: r["occurrences"] || [], how: "explicit", by: r["id"]})
 
   defp attachment(%{"op" => "place", "part" => p} = r, acc, _, held_places) do
-    if r["id"] in held_places, do: acc, else: Map.put(acc, p, placed(r))
+    cond do
+      r["id"] in held_places -> acc
+      match?(%{how: "explicit"}, acc[p]) -> acc
+      true -> Map.put(acc, p, placed(r))
+    end
   end
 
   defp attachment(%{"op" => "confirm_placement", "part" => place} = r, acc, places, _)
@@ -502,7 +511,9 @@ defmodule Oneiroi.Seshat.Library.EventView do
   @doc """
   The rows rewritten so an attachment names only occurrences this
   reading reaches: an identity it cannot reach is not shown, not even
-  as a blank (kumbukumbu/memory#19).
+  as a blank (kumbukumbu/memory#19). An attachment or placement left
+  naming none of them goes; a detach, recorded naming none, stays
+  (kumbukumbu/memory#16).
   """
   def scrub(rows) do
     visible =
@@ -511,11 +522,20 @@ defmodule Oneiroi.Seshat.Library.EventView do
     ids = MapSet.new(rows, & &1["id"])
 
     rows
-    |> Enum.map(fn r -> Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible)) end)
+    |> Enum.flat_map(fn r ->
+      s = Enum.reduce(~w(about occurrences), r, &scrub_key(&1, &2, visible))
+      if emptied?(r, s), do: [], else: [s]
+    end)
     |> Enum.map(&unpoint(&1, ids))
     |> repoint()
-    |> Enum.reject(&(&1["op"] in ~w(attach place) and &1["occurrences"] == []))
   end
+
+  # Emptied by this reading, not recorded empty.
+  defp emptied?(%{"op" => op, "occurrences" => [_ | _]}, %{"occurrences" => []})
+       when op in ~w(attach place),
+       do: true
+
+  defp emptied?(_, _), do: false
 
   # A version, a time or an accept that names a row this reading does
   # not reach, the version it changes or the one it corrects, names

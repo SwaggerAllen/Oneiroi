@@ -2214,9 +2214,11 @@ defmodule Oneiroi.Seshat do
   @doc "Ends resolved each occurrence-miscomputed effect whose report the platform resolved (seshat/memory_reports#6); the numbers ended."
   defexport(memory_resolve_handled(), do: MemoryReports.resolve_handled())
 
+  # Her acts that may overtake an event effect (seshat/memory_reports#6).
+  @overtaking ~w(status remap pattern time accept attach confirm_placement)
+
   defp overtaking(id, {:ok, rows} = written) do
-    if Enum.any?(rows, &(&1["op"] in ~w(status remap pattern time accept attach confirm))),
-      do: MemoryReports.overtaken(id)
+    if Enum.any?(rows, &(&1["op"] in @overtaking)), do: MemoryReports.overtaken(id)
 
     written
   end
