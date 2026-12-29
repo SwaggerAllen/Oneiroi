@@ -229,7 +229,7 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
 
   defp detail(%{"reason" => "observation_misplaced", "state" => "active"} = e),
     do:
-      "Placement #{e["target"]} is held out: its observation reads as one of the event as a whole until withdrawal."
+      "Placement #{e["target"]} is held out: its observation reads as one of the event as a whole, unless your own attachment or a later placement says where it goes, until withdrawal."
 
   defp detail(%{"state" => "resolved"} = e),
     do:

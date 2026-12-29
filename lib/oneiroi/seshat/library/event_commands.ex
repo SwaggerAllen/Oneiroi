@@ -416,14 +416,27 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   end
 
   # What a detach takes off: the observation's attachment as her reading
-  # has it (its about, an attachment, a placement or a confirmation) and
+  # has it, reports included (its about, an attachment, a placement or a
+  # confirmation) and
   # the minted occurrences it named, so a reader who does not reach them
   # sees no detach; with nothing attached, the observation alone
   # (kumbukumbu/memory#16, #19).
   defp taken_off(c, part) do
-    case c.doc.event.attachments[part] do
+    case her_attachments(c)[part] do
       nil -> []
       a -> [find(c, a.by) | Enum.map(existing_rows(c, a.occurrences), &find(c, &1))]
+    end
+  end
+
+  # Her attachments as her own reading has them, with her active reports'
+  # holds: a placement a report holds out is nothing a detach takes off
+  # (seshat/memory_reports#5). The command's own fold reads no reports.
+  defp her_attachments(c) do
+    {docs, _} = NounBook.read(c.id, :resident)
+
+    case NounView.find(docs, c.noun) do
+      %{event: %{attachments: a}} -> a
+      _ -> c.doc.event.attachments
     end
   end
 

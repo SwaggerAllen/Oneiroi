@@ -4272,7 +4272,9 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert %{"op" => "attach", "occurrences" => []} =
              Enum.find(doc(c, n).history, &(&1["id"] == d))
 
-    assert place in Enum.find(history(c), &(&1["id"] == d))["requires"]
+    # The report holds the placement out, so the detach takes nothing
+    # off and rests on the observation alone (65.10r11).
+    assert Enum.find(history(c), &(&1["id"] == d))["requires"] == [obs]
     assert Enum.any?(route_history(c, n), &(&1["id"] == d))
     assert EventRecall.occurrence(doc(c, n), occ.id, "Etc/UTC").observations == []
 
@@ -4414,5 +4416,100 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     assert EventView.occurrence(doc(c, n, c.house).event, seventeenth).slot["start"] ==
              "2026-12-17T19:00:00"
+  end
+
+  # ---- 65.10r11: a held placement gives way to the whole, not to an older one ----
+
+  defp occ_at(c, n, start, reader \\ :resident),
+    do: Enum.find(doc(c, n, reader).event.occurrences, &(&1.slot["start"] == start)).id
+
+  defp said_of(c, n, start, reader \\ :resident) do
+    occ = occ_at(c, n, start, reader)
+    for o <- EventRecall.occurrence(doc(c, n, reader), occ, "Etc/UTC").observations, do: o.id
+  end
+
+  # P1, the platform's placement on 12-10, then P2, a pass's on 12-17.
+  defp placed_twice(c) do
+    {n, obs, p1} = placed_tomorrow(c)
+    p2 = c |> pass_place(n, obs, "next thursday") |> id("place")
+    assert [o2] = placed(c, n, obs).occurrences
+    assert o2 == occ_at(c, n, "2026-12-17T19:00:00")
+    {n, obs, p1, p2}
+  end
+
+  test "65.10r11 1: a report on the later placement reads as the whole, in neither occurrence's recall; withdrawn, it stands again",
+       c do
+    {n, obs, _p1, p2} = placed_twice(c)
+    f = file(c, "observation_misplaced", p2)
+
+    assert placed(c, n, obs) == nil
+    assert whole?(c, n, obs)
+    refute obs in said_of(c, n, "2026-12-10T19:00:00")
+    refute obs in said_of(c, n, "2026-12-17T19:00:00")
+    assert readback(c, f).effect.state == "active"
+
+    move(c, f, "withdraw")
+    assert %{how: "placed", placement: ^p2} = placed(c, n, obs)
+    assert obs in said_of(c, n, "2026-12-17T19:00:00")
+    refute obs in said_of(c, n, "2026-12-10T19:00:00")
+  end
+
+  test "65.10r11 2: the household reads the case as if nothing was filed", c do
+    {n, obs, _p1, p2} = placed_twice(c)
+    before = {placed(c, n, obs, c.house), doc(c, n, c.house).event.attachments}
+    assert %{placement: ^p2} = elem(before, 0)
+
+    file(c, "observation_misplaced", p2)
+
+    assert {placed(c, n, obs, c.house), doc(c, n, c.house).event.attachments} == before
+    assert obs in said_of(c, n, "2026-12-17T19:00:00", c.house)
+  end
+
+  test "65.10r11 3 guard: a report on the older placement leaves the later one standing", c do
+    {n, obs, p1, p2} = placed_twice(c)
+    file(c, "observation_misplaced", p1)
+
+    assert %{how: "placed", placement: ^p2} = placed(c, n, obs)
+    assert obs in said_of(c, n, "2026-12-17T19:00:00")
+  end
+
+  test "65.10r11 4: her attachment, a pass's placement, a report on it: her attachment stands, and the active line says so",
+       c do
+    {n, _} = group(c)
+    obs = observe(c, n, "Said of it", %{"observed" => "2026-12-18T10:00:00Z"}) |> id("observe")
+    write(c, "attach", %{"noun" => n, "part" => obs, "occurrences" => ["2026-12-10T19:00"]})
+    place = c |> pass_place(n, obs, "last time") |> id("place")
+    f = file(c, "observation_misplaced", place)
+
+    assert %{how: "explicit", occurrences: [ten]} = placed(c, n, obs)
+    assert ten == occ_at(c, n, "2026-12-10T19:00:00")
+    back = readback(c, f)
+    assert back.effect.state == "active"
+
+    assert back.effect.text =~
+             "its observation reads as one of the event as a whole, unless your own attachment or a later placement says where it goes, until withdrawal."
+  end
+
+  test "65.10r11 5 guard: a detach of a placement nobody reported rests on it and its occurrence",
+       c do
+    {n, obs, place} = placed_tomorrow(c)
+    d = detach(c, n, obs)
+    requires = Enum.find(history(c), &(&1["id"] == d))["requires"]
+    assert obs in requires
+    assert place in requires
+    assert Enum.any?(requires, &String.starts_with?(&1, "mint/"))
+  end
+
+  test "65.10r11 5: a detach while the later placement is held rests on the observation alone, and ends the report lapsed",
+       c do
+    {n, obs, p1, p2} = placed_twice(c)
+    f = file(c, "observation_misplaced", p2)
+    d = detach(c, n, obs)
+
+    assert Enum.find(history(c), &(&1["id"] == d))["requires"] == [obs],
+           inspect(%{p1: p1, p2: p2})
+
+    assert whole?(c, n, obs)
+    assert readback(c, f).effect.state == "lapsed"
   end
 end

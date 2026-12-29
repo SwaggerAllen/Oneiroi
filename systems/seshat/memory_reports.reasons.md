@@ -58,7 +58,7 @@ The memory-surface check reaches goals only if she can report a wrong match on w
 
 
 ## #5
-A miscomputed occurrence and a misplaced observation hold out different things, and a named reason is what lets an effect act; folded into other they would hold nothing and the fourth check would go unmet. The occurrence stays citable because a citation must always resolve; only the surfaces that would show a wrong time are held.
+A miscomputed occurrence and a misplaced observation hold out different things, and a named reason is what lets an effect act; folded into other they would hold nothing and the fourth check would go unmet. The occurrence stays citable because a citation must always resolve; only the surfaces that would show a wrong time are held. A held placement does not hand the observation back to an older placement it replaced: the report says where it does not go, not that the earlier reading was right, and her own attachment, or a placement nobody reported, still says where it goes.
 
 ## #6
 Two paths can address the same error: correcting the time (a fact) and reporting the computation (handling). When the fact path overtakes what was filed, the effect would otherwise keep acting on something that no longer exists or fall silent; ending it as lapsed and saying so keeps both paths honest. A fix by the platform ends an effect its filer never moved, so these two ends are the only moves not hers. An ended effect is not restored, since what it held out is gone; a new filing is the way back.

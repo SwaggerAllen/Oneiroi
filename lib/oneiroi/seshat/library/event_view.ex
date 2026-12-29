@@ -342,7 +342,9 @@ defmodule Oneiroi.Seshat.Library.EventView do
   # occurrences count; an attachment to none reached reads as one of
   # the event as a whole (kumbukumbu/memory#19), and a reader who does
   # not reach her attachment reads the placement, where its own check
-  # lets it.
+  # lets it. A placement a report holds out clears an older placement,
+  # so the observation reads as of the whole until a later placement or
+  # her own act says where it goes (seshat/memory_reports#5).
   defp attachments(rows, visible, held_places) do
     places = for %{"op" => "place"} = r <- rows, into: %{}, do: {r["id"], r}
 
@@ -364,8 +366,8 @@ defmodule Oneiroi.Seshat.Library.EventView do
 
   defp attachment(%{"op" => "place", "part" => p} = r, acc, _, held_places) do
     cond do
-      r["id"] in held_places -> acc
       match?(%{how: "explicit"}, acc[p]) -> acc
+      r["id"] in held_places -> Map.delete(acc, p)
       true -> Map.put(acc, p, placed(r))
     end
   end
