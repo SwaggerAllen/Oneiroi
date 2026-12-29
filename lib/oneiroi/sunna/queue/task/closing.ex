@@ -403,7 +403,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
     case Rules.enabled_fault(acts, c.enabled || Rules.plugins_builtin_units()) do
       nil -> :ok
-      fault -> restore_refused(:plugin, "task ##{c.task} is not restored: #{fault}")
+      fault -> restore_refused(
+          :plugin,
+          "task ##{c.task} holds a plugin that is no longer enabled: #{fault}"
+        )
     end
   end
 
