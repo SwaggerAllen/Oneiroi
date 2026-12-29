@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { QueueCard, QueueOverview, QueueTask, ReviewEntry, ReviewHold } from '../../api/types';
@@ -11,9 +11,10 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// Task #197 (client#40, sunna/queue#4): each backlog card carries the
-// viewer's reviews on it, one tap from the card to the review bound to
-// its activity at its revision.
+// client#58 (sunna/queue#44): a backlog card carries at most one Review
+// button, shown only when a review of the viewer's on it is hers to
+// submit now by the server's flag, and it opens the document screen at
+// that review's revision, bound to that activity: never a menu.
 
 const A = 'aaaaaaa0000000000000000000000000000000a1';
 const B = 'bbbbbbb0000000000000000000000000000000b2';
@@ -55,6 +56,7 @@ const entry = (act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
   controls: null,
   hold: null,
   opens: { kind: 'document', url: null },
+  submittable: true,
   ...more,
 });
 
@@ -77,16 +79,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("client#40: a backlog card opens the viewer's review in one tap", () => {
-  it('no entry: no Review control on the card', async () => {
+const noButton = () => {
+  expect(screen.queryByRole('link', { name: /^Review / })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
+};
+
+describe("client#58: a backlog card's one Review button, only for a review hers to submit now", () => {
+  it('no entry: no Review button on the card', async () => {
     const read = show([]);
     await screen.findByText('Spec');
     await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: /^Review / })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Review \(/ })).toBeNull();
+    noButton();
   });
 
-  it('one entry: Review → opens the document at its revision bound to that activity, its line naming activity and target', async () => {
+  it('one submittable: one Review → opening the document at its revision bound to that activity', async () => {
     show([entry('1.2')]);
     const link = await screen.findByRole('link', { name: 'Review 1.2: the document at aaaaaaa' });
     expect(link.textContent).toBe('Review →');
@@ -95,53 +101,55 @@ describe("client#40: a backlog card opens the viewer's review in one tap", () =>
     expect(screen.getAllByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '1.2 · the document @ aaaaaaa').length).toBeGreaterThan(0);
   });
 
-  it('two entries: Review (2) ▾, a disclosure whose rows name each activity and target; Esc closes it and returns focus', async () => {
-    show([entry('1.2'), entry('1.3')]);
-    const toggle = await screen.findByRole('button', { name: 'Review (2) ▾' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('link', { name: /Review 1.2/ })).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const menu = screen.getByRole('list', { name: 'Your reviews on this task' });
-    const rows = within(menu).getAllByRole('link');
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Review 1.2: the document at aaaaaaa', 'Review 1.3: the document at aaaaaaa']);
-    // Two on one document at one head: each its own activity, never one picked for her.
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual([docHref('1.2', A), docHref('1.3', A)]);
-    rows[1].focus();
-    fireEvent.keyDown(rows[1], { key: 'Escape' });
+  it('a click navigates to that review page', async () => {
+    show([entry('1.2')]);
+    const link = await screen.findByRole('link', { name: 'Review 1.2: the document at aaaaaaa' });
+    fireEvent.click(link);
+    await waitFor(() => expect(window.location.hash).toBe(docHref('1.2', A)));
+  });
+
+  it('one held: no button, its hold not offered as a review', async () => {
+    const h: ReviewHold = { kind: 'question_open', words: 'waits on 1.2/q1', questions: ['1.2/q1'] };
+    const read = show([entry('1.2', { hold: h, submittable: false })]);
+    await screen.findByText('Spec');
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    noButton();
+    expect(screen.queryByText('waits on 1.2/q1')).toBeNull();
+  });
+
+  it('a future review, waiting on its layer, or waived: no button', async () => {
+    const later: ReviewHold = { kind: 'layer_to_open', words: 'waits on 1.1', layer: 1 };
+    const waived: ReviewHold = { kind: 'waived', words: 'waived by you' };
+    const read = show([entry('1.2', { hold: later, state: later, submittable: false }), entry('1.3', { hold: waived, state: waived, submittable: false })]);
+    await screen.findByText('Spec');
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    noButton();
+  });
+
+  it('two submittable: one button, to the first in layer order, and no menu', async () => {
+    show([entry('1.2'), entry('1.4', { revision: B, layer: 2 })]);
+    const links = await screen.findAllByRole('link', { name: /^Review / });
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe(docHref('1.2', A));
+    expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Your reviews on this task' })).toBeNull();
-    expect(document.activeElement).toBe(toggle);
   });
 
-  it('two at different revisions: each opens its own', async () => {
-    show([entry('1.2'), entry('1.4', { revision: B })]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Review (2) ▾' }));
-    expect(screen.getByRole('link', { name: 'Review 1.2: the document at aaaaaaa' }).getAttribute('href')).toBe(docHref('1.2', A));
-    expect(screen.getByRole('link', { name: 'Review 1.4: the document at bbbbbbb' }).getAttribute('href')).toBe(docHref('1.4', B));
+  it('a held one first and a submittable one after: the button is the submittable one', async () => {
+    const h: ReviewHold = { kind: 'blocked', words: 'blocked: moving' };
+    show([entry('1.2', { hold: h, submittable: false }), entry('1.4', { revision: B })]);
+    const links = await screen.findAllByRole('link', { name: /^Review / });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([docHref('1.4', B)]);
   });
 
-  it("a held entry shows its hold in the server's words and still opens its document", async () => {
-    const h: ReviewHold = { kind: 'layer_to_open', words: 'waits for layer 2 to open', layer: 2 };
-    show([entry('1.2', { hold: h })]);
-    const link = await screen.findByRole('link', { name: 'Review 1.2: the document at aaaaaaa (waits for layer 2 to open)' });
-    expect(link.getAttribute('href')).toBe(docHref('1.2', A));
-    expect(screen.getByText('waits for layer 2 to open')).toBeTruthy();
+  it('a pull request entry the screen cannot display: no button', async () => {
+    const read = show([entry('2.4', { artifact: 'github:pr/321', slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' }, submittable: false })]);
+    await screen.findByText('Build');
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    noButton();
   });
 
-  it('a pull request entry opens the pull request, never a document screen', async () => {
-    show([entry('2.4', { artifact: 'github:pr/321', slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
-    const link = await screen.findByRole('link', { name: 'Review 2.4: PR #321 at bbbbbbb' });
-    expect(link.getAttribute('href')).toBe('https://github.com/o/r/pull/321');
-    expect(screen.getAllByText((_, el) => el?.tagName === 'SPAN' && el.textContent === '2.4 · PR #321 @ bbbbbbb').length).toBeGreaterThan(0);
-  });
-
-  it("a slot entry with nothing attached links the activity's page", async () => {
-    show([entry('2.3', { artifact: null, slot: 'pr', revision: null, readable: false, opens: { kind: 'activity', url: null } })]);
-    const link = await screen.findByRole('link', { name: 'Review 2.3: nothing attached to pr' });
-    expect(link.getAttribute('href')).toBe(workHref(workPath.activity(2, '2.3')));
-  });
-
-  it('entries show in a narrowed view too', async () => {
+  it('the button shows in a narrowed view too', async () => {
     show([entry('1.2')], 'resident:l');
     expect(await screen.findByRole('link', { name: 'Review 1.2: the document at aaaaaaa' })).toBeTruthy();
   });

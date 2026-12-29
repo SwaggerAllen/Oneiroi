@@ -335,7 +335,7 @@ export const sortOrders = style({
 });
 export const sortList = style({ margin: 0, paddingLeft: 24, overflowWrap: 'anywhere', font: `14px/22px ${font.ui}` });
 
-// A backlog card's reviews (client#40): beside the card's head, below it under 380 px; each entry at least 44 px tall, a commit never wrapped.
+// A backlog card's one Review button (client#58): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
 export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 export const reviewEntries = style({
   display: 'flex',
@@ -359,6 +359,4 @@ export const reviewButton = style({
   cursor: 'pointer',
   whiteSpace: 'nowrap',
 });
-export const reviewMenu = style({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 });
-export const reviewRow = style({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 44, padding: '4px 8px', color: vars.color.text, textDecoration: 'none', overflowWrap: 'anywhere' });
 export const hash = style({ fontFamily: font.mono, whiteSpace: 'nowrap' });

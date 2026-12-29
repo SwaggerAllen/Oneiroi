@@ -389,7 +389,7 @@ export const docContext: DocumentContext = {
 
 export const weekDoc: HouseDoc = { path: 'plans/week.md', title: 'The week', content: '# The week\n\nMonday: the river essay.\n\nTuesday: review.' };
 
-// ---- Task #197: a review bound to its activity (client#40 to #42) ----
+// ---- Task #197: a review bound to its activity (client#41, #42 and #58) ----
 
 /** The revision 1.2 opened, and the head the week's plan has moved to since. */
 export const OPENED = '0123456789abcdef0123456789abcdef01234567';
@@ -416,7 +416,7 @@ export const boundDocContext: DocumentContext = { ...docContext, binding: review
 export const weekAt = (path: string, at?: string | null): HouseDoc =>
   at === OPENED ? { ...weekDoc, path, commit: OPENED, head: HEAD } : { ...weekDoc, path, content: '# The week\n\nMonday: the river essay, second draft.\n\nTuesday: review.', commit: HEAD, head: HEAD };
 
-/** The viewer's reviews on the backlog's cards (sunna/queue#4): one on #1; on #2 one ready, one held behind its layer, and its pull request's. */
+/** The viewer's reviews on the backlog's cards (sunna/queue#44): one submittable on #1; on #2 two submittable, one held behind its layer, and its pull request's, read on its own page; on #3 only a held one. */
 export const reviewEntry = (task: number, act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
   task,
   act,
@@ -433,6 +433,7 @@ export const reviewEntry = (task: number, act: string, more: Partial<ReviewEntry
   controls: null,
   hold: null,
   opens: { kind: 'document', url: null },
+  submittable: true,
   ...more,
 });
 
@@ -440,8 +441,10 @@ export const reviewEntries: { entries: ReviewEntry[] } = {
   entries: [
     reviewEntry(1, '1.2'),
     reviewEntry(2, '2.2', { artifact: 'house/rookery:doc/herons.md' }),
-    reviewEntry(2, '2.3', { artifact: 'house/rookery:doc/herons.md', revision: HEAD, layer: 2, hold: reviewHold('layer_to_open', 'waits for layer 3 to open', { layer: 3 }) }),
-    reviewEntry(2, '2.4', { artifact: 'github:pr/236', slot: 'pr', revision: '2222222bbbb', readable: false, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/236' } }),
+    reviewEntry(2, '2.5', { artifact: 'house/rookery:doc/herons.md', position: 1 }),
+    reviewEntry(2, '2.3', { artifact: 'house/rookery:doc/herons.md', revision: HEAD, layer: 2, hold: reviewHold('layer_to_open', 'waits for layer 3 to open', { layer: 3 }), submittable: false }),
+    reviewEntry(2, '2.4', { artifact: 'github:pr/236', slot: 'pr', revision: '2222222bbbb', readable: false, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/236' }, submittable: false }),
+    reviewEntry(3, '3.2', { hold: reviewHold('question_open', 'waits on 3.2/q1', { questions: ['3.2/q1'] }), submittable: false }),
   ],
 };
 
@@ -787,7 +790,7 @@ export const queueApi: ApiMocks = {
   queueQuestions: questionsRead(questions),
   queueQuestion: questionRead(questions),
   queueBacklog: backlog,
-  // The viewer's reviews on the cards (client#40).
+  // The viewer's reviews on the cards (client#58).
   queueReviewEntries: reviewEntries,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({

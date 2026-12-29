@@ -1109,12 +1109,12 @@ export function noteWords({ narrowed, stepFiltered, arranger, person, project, l
   return `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${arranger ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`;
 }
 
-// ---- Task #197: a review bound to its activity (client#40, #41) ----
+// ---- Task #197: a review bound to its activity (client#41, #58) ----
 
 /** Two spellings of one commit: one a prefix of the other, neither empty. */
 export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
 
-/** What an entry opens, in words (client#40): its pull request, the document, or nothing attached. */
+/** What an entry opens, in words (client#58): its pull request, the document, or nothing attached. */
 export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
   const pr = e.artifact?.match(/:pr\/(\d+)/);
   if (pr) return `PR #${pr[1]}`;
@@ -1122,7 +1122,7 @@ export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string 
   return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
 }
 
-/** An entry's line and its accessible name (client#40): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+/** An entry's line and its accessible name (client#58): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
 export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
   const target = reviewTarget(e);
   const sha = e.revision ? e.revision.slice(0, 7) : null;

@@ -1209,7 +1209,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:review_entries,
     summary:
-      "The caller's reviews the backlog's cards carry (sunna/queue#4): each review of hers on an open task that is ready, active, pending behind a layer still to open or blocked, waived or approved and waiting on its merge, in the task's layer order; each with its target at the revision its decision is checked against, whether the document screen can display it, where a tap opens it (the document, a pull request's page, or the activity's), and its hold in words, the same holds the document screen reads for it (sunna/queue#3)",
+      "The caller's reviews the backlog's cards carry (sunna/queue#44): each review of hers on an open task that is ready, active, pending behind a layer still to open or blocked, waived or approved and waiting on its merge, in the task's layer order; each with its target at the revision its decision is checked against, whether the document screen can display it, where a tap opens it (the document, a pull request's page, or the activity's), its hold in words, the same holds the document screen reads for it (sunna/queue#3), and whether it is hers to submit now: her approval held by nothing, on a document screen that can display it",
     responses: [
       ok:
         {"the entries", "application/json",
