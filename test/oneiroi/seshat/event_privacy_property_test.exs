@@ -492,7 +492,10 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
     ],
     # A common correction of a private change, and of a common one.
     pattern_private: [{:change, "tue", "2026-12-15", true}, {:correct, 0, "wed", false}],
-    pattern_common: [{:change, "tue", "2026-12-15", false}, {:correct, 0, "wed", false}]
+    pattern_common: [{:change, "tue", "2026-12-15", false}, {:correct, 0, "wed", false}],
+    # A placement her private change keeps from being made: the household
+    # reads the observation as one of the event as a whole, and nothing more.
+    unplaced: [{:change, "mon", "2026-11-24", true}, {:observe, "today", "2026-12-03", false}]
   ]
 
   for {name, acts} <- @fixed do
@@ -648,7 +651,11 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
   end
 
   defp without(map, names) when is_map(map) do
-    for {k, v} <- map, k not in names, into: %{}, do: {k, without(v, names)}
+    for {k, v} <- map,
+        k not in names,
+        not mentions?(v, names),
+        into: %{},
+        do: {k, without(v, names)}
   end
 
   defp without(list, names) when is_list(list) do
@@ -658,7 +665,10 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
   defp without(v, _), do: v
 
   defp mentions?(v, names) when is_binary(v), do: v in names
-  defp mentions?(%{} = v, names), do: Enum.any?(~w(id occurrence), &(v[&1] in names))
+
+  defp mentions?(%{} = v, names),
+    do: Enum.any?(~w(id occurrence by placement), &(is_binary(v[&1]) and v[&1] in names))
+
   defp mentions?(_, _), do: false
 
   # A recall line names no occurrence, only its time: the lines left out
