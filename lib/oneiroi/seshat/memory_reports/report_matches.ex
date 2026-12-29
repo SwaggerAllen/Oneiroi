@@ -33,7 +33,8 @@ defmodule Oneiroi.Seshat.MemoryReports.ReportMatches do
         ref: turn_ref,
         role: f.effect["role"],
         hash: f.effect["hash"],
-        domains: f.effect["domains"],
+        # A filing written before its effect kept domains carries none.
+        domains: f.effect["domains"] || [],
         new: f.new,
         line: Annotations.line(f),
         number: f.number,
