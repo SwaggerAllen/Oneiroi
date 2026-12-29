@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.PluginsFixtureTest do
   @moduledoc """
-  Frozen activity-plugin events decode and fold (sunna/queue#26, #27,
+  Frozen activity-plugin events decode and fold (sunna/queue#43, #27,
   #34, #36): a `TaskOpened` of version 5, from before plugins, and one
   of version 6 with plugins, timing, settings and what opened it; the
   household's enable and disable.

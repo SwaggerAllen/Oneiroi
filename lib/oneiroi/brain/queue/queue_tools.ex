@@ -348,7 +348,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "activity_plugin_list",
-        "The house's activity plugins (sunna/queue#26, #34): each one's key and version, its manifest (the verbs it serves, its artifact, who may hold it, its settings and who sets each, its close rule, its external action, its guidance), and whether it is enabled here, or conditional and what it still needs. Enabling and disabling one is the witness's act on the app, never a tool's.",
+        "The house's activity plugins (sunna/queue#43, #34): each one's key and version, its manifest (the verbs it serves, its artifact, who may hold it, its settings and who sets each, its close rule, its external action, its guidance), and whether it is enabled here, or conditional and what it still needs. Enabling and disabling one is the witness's act on the app, never a tool's.",
         %{},
         [],
         kind: :read,

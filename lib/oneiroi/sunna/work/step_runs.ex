@@ -129,7 +129,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   end
 
   # A plugin's step only the platform holds, or whose run is the
-  # platform's with no turn (sunna/queue#26): influencer's review and
+  # platform's with no turn (sunna/queue#43): influencer's review and
   # delivery, held by the platform from their task's opening, their
   # openings run by its own job.
   defp platform_held(%Manifest{holders: holders, run: run}),
@@ -595,7 +595,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   end
 
   # A platform step whose plugin closes it on a record of its own (a
-  # ledger record, a settled set; sunna/queue#26) stays taken once its
+  # ledger record, a settled set; sunna/queue#43) stays taken once its
   # opening has bound it: its close is the plugin's, never the run's.
   defp note(_r, _page, %{} = _a, %Manifest{run: %{turns_to: :platform}, close: close}, _resident)
        when close in [:ledger_record, :settled],

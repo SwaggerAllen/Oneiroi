@@ -89,7 +89,7 @@ defmodule Oneiroi.Sunna.Queue do
   defexport(me(actor), do: Household.me(actor))
 
   @doc """
-  The household's activity plugins (sunna/queue#26, #34, brain/queue#3):
+  The household's activity plugins (sunna/queue#43, #34, brain/queue#3):
   each manifest's `key`, `version`, `plugin` (its enable unit), a
   `manifest` summary, `enabled`, `builtin` and `conditional` (the words
   of each requirement still unmet).

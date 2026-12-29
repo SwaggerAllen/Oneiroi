@@ -374,7 +374,7 @@ Triage must start from a backlog where everything was looked at, or the old spin
 ## #15
 The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.
 
-## #26
+## #43
 
 The rules for each kind of activity were scattered across the graph, the guidance, the templates, the projector and the merge pass, and the first activity that is not a queue verb, influencer mode, lived outside the queue entirely with gates of its own. One unit per behavior, declared in one manifest, puts each kind's rules in one place and lets a new kind join without new branches. Keeping activities blind to how their task was opened is what lets the same activity serve a hand-opened task and a scheduled one. Leaving the manifest no field that touches a gate makes the side effect the ruling forbids impossible to express rather than merely forbidden. The memory-slot plugins already own the word plugin and a contract ledger, so these are named apart.
 
@@ -444,5 +444,5 @@ A run that writes many documents needs one thing to cite. A folder at a commit i
 
 The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms rather than a paraphrase of them.
 
-## #43
+## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.

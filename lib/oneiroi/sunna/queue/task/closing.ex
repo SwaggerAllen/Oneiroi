@@ -58,7 +58,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
   # it is not dropped (a folded one named as folded, and into what), is
   # archived by any route, had started when it was dropped (the template
   # reset's check, its record as it stood at the drop), or is a
-  # check-in's or a delegated session's. Dropped from triage, it goes
+  # schedule's or a delegated session's, or holds a plugin no longer enabled. Dropped from triage, it goes
   # back to triage, attached to nothing. Its own waits come back as the
   # service read their targets: a cleared one is cleared here, with why;
   # one on a task folded meanwhile moves to the fold's source
@@ -328,7 +328,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
     task = s.tasks[c.task]
 
     with :ok <- restorer(task, c),
-         :ok <- restorable_kind(task, c) do
+         :ok <- restorable_kind(task, c),
+         :ok <- plugins_enabled(s, task, c) do
       case unstarted(s, task, c.withdrawn || []) do
         :ok ->
           {:ok, task}
@@ -382,7 +383,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
         )
 
       Map.get(task, :scheduled) == true ->
-        restore_refused(:kind, "task ##{c.task} is a check-in's task, which is never restored")
+        restore_refused(:kind, "task ##{c.task} is a schedule's task, which is never restored")
 
       not is_nil(Map.get(task, :session)) ->
         restore_refused(
@@ -392,6 +393,17 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
       true ->
         :ok
+    end
+  end
+
+  # A plugin disabled while this task was dropped (sunna/queue#34) is not
+  # run again under it: the restore is refused naming the unit to enable.
+  defp plugins_enabled(s, task, c) do
+    acts = for layer <- task.layers || [], id <- layer, do: s.acts[id]
+
+    case Rules.enabled_fault(acts, c.enabled || Rules.plugins_builtin_units()) do
+      nil -> :ok
+      fault -> restore_refused(:plugin, "task ##{c.task} is not restored: #{fault}")
     end
   end
 

@@ -233,7 +233,7 @@ defmodule Oneiroi.Sunna.PluginsEnableTest do
              Queue.disable_plugin(ctx.h, "checkin", nil, ctx.andrew)
   end
 
-  # sunna/queue#26, A21 through the queue: assigning a step, or editing a
+  # sunna/queue#43, A21 through the queue: assigning a step, or editing a
   # task, to a holder its plugin does not name is refused, naming who may.
   test "A21: an assign or an edit giving a plugin's step to a holder it does not name is refused",
        ctx do

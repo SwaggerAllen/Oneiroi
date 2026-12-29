@@ -231,7 +231,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   end
 
   # A task a schedule opened (sunna/checkins#5): a step whose plugin's
-  # close is the platform's (sunna/queue#26) is moved by the schedule
+  # close is the platform's (sunna/queue#43) is moved by the schedule
   # alone, apart from the queue's ordinary skip, block and drop and
   # triage's hold on it; a retry
   # is a reopen, which goes through the schedule. Every other step moves

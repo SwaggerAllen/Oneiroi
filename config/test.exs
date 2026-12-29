@@ -17,7 +17,7 @@ rehearse_model =
   end
 
 # Activity plugins only the suite has, read by `Oneiroi.Sunna.Rules.Plugins`
-# at compile time; production names none (sunna/queue#26): the gates'
+# at compile time; production names none (sunna/queue#43): the gates'
 # fixtures (`Oneiroi.Sunna.Rules.Plugins.TestFixtures`), a unit with
 # preconditions, settings and holders the built-ins have none of
 # (`Oneiroi.Test.ActivityPlugins`), and the runs' plugin, its manifests

@@ -1114,7 +1114,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   # A step of an activity plugin other than the queue's own, run by turns
-  # of hers (sunna/queue#26): the plugin's run order starts it.
+  # of hers (sunna/queue#43): the plugin's run order starts it.
   defp plugin_run?(card) do
     case Rules.plugins_resolve(card) do
       %{plugin: unit, run: %{turns_to: to}} when unit != "queue" -> to != :platform

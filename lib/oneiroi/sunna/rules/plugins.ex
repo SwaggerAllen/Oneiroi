@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Rules.Plugins do
   @moduledoc """
-  The house queue's activity plugins (sunna/queue#26, #27): the registry
+  The house queue's activity plugins (sunna/queue#43, #27): the registry
   of manifests, the fixed table resolving an activity recorded before by
   its type, and what dispatch reads from a manifest. Pure.
 
@@ -161,7 +161,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   def guarded?(act), do: gated?(act) or key(act) == "queue.promote-to-house"
 
   @doc """
-  The ref a new activity records (sunna/queue#26, #27): the latest
+  The ref a new activity records (sunna/queue#43, #27): the latest
   version of the key `ref` names (a key or `key@version`: a template
   step's recorded ref opens at the version current when the task opens),
   else the plugin its type opens with; nil for a type no plugin serves.
@@ -268,7 +268,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   def units, do: all() |> Enum.map(& &1.plugin) |> Enum.uniq()
 
   @doc """
-  An activity's eligible holders (sunna/queue#26), or nil when its type
+  An activity's eligible holders (sunna/queue#43), or nil when its type
   names no plugin (it keeps the behaviour it has).
   """
   @spec holders(map()) :: [atom()] | nil
@@ -298,7 +298,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
     end
   end
 
-  @doc "Who may hold an activity, in words, for a refusal (sunna/queue#26): `influencer.pass is held by a resident`."
+  @doc "Who may hold an activity, in words, for a refusal (sunna/queue#43): `influencer.pass is held by a resident`."
   @spec holder_words(map()) :: String.t()
   def holder_words(act) do
     case resolve(act) do
@@ -333,7 +333,7 @@ defmodule Oneiroi.Sunna.Rules.Plugins do
   defp words_or(many), do: Enum.join(Enum.drop(many, -1), ", ") <> " or " <> List.last(many)
 
   @doc """
-  What an activity's finish requires (sunna/queue#26): `:finish`,
+  What an activity's finish requires (sunna/queue#43): `:finish`,
   `:decision` (a review, decided), `:platform` (a release, settled by
   the platform), `:promotion` or `:approved_pin`; `:finish` for a type
   no plugin serves.

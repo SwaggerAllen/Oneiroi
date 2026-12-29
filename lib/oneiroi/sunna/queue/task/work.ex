@@ -532,7 +532,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
       else: :ok
   end
 
-  # A step whose plugin closes it as the platform (sunna/queue#26) is
+  # A step whose plugin closes it as the platform (sunna/queue#43) is
   # finished by the platform's own jobs alone: a release once main
   # contains the commit that merged its pull request into staging
   # (sunna#161), a check-in's or an influencer's step by its run

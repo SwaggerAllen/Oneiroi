@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ActivityPluginsRoutesTest do
   @moduledoc """
-  The activity plugins' web surface (sunna/queue#26 to #36,
+  The activity plugins' web surface (sunna/queue#27 to #36 and #43,
   sunna/checkins#3, #6; screen:next-house, screen:next-time): an
   activity's plugin facts and settings, the gate sheet and the gate act
   on a task and a template, the household's plugin units enabled and

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Queue.Plugins do
   @moduledoc """
-  A household's activity plugins (sunna/queue#26, #34, brain/queue#3):
+  A household's activity plugins (sunna/queue#43, #34, brain/queue#3):
   each manifest with whether its unit is enabled here or conditional on
   what it still needs, and the witness's enable and disable, read at the
   edge (each unit's preconditions through its plugin's own callback, the
@@ -213,7 +213,7 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
     end
   end
 
-  # What the app and her tools show of a manifest (sunna/queue#26).
+  # What the app and her tools show of a manifest (sunna/queue#43).
   defp summary(m) do
     %{
       verbs: m.verbs,

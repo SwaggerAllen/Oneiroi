@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Plugin do
   @moduledoc """
-  An activity plugin's callbacks (sunna/queue#26): the code a manifest
+  An activity plugin's callbacks (sunna/queue#43): the code a manifest
   names by its `impl`, every one optional. The queue and the work line
   call them through the atom the manifest gives, never by name, so the
   pure rules and the scheduler name no plugin (sunna/work#9).
@@ -20,7 +20,7 @@ defmodule Oneiroi.Sunna.Plugin do
 
   `resident_id` is the bound resident whose repository holds the
   plugin's state (sunna/queue#39); `state` is read as the holder, at one
-  commit. Nothing in it says how the task was opened (sunna/queue#26).
+  commit. Nothing in it says how the task was opened (sunna/queue#43).
   """
 
   @typedoc "A step's context, as `Oneiroi.Sunna.Work.plugin_ctx/4` builds it."

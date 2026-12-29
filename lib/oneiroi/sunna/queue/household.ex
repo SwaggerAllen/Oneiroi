@@ -753,7 +753,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
             {:error,
              Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
 
-          # Its steps' plugins, settings and holders (sunna/queue#26 to
+          # Its steps' plugins, settings and holders (sunna/queue#43 to
           # #36), and no question in it (sunna#157).
           match?({:error, _}, checked = template_steps_ok(s, c, layers)) ->
             checked

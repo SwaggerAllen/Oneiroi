@@ -1,7 +1,7 @@
 defmodule OneiroiWeb.QueuePluginJSON do
   @moduledoc """
   The house queue's activity plugins as the client reads them
-  (sunna/queue#26 to #36, sunna/checkins#3, #6; screen:next-house,
+  (sunna/queue#27 to #36 and #43, sunna/checkins#3, #6; screen:next-house,
   screen:next-time): an activity's plugin facts and settings, the gate
   sheet of a task or a template, the household's plugin units, a task's
   schedule and timing, and the schedules that name a template. Shapes

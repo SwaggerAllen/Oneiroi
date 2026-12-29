@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   and surface it came from and whether its source waits on it.
   """
   def filing(h, attrs, %Actor{} = actor, source) do
-    # A succession workspace's own queue, a check-in's task and a
+    # A succession workspace's own queue, a schedule's task and a
     # delegated session's fire are not triage's (sunna/queue#6).
     if Space.workspace?(h) or is_map(attrs[:checkin]) or is_map(attrs[:session]),
       do: nil,

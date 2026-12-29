@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
   @moduledoc """
   The steps of a task a schedule opened (sunna/checkins#5): started by
   who holds each, in place of the lines. A step whose plugin's run is one
-  turn of her chat or the platform's own (sunna/queue#26) is run here,
+  turn of her chat or the platform's own (sunna/queue#43) is run here,
   under the run fence: each run its id on the holder's work stream, one
   live run a step, one turn a run, a cut only before any turn, a retry
   reading the previous run first. Its delivery is its plugin's (the

@@ -498,7 +498,7 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # questions its drop withdrew, open as its record stood at the drop;
   # `released` the tasks its drop released.
   defmodule RestoreTask do
-    use Oneiroi.Command, fields: [:id, :task, :house, :waits, :withdrawn, :released]
+    use Oneiroi.Command, fields: [:id, :task, :house, :waits, :withdrawn, :released, :enabled]
   end
 
   defmodule ArchiveTask do

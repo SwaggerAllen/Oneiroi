@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.PluginsRegistryTest do
   @moduledoc """
-  Activity plugins' dispatch and parity, pure (sunna/queue#26, #27): an
+  Activity plugins' dispatch and parity, pure (sunna/queue#43, #27): an
   activity is dispatched by its plugin's key, an activity recorded before
   resolves through the table to the same answers, and every guard reads
   the manifest rather than the verb.

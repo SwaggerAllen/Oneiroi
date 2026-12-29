@@ -297,7 +297,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   @doc """
   The first step held by someone its plugin's manifest does not name
   among its eligible holders, named with who may hold it
-  (sunna/queue#26, #27); nil when every step is fine. A coder-only step
+  (sunna/queue#43, #27); nil when every step is fine. A coder-only step
   is who-builds' (`builder_fault/3`), and a holder no kind names is the
   assignee check's.
   """
@@ -509,14 +509,14 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
          do: {:ok, opening_holders(c, layers)}
   end
 
-  # A step whose plugin's run is the platform's (sunna/queue#26) is held
+  # A step whose plugin's run is the platform's (sunna/queue#43) is held
   # by the platform from TaskOpened, even before ActivityTaken. "platform"
   # stays outside the choices a member can assign.
   defp opening_holders(_c, layers), do: Enum.map(layers, &Enum.map(&1, fn act -> held(act) end))
 
   defp held(act), do: if(platform_run?(act), do: Map.put(act, :assignee, "platform"), else: act)
 
-  @doc "Whether an activity's plugin runs it as the platform, with no turn (sunna/queue#26)."
+  @doc "Whether an activity's plugin runs it as the platform, with no turn (sunna/queue#43)."
   def platform_run?(act), do: match?(%{run: %{turns_to: :platform}}, Plugins.resolve(act))
 
   # ---- what a task hands its steps (sunna/queue#36) ----

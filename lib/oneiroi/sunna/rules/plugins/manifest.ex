@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.Rules.Plugins.Manifest do
   @moduledoc """
-  An activity plugin's manifest (sunna/queue#26): what the queue does for
+  An activity plugin's manifest (sunna/queue#43): what the queue does for
   one kind of activity, as data. Every field describes the activity and
   none where it is used: no field names a schedule, an occurrence or an
   expiry, and none adds, drops or alters a gate.

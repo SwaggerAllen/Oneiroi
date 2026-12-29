@@ -83,16 +83,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # through, each as its own act runs it (sunna/queue#18 to #20).
   defp acts(h, actor) do
     %{
-      drop: fn n, note ->
-        on_task(h, actor, %C.DropTask{
-          actor: actor,
-          at: Clock.now(),
-          id: h,
-          task: n,
-          note: note,
-          unstarted: true
-        })
-      end,
+      # As a drop of its own does it, settlement, folds and filings
+      # included (sunna/queue#37, #42), refusing a started task before any.
+      drop: fn n, note -> drop(h, n, note, actor, unstarted: true) end,
       reset: fn n, onto, ctx, actor ->
         reset_template(h, n, nil, onto, actor, house: ctx.house)
       end,
@@ -1613,16 +1606,23 @@ defmodule Oneiroi.Sunna.Queue.Service do
   (sunna/queue#10); its filings in triage stay there, unattached
   (sunna/queue#7).
   """
-  def drop(household_id, task, note, %Actor{} = actor) do
+  def drop(household_id, task, note, %Actor{} = actor, opts \\ []) do
     # A fold into it stopped partway is finished first (sunna/queue#9),
     # once the drop is known to be allowed.
+    extra = Keyword.take(opts, [:unstarted])
+
     with :ok <- TriageDesk.not_folding(household_id, task),
-         :ok <- unrefused(household_id, actor, C.DropTask, task, note),
+         :ok <- unrefused(household_id, actor, C.DropTask, task, note, extra),
          :ok <- TriageDesk.finish_folds_into(household_id, task),
          note = TriageDesk.closing_words(household_id, task, note),
          filing = filing_page(household_id, task),
          :ok <- settled(household_id, task),
-         :ok <- on_task(household_id, actor, closing(C.DropTask, household_id, task, note, actor)) do
+         :ok <-
+           on_task(
+             household_id,
+             actor,
+             closing(C.DropTask, household_id, task, note, actor, extra)
+           ) do
       TriageDesk.closed_in_triage(household_id, filing, actor, note)
       TriageDesk.source_closed(household_id, task, "dropped")
     end
@@ -1686,30 +1686,27 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   # A drop or an archive, as given.
-  defp closing(type, household_id, task, note, actor),
+  defp closing(type, household_id, task, note, actor, extra \\ []),
     do:
-      struct!(type,
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        note: note
+      struct!(
+        type,
+        [actor: actor, at: Clock.now(), id: household_id, task: task, note: note] ++ extra
       )
 
   # Every refusal a close can give, decided before anything is settled,
   # any run ended or any fold finished (sunna/queue#42): the member check,
   # then the close's own, as its dispatch would decide it, writing
   # nothing.
-  defp unrefused(household_id, actor, type, task, note) do
+  defp unrefused(household_id, actor, type, task, note, extra \\ []) do
     with :ok <- member(household_id, actor),
          :ok <- Restream.ensure(household_id),
-         do: refusal(household_id, actor, type, task, note)
+         do: refusal(household_id, actor, type, task, note, extra)
   end
 
   # The close's own refusal, its note the closing words as they read now.
-  defp refusal(household_id, actor, type, task, note) do
+  defp refusal(household_id, actor, type, task, note, extra \\ []) do
     words = TriageDesk.closing_words(household_id, task, note)
-    Commands.task_refusal(closing(type, household_id, task, words, actor))
+    Commands.task_refusal(closing(type, household_id, task, words, actor, extra))
   end
 
   # A task in triage read before it closes, so its hold on its source is

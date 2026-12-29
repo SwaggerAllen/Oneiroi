@@ -63,7 +63,7 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # adds `template_version` (sunna#90, #205): the version of its
     # template it copied, held on its own record; nil on an older event,
     # whose version the projection read as it opened. Version 6 adds
-    # activity plugins (sunna/queue#26, #27, #36): each layer's activity
+    # activity plugins (sunna/queue#43, #27, #36): each layer's activity
     # may name its `plugin`, `key@version` (one with none resolves by
     # its type); `timing`, `%{scheduled_for, time_zone, closes_at}` as
     # plain strings, each optional, or nil; `settings`, activity id → its

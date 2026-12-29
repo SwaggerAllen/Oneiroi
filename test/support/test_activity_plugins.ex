@@ -1,6 +1,6 @@
 defmodule Oneiroi.Test.ActivityPlugins do
   @moduledoc """
-  A test-only activity plugin unit, `testkit` (sunna/queue#26, #34, #36):
+  A test-only activity plugin unit, `testkit` (sunna/queue#43, #34, #36):
   holders, preconditions, settings and an external action the built-ins
   have none of, so the registry's general rules are tested on their own
   before influencer's real manifests land. Named in `config/test.exs`; its manifests are plain maps, made

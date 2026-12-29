@@ -1,7 +1,7 @@
 defmodule Oneiroi.Repo.Migrations.SunnaQueueActivityPlugins do
   use Ecto.Migration
 
-  # Activity plugins (sunna/queue#26, #27, #34, #36): each activity's
+  # Activity plugins (sunna/queue#43, #27, #34, #36): each activity's
   # plugin (`key@version`) and its frozen settings; a task's timing and
   # what opened it when no person did; the household's enabled plugins.
   def change do

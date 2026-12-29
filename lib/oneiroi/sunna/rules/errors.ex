@@ -23,7 +23,7 @@ defmodule Oneiroi.Sunna.Rules.Errors do
        "the step being added or reassigned is an implement, and only a resident's Claude Code builds: a member cannot hold one, and a resident's Claude Code only once she has a Claude Code conversation on the platform (sunna#117)",
        remedy: "give that implement to a Claude Code the holder list offers, or to not known yet"},
       {:sunna_queue_holder_refused,
-       "the step's activity plugin does not name that holder among its eligible holders (sunna/queue#26): the refusal names who may hold it",
+       "the step's activity plugin does not name that holder among its eligible holders (sunna/queue#43): the refusal names who may hold it",
        remedy: "give the step to a holder of the kind the refusal names, or to not known yet"},
       {:sunna_queue_bound_refused,
        "the step's plugin binds each of its tasks to the resident its enable act names (xenia#26): a step of hers held by another resident is refused, naming who is bound",
