@@ -402,8 +402,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
     acts = for layer <- task.layers || [], id <- layer, do: s.acts[id]
 
     case Rules.enabled_fault(acts, c.enabled || Rules.plugins_builtin_units()) do
-      nil -> :ok
-      fault -> restore_refused(
+      nil ->
+        :ok
+
+      fault ->
+        restore_refused(
           :plugin,
           "task ##{c.task} holds a plugin that is no longer enabled: #{fault}"
         )
