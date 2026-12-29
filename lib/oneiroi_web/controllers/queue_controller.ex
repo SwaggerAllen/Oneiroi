@@ -216,6 +216,8 @@ defmodule OneiroiWeb.QueueController do
           merge: page.merge,
           restore:
             Sunna.queue_restore_offer(conn.assigns.household_id, page.task.number, actor(conn)),
+          priority:
+            Sunna.queue_priority_offer(conn.assigns.household_id, page.task.number, actor(conn)),
           counts: %{
             # The viewer's unread in the task's threads (seshat#128, #129)
             # is Seshat's, read here since Sunna cannot call Seshat.
@@ -489,7 +491,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:triage,
     summary:
-      "Triage (sunna/queue#13): `open`, the tasks in triage, attached first, each with what it holds, its waits and its three requirements (filled, proposed or missing); `decided`, the last seven days' decisions, or all with `all=true`; `count` and `holding`",
+      "Triage (sunna/queue#13): `open`, the tasks in triage, attached first, each with what it holds, its waits, its three requirements (filled, proposed or missing), its priority and whether the reader may set it (`actions.priority`, sunna/queue#46); `decided`, the last seven days' decisions, or all with `all=true`; `count` and `holding`",
     parameters: [all: [in: :query, type: :boolean]],
     responses: [ok: {"the list", "application/json", %Schema{type: :object}}]
   )
@@ -498,12 +500,15 @@ defmodule OneiroiWeb.QueueController do
     do:
       json(
         conn,
-        Sunna.queue_triage_list(conn.assigns.household_id, all: params["all"] in [true, "true"])
+        Sunna.queue_triage_list(conn.assigns.household_id,
+          all: params["all"] in [true, "true"],
+          actor: actor(conn)
+        )
       )
 
   operation(:triage_accept,
     summary:
-      "Accepts tasks from triage (sunna/backlog#3): `tasks` (or `task`), `batch` (a hand batch, or none when the labels match a rule batch), `labels`, `template` (another of the house's templates to rebuild it on as it is accepted, a resident's only on a task she owns), `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
+      "Accepts tasks from triage (sunna/backlog#12): `tasks` (or `task`), `batch` (a hand batch, or none when the labels and priority match a rule batch), `labels`, `priority` (1 to 5, or none to clear it, set with the accept as task_priority would set it, a refusal refusing the accept; left out, each keeps its own), `template` (another of the house's templates to rebuild it on as it is accepted, a resident's only on a task she owns), `source_waits` (true or false to set or clear the source's wait, its owner's or a witness's; a clear needs `note`); each task checked on its own",
     request_body: {"the accept", "application/json", %Schema{type: :object}},
     responses: [ok: {"each task's result", "application/json", %Schema{type: :object}}]
   )
@@ -515,6 +520,7 @@ defmodule OneiroiWeb.QueueController do
       batch: int(p["batch"]),
       labels: p["labels"],
       template: blank(p["template"]),
+      priority: p["priority"],
       source_waits: p["source_waits"],
       note: blank(p["note"])
     }

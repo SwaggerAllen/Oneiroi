@@ -1802,11 +1802,13 @@ export interface QueueTaskPage {
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  /** Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue. */
+  priority?: { offered: boolean; reason: string | null; } | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
-  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  /** Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
   restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;

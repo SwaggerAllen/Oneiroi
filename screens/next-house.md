@@ -371,13 +371,15 @@ knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
 
-**Resident triage, built (client#45, sunna/queue#16 to
-sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
+**Resident triage, built (client#59, sunna/queue#16 to
+sunna/queue#21, sunna/queue#46, sunna/backlog#5 to sunna/backlog#10).**
 Residents triage the backlog with their own tools: priorities,
 labels, batches and placements land at once, and the witness's review
 is the Backlog itself, with no review screen, bell or summary. Each
 backlog card shows its task's priority by its labels (`2 Next`), and a
-task's page shows it by its title, where a witness sets or clears it.
+task's page shows it by its title, where whoever the page's read offers
+the control to sets or clears it, on a live task or one in triage; the
+page decides nothing of it from who the viewer is.
 A dropped task's page, from what finished, carries **Restore** for its
 owner or a witness only where a restore is allowed (unstarted when
 dropped, not archived, not a schedule's or a session's task), saying
@@ -1146,17 +1148,20 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
 
-**Built (client#44, sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
+**Built (client#44, client#60, sunna/queue#5 to #15, sunna/queue#46, sunna/backlog#11, sunna/backlog#12).** **Triage**, its own view
 inside Work's Backlog at `#/work/triage`: every task an agent filed and
 nobody has decided yet, the attached filings first,
 then the rest, oldest first in each. Each card names its title, outcome,
 filer, date and conversation; what it holds (`holds 196.1, <holder>'s
 draft · closing: waits for triage`) or `holds nothing`; its waits and
 whether its source waits on it; the batch, layers and label, each
-filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
+filled, proposed or missing; its priority when it has one (`Priority 2
+Next`); and **Accept**, **Fold back** and **Drop**,
 a disabled one saying why. Accept takes the batch, the layers
-(shown and confirmed by accepting, or another template picked, which rebuilds the task on it)
-and the labels, with the source's wait
+(shown and confirmed by accepting, or another template picked, which rebuilds the task on it),
+the labels and, where the read offers it, the priority (its own
+prefilled; for several, **Keep each one's own** unless a level or No
+priority is picked), with the source's wait
 as a box only the source's owner or a witness may tick or clear, and
 says before the decision when an open batch schedules it at once or a
 closed one leaves its source paused; several may be accepted together.

@@ -320,6 +320,9 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Restream.ensure/1`."
   defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
 
+  @doc "See `Service.priority_offer/4`."
+  defexport(priority_offer(h, n, actor, opts), do: Service.priority_offer(h, n, actor, opts))
+
   @doc "See `Service.restore_offer/3`."
   defexport(restore_offer(h, n, actor), do: Service.restore_offer(h, n, actor))
 

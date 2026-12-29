@@ -107,6 +107,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
     }
   end
 
+  @doc "See `Triage.priority_offer/4`."
+  def priority_offer(h, n, actor, opts), do: Triage.priority_offer(h, n, actor, opts)
+
   @doc "See `Triage.restore_offer/3`."
   def restore_offer(h, n, actor), do: Triage.restore_offer(h, n, actor)
 

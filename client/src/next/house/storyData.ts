@@ -347,6 +347,7 @@ export const taskPage: QueueTaskPage = {
   waivers: [],
   resets: [],
   merge: null,
+  priority: { offered: true, reason: null },
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
@@ -1131,7 +1132,8 @@ export const triageEntry = (number: number, title: string, extra: Partial<Triage
   source_waits: false,
   requirements: { batch: 'missing', labels: 'proposed', layers: 'filled' },
   fold: 'not attached to a step',
-  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null },
+  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null, priority: null },
+  priority: null,
   template: 'spot-fix',
   mark: null,
   ...extra,
@@ -1142,7 +1144,7 @@ export const filing207 = triageEntry(207, 'The page needs a back bar', {
   attached: { task: 196, act: '196.1' },
   holds: { act: '196.1', holder: 'resident:r1', close_waiting: true, type: 'draft', takes_work: true },
   fold: 'open',
-  actions: { accept: null, fold: null, drop: null },
+  actions: { accept: null, fold: null, drop: null, priority: null },
 });
 
 /** 208, filed loose, with two layers by hand. */
@@ -1153,7 +1155,7 @@ export const filing216 = triageEntry(216, 'Promote twice', {
   attached: { task: 196, act: '196.2' },
   holds: { act: '196.2', holder: 'resident:r1', close_waiting: false, type: 'promote', takes_work: false },
   fold: 'open',
-  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null },
+  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null, priority: null },
 });
 
 export const triageList: TriageList = {
