@@ -3791,4 +3791,103 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert %{slot: %{"version" => ^tue, "start" => "2026-12-15T19:00:00"}} =
              EventView.occurrence(doc(c, n).event, occ_id(held))
   end
+
+  # ---- round 9, 2: a dropped pointer on a pattern reads as a plain change ----
+
+  defp pointers(c, n, id, reader) do
+    seen = doc(c, n, reader)
+    row = Enum.find(seen.history, &(&1["id"] == id))
+    {Map.take(row, ~w(changes implied supersedes)), EventView.version(seen.event, id).changes}
+  end
+
+  # The same change recorded plainly on an event with no private rows, as
+  # the household reads it, the first version standing in for its own.
+  defp plain(c, days, from, fields \\ %{}, pass \\ false) do
+    {m, w1} = group(c)
+
+    id =
+      if pass,
+        do:
+          proposal(c, m, "pattern", Map.merge(%{"rule" => rule(days), "from" => from}, fields))[
+            "id"
+          ],
+        else: weekly(c, m, days, ["19:00"], from, fields)
+
+    {pointers(c, m, id, c.house), w1}
+  end
+
+  defp rule(days), do: %{"every" => "week", "weekdays" => days, "times" => ["19:00"]}
+
+  defp as_first({{row, changes}, w1}, v1) do
+    swap = &if(&1 == w1, do: v1, else: &1)
+    {Map.new(row, fn {k, v} -> {k, swap.(v)} end), swap.(changes)}
+  end
+
+  test "65.10r9 2: a common correction of a private pattern version reads, for the household, as a plain change recorded then",
+       c do
+    {n, v1} = group(c)
+    tue = tue_change(c, n, %{"source" => c.private})
+    wed = weekly(c, n, ["wed"], ["19:00"], "2026-12-15", %{"supersedes" => tue})
+
+    assert pointers(c, n, wed, :resident) == {%{"supersedes" => tue}, nil}
+
+    seen = pointers(c, n, wed, c.house)
+    assert seen == {%{"changes" => v1, "implied" => true}, v1}
+    assert seen == as_first(plain(c, ["wed"], "2026-12-15"), v1)
+    refute Jason.encode!(doc(c, n, c.house)) =~ tue
+
+    # Her witness's own route reaches the private version, so it reads her
+    # row as she does: the rewrite is the unreaching reader's alone.
+    row =
+      c.account
+      |> OneiroiWeb.ConnCase.login()
+      |> Phoenix.ConnTest.dispatch(OneiroiWeb.Endpoint, :get, "/v1/residents/#{c.id}/nouns")
+      |> Phoenix.ConnTest.json_response(200)
+      |> Map.fetch!("documents")
+      |> Enum.find(&(&1["noun"] == n))
+      |> Map.fetch!("history")
+      |> Enum.find(&(&1["id"] == wed))
+
+    assert Map.take(row, ~w(changes implied supersedes)) == %{"supersedes" => tue}
+  end
+
+  test "65.10r9 2, neighbour: a common change naming a private version reads, for the household, as a plain change",
+       c do
+    {n, v1} = group(c)
+    tue = tue_change(c, n, %{"source" => c.private})
+    fri = weekly(c, n, ["fri"], ["19:00"], "2026-12-22", %{"changes" => tue})
+
+    assert pointers(c, n, fri, :resident) == {%{"changes" => tue}, tue}
+
+    seen = pointers(c, n, fri, c.house)
+    assert seen == {%{"changes" => v1, "implied" => true}, v1}
+    assert seen == as_first(plain(c, ["fri"], "2026-12-22"), v1)
+  end
+
+  test "65.10r9 2, neighbour: a pass's proposed correction of a private version reads, for the household, as a plain proposal",
+       c do
+    {n, v1} = group(c)
+    tue = tue_change(c, n, %{"source" => c.private})
+
+    p =
+      proposal(c, n, "pattern", %{
+        "rule" => rule(["wed"]),
+        "from" => "2026-12-15",
+        "supersedes" => tue
+      })
+
+    assert pointers(c, n, p["id"], :resident) == {%{"supersedes" => tue}, nil}
+
+    seen = pointers(c, n, p["id"], c.house)
+    assert elem(seen, 0)["implied"] == true
+    assert seen == as_first(plain(c, ["wed"], "2026-12-15", %{}, true), v1)
+  end
+
+  test "65.10r9 2 guard: a common correction of a common version keeps its pointer for the household",
+       c do
+    {n, _v1} = group(c)
+    tue = tue_change(c, n)
+    wed = weekly(c, n, ["wed"], ["19:00"], "2026-12-15", %{"supersedes" => tue})
+    assert pointers(c, n, wed, c.house) == {%{"supersedes" => tue}, nil}
+  end
 end

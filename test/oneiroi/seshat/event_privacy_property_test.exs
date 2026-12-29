@@ -86,7 +86,7 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
         {constant(:change), member_of(~w(mon tue wed fri)),
          member_of(~w(2026-11-24 2026-12-08 2026-12-15 2026-12-22)), private?()}
       ),
-      tuple({constant(:correct), member_of(~w(mon wed fri)), private?()}),
+      tuple({constant(:correct), integer(-1..7), member_of(~w(mon wed fri)), private?()}),
       tuple({constant(:time), member_of(~w(2026-12-12 2026-12-20 2026-12-27)), private?()}),
       tuple(
         {constant(:correct_time), integer(0..7), member_of(~w(2026-12-13 2026-12-26)), private?()}
@@ -118,8 +118,19 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
   defp fields({:change, wd, from, p}, s),
     do: pattern(s, wd, from, p, %{})
 
-  defp fields({:correct, wd, p}, s),
-    do: pattern(s, wd, "2026-11-01", p, %{"supersedes" => s.v1})
+  # A correction names the first version (-1) or an earlier change or
+  # correction, over the validity it corrects. Of an act this reading
+  # does not hold because it was private, it is recorded as the plain
+  # change the household should read in its place (kumbukumbu/memory#19).
+  defp fields({:correct, i, wd, p}, s) do
+    from = from_of(s, i)
+
+    case version_of(s, i) do
+      {:ok, v} -> pattern(s, wd, from, p, %{"supersedes" => v})
+      :hidden -> pattern(s, wd, from, p, %{})
+      :skip -> :skip
+    end
+  end
 
   defp fields({:time, d, p}, s),
     do: %{
@@ -129,15 +140,20 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
       "source" => src(s, p)
     }
 
+  # A correction of a time a private act recorded is, without it, a time
+  # standing alone, as the household reads it (kumbukumbu/memory#19).
   defp fields({:correct_time, i, d, p}, s) do
-    with {:ok, rows} <- done(s, i, :time) do
-      %{
-        "op" => "time",
-        "noun" => s.n,
-        "when" => %{"at" => d <> "T15:00"},
-        "supersedes" => id(rows, "time"),
-        "source" => src(s, p)
-      }
+    plain = %{
+      "op" => "time",
+      "noun" => s.n,
+      "when" => %{"at" => d <> "T15:00"},
+      "source" => src(s, p)
+    }
+
+    case target(s, i, [:time, :correct_time]) do
+      {:ok, rows} -> Map.put(plain, "supersedes", id(rows, "time"))
+      :hidden -> plain
+      :skip -> :skip
     end
   end
 
@@ -253,12 +269,55 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
     end
   end
 
+  # As done/3, of any of the kinds, and :hidden where act i is one of the
+  # private acts this run leaves out and was of one of them.
+  defp target(s, i, kinds) do
+    case s.done[i] do
+      {kind, rows} ->
+        if kind in kinds, do: {:ok, rows}, else: :skip
+
+      nil ->
+        if i in s.hidden and kind(s.acts[i]) in kinds, do: :hidden, else: :skip
+    end
+  end
+
+  # The version a correction names: the first, or the one act i wrote.
+  defp version_of(s, -1), do: {:ok, s.v1}
+
+  defp version_of(s, i) do
+    case target(s, i, [:change, :correct]) do
+      {:ok, rows} -> {:ok, id(rows, "pattern")}
+      other -> other
+    end
+  end
+
+  # The start of the version a correction names, from the acts as drawn.
+  defp from_of(_s, -1), do: "2026-11-01"
+
+  defp from_of(s, i) do
+    case s.acts[i] do
+      {:change, _, from, _} -> from
+      {:correct, j, _, _} when j < i -> from_of(s, j)
+      _ -> "2026-11-01"
+    end
+  end
+
   defp kind(act) when is_tuple(act), do: elem(act, 0)
   defp kind(act), do: act
 
+  @t0 ~U[2026-12-01 12:00:00.000000Z]
+
+  # The clock for act i, the same in both runs, so a row's recorded time
+  # names the act that wrote it and nothing else; the base rows before.
+  defp tick(i), do: FakeClock.put(DateTime.add(@t0, (i + 1) * 60, :second))
+
   # Runs the acts in order on a fresh pair of events, returning the
-  # indices that wrote something and the run's state.
-  defp run(c, acts) do
+  # indices that wrote something and the run's state. `all` is every act
+  # as drawn, `hidden` the indices of the private acts this run leaves
+  # out.
+  defp run(c, acts, all, hidden) do
+    FakeClock.put(@t0)
+
     {n, r1} =
       write!(c, %{"op" => "create", "text" => "Thursday group", "kind" => "event"}, "create")
 
@@ -282,10 +341,14 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
       base: r1 ++ r2 ++ r3 ++ r4,
       common: c.common,
       private: c.private,
-      done: %{}
+      done: %{},
+      acts: all,
+      hidden: hidden
     }
 
     Enum.reduce(acts, {s, []}, fn {act, i}, {s, ran} ->
+      tick(i)
+
       with %{} = f <- fields(act, s),
            {:ok, rows} <- noun_write(c, f) do
         {%{s | done: Map.put(s.done, i, {kind(act), rows})}, ran ++ [i]}
@@ -308,22 +371,57 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
   # Every id a run wrote, named by the act that wrote it, so the two runs
   # name the same act's rows alike: the base rows by what they are, an
   # act's k-th row a<i>.<k>, an occurrence it minted o<i>.<k>.
-  defp names(s) do
+  #
+  # A mint is named by its slot instead, and its occurrence with it: the
+  # slot as the acts name its version, or once, with its ordinal among
+  # the mints of that slot this reading shows, since a slot remapped away
+  # can be minted again. Which act wrote a mint is the run's business: a
+  # private act may write it first, and a common one after it holds it.
+  defp names(s, history) do
     base =
-      [{s.n, "N"}, {s.b, "B"}, {s.v1, "V1"}] ++ Enum.map(s.base, &{&1["id"], "base." <> &1["op"]})
+      Enum.with_index(s.base, &{&1["id"], "base#{&2}." <> &1["op"]}) ++
+        [{s.n, "N"}, {s.b, "B"}, {s.v1, "V1"}]
 
+    # Her own rows by their place among the act's; the platform's
+    # consequences of it, whose count turns on what the run holds, below.
     acts =
       for {i, {_kind, rows}} <- s.done,
-          {r, k} <- Enum.with_index(rows),
+          {r, k} <-
+            Enum.with_index(Enum.reject(rows, &(&1["op"] == "mint" or &1["actor"] == "platform"))),
           pair <- [{r["id"], "a#{i}.#{k}"}] ++ occurrence_name(r, i, k),
           do: pair
 
-    Map.new(base ++ acts)
+    names = Map.new(base ++ acts)
+
+    {mints, _} =
+      for %{"op" => "mint"} = r <- history, reduce: {[], %{}} do
+        {pairs, seen} ->
+          slot = slot_name(r["slot"], names)
+          n = Map.get(seen, slot, 0) + 1
+          name = "mint(#{slot})##{n}"
+          {pairs ++ [{r["id"], name}, {r["occurrence"], "o:" <> name}], Map.put(seen, slot, n)}
+      end
+
+    names = Map.merge(names, Map.new(mints))
+
+    # A platform row an act wrote: by the act, its op and what it is of.
+    platform =
+      for {i, {_kind, rows}} <- s.done,
+          {r, n} <-
+            Enum.with_index(
+              Enum.filter(rows, &(&1["actor"] == "platform" and &1["op"] != "mint"))
+            ),
+          do: {r["id"], "a#{i}.#{r["op"]}(#{names[r["occurrence"]] || names[r["part"]] || n})"}
+
+    Map.merge(names, Map.new(platform))
   end
 
-  defp occurrence_name(%{"op" => op, "occurrence" => o}, i, k) when op in ~w(mint extra),
-    do: [{o, "o#{i}.#{k}"}]
+  defp slot_name(%{"once" => true}, _names), do: "once"
 
+  defp slot_name(%{"version" => v, "start" => at}, names),
+    do: Map.get(names, v, "UNNAMED") <> "@" <> at
+
+  defp occurrence_name(%{"op" => "extra", "occurrence" => o}, i, k), do: [{o, "o#{i}.#{k}"}]
   defp occurrence_name(_, _, _), do: []
 
   @id ~r/(?:[a-z_]+\/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
@@ -335,9 +433,9 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
   # The household's reading of the event: its history row by row, and its
   # fold and by-time recall over December, every id named as above.
   defp household(c, s) do
-    names = names(s)
     docs = elem(NounBook.read(c.id, c.house), 0)
     doc = NounView.find(docs, s.n)
+    names = names(s, doc.history)
     {a, _} = EventTime.day_span(~D[2026-12-01], "Etc/UTC")
     {_, b} = EventTime.day_span(~D[2027-01-05], "Etc/UTC")
 
@@ -348,86 +446,237 @@ defmodule Oneiroi.Seshat.EventPrivacyPropertyTest do
     # Two events at one instant come in no set order.
     recall = Enum.sort(recall)
 
-    rows = Map.new(doc.history, &{named(&1["id"], names), named(&1, names)})
+    rows = Map.new(doc.history, &{decode(named(&1["id"], names)), decode(named(&1, names))})
 
     %{
       rows: rows,
-      view: named(Map.drop(doc, [:noun, :history, :sides, :backlinks]), names),
-      recall: recall
+      view: decode(named(Map.drop(doc, [:noun, :history, :sides, :backlinks]), names)),
+      recall: recall,
+      names: names
     }
   end
+
+  defp decode(json), do: Jason.decode!(json)
 
   @tag timeout: 600_000
   property "the household reads an event as if her private acts were never recorded" do
     check all(acts <- list_of(act(), min_length: 1, max_length: 8), max_runs: @runs) do
-      c = resident!()
-      indexed = Enum.with_index(acts)
-      FakeClock.put(~U[2026-12-01 12:00:00.000000Z])
-      {full, ran} = run(c, indexed)
-
-      common = for {act, i} <- indexed, i in ran, not private_act?(act), do: {act, i}
-      {filtered, _} = run(c, common)
-      # A common act the private-free record refuses is left out of it
-      # here, so the comparison holds it to no trace for the household.
-      {filtered_ran, _} = {filtered.done |> Map.keys(), nil}
-      kept = for {act, i} <- common, i in filtered_ran, do: {act, i}
-      dropped = length(common) - length(kept)
-
-      filtered =
-        if dropped == 0, do: filtered, else: elem(run(c, kept), 0)
-
-      seen = household(c, full)
-      want = household(c, filtered)
-      compare(acts, ran, want, seen)
+      noninterference(acts)
     end
   end
 
+  # The sequences 65.10 named, each once, beside the property: a common
+  # correction of a private time (a); a private hold, then a common one,
+  # of one slot (b); a common remap resting on a mint only a private act
+  # wrote (c); and a common act between the two holds, so the mint's
+  # place among the rows differs between the runs (d).
+  @fixed [
+    a: [{:time, "2026-12-12", true}, {:correct_time, 0, "2026-12-26", false}],
+    b: [{:status, "cancelled", "2026-12-10", true}, {:status, "cancelled", "2026-12-10", false}],
+    c: [
+      {:status, "cancelled", "2026-12-10", true},
+      {:cite, "2026-12-10"},
+      {:remap, 1, "2026-12-17"}
+    ],
+    d: [
+      {:status, "cancelled", "2026-12-10", true},
+      {:cite, "2026-12-17"},
+      {:status, "cancelled", "2026-12-10", false}
+    ],
+    # A common correction of a private correction of a common time: the
+    # household keeps the original and reads the new row as a plain time.
+    chain: [
+      {:time, "2026-12-12", false},
+      {:correct_time, 0, "2026-12-26", true},
+      {:correct_time, 1, "2026-12-13", false}
+    ],
+    # A common correction of a private change, and of a common one.
+    pattern_private: [{:change, "tue", "2026-12-15", true}, {:correct, 0, "wed", false}],
+    pattern_common: [{:change, "tue", "2026-12-15", false}, {:correct, 0, "wed", false}]
+  ]
+
+  for {name, acts} <- @fixed do
+    test "non-interference holds on fixed sequence #{name}" do
+      noninterference(unquote(Macro.escape(acts)))
+    end
+  end
+
+  defp noninterference(acts) do
+    c = resident!()
+    indexed = Enum.with_index(acts)
+    all = Map.new(indexed, fn {act, i} -> {i, act} end)
+    {full, ran} = run(c, indexed, all, MapSet.new())
+
+    hidden = MapSet.new(for {act, i} <- indexed, i in ran, private_act?(act), do: i)
+    common = for {act, i} <- indexed, i in ran, not private_act?(act), do: {act, i}
+    {filtered, _} = run(c, common, all, hidden)
+    # A common act the private-free record refuses is left out of it
+    # here, so the comparison holds it to no trace for the household.
+    kept = for {act, i} <- common, Map.has_key?(filtered.done, i), do: {act, i}
+
+    filtered =
+      if length(kept) == length(common),
+        do: filtered,
+        else: elem(run(c, kept, all, hidden), 0)
+
+    seen = household(c, full)
+    want = household(c, filtered)
+    compare(acts, ran, want, seen, excused(full, hidden, seen.names))
+  end
+
+  # The occurrences whose mint a private act wrote first: in the full run
+  # it was written then, for the private holder; without it, later, for
+  # the common one. Only on these may the two readings differ, and only
+  # in the mint's `for` and recorded time and the occurrence's place in
+  # the order of the rows (kumbukumbu/memory#19, a named limit).
+  defp excused(full, hidden, names) do
+    for i <- hidden,
+        {_, rows} <- [full.done[i]],
+        %{"op" => "mint"} = r <- rows,
+        names[r["occurrence"]] != nil,
+        into: MapSet.new(),
+        do: names[r["occurrence"]]
+  end
+
   # No row the household reads may be extra or read differently, and its
-  # fold and recall must be the same, unless the private acts kept one of
-  # the platform's own consequences from being written at all (a
-  # placement, a mint, a remap proposal she would otherwise have had
-  # proposed): those show the household less, never more, and are
-  # listed when EVENT_PRIVACY_LESS names a file.
-  defp compare(acts, ran, want, seen) do
+  # fold and recall must be the same. A row may be missing only where the
+  # private acts kept one of the platform's own consequences from being
+  # written at all (a row the platform wrote, or a mint), or where it
+  # rests, through `requires` at any depth, on a missing row allowed so:
+  # those show the household less, never more. The fold and recall are
+  # compared even then, leaving out only the occurrences and proposals
+  # the missing rows account for. Missing rows are listed when
+  # EVENT_PRIVACY_LESS names a file.
+  defp compare(acts, ran, want, seen, excused) do
     extra = Map.keys(seen.rows) -- Map.keys(want.rows)
     missing = Map.keys(want.rows) -- Map.keys(seen.rows)
 
     changed =
-      for {k, row} <- seen.rows, Map.has_key?(want.rows, k), want.rows[k] != row, do: k
+      for {k, row} <- seen.rows,
+          Map.has_key?(want.rows, k),
+          excuse(want.rows[k], excused) != excuse(row, excused),
+          do: k
 
-    less = for k <- missing, do: Jason.decode!(want.rows[k])
-
-    accepted_less? =
-      Enum.all?(
-        less,
-        &(&1["actor"] == "platform" or &1["op"] in ~w(mint place candidate propose_remap))
-      )
-
+    unexplained = missing -- allowed(missing, want.rows)
+    accounted = accounted(missing, want.rows)
     file = System.get_env("EVENT_PRIVACY_LESS")
 
-    if less != [] and file,
-      do: File.write!(file, inspect({acts, Enum.map(less, & &1["op"])}) <> "\n", [:append])
+    if missing != [] and file,
+      do:
+        File.write!(file, inspect({acts, Enum.map(missing, &want.rows[&1]["op"])}) <> "\n", [
+          :append
+        ])
 
     report =
-      "acts: #{inspect(acts)}\nran: #{inspect(ran)}\nextra: #{inspect(extra)}\nmissing: #{inspect(missing)}\nchanged: #{inspect(changed)}\n"
+      "acts: #{inspect(acts)}\nran: #{inspect(ran)}\nextra: #{inspect(extra)}\nmissing: #{inspect(missing)}\nchanged: #{inspect(changed)}\nexcused: #{inspect(MapSet.to_list(excused))}\n"
 
-    assert extra == [], report <> Enum.map_join(extra, "\n", &seen.rows[&1])
+    assert extra == [], report <> Enum.map_join(extra, "\n", &pretty(seen.rows[&1]))
 
     assert changed == [],
-           report <> Enum.map_join(changed, "\n", &(want.rows[&1] <> "\n=> " <> seen.rows[&1]))
+           report <>
+             Enum.map_join(
+               changed,
+               "\n",
+               &diff(
+                 pretty(excuse(want.rows[&1], excused)),
+                 pretty(excuse(seen.rows[&1], excused))
+               )
+             )
 
-    assert missing == [] or accepted_less?, report <> Enum.map_join(missing, "\n", &want.rows[&1])
+    assert unexplained == [], report <> Enum.map_join(unexplained, "\n", &pretty(want.rows[&1]))
 
-    if missing == [] do
-      assert seen.view == want.view,
-             report <> "view:\n" <> diff(pretty(want.view), pretty(seen.view))
+    {want_view, seen_view} =
+      {view(want.view, accounted, excused), view(seen.view, accounted, excused)}
 
-      assert seen.recall == want.recall,
-             report <> "recall:\n" <> inspect({want.recall, seen.recall})
-    end
+    assert seen_view == want_view,
+           report <> "view:\n" <> diff(pretty(want_view), pretty(seen_view))
+
+    times = accounted_times(missing, want.rows)
+    {want_recall, seen_recall} = {recall(want.recall, times), recall(seen.recall, times)}
+
+    assert seen_recall == want_recall,
+           report <> "recall:\n" <> inspect({want_recall, seen_recall}, pretty: true)
   end
 
-  defp pretty(json), do: json |> Jason.decode!() |> Jason.encode!(pretty: true)
+  # A mint a private act wrote first, without its `for` and recorded time.
+  defp excuse(%{"op" => "mint"} = row, excused) do
+    if row["occurrence"] in excused, do: Map.drop(row, ~w(for recorded)), else: row
+  end
+
+  defp excuse(row, _), do: row
+
+  # The missing rows the comparison allows: the platform's consequences,
+  # then whatever rests on one of them, to any depth.
+  defp allowed(missing, rows) do
+    base = for k <- missing, rows[k]["actor"] == "platform" or rows[k]["op"] == "mint", do: k
+    grow(MapSet.new(base), missing, rows)
+  end
+
+  defp grow(allowed, missing, rows) do
+    more =
+      for k <- missing,
+          k not in allowed,
+          Enum.any?(rows[k]["requires"] || [], &(&1 in allowed)),
+          do: k
+
+    if more == [],
+      do: MapSet.to_list(allowed),
+      else: grow(MapSet.union(allowed, MapSet.new(more)), missing, rows)
+  end
+
+  # What the missing rows account for: each row, the occurrence it mints,
+  # remaps or proposes for, and the proposal it is.
+  defp accounted(missing, rows) do
+    for k <- missing,
+        name <- [k, rows[k]["occurrence"]],
+        is_binary(name),
+        into: MapSet.new(),
+        do: name
+  end
+
+  # The fold without what the missing rows account for; an occurrence's
+  # place in the rows compared as its place in the list, and the excused
+  # ones as a set.
+  defp view(view, accounted, excused) do
+    view = without(view, accounted)
+
+    update_in(view, [Access.key("event", %{}), Access.key("occurrences", [])], fn occs ->
+      occs = Enum.map(occs, &Map.delete(&1, "order"))
+      {late, kept} = Enum.split_with(occs, &(&1["id"] in excused))
+      kept ++ Enum.sort_by(late, & &1["id"])
+    end)
+  end
+
+  defp without(map, names) when is_map(map) do
+    for {k, v} <- map, k not in names, into: %{}, do: {k, without(v, names)}
+  end
+
+  defp without(list, names) when is_list(list) do
+    for v <- list, not mentions?(v, names), do: without(v, names)
+  end
+
+  defp without(v, _), do: v
+
+  defp mentions?(v, names) when is_binary(v), do: v in names
+  defp mentions?(%{} = v, names), do: Enum.any?(~w(id occurrence), &(v[&1] in names))
+  defp mentions?(_, _), do: false
+
+  # A recall line names no occurrence, only its time: the lines left out
+  # are those at a time a missing row names, a slot it mints or remaps
+  # onto or a time it gives.
+  defp accounted_times(missing, rows) do
+    for k <- missing,
+        at <- [get_in(rows[k], ["slot", "start"]), get_in(rows[k], ["when", "at"])],
+        is_binary(at),
+        {:ok, t} <- [NaiveDateTime.from_iso8601(String.pad_trailing(at, 19, ":00"))],
+        uniq: true,
+        do: Calendar.strftime(t, "%Y-%m-%d %H:%M")
+  end
+
+  defp recall(lines, times),
+    do: Enum.reject(lines, fn l -> Enum.any?(times, &String.contains?(l, &1)) end)
+
+  defp pretty(term), do: Jason.encode!(term, pretty: true)
 
   defp diff(want, seen) do
     w = String.split(want, "\n")

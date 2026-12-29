@@ -520,15 +520,24 @@ defmodule Oneiroi.Seshat.Library.EventView do
   # A version, a time or an accept that names a row this reading does
   # not reach, the version it changes or the one it corrects, names
   # nothing: the pointer is dropped and the fold reads it as it stands
-  # (kumbukumbu/memory#19).
+  # (kumbukumbu/memory#19). A version whose pointer is dropped, a
+  # correction, a change naming its version or a pass's proposal of
+  # either, reads as the plain change recorded then would: the version it
+  # changes is the one this reading would have named, and it is marked
+  # implied, as the platform marks every change that names none.
   defp unpoint(%{"op" => op} = r, ids) when op in ~w(pattern time accept remap) do
-    Enum.reduce(~w(changes supersedes proposal), r, fn key, r ->
-      cond do
-        not is_binary(r[key]) or MapSet.member?(ids, r[key]) -> r
-        key == "changes" -> Map.put(r, key, :repoint)
-        true -> Map.delete(r, key)
-      end
-    end)
+    out =
+      Enum.reduce(~w(changes supersedes proposal), r, fn key, r ->
+        cond do
+          not is_binary(r[key]) or MapSet.member?(ids, r[key]) -> r
+          key == "changes" -> Map.put(r, key, :repoint)
+          true -> Map.delete(r, key)
+        end
+      end)
+
+    if op == "pattern" and (out["changes"] == :repoint or out["supersedes"] != r["supersedes"]),
+      do: out |> Map.put("changes", :repoint) |> Map.put("implied", true),
+      else: out
   end
 
   # A mint kept because something else holds it names no holder this
