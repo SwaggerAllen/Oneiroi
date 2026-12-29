@@ -1086,7 +1086,8 @@ export interface ToolUseRow {
 export type ToolUseAudience = 'household' | 'platform' | { resident: string };
 
 export const api = {
-  nouns: (id: string) => read<{ documents: NounDocument[]; proposals: string[] }>(`/v1/residents/${id}/nouns`),
+  nouns: (id: string) => read<{ documents: NounDocument[]; proposals: string[]; goals?: GoalsState }>(`/v1/residents/${id}/nouns`),
+  nounStatement: (id: string, act: NounStatementAct) => call<{ rows: NounPart[] }>('POST', `/v1/residents/${id}/nouns/statement`, act),
   decideNounKind: (id: string, kind: string, agree: boolean) => call<{ agreed: boolean }>('POST', `/v1/residents/${id}/noun-kinds`, { kind, agree }),
   toolUse: (audience: ToolUseAudience) => {
     const scope = audience === 'platform' ? 'ops' : audience === 'household' ? 'household' : `residents/${audience.resident}`;
@@ -1186,7 +1187,7 @@ export const api = {
   // The short first door (F3): begin someone new, or bring someone from a repository.
   // The creation flow (agathos-daimon#36): the gifts, and the identity files they write.
   gifts: () => call<Gift[]>('GET', '/v1/creation/gifts'),
-  files: (residentId: string) => call<{ name: string; content: string }[]>('GET', `/v1/residents/${residentId}/files`),
+  files: (residentId: string) => call<{ name: string; content: string; rendered?: boolean }[]>('GET', `/v1/residents/${residentId}/files`),
   writeFile: (residentId: string, name: string, content: string, origin: string, drafted?: { model: string; prompt: string }) =>
     call<void>('PUT', `/v1/residents/${residentId}/files/${name}`, { content, origin, ...(drafted ?? {}) }),
   draftFile: (residentId: string, name: string, prompt: string) =>
@@ -2343,9 +2344,24 @@ export type NounPart = {
   id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
   inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
   portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+  // A goal or project's parts (kumbukumbu/memory#5): his statement, a
+  // quoted candidate, a proposed wording or side, an offered line.
+  noun?: string | null; part?: string; status?: string; label?: string; written_by?: string; written_at?: string;
+  statement?: string; side?: string; signed_side?: string; answered?: string; offer?: boolean;
+  labels?: { kind?: string; domain?: string; person?: string }[];
 };
 export type NounDocument = {
   noun: string; sides: string[]; name: string; kind: string; full: boolean; retired: boolean;
   observations: NounPart[]; aliases: NounPart[]; history: NounPart[]; history_label: string;
   summary: NounPart | null; backlinks: { noun: string; observation: string }[];
+  statement?: NounPart[]; statement_versions?: NounPart[]; candidates?: NounPart[];
+  offers?: NounPart[]; wordings?: NounPart[]; placements?: NounPart[];
+};
+export type GoalsEntry = { noun?: string; framing?: string; heading?: string | null; name?: string; tail?: string };
+export type GoalsState = { cut_over: boolean; list: GoalsEntry[]; framing: NounPart[]; migrated: NounPart | null };
+export type NounStatementAct = {
+  op: 'create' | 'state' | 'withdraw' | 'domain' | 'answer_wording' | 'confirm' | 'rewrite' | 'dismiss' | 'adopt' | 'decline_offer' | 'list' | 'framing' | 'sign_side' | 'merge' | 'split';
+  noun?: string; part?: string; text?: string; status?: string; revises?: string; domain?: string;
+  accept?: boolean; statement_part?: string; side?: string; entries?: GoalsEntry[]; other?: string;
+  name?: string; kind?: string; replaced_by?: string; person?: string;
 };

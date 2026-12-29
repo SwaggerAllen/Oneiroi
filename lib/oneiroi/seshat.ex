@@ -2168,6 +2168,21 @@ defmodule Oneiroi.Seshat do
   @doc "Delegates to `Library.noun_view_matches/2`."
   defexport(noun_matches(docs, query), span: false, do: Library.noun_view_matches(docs, query))
 
+  @doc "GOALS.md rendered from his statements for `reader`: `:dyad` for her and him, or an audience (agathos-daimon#78)."
+  defexport(goals_render(id, reader), do: Library.goals_render(id, reader))
+
+  @doc "Migrates her GOALS.md to goal and project nouns and cuts it over, once (kumbukumbu/memory#11)."
+  defexport(goals_migrate(id), do: Library.goals_migrate(id))
+
+  @doc "His GOALS.md list among the noun book's rows (agathos-daimon#78)."
+  defexport(goals_list(rows), span: false, do: Library.goals_list(rows))
+
+  @doc "Every framing version among the rows, each marked current or offered (agathos-daimon#78)."
+  defexport(goals_framing_all(rows), span: false, do: Library.goals_framing_all(rows))
+
+  @doc "The rows a reader may see: a GOALS.md migration's only once cut over to it (kumbukumbu/memory#11)."
+  defexport(noun_book_live(id, rows), do: Library.noun_book_live(id, rows))
+
   @doc "Delegates to `Library.nouns_write/3`."
   defexport(noun_write(id, attrs, actor), do: Library.nouns_write(id, attrs, actor))
 

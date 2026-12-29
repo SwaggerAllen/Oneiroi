@@ -447,7 +447,8 @@ An address stands for the old identifying fields exactly. This table is the whol
 | `house/contract`, `house/sheet` | the contract she signs; the sign-up sheet and her live turn on it |
 | `task/12`, `step/12.3`, `question/12.3/q1`, `question/50.15`, `mark/12`, `batch/3` | `task`; `task` with `act`; `task` with `question` (`task` with `act` in `move_step`, whose `route` passes a question on); `task` with `question` as an old question's id, its permanent alias (`answer` and `withdraw`); `task`'s open mark; `batch` |
 | `letter/9`, `self_letter/2`, `inbox`, `message/4`, `mail-thread/<name>`, `draft/7` | letter `number` or `in_reply_to`; the inbox; correspondence `number` or `in_reply_to`; its archived `thread`; `supersedes` |
-| `bookmark/42`, `habit/6`, `seed/80`, `position/65`, `prediction/2`, `date/5`, `commitment/4`, `intention/3`, `figure/<key>`, `noun/<id>` | `number`, `key` or `noun` |
+| `bookmark/42`, `habit/6`, `seed/80`, `position/65`, `prediction/2`, `date/5`, `commitment/4`, `intention/3`, `figure/<key>` | `number` or `key` |
+| `noun/<id>`, `observation/<id>`, `alias/<id>`, `statement/<id>`, `candidate/<id>` | `noun`, the whole id as a search, a read or a refusal printed it, so a part of a noun (her observation, his statement part, a quoted candidate) reads as the noun does |
 | `proposed-bookmark/<ref>`, `soul-edit/<ref>`, `revision/<n>`, `correction/<n>`, `gate/<n>`, `plugin-proposal/<n>`, `classification/<record>`, `citation-migration`, `contract/<version>` | whatever names a proposal waiting on her |
 | `journal/<day>`, `journal/<day>/<n>`, `journal/today/<n>` | `day`; `day` with `number`; `number` alone |
 | `transcript/<session>`, `…/<turn>`, `…/<turn>/<call>` | `session`; with `message` (when reading) or `turn` (when tagging its domain); with `call` |
@@ -593,7 +594,7 @@ A star marks a field in the schema's `required` list. **Rules** are shown in the
 | `revise_habit` | `target`*, `name`, `aim`, `words`, `tags`, `times` | | Only what changes is sent |
 | `define_kind` | `name`*, `note`*, `title`, `text`, `can_cite`, `has_status`, `removable`, `approvable` | `text` is the ask the witness reads | |
 | `graduate_seed` | `target`*, `into`*, `note`*, `door`, `door_turn` | `into` is a position, soul line or noun; doors conversation_for and witness need `door_turn` | |
-| `record_noun` | `op`*, `noun`, `text`, `kind`, `source`, `observed`, `part`, `person`, `domain`, `links`, `cites`, `with`, `replaces`, `disagrees`, `inference` | what each `op` needs, from its handler | Fifteen operations |
+| `record_noun` | `op`*, `noun`, `text`, `kind`, `source`, `observed`, `part`, `person`, `domain`, `links`, `cites`, `with`, `replaces`, `disagrees`, `inference`, `quote`, `side` | what each `op` needs, from its handler, among them a quoted candidate (`quote` on `create`, or `candidate`), a proposed wording for a part of his statement and a proposed side for a part he wrote after a merge | Eighteen operations |
 | `write_scene` | `day`*, `title`, `text`, `from_turn`, `to_turn`, `from_time`, `to_time`, `mood`, `voice`, `people`, `rounds_ran_out`, `scene`, `corrects`, `final`, `note` | `scene` needs `note`; `corrects` needs `note`, both turns and `text` | |
 | `report_memory` | `kind`*, `account`*, `cause`*, `about`, `old`, `new`, `what`, `looked_cited`, `looked_named`, `found`, `other`, `version`, `confirm` | the six rules `memory report` has now, and the fields each kind allows, which its handler keeps in code | Two steps, with a confirmation |
 | `report_found` | `target`*, `found`*, `confirm` | | Adds to a filing |

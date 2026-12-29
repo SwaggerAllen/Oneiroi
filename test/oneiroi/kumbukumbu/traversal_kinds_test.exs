@@ -51,7 +51,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
         )
     end
 
-    {:ok, id: id, key: key, brain: brain, slug: Traversal.slug(id)}
+    {:ok, id: id, key: key, brain: brain, witness: actor, slug: Traversal.slug(id)}
   end
 
   defp bookmark(ctx, line, ref \\ "t1") do
@@ -469,6 +469,100 @@ defmodule Oneiroi.Kumbukumbu.TraversalKindsTest do
       rec = run(ctx, "#{ctx.slug}:#{ctx.ray} | #{ctx.slug}:bookmark/*", admit: admit)
       assert reached(rec, 1) == [b(ctx, ctx.second)]
       refute Enum.any?(rec.reached, &(List.last(&1) == b(ctx, ctx.first)))
+    end
+  end
+
+  describe "#485: his statement parts and quoted candidates, kinds common recall admits" do
+    defp goal(ctx, name) do
+      {:ok, [row | _]} =
+        Nouns.write(
+          ctx.id,
+          %{
+            "op" => "create",
+            "text" => name,
+            "kind" => "goal",
+            "source" => "transcript/#{ctx.key}/t1"
+          },
+          ctx.brain
+        )
+
+      row["id"]
+    end
+
+    defp state(ctx, noun, text, extra \\ %{}) do
+      {:ok, rows} =
+        Nouns.write(
+          ctx.id,
+          Map.merge(%{"op" => "state", "noun" => noun, "part" => "what", "text" => text}, extra),
+          ctx.witness
+        )
+
+      List.last(rows)
+    end
+
+    test "a bookmark citing his statement part is bound and followed to it, and statement/ and candidate/ literals are taken",
+         ctx do
+      haven = goal(ctx, "Haven")
+      part = state(ctx, haven, "the garden is shared")
+      cited = "#{ctx.slug}:#{part["id"]}"
+      source = bookmark(ctx, "see #{cited}")
+
+      assert {:ok, %{authored_citations: occs}, _span} = Kumbukumbu.bookmark(ctx.id, source)
+      assert occs != [] and Enum.all?(occs, &(&1["bound"] == true and &1["kind"] == "statement"))
+
+      rec = run(ctx, "#{b(ctx, source)} | #{ctx.slug}:**")
+      assert records(rec) == [cited]
+      assert [%{label: "cites", occurrence: ^cited}] = conns_to(rec, 1, cited)
+      # Named as what it is, never a document (Traversal.Graph's kinds).
+      assert %{kind: "statement"} = Graph.for_resident(ctx.id, ctx.slug).nodes.([cited])[cited]
+
+      back = run(ctx, "#{cited} | {dir=in} #{ctx.slug}:bookmark/*")
+      assert reached(back, 1) == [b(ctx, source)]
+
+      for literal <- ~w(statement/a1 candidate/a1 statement/* candidate/*) do
+        assert {:ok, _} = Expression.parse("#{ctx.slug}:#{literal} | #{ctx.slug}:**")
+        assert {:ok, _} = Expression.parse("#{b(ctx, source)} | #{ctx.slug}:#{literal}")
+      end
+    end
+
+    test "a citation in his current statement part is a connection of its noun, via the part, open only where the part is admitted",
+         ctx do
+      haven = goal(ctx, "Haven")
+      tools = goal(ctx, "Small tools")
+      part = state(ctx, tools, "it serves #{ctx.slug}:#{haven}")
+      project = "#{ctx.slug}:#{tools}"
+      served = "#{ctx.slug}:#{haven}"
+
+      out = run(ctx, "#{project} | #{ctx.slug}:noun/*")
+      assert reached(out, 1) == [served]
+      assert [%{label: "cites", from: ^project} = c] = conns_to(out, 1, served)
+      assert c.ordinal == 1
+      assert reached(run(ctx, "#{served} | {dir=in} #{ctx.slug}:noun/*"), 1) == [project]
+
+      # Not where the part is not admitted, as an observation's.
+      shut = "#{ctx.slug}:#{part["id"]}"
+      admit = fn cits -> cits |> Enum.reject(&(&1 == shut)) |> MapSet.new() end
+      assert reached(run(ctx, "#{project} | #{ctx.slug}:noun/*", admit: admit), 1) == []
+      assert reached(run(ctx, "#{served} | {dir=in} #{ctx.slug}:noun/*", admit: admit), 1) == []
+
+      # Reworded without the citation: the past version makes none.
+      _ = state(ctx, tools, "it is mine", %{"revises" => part["id"]})
+      assert reached(run(ctx, "#{project} | #{ctx.slug}:noun/*"), 1) == []
+      assert reached(run(ctx, "#{served} | {dir=in} #{ctx.slug}:noun/*"), 1) == []
+
+      # Withdrawn: none.
+      again = state(ctx, tools, "it serves #{served} again", %{"part" => "why"})
+      assert reached(run(ctx, "#{project} | #{ctx.slug}:noun/*"), 1) == [served]
+
+      {:ok, _} =
+        Nouns.write(
+          ctx.id,
+          %{"op" => "withdraw", "noun" => tools, "part" => again["id"]},
+          ctx.witness
+        )
+
+      assert reached(run(ctx, "#{project} | #{ctx.slug}:noun/*"), 1) == []
+      assert reached(run(ctx, "#{served} | {dir=in} #{ctx.slug}:noun/*"), 1) == []
     end
   end
 end
