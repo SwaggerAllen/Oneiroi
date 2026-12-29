@@ -3,12 +3,9 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { holdersOf, nameOf, REORDER_REASON, type Names } from './queueText';
+import { holdersOf, nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 
-/** A priority's level, by its number and name (sunna/queue#16, client#59): the Backlog's card, Triage's card and the task's page say it alike. */
-const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
-export const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
 
 /** The levels as a priority control's options, after its first, No priority. */
 export function PriorityOptions() {
