@@ -243,7 +243,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
       candidates: candidates(rows),
       offers: offers(rows),
       wordings: wordings(rows),
-      placements: placements(rows),
+      placements: side_placements(rows),
       full: full,
       retired: retired,
       summary: summary(rows),
@@ -289,7 +289,9 @@ defmodule Oneiroi.Seshat.Library.NounView do
     answers =
       for e <- rows, e["op"] in ~w(confirm rewrite dismiss), into: %{}, do: {e["part"], e}
 
-    for e <- rows, e["op"] == "candidate" do
+    # An event's candidate placement carries what it considered; his
+    # quoted candidate never does (kumbukumbu/memory#5, #19).
+    for e <- rows, e["op"] == "candidate", not is_map_key(e, "considered") do
       case answers[e["id"]] do
         nil ->
           Map.merge(e, %{"state" => "live", "label" => @candidate_label})
@@ -348,7 +350,7 @@ defmodule Oneiroi.Seshat.Library.NounView do
     end
   end
 
-  defp placements(rows) do
+  defp side_placements(rows) do
     signed = for e <- rows, e["op"] == "sign_side", into: %{}, do: {e["statement"], e}
 
     for e <- rows, e["op"] == "propose_side" do

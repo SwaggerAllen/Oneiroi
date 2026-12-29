@@ -179,7 +179,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
 
   # A hold on one of his statement parts or a quoted candidate acts on
   # her own reads alone (seshat/memory_reports#4): she is told so before
-  # she confirms.
+  # she confirms. An event's candidate placement is hers, never his words.
+  defp his_part(p, %{"op" => "candidate", "considered" => _}), do: p
+
   defp his_part(p, %{"op" => op}) when op in ~w(state candidate),
     do:
       Map.put(
@@ -215,7 +217,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         _ -> ~w(create first alias observe merge propose_merge summary state candidate)
       end
 
-    if row && row["op"] in allowed do
+    # An event's candidate placement is not his quoted candidate.
+    if row && row["op"] in allowed && not is_map_key(row, "considered") do
       {:ok, row, private(events, row)}
     else
       args("Name the noun part, alias or proposed pairing by its id for this reason.")

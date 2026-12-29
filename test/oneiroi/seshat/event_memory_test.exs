@@ -4035,4 +4035,90 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     wed = weekly(c, n, ["wed"], ["19:00"], "2026-12-15", %{"supersedes" => tue})
     assert pointers(c, n, wed, c.house) == {%{"supersedes" => tue}, nil}
   end
+
+  # ---- 65.9: beside T64's goals, the ops both name (kumbukumbu/memory#5, #19) ----
+
+  defp placed_tomorrow(c) do
+    {n, _} = group(c)
+    FakeClock.put(~U[2026-12-11 10:00:00.000000Z])
+
+    rows =
+      observe(c, n, "Not sure he will go tomorrow", %{
+        "refers" => "tomorrow",
+        "observed" => "2026-12-09T21:00:00Z"
+      })
+
+    {n, id(rows, "observe"), id(rows, "place")}
+  end
+
+  test "65.9 1: her confirm on an event confirms its placement; on a goal it stays his alone",
+       c do
+    {n, obs, place} = placed_tomorrow(c)
+
+    assert {:error, his} =
+             Seshat.noun_write(c.id, %{"op" => "confirm", "noun" => n, "part" => place}, c.w)
+
+    refute inspect(his) =~ "quoted candidate"
+
+    confirm = write(c, "confirm", %{"noun" => n, "part" => place})
+    assert row(confirm, "confirm")["part"] == place
+    assert %{how: "explicit"} = placed(c, n, obs)
+
+    goal = noun(c, "Lantern", "goal")
+
+    assert {:error, e} =
+             Nouns.write(
+               c.id,
+               %{"op" => "confirm", "noun" => goal, "part" => "candidate/x"},
+               c.actor
+             )
+
+    assert inspect(e) =~ "Only he confirms a quoted candidate."
+  end
+
+  test "65.9 2: a retired event refuses her confirm until she restores it", c do
+    {n, _obs, place} = placed_tomorrow(c)
+    write(c, "retire", %{"noun" => n})
+
+    assert {:error, e} =
+             Nouns.write(c.id, %{"op" => "confirm", "noun" => n, "part" => place}, c.actor)
+
+    assert inspect(e) =~ "Restore this retired noun first."
+  end
+
+  test "65.9 3: an event's candidate is no quoted candidate of his, on the page, the tool or a report",
+       c do
+    {n, _} = group(c)
+
+    obs =
+      c
+      |> observe(n, "Rough, the one before the holiday", %{
+        "refers" => "the one before the holiday",
+        "observed" => "2026-12-28T10:00:00Z"
+      })
+      |> id("observe")
+
+    cand =
+      c
+      |> write(
+        "candidate",
+        %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
+        "people"
+      )
+      |> id("candidate")
+
+    assert [%{id: ^cand}] = doc(c, n).event.candidates
+    assert doc(c, n).candidates == []
+    refute tool_text(tool(c, "noun_read", %{"noun" => n})) =~ "Quoted from his words"
+
+    a = %{
+      "kind" => "handling",
+      "reason" => "wrong_match",
+      "subject" => cand,
+      "account" => "Not his words."
+    }
+
+    assert {:error, e} = Seshat.memory_report(c.id, a, c.actor, %{turn(c) | session_key: nil})
+    assert inspect(e) =~ "Name the noun part"
+  end
 end
