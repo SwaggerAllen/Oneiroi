@@ -272,7 +272,7 @@ export function StepButtons({ page, a, list, names, overview, prefix, flat = fal
       )}
       {opened && opened.action !== 'attach_pr' && opened.action !== 'ask' && (
         <div className={css.column} aria-label={MOVES[opened.action].label.replace('…', '')}>
-          <TextArea label={opened.needs.includes('note') || opened.needs.includes('reason') ? 'Why' : 'A note (optional)'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <TextArea cite label={opened.needs.includes('note') || opened.needs.includes('reason') ? 'Why' : 'A note (optional)'} value={note} onChange={(e) => setNote(e.target.value)} />
           {opened.action === 'assign' && (
             <Select label="Assign to" value={assignee} onChange={setAssignee}>
               <HolderOptions overview={overview} names={names} type={a.type} current={a.assignee} />

@@ -1144,7 +1144,7 @@ defmodule Oneiroi.Brain.Plugins.Recall do
       kind: d.kind,
       citation: d.citation,
       excerpt: "",
-      labels: d.labels,
+      labels: RecallRecords.listed(d.labels),
       revision: d.hash,
       lineage: d.lineage,
       path: d.path
@@ -1473,17 +1473,8 @@ defmodule Oneiroi.Brain.Plugins.Recall do
     end
   end
 
-  defp candidate(kind, ref, text, labels, revision) do
-    %Candidate{
-      kind: kind,
-      citation: "#{kind}/#{ref}",
-      excerpt: String.slice(text, 0, 480),
-      source: text,
-      words: text,
-      labels: labels,
-      revision: to_string(revision)
-    }
-  end
+  defp candidate(kind, ref, text, labels, revision),
+    do: RecallRecords.candidate(kind, ref, text, labels, revision)
 
   defp connect(rows, slug, routes, base, edges) do
     routes = Enum.group_by(routes, &elem(&1, 0), &elem(&1, 1))

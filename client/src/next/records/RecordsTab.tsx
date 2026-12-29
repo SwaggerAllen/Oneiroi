@@ -2,6 +2,7 @@ import { Peek } from '../chat/Peek';
 import { citationString, documentPath, type Citation } from '../chat/cite';
 import { screenOf } from '../chat/citeKinds';
 import { citationHref } from '../shell/paths';
+import { useServerName } from '../shell/serverName';
 import { useWide } from '../shell/useWide';
 import { useSubject } from '../state/resident';
 import { useNav } from '../state/nav';
@@ -30,12 +31,13 @@ import { Viewer } from './Viewer';
 export function RecordsTab({ residentId, path }: { residentId: string; path: string }) {
   const { push, back, go, open } = useNav();
   const subject = useSubject();
+  const server = useServerName();
   const { slug } = subject;
   const wide = useWide();
 
   const openCite = (c: Citation) => {
     if (documentPath(c)) {
-      const href = citationHref(screenOf(subject), { doc: citationString(c) });
+      const href = citationHref(screenOf(subject), { doc: citationString(c) }, server);
       if (href) open(href.slice(1));
     } else {
       push(`cite/${c.kind}/${c.ref}`);

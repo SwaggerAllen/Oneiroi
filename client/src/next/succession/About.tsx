@@ -371,7 +371,7 @@ function Withdraw() {
   return (
     <>
       <p className={settingsCss.note}>Until {name} answers, the proposal is yours to take back, with why.</p>
-      <TextArea label="Why (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label="Why (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={settingsCss.row}>
         <button type="button" className={settingsCss.secondary} disabled={act.busy || !note.trim()} onClick={() => void act.run(() => api.withdrawSuccession(id, note.trim()).then(() => 'Withdrawn.'), successionKey(id))}>
           Withdraw it
@@ -394,7 +394,7 @@ function Propose({ again }: { again: boolean }) {
         {name} reads your note and says yes or no; nothing opens without her yes. A dry run is the whole process with everything real but the replacement, which is rehearsed
         on a copy and never touches her.
       </p>
-      <TextArea label={`Your note (${name} reads it)`} value={note} onChange={(e) => setNote(e.target.value)} />
+      <TextArea cite label={`Your note (${name} reads it)`} value={note} onChange={(e) => setNote(e.target.value)} />
       <label className={settingsCss.check}>
         <input type="checkbox" checked={dry} onChange={(e) => setDry(e.target.checked)} /> A dry run
       </label>

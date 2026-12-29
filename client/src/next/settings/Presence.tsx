@@ -126,7 +126,7 @@ function Staged({ interaction: i }: { interaction: PresenceInteraction }) {
           {r.excerpt ? ` · ${r.excerpt}` : ''}
         </p>
       )}
-      <TextArea label="Your comment (needed to ask a revision)" value={comment} onChange={(e) => setComment(e.target.value)} />
+      <TextArea cite label="Your comment (needed to ask a revision)" value={comment} onChange={(e) => setComment(e.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy} onClick={() => decide('approve')}>
           Approve

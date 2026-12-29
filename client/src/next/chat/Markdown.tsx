@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { isResidentRecord, type Occurrence } from '../shell/citation';
 import { citationLink, type ScreenKind } from '../shell/paths';
 import { isResident, useSubject } from '../state/resident';
+import { useServerName } from '../shell/serverName';
 import { placeHref } from '../state/routes';
 import { hardBreaks } from './breaks';
 import { CITE_SCHEME, citationLabel, citationMatches, isOwn, linkCitations, readCite, toCitation, type Citation } from './cite';
@@ -17,6 +18,7 @@ function CitationChip({ cite, screen, onCite, children, fallback }: {
   children: ReactNode;
   fallback?: string;
 }) {
+  const server = useServerName();
   const own = !cite.malformed && screen.kind === 'resident' && isOwn(cite, screen.slug);
   if (own && onCite && isResidentRecord(cite)) {
     return (
@@ -25,7 +27,7 @@ function CitationChip({ cite, screen, onCite, children, fallback }: {
       </button>
     );
   }
-  const link = citationLink(screen, cite.string) ?? (fallback ? { href: fallback, external: false } : null);
+  const link = citationLink(screen, cite.string, server) ?? (fallback ? { href: fallback, external: false } : null);
   if (!link) return <span className={css.chipInert}>{children}</span>;
   if (own && onCite) {
     return (

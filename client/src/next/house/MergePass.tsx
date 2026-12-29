@@ -153,7 +153,7 @@ export function ResetTask({ task, own, templates, reset, resetDocuments }: { tas
             </option>
           ))}
         </Select>
-        <TextArea label="Why, for Update to current template (optional)" value={why} maxLength={4000} onChange={(e) => setWhy(e.target.value)} />
+        <TextArea cite label="Why, for Update to current template (optional)" value={why} maxLength={4000} onChange={(e) => setWhy(e.target.value)} />
         <div className={css.row}>
           <Confirm
             // A new choice asks afresh: its confirm names the template it chose.
@@ -172,7 +172,7 @@ export function ResetTask({ task, own, templates, reset, resetDocuments }: { tas
       </div>}
       {resetDocuments && !resetDocuments.enabled && <ActionButton a={resetDocuments} label="Reset documents" describedBy={held.of(resetDocuments)} onPress={() => {}} />}
       {resetDocuments?.enabled && <div className={css.column}>
-        <TextArea label="Why, for Reset documents (optional)" value={whyDocs} maxLength={4000} onChange={(e) => setWhyDocs(e.target.value)} />
+        <TextArea cite label="Why, for Reset documents (optional)" value={whyDocs} maxLength={4000} onChange={(e) => setWhyDocs(e.target.value)} />
         <div className={css.row}>
           <Confirm
             label="Reset documents"

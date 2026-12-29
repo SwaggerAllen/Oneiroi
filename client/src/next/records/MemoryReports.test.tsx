@@ -119,6 +119,8 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     render(wrap(<Correct residentId="r1" subject="notes/the-lake.md" />));
     fireEvent.click(screen.getByRole('button', { name: 'Propose a correction' }));
     await screen.findByLabelText('The exact words, as shown');
+    // The open correction form has no "+": its words must stay exact (client#47, 195.8/q2).
+    expect(screen.queryByRole('button', { name: 'Add a citation' })).toBeNull();
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Preview the report' }));
     const body = { subject: 'notes/the-lake.md', version: annotations().version, old: 'a Monday', new: 'a Tuesday', reason: 'date', account: 'It was a Tuesday.' };

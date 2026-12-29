@@ -304,7 +304,7 @@ function WaitLine({ task, t, stop }: { task: number; t: QueueTaskWait; stop?: Qu
       <Reasons lines={reasons.lines} />
       {stop?.enabled && open && (
         <div className={css.column}>
-          <TextArea label="Why it no longer waits" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <TextArea cite label="Why it no longer waits" value={reason} onChange={(e) => setReason(e.target.value)} />
           <MoveConsequences a={stop} />
           <div className={w.moveRow}>
             <ConfirmButton
@@ -412,7 +412,7 @@ function WaitForm({ page, overview, a, onDone }: { page: QueueTaskPage; overview
           </option>
         ))}
       </Select>
-      <TextArea label="Why it waits" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <TextArea cite label="Why it waits" value={reason} onChange={(e) => setReason(e.target.value)} />
       <MoveConsequences a={a} />
       <div className={w.moveRow}>
         <ConfirmButton

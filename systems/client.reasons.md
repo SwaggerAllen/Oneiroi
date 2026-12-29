@@ -114,6 +114,24 @@ The witness talks to a resident's task session where he already reads the task's
 ## #44
 Triage is the witness's daily decision, so it gets a place of its own beside the backlog it feeds, and the count in Work's header keeps a held step from going unnoticed. The card shows what each decision will do before it is made, because a fold moves waits and an accept can schedule work at once. Triage may ship before the backlog's tabs, and only the way in should differ between the two orders: one address for both keeps links and Back working, and having whichever ships second do the joining means no follow-up task is owed for it. A task in triage is not in the backlog, so its cards stay out of the backlog's rows.
 
+## #46
+The picker inserts the fully qualified form, and the client was never told this server's name, so every server-qualified chip was unlinked: what the picker put into a message would have rendered inert. Passing the name keeps apsu#64's rule that another server is never followed.
+
+## #47
+The witness cannot match citation tokens by eye, so the citation has to be chosen rather than typed; a small picker over the input, never a full composer, keeps writing as it is. Enter selecting and only an explicit Insert inserting means nothing goes into the text unseen; calling the input's own setter once keeps each input's draft and send behaviour intact; a rule rather than a list decides the inputs because the list was already incomplete twice. A test's definition is excluded because a regression trial is saved to be run unchanged over many models and is addressed to nobody; a succession's question is in although it too is put to models, because it is first a proposal the resident reads and takes or declines. Propose promotion's letter is excluded wherever it opens because it is prewritten to ask for the promotion of one named commit and already carries that citation, so a second could blur which commit is asked for; one can still be typed, and a letter needing more is an ordinary letter, which has "+" (in the picker's preview, a "+" would also open the picker over itself). A memory report's correction is excluded because it replaces exact words with exact words, and even when it corrects a citation the picker's current pin may not be the version the record meant. Her witness's statement, framing and rewrite on a goal or project are in although a correction is out: they are his own prose, and a statement part may cite (a project names the goals it serves that way), where a correction replaces exact words.
+
+## #48
+A search hit is only a pointer: no search returns a commit, so a citation built from one could name a version nobody read. One read as the viewer gives the target, the pin and everything shown together, so the preview, the excerpt and the string cannot disagree, and a failure is said instead of becoming a guessed citation. The queue's lifecycle comes from the follow because a page answers archived and dropped tasks as ordinary pages. The current version is always the one cited, with its pin, since no version explorer is wanted and a pin shown before Insert is no silent change. A reply's hit always brings its thread's row, because an unclassified thread's only hit may be a reply, and without the row the thread itself could be neither cited nor opened to its replies.
+
+## #49
+Recent is a convenience, and a list kept in the browser carries no access with it, so nothing in it is shown until a fresh read as the viewer says it may be; pruning unseen and counting keeps a revoked target from leaking its title. Keeping the title, at the cost of its sitting in the browser until dropped, is what lets a transcript turn, whose read gives none, be recognized.
+
+## #50
+Citing in a house reply something of hers that could be shared there is natural, so the filter widens to what could reach the input's readers; records cannot be promoted, so they are left out rather than offered and then refused. The held ones are counted and not named, so the filter tells nobody more than he could already learn.
+
+## #51
+A citation of a private but promotable document is closed to the others until the owner promotes it, so the witness needs a way to ask. A letter he confirms keeps the promotion her act and adds nothing to the server; naming the commit matters because she could otherwise promote a later draft and leave the citation still closed.
+
 ## #52
 
 The page put what the viewer could do one page down, under the activity, and the links to the task's threads, records and questions in the middle; the mock puts the links in the header and what is open now above the layers, so the first screen answers what this task is, what stops it and what can be done now. The links reach the tabs rather than copying them, and the Records link replaces the Documents card it duplicated, as before. The activity's page keeps its layout, and shares the task page's action block so the two never disagree.

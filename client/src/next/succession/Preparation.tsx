@@ -199,7 +199,7 @@ function PoolCard({
         <>
           {asking ? (
             <>
-              <TextArea label="Why it comes out" value={note} onChange={(e) => setNote(e.target.value)} />
+              <TextArea cite label="Why it comes out" value={note} onChange={(e) => setNote(e.target.value)} />
               <div className={settingsCss.row}>
                 <button type="button" className={settingsCss.secondary} disabled={act.busy || !note.trim()} onClick={() => void act.run(() => api.poolRemove(id, entry.model, note.trim()).then(() => 'Taken out.'), successionKey(id))}>
                   Take it out
@@ -254,7 +254,7 @@ export function Questions({ s, p }: PageProps) {
       {preparing(s) && (
         <Fold title="Propose a question">
           <Lapses seats={p?.question_seats} what="her set" />
-          <TextArea label="A question (she reads it, and decides)" value={text} onChange={(e) => setText(e.target.value)} />
+          <TextArea cite label="A question (she reads it, and decides)" value={text} onChange={(e) => setText(e.target.value)} />
           <div className={settingsCss.row}>
             <button
               type="button"
@@ -502,7 +502,7 @@ export function Judges({ s, p }: PageProps) {
           (sitting ? (
             leaving ? (
               <>
-                <TextArea label="Why you leave (declining to judge)" value={note} onChange={(e) => setNote(e.target.value)} />
+                <TextArea cite label="Why you leave (declining to judge)" value={note} onChange={(e) => setNote(e.target.value)} />
                 <div className={settingsCss.row}>
                   <button type="button" className={settingsCss.secondary} disabled={act.busy || !note.trim()} onClick={() => void act.run(() => api.panelLeave(id, note.trim()).then(() => 'You left the panel.'), successionKey(id))}>
                     Leave as a judge

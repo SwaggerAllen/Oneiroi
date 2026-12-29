@@ -322,7 +322,7 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
           {!mayChange ? ` (only #${source}'s owner or a witness changes this)` : ''}
         </label>
       )}
-      {clearing && <TextArea label={`Why #${source} no longer waits on it (required)`} value={note} onChange={(x) => setNote(x.target.value)} />}
+      {clearing && <TextArea cite label={`Why #${source} no longer waits on it (required)`} value={note} onChange={(x) => setNote(x.target.value)} />}
       <p className={w.warnNote}>{acceptWarning(chosen, !one, one?.number ?? null, source, waits)}</p>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || labels.length === 0 || (clearing && note.trim() === '')} onClick={send}>
@@ -387,7 +387,7 @@ function FoldForm({ entry: e, names }: { entry: TriageEntry; names: Names }) {
           ))}
         </ul>
       )}
-      <TextArea label="Note (optional)" value={note} onChange={(x) => setNote(x.target.value)} />
+      <TextArea cite label="Note (optional)" value={note} onChange={(x) => setNote(x.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || noStep || needsPick} onClick={send}>
           Fold back into #{source}
@@ -411,7 +411,7 @@ function DropForm({ entry: e, source }: { entry: TriageEntry; source: number | n
   return (
     <div className={w.backlogMenu} role="group" aria-label={`Drop #${e.number}`}>
       {e.source_waits && source !== null && <p className={w.warnNote}>#{source} waits on it: dropping it lets #{source} go on.</p>}
-      <TextArea label="Why it is dropped (required)" value={note} onChange={(x) => setNote(x.target.value)} />
+      <TextArea cite label="Why it is dropped (required)" value={note} onChange={(x) => setNote(x.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || note.trim() === ''} onClick={send}>
           Drop #{e.number}
