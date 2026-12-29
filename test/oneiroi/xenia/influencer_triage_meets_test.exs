@@ -349,7 +349,7 @@ defmodule Oneiroi.Xenia.InfluencerTriageMeetsTest do
                  them
                )
 
-      assert (e.details[:named] || e.meaning) =~ "bound to #{c.hers}"
+      assert (e.details[:named] || e.meaning) =~ Sunna.queue_said(c.h, "bound to #{c.hers}")
       assert seen(c, n) == before
 
       assert {:ok, %{lines: lines}} =
