@@ -740,7 +740,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   activity offers **Reopen…** to its owner or a witness: a note, then
   **Reopen** (asks twice, saying later work returns to waiting), allowed
   while nothing in a later layer has finished or been decided, otherwise
-  disabled with what has (sunna#116, #132); and **Move to its own layer**
+  disabled with what has (sunna#116, #132), and disabled with the
+  server's reason when its plugin refuses a reopen or it was skipped
+  with nothing to do (sunna/queue#33); and **Move to its own layer**
   beside it. A Claude Code's ready step says it
   waits on its resident's handoff, or that she has handed it over; a
   witness may **Hand it over for her** (sunna#117). An approved PR review
@@ -1205,11 +1207,13 @@ history and edit stay theirs).
   **Decline**; Waive always sends `waive_rest`, waiving her later reviews
   on the task too, with no checkbox, and Approve never does; a review
   she has waived reads **Unwaive** in Waive's place (sunna#181, #184). A
-  refusal goes back to the review's throwback; a review without one
-  shows "A refusal goes back to" with the task's earlier activities, the
-  nearest earlier one that is not a review chosen first, and sends it as
-  `return_to`; with nothing before it, both refusals are off, saying so
-  (sunna#142). An approved review waiting on its merge says so on the
+  refusal goes back to the review's throwback when the context reads a
+  return there as taken; otherwise "A refusal goes back to" offers only
+  the earlier activities the context reads a return to as taken, its
+  first choice chosen (the nearest that is not a review), and sends it
+  as `return_to`; when none would be taken, or nothing comes before it,
+  both refusals are off with the server's words, the advice to block
+  included (sunna/queue#32). An approved review waiting on its merge says so on the
   line ("<name> is yours · Approved · waiting for … to merge", or
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform

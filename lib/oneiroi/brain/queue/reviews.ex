@@ -41,8 +41,10 @@ defmodule Oneiroi.Brain.Queue.Reviews do
       {:ok, %{state_hold: %{kind: kind} = hold}} when kind in @left ->
         {:none, hold}
 
+      # Where a refusal may go, by the route's own check (sunna/queue#32).
       {:ok, read} ->
-        {:ok, view(household_id, read, readers)}
+        {:ok,
+         Map.put(view(household_id, read, readers), :returns, Sunna.queue_review_returns(read))}
 
       {:none, hold} ->
         {:none, hold}

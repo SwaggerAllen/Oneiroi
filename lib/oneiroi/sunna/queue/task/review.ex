@@ -591,8 +591,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   defp decide(s, task, act, c) do
     target = Rules.blank_nil(c.return_to) || act.throwback
 
-    with {:ok, returned} <- returned(s, task, act, target),
-         :ok <- returns_allowed(s, act, returned) do
+    with {:ok, returned} <- return_check(s, task, act, target) do
       %E.ReviewDecided{
         actor: c.actor,
         at: c.at,
@@ -607,6 +606,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
         skipped: [],
         note: c.note
       }
+    end
+  end
+
+  @doc """
+  Whether a refusal of review `act` may go back to `target` (nil: none
+  named and no throwback), by the decide route's own rule (sunna/queue#32):
+  `{:ok, returned}`, the activities it would put back, or `{:error,
+  error}` with the route's refusal. The review read asks it of each
+  earlier activity (sunna/queue#3), so it holds what the route refuses.
+  """
+  @spec return_check(map(), map(), map(), String.t() | nil) ::
+          {:ok, [String.t()]} | {:error, map()}
+  def return_check(s, task, act, target) do
+    with {:ok, returned} <- returned(s, task, act, target),
+         :ok <- returns_allowed(s, act, returned) do
+      {:ok, returned}
     else
       :error -> {:error, return_refused(s, task, act, target)}
       {:error, _} = refused -> refused

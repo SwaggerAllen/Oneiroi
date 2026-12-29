@@ -1461,6 +1461,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_review_authorizes(map()) :: map()
   defexport(queue_review_authorizes(read), span: false, do: Queue.review_authorizes(read))
 
+  @doc "Where a refusal of a review read may go, each earlier activity with the route's hold, and the one named first (sunna/queue#32)."
+  @spec queue_review_returns(map()) :: map()
+  defexport(queue_review_returns(read), span: false, do: Queue.review_returns(read))
+
   # ---- delegated sessions (sunna#264 to #268) ----
 
   @doc "Fires a delegated session (sunna#264, brain#223): `{:ok, task}` at once, or the refusal by name."

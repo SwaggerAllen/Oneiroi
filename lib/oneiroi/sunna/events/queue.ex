@@ -138,7 +138,15 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule ActivitySkipped do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act]
+    # Version 2 adds `nothing_to_do` (sunna/queue#35): on the platform's
+    # skip of a step whose plugin found it had nothing to do, the plugin's
+    # words, so a return or a reopen that would put it back is refused
+    # (sunna/queue#32, #33); nil on any other skip and on an older event.
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      added: [:nothing_to_do],
+      fields: [:id, :task, :act, :nothing_to_do]
   end
 
   defmodule ActivityBlocked do

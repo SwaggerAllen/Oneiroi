@@ -142,6 +142,10 @@ defmodule Oneiroi.Sunna.Store.Queue do
       # Resting on its own open questions since (sunna#225), nil otherwise.
       field(:rested_at, :utc_datetime_usec)
       field(:status, :string)
+      # A step the platform skipped for having nothing to do (sunna/queue#35):
+      # its plugin's words, which refuse a return or reopen putting it back
+      # (sunna/queue#32, #33); nil for any other.
+      field(:nothing_to_do, :string)
       field(:view, :string)
       field(:artifact, :string)
       field(:destination, :string)

@@ -130,7 +130,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
           id: c.id,
           task: c.task,
           act: act,
-          note: "Nothing to do: " <> words
+          note: "Nothing to do: " <> words,
+          nothing_to_do: words
         }
 
         {:cont, {apply(state, skipped), events ++ [skipped]}}
@@ -216,7 +217,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     do: put_act(s, e.act, status: "done", waits_on: nil)
 
   def apply(%{} = s, %E.ActivitySkipped{} = e),
-    do: put_act(s, e.act, status: "skipped", waits_on: nil)
+    do: put_act(s, e.act, status: "skipped", waits_on: nil, nothing_to_do: e.nothing_to_do)
 
   def apply(%{} = s, %E.ActivityBlocked{} = e) do
     s = put_act(s, e.act, status: "blocked", waits_on: e.waits_on)
@@ -237,7 +238,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         awaiting_merge: false,
         awaiting_release: false,
         waived_by: nil,
-        waived_from: nil
+        waived_from: nil,
+        nothing_to_do: nil
       )
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),

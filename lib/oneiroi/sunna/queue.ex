@@ -286,6 +286,9 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `ReviewHolds.authorizes/1`."
   defexport(review_authorizes(read), span: false, do: ReviewHolds.authorizes(read))
 
+  @doc "See `ReviewHolds.returns/1`."
+  defexport(review_returns(read), span: false, do: ReviewHolds.returns(read))
+
   @doc "See `Reads.tasks/1`."
   defexport(tasks(household_id), do: Reads.tasks(household_id))
 

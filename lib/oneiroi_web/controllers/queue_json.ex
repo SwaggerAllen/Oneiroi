@@ -302,6 +302,12 @@ defmodule OneiroiWeb.QueueJSON do
           items: ref("SuggestedReview"),
           description: "The reviews its plugin suggests, advice only (sunna/queue#29)."
         },
+        reopen_refused: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Why a reopen of it is refused, by the reopen's own rule (sunna/queue#33): a done step whose plugin refuses a reopen, or one skipped for having nothing to do (sunna/queue#35); null when only later work can hold it."
+        },
         settings: %Schema{
           type: :array,
           items: ref("StepSetting"),

@@ -306,7 +306,8 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
   What an activity's row shows of its plugin (sunna/queue#27, #29, #36),
   as `viewer` (an assignee) reads it: its plugin ref (by the type table
   for a row from before), the reviews its plugin suggests, as advice, and
-  its settings, each declared one and any other it was given, a value
+  why its reopen is refused, by the reopen's own rule (sunna/queue#33),
+  and its settings, each declared one and any other it was given, a value
   only where the viewer reads the step's settings (its holder and the
   witnesses), else only whether it is set.
   """
@@ -324,6 +325,9 @@ defmodule Oneiroi.Sunna.Queue.Plugins do
         for s <- manifest_list(m, :suggested_reviews) do
           %{words: "This plugin suggests a review after it: #{Rules.get(s, :name)}."}
         end,
+      # Why the reopen refuses it, by its own rule (sunna/queue#33, #35),
+      # so the task page offers no Reopen the route refuses.
+      reopen_refused: Rules.gates_reopen_refused(act),
       settings:
         for name <- names ++ (Map.keys(raw) -- names) do
           setting_row(name, raw, readable, declared[name])

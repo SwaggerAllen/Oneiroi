@@ -249,7 +249,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   fold(%E.ActivitySkipped{} = e, _metadata, fn multi ->
     on_activity(multi, e, fn multi ->
       multi
-      |> act(e, status: "skipped", waits_on: nil, reason: nil, note: e.note)
+      |> act(e,
+        status: "skipped",
+        waits_on: nil,
+        reason: nil,
+        note: e.note,
+        nothing_to_do: e.nothing_to_do
+      )
       |> history(e, e.act, "skipped", nil, nil, e.note)
       |> refresh(e.id, e.task, e.at)
     end)
@@ -325,6 +331,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
         awaiting_release: false,
         waived_by: nil,
         waived_from: nil,
+        nothing_to_do: nil,
         note: e.note
       )
       # A finished activity reopened reopens a completed task (sunna#116).

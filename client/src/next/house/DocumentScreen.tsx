@@ -611,6 +611,12 @@ function DecisionSaid({ decision, onReread }: { decision: Decision; onReread?: (
   }
 }
 
+/** Why no return can succeed, in the route's words for the nearest earlier step (sunna/queue#32); null when nothing comes before it. */
+function refusedWords(returns: DocumentContext['returns'] | undefined): string | null {
+  const last = returns?.targets[returns.targets.length - 1];
+  return last?.hold ? last.hold.words : null;
+}
+
 /**
  * A review of this document open for you (the existing decide route):
  * a note, then Approve, Waive (sunna#180), Ask for changes or Decline.
@@ -627,23 +633,27 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
   const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
   const legacy = useAction([...HOUSE], ['resident']);
   const busy = bound && decision ? decision.busy : legacy.busy;
-  // Where a refusal goes (sunna#142): the throwback, or the earlier
-  // activity picked here, the nearest earlier non-review one by default.
+  // Where a refusal goes (sunna#142, sunna/queue#32): the earlier
+  // activities a return may reach, as the context reads them by the decide
+  // route's own check, its first choice preselected (the throwback when a
+  // return there is taken, else the nearest earlier non-review one).
   const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
-  const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback);
+  const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback, context.returns ?? null);
+  // A review whose throwback a return reaches names no target; one whose throwback cannot be reached names one the read offers.
+  const viaThrowback = !!r.throwback && targets.initial === r.throwback;
   // Its decisions wait while a question of its own is open (sunna#197), each named.
   const held = openQuestionsOn(page.data?.questions ?? [], r.act);
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
   // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
-  const mayRefuse = !!r.throwback || !!returnTo;
+  const mayRefuse = context.returns ? !!returnTo : !!r.throwback || !!returnTo;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
   const revision = bound ? bound.shown : context.revision;
   const fieldsOf = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
     // A waiver is always of her later reviews on the task too (sunna#184).
     outcome === 'waived'
       ? { outcome, note, waive_rest: true }
-      : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) };
+      : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || (viaThrowback && returnTo === r.throwback) || (!context.returns && r.throwback) ? undefined : (returnTo ?? undefined) };
   const decide = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
     bound && decision
       ? void decision.send({ task: r.task, act: r.act, move: 'decide', outcome, fields: fieldsOf(outcome), revision: bound.opened, holds: holdsOf(bound.binding) }, () => setNote(''))
@@ -727,7 +737,7 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
         </>
       )}
       <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
-      {!r.throwback && targets.choices.length > 0 && (
+      {(context.returns ? !viaThrowback : !r.throwback) && targets.choices.length > 0 && (
         <label className={w.meta}>
           A refusal goes back to{' '}
           <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
@@ -740,7 +750,7 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
         </label>
       )}
       {/* Bound, the context's holds say these on the controls themselves. */}
-      {!bound && !mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
+      {!bound && !mayRefuse && !page.isPending && <span className={w.meta}>{refusedWords(context.returns) ?? 'Nothing comes before it in the task, so it cannot be sent back.'}</span>}
       {!bound && held.length > 0 && <span className={css.refused}>{heldByQuestions(held, names)}</span>}
       <div className={css.row}>
         <Held hold={holdOf('approve')}>

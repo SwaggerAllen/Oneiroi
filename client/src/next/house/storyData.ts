@@ -331,6 +331,7 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   source: null,
   plugin: null,
   suggested_reviews: [],
+  reopen_refused: null,
   settings: [],
   ...extra,
 });
@@ -375,6 +376,7 @@ export const waivedTaskPage: QueueTaskPage = {
 export const docContext: DocumentContext = {
   threads: [],
   binding: null,
+  returns: null,
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,

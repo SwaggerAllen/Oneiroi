@@ -19,7 +19,6 @@ defmodule Oneiroi.Xenia.InfluencerTriageMeetsTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Work.Loop
-  alias Oneiroi.Sunna.Work.StepRuns
   alias Oneiroi.Xenia
   alias Oneiroi.Xenia.Presence
   alias Oneiroi.Xenia.Substack.Fake
@@ -115,15 +114,6 @@ defmodule Oneiroi.Xenia.InfluencerTriageMeetsTest do
 
     {p.task.status, p.task.template, Enum.map(acts(c, n), &{&1.act_id, &1.status, &1.plugin}),
      length(p.history)}
-  end
-
-  defp started!(c, n) do
-    assert {:started, _} = Loop.check(c.id)
-
-    r =
-      StepRuns.latest(c.id, c.id, Enum.find(acts(c, n), &(&1.plugin =~ "influencer.pass")).act_id)
-
-    :ok = StepRuns.perform(%{"step_run" => c.id, "run_id" => r.run_id, "turn" => 1})
   end
 
   describe "the bulk drop is a drop of its own (sunna/queue#37, #42)" do

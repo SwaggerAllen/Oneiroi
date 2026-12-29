@@ -388,6 +388,8 @@ export interface DocumentContext {
   merge: { latest: QueueMergeFact | null; range_diff: QueueRangeDiff | null; } | null;
   mine: DocThreadSummary | null;
   resident_id: string | null;
+  /** Where a refusal of the review this context answers (the named one's, else `review`) may go (sunna/queue#32), by the decide route's own check; null with no review */
+  returns: ReviewReturns | null;
   review: QueueCard | null;
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
@@ -1261,6 +1263,8 @@ export interface QueueActivity {
   position: number;
   ready_at: string | null;
   reason: string | null;
+  /** Why a reopen of it is refused, by the reopen's own rule (sunna/queue#33): a done step whose plugin refuses a reopen, or one skipped for having nothing to do (sunna/queue#35); null when only later work can hold it. */
+  reopen_refused: string | null;
   result: string | null;
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -2082,7 +2086,7 @@ export interface ReviewEntry {
 export interface ReviewHold {
   artifact?: string | null;
   gated?: string[];
-  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'return_refused' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
   layer?: number;
   /** the later activities that finished or were decided past it */
   moved?: string[];
@@ -2094,6 +2098,12 @@ export interface ReviewHold {
   tasks?: number[];
   waits_on?: string[];
   words: string;
+}
+
+/** Where a refusal of a review may go (sunna/queue#32): each earlier activity with the decide route's hold on a return there, null when it would be taken; and the one the screen names first, null when none would be taken */
+export interface ReviewReturns {
+  initial: string | null;
+  targets: ({ act: string; hold: ReviewHold | null; })[];
 }
 
 /** The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run. */

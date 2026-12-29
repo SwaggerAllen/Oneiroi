@@ -664,7 +664,7 @@ export function backfillLine(s: { day: string; pass: string; turn: number; to: s
 /** What a move on the task page allows, or why not (sunna#131, #132). */
 export type Verdict = { ok: true } | { ok: false; why: string };
 
-type Placed = { act_id: string; status: string; awaiting_merge?: boolean };
+type Placed = { act_id: string; status: string; awaiting_merge?: boolean; reopen_refused?: string | null };
 
 const finishedOrDecided = (a: Placed) => a.status === 'done' || a.status === 'skipped' || a.awaiting_merge === true;
 const layerOf = (layers: Placed[][], id: string) => layers.findIndex((l) => l.some((x) => x.act_id === id));
@@ -682,8 +682,10 @@ export function returnedAfter(layers: Placed[][], id: string): string[] {
   return at < 0 ? [] : layers.slice(at + 1).flat().filter((x) => ['active', 'blocked', 'failed'].includes(x.status)).map((x) => x.act_id);
 }
 
-/** Whether a done or skipped activity reopens (sunna#116, #132): while nothing after it has finished or been decided. */
+/** Whether a done or skipped activity reopens (sunna#116, #132, sunna/queue#33): its plugin allows it, as the server reads it, and nothing after it has finished or been decided. */
 export function reopenVerdict(layers: Placed[][], id: string): Verdict {
+  const why = layers.flat().find((x) => x.act_id === id)?.reopen_refused;
+  if (why) return { ok: false, why: `${id} cannot be reopened: ${why}` };
   const past = movedPast(layers, id);
   return past.length ? { ok: false, why: pastWords(past, id) } : { ok: true };
 }
@@ -805,9 +807,22 @@ export function prReviewsAfter<T extends Reviewish & { act_id: string }>(layers:
  * empty list is a refusal the server would refuse: the screen does not
  * send it.
  */
-export function returnTargets<T extends { act_id: string; type: string }>(layers: T[][], id: string, throwback: string | null): { choices: T[]; initial: string | null } {
+export function returnTargets<T extends { act_id: string; type: string }>(
+  layers: T[][],
+  id: string,
+  throwback: string | null,
+  returns: { targets: { act: string; hold: unknown }[]; initial: string | null } | null = null,
+): { choices: T[]; initial: string | null } {
   const at = layers.findIndex((l) => l.some((a) => a.act_id === id));
-  const choices = at < 0 ? [] : layers.slice(0, at).flat();
+  const earlier = at < 0 ? [] : layers.slice(0, at).flat();
+  // The server's read of each return, by the decide route's own check
+  // (sunna/queue#32): only the ones it would take are offered, and its
+  // first choice is preselected.
+  if (returns) {
+    const taken = new Set(returns.targets.filter((t) => t.hold === null).map((t) => t.act));
+    return { choices: earlier.filter((a) => taken.has(a.act_id)), initial: returns.initial };
+  }
+  const choices = earlier;
   if (throwback && choices.some((a) => a.act_id === throwback)) return { choices, initial: throwback };
   const nearest = [...choices].reverse().find((a) => a.type !== 'review') ?? choices[choices.length - 1];
   return { choices, initial: nearest?.act_id ?? null };
