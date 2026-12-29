@@ -20,11 +20,11 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Ports
   alias Oneiroi.Sunna.Queue.Actions, as: QueueActions
   alias Oneiroi.Sunna.Queue.BatchSort
+  alias Oneiroi.Sunna.Queue.Checks
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream
-  alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
   alias Oneiroi.Sunna.Queue.Triage
@@ -548,15 +548,27 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   @doc "Reopens a blocked or failed activity, or a finished one nothing after has moved past (sunna#116), with a note."
   def reopen(household_id, task, act, note, %Actor{} = actor),
+    do: on_task(household_id, actor, reopen_command(household_id, task, act, note, actor))
+
+  @doc """
+  The give-back's own reopen of a step blocked out of runs (sunna/work#7):
+  the one way it opens again, every other reopen of it refused.
+  """
+  def reopen_given_back(household_id, task, act, note, %Actor{} = actor),
     do:
-      on_task(household_id, actor, %C.ReopenActivity{
-        actor: actor,
-        at: Clock.now(),
-        id: household_id,
-        task: task,
-        act: act,
-        note: note
-      })
+      on_task(household_id, actor, reopen_command(household_id, task, act, note, actor),
+        given_back: true
+      )
+
+  defp reopen_command(household_id, task, act, note, actor),
+    do: %C.ReopenActivity{
+      actor: actor,
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      act: act,
+      note: note
+    }
 
   @doc """
   Moves an activity out of its layer into a new layer of its own,
@@ -1434,39 +1446,24 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # A task's, on its own stream (sunna#124); what it releases in other
   # tasks, `QueueRelease` releases (sunna#125). The household's queue is
   # moved to its task streams first, the first time (sunna#126).
-  defp on_task(h, actor, %type{} = c)
-       when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
+  # The gate before the task's own check is `Checks.route/4`, the one the
+  # task's read runs for its caller (sunna/queue#22).
+  defp on_task(h, actor, command, opts \\ []) do
     with :ok <- member(h, actor) do
-      case Reads.task(h, c.task) do
-        %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-          checkin_step().retry_step(h, c.task, c.act, c.note, actor)
+      case Checks.route(h, actor, command, opts) do
+        :checkin_retry ->
+          checkin_step().retry_step(h, command.task, command.act, command.note, actor)
 
-        # A session's step is never reopened while its resident's
-        # delegated sessions are off (agathos-daimon#75, sunna#267).
-        %{task: %{session: %{}, owner: "resident:" <> id}} when type == C.ReopenActivity ->
-          reopen_session(h, c, id)
+        :checkin_manual ->
+          checkin_step().manual_step(h, command)
 
-        %{task: %{checkin: s}} when is_map(s) ->
-          checkin_step().manual_step(h, c)
+        :queue ->
+          moved(h, command)
 
-        _ ->
-          moved(h, c)
+        {:error, _} = refused ->
+          refused
       end
     end
-  end
-
-  defp on_task(household_id, actor, command) do
-    with :ok <- member(household_id, actor), do: moved(household_id, command)
-  end
-
-  defp reopen_session(h, c, resident_id) do
-    if Sessions.on?(resident_id),
-      do: moved(h, c),
-      else:
-        {:error,
-         Error.new(:sunna_session_switched_off, :sunna_session_reopen_switched_off,
-           named: Sessions.switched_off_words()
-         )}
   end
 
   # A task's command and what follows every move on it, whoever moved it.
@@ -1548,8 +1545,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   defp renewed(%E.ActivityReopened{task: t, act: a}), do: [{t, a, "reopened"}]
 
-  defp renewed(%E.ActivityBlocked{reason: "out of runs" <> _}), do: []
-  defp renewed(%E.ActivityBlocked{task: t, act: a}), do: [{t, a, "blocked"}]
+  defp renewed(%E.ActivityBlocked{task: t, act: a, reason: reason}),
+    do: if(Rules.out_of_runs?(reason), do: [], else: [{t, a, "blocked"}])
+
   defp renewed(%E.ActivityFailed{task: t, act: a}), do: [{t, a, "failed"}]
   defp renewed(%E.ActivitySkipped{task: t, act: a}), do: [{t, a, "skipped"}]
 

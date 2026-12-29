@@ -46,6 +46,12 @@ defmodule Oneiroi.Sunna.Checkins do
   @doc "A check-in task's step run by hand."
   defexport(manual_step(h, command), do: Steps.manual(h, command))
 
+  @doc "What a retry of a check-in task's step checks, nothing written (sunna/queue#22)."
+  defexport(retry_check(h, n, act, note, actor), do: Steps.retry_check(h, n, act, note, actor))
+
+  @doc "What a check-in task's step run by hand checks, nothing written (sunna/queue#22)."
+  defexport(manual_check(h, command), do: Steps.manual_check(h, command))
+
   @doc "Runs a scheduled check-in step's job."
   defexport(perform_step(args), do: Steps.perform(args))
 

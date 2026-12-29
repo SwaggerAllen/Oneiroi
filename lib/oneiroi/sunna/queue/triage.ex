@@ -53,21 +53,35 @@ defmodule Oneiroi.Sunna.Queue.Triage do
       n = a["task"]
       t = Enum.find(board.live, &(&1.number == n))
       value = level(a["priority"])
-      previous = if t, do: t.priority, else: priority_of(h, n)
+      %{previous: previous} = known = priority_context(h, n, board)
 
       checked =
         if t && value != :invalid && value != previous,
           do: unscheduled(h, actor, board, Backlog.schedule_task(board, n, %{priority: value})),
           else: :ok
 
-      # A task in triage takes a priority as a live one does (sunna/queue#20).
-      context = Map.merge(ctx, %{live: not is_nil(t) or triage?(h, n), previous: previous})
+      context = Map.merge(ctx, known)
 
       with :ok <- checked,
            {:ok, events} <- dispatch(h, "task_priority", a, actor, board, context) do
         {:ok, %{ok: true, task: n, priority: value, changed: events != []}}
       end
     end)
+  end
+
+  @doc """
+  What a priority change on task `n` is decided with: whether it is live
+  (a task in triage takes a priority as a live one does, sunna/queue#20)
+  and the priority it has. The one check reads it too (sunna/queue#22).
+  """
+  def priority_context(h, n, board \\ nil) do
+    board = board || live(h)
+    t = Enum.find(board.live, &(&1.number == n))
+
+    %{
+      live: not is_nil(t) or triage?(h, n),
+      previous: if(t, do: t.priority, else: priority_of(h, n))
+    }
   end
 
   defp level(n) when n in 1..5, do: n

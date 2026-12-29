@@ -288,6 +288,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # (sunna#181). One the waiver may not waive (sunna#180) waits for her.
   def execute(%{} = s, %C.StandWaiver{} = c) do
     with {:ok, task} <- open_task(s, c.task),
+         :ok <- holds_a_review(s, task, me(c.actor)),
          :ok <- optional_words(c.note) do
       by = me(c.actor)
 
@@ -733,6 +734,28 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
   # A waiver is its assignee's alone (sunna#180): the owner and a witness
   # cannot give up another's review.
+  # Waive all is a reviewer's (sunna/queue#25): she holds a review on the
+  # task while one is assigned exactly to her and neither done nor
+  # skipped; a waived review is done.
+  defp holds_a_review(s, task, by) do
+    held? =
+      Enum.any?(List.flatten(task.layers), fn id ->
+        a = s.acts[id]
+
+        a.type == "review" and a.assignee == by and a.status not in ~w(done skipped) and
+          not is_binary(Map.get(a, :waived_by))
+      end)
+
+    if not is_nil(by) and held?,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_waive_all_none,
+           named:
+             "you hold no review on task ##{task.number}, so there is nothing of yours to waive"
+         )}
+  end
+
   defp waiver(act, actor) do
     if act.assignee == me(actor),
       do: :ok,

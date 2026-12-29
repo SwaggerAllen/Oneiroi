@@ -211,6 +211,9 @@ defmodule OneiroiWeb.QueueController do
           merge: page.merge,
           restore:
             Sunna.queue_restore_offer(conn.assigns.household_id, page.task.number, actor(conn)),
+          # The caller's actions, from the one check each command runs
+          # (sunna/queue#22).
+          actions: Sunna.queue_actions(conn.assigns.household_id, page, actor(conn)),
           counts: %{
             # The viewer's unread in the task's threads (seshat#128, #129)
             # is Seshat's, read here since Sunna cannot call Seshat.
@@ -1257,12 +1260,9 @@ defmodule OneiroiWeb.QueueController do
     do: error(conn, 422, %{e | remedy: Brain.queue_document_said(e)})
 
   # A refusal that names what failed says it first (sunna#121, #131).
-  defp done(conn, {:error, %{details: details, meaning: meaning} = e}) when is_list(details) do
-    case Keyword.get(details, :named) do
-      named when is_binary(named) -> error(conn, 422, %{e | meaning: "#{named}: #{meaning}"})
-      _none -> error(conn, 422, e)
-    end
-  end
+  # The same words the task's action list gives (sunna/queue#22).
+  defp done(conn, {:error, %{details: details} = e}) when is_list(details),
+    do: error(conn, 422, %{e | meaning: Sunna.queue_refusal_words(e)})
 
   defp done(conn, {:error, e}), do: error(conn, 422, e)
 

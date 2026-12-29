@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou.WorkStopped
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -380,6 +381,60 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     # A run that ends with the activity moved starts its count over.
     end_run(ctx.id, act, true)
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+  end
+
+  # screen:next-house's task page, example 10 (sunna/work#7, #8): out of
+  # runs, her Reopen is held saying a witness gives them back; the reopen
+  # her tool sends is refused with the same words and writes nothing; the
+  # witness alone has the give-back, and it reopens the step; once given
+  # back there are no runs to give back.
+  test "task page example 10: out of runs, only the witness's give-back reopens it", ctx do
+    n = ctx.n
+    act = "#{n}.1"
+    spend(ctx, act)
+    assert :blocked_spent = Loop.check(ctx.id)
+    list = fn actor -> Map.get(Sunna.queue_actions(ctx.h, n, actor).steps, act, []) end
+    reopen = Enum.find(list.(ctx.me), &(&1.action == "reopen"))
+    refute reopen.enabled
+    [%{words: words}] = reopen.reasons
+    assert words =~ "a witness gives the runs back"
+    refute Enum.find(list.(ctx.me), &(&1.action == "runs_back"))
+
+    history = length(Sunna.queue_task(ctx.h, n).history)
+    {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.h, ctx.andrew)
+
+    turn = %{
+      resident_id: ctx.id,
+      session_key: key,
+      turn_ref: "t-out-of-runs",
+      started_at: Clock.now(),
+      resident: ctx.me
+    }
+
+    said =
+      Tools.run(
+        "queue_move",
+        Jason.encode!(%{task: n, act: act, move: "reopen", note: "again"}),
+        turn
+      )
+
+    # The tool says the same check by name, in its own frame.
+    [named | _] = String.split(words, ": the activity is not where")
+    assert said =~ named
+    assert length(Sunna.queue_task(ctx.h, n).history) == history
+    assert status(ctx, act) == "blocked"
+
+    # Not even a witness reopens it; his give-back does.
+    assert {:error, %{site: :sunna_queue_reopen_out_of_runs}} =
+             Sunna.queue_reopen(ctx.h, n, act, "again", ctx.andrew)
+
+    assert %{enabled: true} = Enum.find(list.(ctx.andrew), &(&1.action == "runs_back"))
+    :ok = Sunna.queue_runs_back(ctx.h, n, act, "go again", ctx.andrew)
+    refute status(ctx, act) == "blocked"
+    refute Enum.find(list.(ctx.andrew), &(&1.action == "runs_back"))
+
+    assert {:error, %{site: :sunna_work_runs_back_none}} =
+             Sunna.queue_runs_back(ctx.h, n, act, "again", ctx.andrew)
   end
 
   # sunna#172 (the witness, 2026-12-06: "up to three retries before

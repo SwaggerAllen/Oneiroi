@@ -709,8 +709,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   whoever may give it, and **Withdraw** for the marker; the history
   keeping both wordings, the class and who decided; and in a rule batch,
   which rule the task matches and each move with its cause. Its order,
-  and where its actions come from, are to change: *Task page above the
-  fold*, below (proposed by task #198's decision transfer, not built).
+  and where its actions come from: *Task page above the fold*, below.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
   with **Review it** on a review of yours (it opens the document screen)
@@ -784,11 +783,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   changes**, Cancel and **Remove** (asks twice, saying it forks the
   template). Saved through the layer edit (sunna#85) with the whole task
   as it stands; started work is shown but not editable. Its history.
-  Its action area is to become the task page's Now block, from the
-  server's list: *Task page above the fold*, below (proposed by task
-  #198's decision transfer, not built).
-- **Task page above the fold** (*proposed by task #198's decision
-  transfer, not built*; client#52 and client#53 on the client,
+  Its action area is the task page's Now block, from the server's list:
+  *Task page above the fold*, below.
+- **Task page above the fold** (client#52 and client#53 on the client,
   sunna/queue#22 for the list the server gives, and the five new
   refusals, sunna/queue#23 to #25 and sunna/work#7 and #8). The task's
   page follows the mock's order, and every action on it, on the
@@ -909,8 +906,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
        step is a resident's: he has **Take**, **Block…**, and **Skip**
        and **Assign** under **More moves**.
     6. *Coder step.* A step ready, held by a resident's Claude Code, not
-       handed off: she and a witness see **Take**; the witness also sees
-       **Hand it over for her**; another member sees neither.
+       handed off: she and a witness see **Take** and **Hand it over**
+       (for the witness, *for her*); another member sees neither.
     7. *Review held, still readable.* A witness's ready review has a
        question open on it: **Review ›** opens the document, the reason
        shows beside it, and on the document's screen Approve, Ask for
@@ -957,8 +954,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
         owner sees the line alone.
     18. *Check-in.* A check-in's reply step is blocked: a witness has
         **Reopen** and **Skip**, each needing a note; its holder has
-        **Reopen** alone, the retry sunna#261 gives her; any other
-        member has neither.
+        neither on the task page, her retry being her check-in
+        history's (sunna#261); any other member has neither.
     19. *Stop waiting.* A witness presses **Stop waiting** on one
         blocker: a reason field opens under that line, and the confirm
         says "Say why first" until he writes one; another member sees
@@ -1233,9 +1230,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     task's owner or a witness may withdraw it with a note or supersede
     it with a new question. A step with an open question of its own
     shows its Finish, Skip and decision controls disabled, naming the
-    question. A question's page and these controls are to show the
-    server's list of actions (client#53; proposed by task #198's
-    decision transfer, not built). **Questions** lists questions as such, filterable by
+    question. A question's page and these controls show the server's
+    list of actions (client#53). **Questions** lists questions as such, filterable by
     answerer, task and status (open, answered, withdrawn, superseded),
     and no question as skipped. History lines name a question by its
     citation; their words are the build's.
@@ -1349,9 +1345,8 @@ history and edit stay theirs).
   line ("<name> is yours · Approved · waiting for … to merge", or
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform
-  holds says why under the line (sunna#182). Its review controls are to
-  come from the server's list, as the task's pages' actions are
-  (client#53; proposed by task #198's decision transfer, not built).
+  holds says why under the line (sunna#182). Its review controls come
+  from the server's list, as the task's pages' actions do (client#53).
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has

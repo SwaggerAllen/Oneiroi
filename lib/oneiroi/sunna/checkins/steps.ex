@@ -234,19 +234,26 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp manual_move(_, %{actor: %{kind: k}}) when k != :witness,
-    do: refused("Only a witness may change this check-in")
-
-  defp manual_move(%{task: %{status: status}}, _) when status != "open",
-    do: refused("Check-in task is closed")
-
-  defp manual_move(page, %C.DropTask{} = c) do
-    with :ok <- stop_unstarted(page, "blocked", c.note),
-         {:ok, _} <- Queue.dispatch_move(c),
-         do: :ok
+  @doc """
+  What `manual/2` checks before it changes a run or moves the task
+  (sunna/queue#22), with nothing written: `:ok` when the move would go on
+  to the task's own check, else the refusal it would give.
+  """
+  def manual_check(h, c) do
+    if Oneiroi.Commanded.Middleware.Actor.problems(c) == [],
+      do: manual_ok(Queue.task(h, c.task), c),
+      else: refused("A decision needs a note")
   end
 
-  defp manual_move(page, c) do
+  defp manual_ok(_, %{actor: %{kind: k}}) when k != :witness,
+    do: refused("Only a witness may change this check-in")
+
+  defp manual_ok(%{task: %{status: status}}, _) when status != "open",
+    do: refused("Check-in task is closed")
+
+  defp manual_ok(_page, %C.DropTask{}), do: :ok
+
+  defp manual_ok(page, c) do
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
 
     cond do
@@ -257,8 +264,26 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
           (not is_nil(c.waits_on) or not Rules.words?(c.reason, 500)) ->
         refused("Block with a reason and no task wait")
 
+      match?(%{state: s} when s in ["completed", "thread", "skipped"], latest(c.id, a)) ->
+        refused("This step has finished")
+
       true ->
-        manual_step(latest(c.id, a), c)
+        :ok
+    end
+  end
+
+  # One check for the press and the read (sunna/queue#22): `manual_ok/2`.
+  defp manual_move(page, %C.DropTask{} = c) do
+    with :ok <- manual_ok(page, c),
+         :ok <- stop_unstarted(page, "blocked", c.note),
+         {:ok, _} <- Queue.dispatch_move(c),
+         do: :ok
+  end
+
+  defp manual_move(page, c) do
+    with :ok <- manual_ok(page, c) do
+      a = Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
+      manual_step(latest(c.id, a), c)
     end
   end
 
@@ -289,12 +314,32 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
        )}
   end
 
-  defp retry_step(%{status: "dropped"} = t, _, _, _, _),
-    do: refused(t.note || "Check-in task dropped")
+  @doc """
+  What a retry checks before it claims a run (sunna/queue#22), with
+  nothing written: `:ok`, or the refusal `retry/6` would give.
+  """
+  def retry_check(h, n, act, note, actor) do
+    page = Queue.task(h, n)
+    a = page && Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
-  defp retry_step(_, nil, _, _, _), do: refused("Unknown check-in step")
+    case page && retry_ok(page.task, a, note, actor, nil) do
+      {:ok, _r} -> :ok
+      nil -> refused("Unknown check-in step")
+      refused -> refused
+    end
+  end
 
   defp retry_step(t, a, note, actor, expected) do
+    with {:ok, r} <- retry_ok(t, a, note, actor, expected),
+         do: claim(t, a, r, actor, "Retry #{r.run_id}: #{note}")
+  end
+
+  defp retry_ok(%{status: "dropped"} = t, _, _, _, _),
+    do: refused(t.note || "Check-in task dropped")
+
+  defp retry_ok(_, nil, _, _, _), do: refused("Unknown check-in step")
+
+  defp retry_ok(t, a, note, actor, expected) do
     r = latest(t.household_id, a)
 
     cond do
@@ -314,7 +359,7 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
         Work.checkin_run_refuse(r)
 
       true ->
-        claim(t, a, r, actor, "Retry #{r.run_id}: #{note}")
+        {:ok, r}
     end
   end
 

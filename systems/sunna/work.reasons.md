@@ -195,6 +195,8 @@ Nothing ran on the old queue any more: the one household had cut over, so retiri
 
 ## sunna#106
 A spent activity passed by silently looked, from the queue, like an activity that was fine and a line that had stopped: the reason lived on a settings page nobody opened, and the give-back with it. A block is what the queue already says when a step cannot go on, and it says why where the step is shown; the give-back belongs on the same screen, next to the step it frees. Blocking also lets the line go on to the next thing, where a held line stopped everything for one activity.
+Text until PR #489.
+
 
 ## sunna#109
 A stop is a person ending something; the record of it belongs where the work is read, and the decision to start again belongs to a person too. A rest that only a retired list could clear was a rest nothing could clear, so it is cleared by an act of its own, on the bell where the witness already looks. Who stopped stays off the house's record: her safe word is hers to use with no reason owed, and the house needs only to know the step stopped.

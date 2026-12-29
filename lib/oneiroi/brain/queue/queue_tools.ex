@@ -803,19 +803,21 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
-  defp run("queue_task", args, h, _actor, _me) do
+  defp run("queue_task", args, h, actor, _me) do
     case Sunna.queue_task(h, numbered(args["task"])) do
       nil ->
         not_done() <> "no task ##{args["task"]}."
 
       page ->
-        # A task's page is its records' words (brain/tools#10).
-        task_text(
-          page,
-          names(h),
-          Map.get(Sunna.queue_documents(h, [page.task.number]), page.task.number, []),
-          h
-        )
+        # A task's page is its records' words (brain/tools#10), then the
+        # caller's moves on it, from the one check each runs
+        # (sunna/queue#22).
+        (task_text(
+           page,
+           names(h),
+           Map.get(Sunna.queue_documents(h, [page.task.number]), page.task.number, []),
+           h
+         ) <> moves_text(Sunna.queue_actions(h, page, actor), page))
         |> Toolkit.delivery_stored()
     end
   end
@@ -1353,6 +1355,40 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       |> Enum.map_join("\n", &history_line/1)
 
     "#{head}\n#{layer_lines}#{removed_lines}#{waiting_line}\nHistory:\n#{history_lines}"
+  end
+
+  # The caller's moves (sunna/queue#22): the task's own, each open-layer
+  # step's and each open question's, each held one with the first reason
+  # the command would refuse it with.
+  defp moves_text(nil, _page), do: ""
+
+  defp moves_text(%{task: task, steps: steps, questions: questions}, page) do
+    open =
+      page.layers |> List.flatten() |> Enum.filter(&(&1.view in ~w(ready active blocked failed)))
+
+    asked = for q <- page.questions || [], q.status == "open", do: q.citation
+
+    lines =
+      [{"task", task}] ++
+        Enum.map(open, &{&1.act_id, Map.get(steps, &1.act_id, [])}) ++
+        Enum.map(asked, &{&1, Map.get(questions, &1, [])})
+
+    case for({who, list} <- lines, list != [], do: "#{who}: " <> moves_words(list)) do
+      [] -> "\nYour moves now: none."
+      said -> "\nYour moves now:\n" <> Enum.join(said, "\n")
+    end
+  end
+
+  defp moves_words(list) do
+    {on, held} = Enum.split_with(list, & &1.enabled)
+    can = Enum.map_join(on, ", ", & &1.action)
+
+    cannot =
+      Enum.map_join(held, "; ", fn a ->
+        "#{a.action} held (#{a.reasons |> List.first() |> Map.get(:words)})"
+      end)
+
+    [can, cannot] |> Enum.reject(&(&1 == "")) |> Enum.join("; ")
   end
 
   # In triage (sunna/queue#6): nothing works it until it is accepted.

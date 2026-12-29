@@ -62,12 +62,24 @@ defmodule OneiroiWeb.DocumentContextController do
       threads: doc_threads(actor, house_path),
       tasks: if(household, do: tasks(household, key), else: []),
       review: open_review,
+      # The open review's actions, from the one check its decision runs
+      # (sunna/queue#22, client#53).
+      review_actions: review_actions(household, open_review, actor),
       # A review of a pull request after a return reads its range-diff
       # as its main evidence where it decides (sunna#202), with the merge
       # pass's latest fact.
       merge: merge(household, open_review)
     })
   end
+
+  defp review_actions(household, %{task: task, act: act}, actor) when is_binary(household) do
+    case Sunna.queue_actions(household, task, actor) do
+      %{steps: steps} -> Map.get(steps, act, [])
+      nil -> nil
+    end
+  end
+
+  defp review_actions(_household, _review, _actor), do: nil
 
   defp merge(household, %{type: "review", task: task}) when is_binary(household) do
     case Sunna.queue_task(household, task) do

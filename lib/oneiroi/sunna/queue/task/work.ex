@@ -151,6 +151,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   def execute(%{} = s, %C.FailActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- not_failed_review(act, c.actor),
          :ok <- live(s, task, act),
          :ok <- may_work(task, act, c.actor),
          :ok <- reason_ok(c.what) do
@@ -459,6 +460,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)}
 
   defp not_review(_act), do: :ok
+
+  # A review ends by its decision (sunna/queue#23): a person's Failed on
+  # one is refused, and Block stays open; the work line's own fail of a
+  # review whose run a stop ended stays (sunna#109, #165).
+  defp not_failed_review(%{type: "review"} = act, actor) do
+    if work_line?(actor),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_review_decides, :sunna_queue_fail_review,
+           named:
+             "#{act.id} is a review: a review ends by its decision, and is blocked when it cannot be decided"
+         )}
+  end
+
+  defp not_failed_review(_act, _actor), do: :ok
 
   # A release is done by the platform alone, when main contains the
   # commit that merged its pull request into staging (sunna#161); a

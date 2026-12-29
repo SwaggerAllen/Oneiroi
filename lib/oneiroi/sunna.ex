@@ -1323,6 +1323,20 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: Queue.task(household_id, number))
 
+  @doc """
+  What the caller may do on a task, its steps and its questions
+  (sunna/queue#22), from the one check each command runs: `page` the
+  task as `queue_task/2` read it, or its number; nil for no list.
+  """
+  @spec queue_actions(String.t(), map() | pos_integer(), Oneiroi.Actor.t()) :: map() | nil
+  defexport(queue_actions(household_id, page, actor),
+    do: Queue.actions(household_id, page, actor)
+  )
+
+  @doc "A refusal in the words a refused press shows and the action list gives (sunna/queue#22)."
+  @spec queue_refusal_words(struct()) :: String.t()
+  defexport(queue_refusal_words(error), span: false, do: Queue.refusal_words(error))
+
   # ---- delegated sessions (sunna#264 to #268) ----
 
   @doc "Fires a delegated session (sunna#264, brain#223): `{:ok, task}` at once, or the refusal by name."

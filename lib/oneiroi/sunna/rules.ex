@@ -112,6 +112,12 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.opening/2`."
   defexport(opening(c, n), span: false, do: QueueRules.opening(c, n))
 
+  @doc "See `QueueRules.out_of_runs/0`."
+  defexport(out_of_runs, span: false, do: QueueRules.out_of_runs())
+
+  @doc "See `QueueRules.out_of_runs?/1`."
+  defexport(out_of_runs?(reason), span: false, do: QueueRules.out_of_runs?(reason))
+
   @doc "See `QueueRules.pr_citation?/1`."
   defexport(pr_citation?(citation), span: false, do: QueueRules.pr_citation?(citation))
 

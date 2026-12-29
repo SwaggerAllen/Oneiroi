@@ -212,6 +212,11 @@ defmodule Oneiroi.Sunna.Work do
   @doc "See `Loop.runs/1`."
   defexport(runs(resident_id), do: Loop.runs(resident_id))
 
+  @doc "See `Loop.runs_back_check/4`."
+  defexport(runs_back_check(household_id, task, act, actor),
+    do: Loop.runs_back_check(household_id, task, act, actor)
+  )
+
   @doc "See `Loop.runs_back/5`."
   defexport(runs_back(household_id, task, act, note, actor),
     do: Loop.runs_back(household_id, task, act, note, actor)
