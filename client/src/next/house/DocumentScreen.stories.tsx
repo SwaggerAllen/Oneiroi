@@ -35,14 +35,23 @@ export const BoundNarrow: Story = { args: bound, parameters: env({ subject: HOUS
 const question = reviewHold('question_open', 'held by 1.2/q1, open to you: which Monday?', { questions: ['1.2/q1'] });
 export const BoundHeldByAQuestion: Story = {
   args: bound,
-  parameters: env({ subject: HOUSE, api: { ...boundApi, documentContext: { ...boundDocContext, binding: { ...reviewBinding, controls: { approve: question, changes: question, declined: question, waive: question, unwaive: null } } } } }),
+  parameters: env({ subject: HOUSE, api: { ...boundApi, documentContext: { ...boundDocContext, binding: { ...reviewBinding, controls: { ...reviewBinding.controls!, approve: question, changes: question, declined: question, waive: question } } } } }),
 };
 const noReturn = reviewHold('no_return', 'nothing comes before 1.2 in the task, so it cannot be sent back');
 export const BoundNoReturnNoWaiver: Story = {
   args: bound,
   parameters: env({
     subject: HOUSE,
-    api: { ...boundApi, documentContext: { ...boundDocContext, binding: { ...reviewBinding, controls: { approve: null, changes: noReturn, declined: noReturn, waive: reviewHold('gated', '1.2 gates 1.3 release, so it is not waived'), unwaive: null } } } },
+    api: { ...boundApi, documentContext: { ...boundDocContext, binding: { ...reviewBinding, controls: { approve: null, changes: noReturn, declined: noReturn, waive: reviewHold('gated', '1.2 gates 1.3 merge, so it is not waived'), unwaive: reviewBinding.controls!.unwaive } } } },
+  }),
+};
+// A pending review under her standing waiver (client#41): waived ahead, so Unwaive, not Waive.
+const later = reviewHold('layer_to_open', 'waits for layer 2 to open', { layer: 2 });
+export const BoundWaivedAhead: Story = {
+  args: bound,
+  parameters: env({
+    subject: HOUSE,
+    api: { ...boundApi, documentContext: { ...boundDocContext, binding: { ...reviewBinding, state: later, controls: { approve: later, changes: later, declined: later, waive: reviewHold('waived_ahead', '1.2 is waived ahead under your standing waiver'), unwaive: null } } } },
   }),
 };
 export const BoundNotYours: Story = {

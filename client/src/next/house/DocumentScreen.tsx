@@ -75,9 +75,11 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   // Opened for a review (client#41): that activity's binding alone; a hold means no review here.
   const binding = review ? (context.data?.binding ?? null) : null;
   const bound = !!binding && !binding.hold;
-  // The revision opened: the binding's, kept until Reread at head, so nothing retargets the screen by itself.
+  // The revision opened: the address's commit when it names one (the card's), else the binding's, kept until Reread at head,
+  // so nothing retargets the screen by itself. For an unpinned artifact the binding is the head now, which may have moved since the card.
   const [opened, setOpened] = useState<string | null>(null);
-  if (bound && binding.revision && opened === null) setOpened(binding.revision);
+  const addressed = pinOf(citation);
+  if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
   const pinned = bound && binding.readable && !!opened;
   // Bound but with nothing to read at a revision: nothing is read, rather than other words shown.
   const unread = bound && !pinned;
@@ -662,6 +664,10 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
   const holdOf = (m: Move) => bound?.binding.controls?.[m] ?? null;
   // The review's revision moved past the one opened: no decision on it here until Reread at head.
   const moved = !!bound?.moved;
+  // Unwaive or Waive (client#41): bound, from the context's controls, since a review waived ahead names no waived_by;
+  // Unwaive unless it is held as not waived. Unbound, by whether it was waived.
+  const unwaiveHold = holdOf('unwaive');
+  const mayUnwaive = bound ? unwaiveHold?.kind !== 'not_waived' : !!r.waived_by;
   const line = (
     <span className={w.reviewLine}>
       {actName(r)} is yours · {bound?.binding.state?.words ?? waiting ?? r.view}
@@ -745,7 +751,7 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
           )}
         </Held>
         {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
-        {r.waived_by ? (
+        {mayUnwaive ? (
           <Held hold={holdOf('unwaive')}>
             {(describedBy) => (
               <button type="button" className={css.secondary} aria-describedby={describedBy} disabled={busy || !!holdOf('unwaive')} onClick={unwaive}>

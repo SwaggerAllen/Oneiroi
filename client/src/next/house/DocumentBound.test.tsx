@@ -47,8 +47,9 @@ const card = (more: Partial<QueueCard> = {}) =>
     ...more,
   }) as unknown as QueueCard;
 
-const free = (more: Partial<ReviewControls> = {}): ReviewControls => ({ approve: null, changes: null, declined: null, waive: null, unwaive: null, ...more });
 const hold = (kind: ReviewHold['kind'], words: string, more: Partial<ReviewHold> = {}): ReviewHold => ({ kind, words, ...more });
+// As the server answers a review not waived: Unwaive held with not_waived.
+const free = (more: Partial<ReviewControls> = {}): ReviewControls => ({ approve: null, changes: null, declined: null, waive: null, unwaive: hold('not_waived', '11.7 is not waived'), ...more });
 const NONE = { kind: 'none' as const, gated: [], words: 'Approving 11.7 authorizes no gated activity' };
 
 const binding = (more: Partial<ReviewBinding> = {}): ReviewBinding => ({ activity: '11.7', hold: null, revision: A, readable: true, unreadable: null, authorizes: NONE, state: null, controls: free(), ...more });
@@ -111,7 +112,7 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(move.mock.calls[0].slice(0, 3)).toEqual([11, '11.8', 'decide']);
   });
 
-  it('reads a house document at the revision opened after a later commit: the old words, said as shown, the read asked at the old commit', async () => {
+  it('a pinned artifact: reads a house document at the revision opened after a later commit: the old words, said as shown, the read asked at the old commit', async () => {
     const { houseRead } = open({ contexts: () => context(binding()), read: houseAt({ [A]: 'Old words.', [H]: 'New words.' }, H) });
     expect(await screen.findByText('Old words.')).toBeTruthy();
     expect(screen.queryByText('New words.')).toBeNull();
@@ -125,7 +126,7 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(button('Approve').disabled).toBe(false);
   });
 
-  it('See what changed shows the lines the head changed against the revision opened', async () => {
+  it('a pinned artifact: See what changed shows the lines the head changed against the revision opened', async () => {
     open({ contexts: () => context(binding()), read: houseAt({ [A]: 'Monday.\nOld words.', [H]: 'Monday.\nNew words.' }, H) });
     fireEvent.click(await screen.findByRole('button', { name: 'See what changed' }));
     const diff = await screen.findByLabelText('What changed');
@@ -133,7 +134,7 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(within(diff).getByText('+ New words.')).toBeTruthy();
   });
 
-  it("reads a resident's document at its pin after she wrote again, its words those of the pin", async () => {
+  it("a pinned artifact: reads a resident's document at its pin after she wrote again, its words those of the pin", async () => {
     vi.spyOn(api, 'documentRead').mockImplementation((_id, path, at) =>
       Promise.resolve({ content: at === A ? 'What she wrote first.' : 'What she wrote after.', commit: at ?? H, head: H, document: { path, title: 'The lake' }, references: [], discussions: [] } as never),
     );
@@ -177,11 +178,11 @@ describe('client#41: the screen bound to one review activity', () => {
   });
 
   it.each([
-    ['gated', 'Approving 197.10 authorizes 197.12 release into staging'],
+    ['gated', 'Approving 197.10 authorizes 197.12 merge into staging'],
     ['none', 'Approving 197.4 authorizes no gated activity'],
     ['merge', 'Approving 197.11 waits for github:pr/321 to merge; a later push lapses it or blocks it at the merge'],
   ] as const)('says what approving authorizes as the context names it (%s)', async (kind, words) => {
-    open({ contexts: () => context(binding({ authorizes: { kind, gated: [], words } })) });
+    open({ contexts: () => context(binding({ authorizes: { kind, gated: kind === 'gated' ? [{ act: '197.12', type: 'merge', artifact: null, destination: 'staging' }] : [], words } })) });
     expect(await screen.findByText(words)).toBeTruthy();
   });
 
@@ -236,16 +237,16 @@ describe('client#41: the screen bound to one review activity', () => {
     for (const name of ['Approve', 'Ask for changes', 'Decline', 'Waive']) expect(button(name).disabled).toBe(true);
   });
 
-  it('a standing waiver offers Unwaive only, and Unwaive posts to that activity', async () => {
+  it('a waived review offers Unwaive only, and Unwaive posts to that activity', async () => {
     const waived = hold('waived', 'waived by you under your standing waiver');
-    const { move } = open({ contexts: () => context(binding({ state: waived, controls: free({ approve: waived, changes: waived, declined: waived, waive: hold('waived_ahead', 'already waived') }) }), card({ waived_by: 'witness:a1' } as Partial<QueueCard>)) });
+    const { move } = open({ contexts: () => context(binding({ state: waived, controls: free({ approve: waived, changes: waived, declined: waived, waive: waived, unwaive: null }) }), card({ waived_by: 'witness:a1' } as Partial<QueueCard>)) });
     await screen.findByText('Old words.');
     expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
     fireEvent.click(button('Unwaive'));
     await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'unwaive', {}));
   });
 
-  it('Reread at head reads the context again for the same activity and the words at the revision it now names', async () => {
+  it('a pinned artifact: Reread at head reads the context again for the same activity and the words at the revision it now names', async () => {
     let now = binding();
     const { ctx } = open({ contexts: () => context(now), read: houseAt({ [A]: 'Old words.', [B]: 'New words.' }, B) });
     await screen.findByText('Head is now bbbbbbb. You opened aaaaaaa.');
@@ -254,6 +255,60 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(await screen.findByText('New words.')).toBeTruthy();
     expect(screen.getByText(/Reviewing the revision at bbbbbbb/)).toBeTruthy();
     expect(ctx.mock.calls.every((c) => c[1] === '11.7')).toBe(true);
+  });
+
+  it('a pending review under a standing waiver (waived ahead, no waived_by) offers Unwaive, and Unwaive posts to that activity', async () => {
+    // The server's real shape: waived_by null, its layer not open yet, Waive held waived_ahead, Unwaive allowed.
+    const later = hold('layer_to_open', 'waits for layer 4 to open', { layer: 4 });
+    const { move } = open({ contexts: () => context(binding({ state: later, controls: free({ approve: later, changes: later, declined: later, waive: hold('waived_ahead', '11.7 is waived ahead under your standing waiver'), unwaive: null }) }), card({ view: 'waiting', waived_by: null } as Partial<QueueCard>)) });
+    await screen.findByText('Old words.');
+    expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
+    expect(button('Unwaive').disabled).toBe(false);
+    fireEvent.click(button('Unwaive'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'unwaive', {}));
+  });
+
+  it('a waived review later work moved past: Unwaive shown, held with the words of its hold', async () => {
+    const waived = hold('waived', 'waived by you under your standing waiver');
+    // moved_on: the server's new hold (built beside this), not yet in the generated kinds.
+    const movedOn = hold('moved_on' as ReviewHold['kind'], '197.5 after 197.4 has finished or been decided');
+    open({ contexts: () => context(binding({ state: waived, controls: free({ approve: waived, changes: waived, declined: waived, waive: waived, unwaive: movedOn }) }), card({ waived_by: 'witness:a1' } as Partial<QueueCard>)) });
+    await screen.findByText('Old words.');
+    expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
+    const b = button('Unwaive');
+    expect(b.disabled).toBe(true);
+    expect(document.getElementById(b.getAttribute('aria-describedby') ?? '')?.textContent).toBe(movedOn.words);
+  });
+
+  it('an unpinned artifact whose head moved between the card and the tap: opened at the address, the move said, decisions held until Reread, then decided at the head', async () => {
+    // The card loaded at A; the document changed to B; the server's binding for an unpinned artifact is the head now, B.
+    const { move, houseRead } = open({ contexts: () => context(binding({ revision: B })), read: houseAt({ [A]: 'Old words.', [B]: 'New words.' }, B) });
+    expect(await screen.findByText('Old words.')).toBeTruthy();
+    expect(screen.queryByText('New words.')).toBeNull();
+    expect(houseRead).toHaveBeenCalledWith('plans/week.md', A);
+    expect(screen.getByText('Head is now bbbbbbb. You opened aaaaaaa.')).toBeTruthy();
+    expect(button('See what changed')).toBeTruthy();
+    note();
+    for (const name of ['Approve', 'Ask for changes', 'Decline']) expect(button(name).disabled).toBe(true);
+    fireEvent.click(button('Reread at head'));
+    expect(await screen.findByText('New words.')).toBeTruthy();
+    expect(screen.queryByText('Old words.')).toBeNull();
+    expect(screen.queryByText(/Head is now/)).toBeNull();
+    expect(button('Approve').disabled).toBe(false);
+    fireEvent.click(button('Approve'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'approved', note: 'Looks right.', pin: B }));
+  });
+
+  it('an address with a short commit and a binding with the full one: the same commit, no move said, nothing held', async () => {
+    const { move, houseRead } = open({ citation: `${DOC}@aaaaaaa`, contexts: () => context(binding()) });
+    expect(await screen.findByText('Old words.')).toBeTruthy();
+    expect(houseRead).toHaveBeenCalledWith('plans/week.md', A);
+    expect(screen.queryByText(/Head is now/)).toBeNull();
+    expect(screen.queryByText(/revision is now/)).toBeNull();
+    note();
+    expect(button('Approve').disabled).toBe(false);
+    fireEvent.click(button('Approve'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'approved', note: 'Looks right.', pin: A }));
   });
 });
 

@@ -389,16 +389,16 @@ export const HEAD = 'fedcba9876543210fedcba9876543210fedcba98';
 
 export const reviewHold = (kind: ReviewHold['kind'], words: string, more: Partial<ReviewHold> = {}): ReviewHold => ({ kind, words, ...more });
 
-/** 1.2's binding (sunna/queue#3): its revision, readable, approving authorizing 1.3's release, each move free. */
+/** 1.2's binding (sunna/queue#3): its revision, readable, approving authorizing 1.3's merge, each move free but Unwaive (not waived). */
 export const reviewBinding: ReviewBinding = {
   activity: '1.2',
   hold: null,
   revision: OPENED,
   readable: true,
   unreadable: null,
-  authorizes: { kind: 'gated', gated: [{ act: '1.3', type: 'release', artifact: null, destination: 'staging' }], words: 'Approving 1.2 authorizes 1.3 release into staging' },
+  authorizes: { kind: 'gated', gated: [{ act: '1.3', type: 'merge', artifact: null, destination: 'staging' }], words: 'Approving 1.2 authorizes 1.3 merge into staging' },
   state: null,
-  controls: { approve: null, changes: null, declined: null, waive: null, unwaive: null },
+  controls: { approve: null, changes: null, declined: null, waive: null, unwaive: reviewHold('not_waived', '1.2 is not waived') },
 };
 
 /** The document screen opened for 1.2 (client#41). */
