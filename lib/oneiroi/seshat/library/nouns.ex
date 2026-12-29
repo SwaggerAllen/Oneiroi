@@ -35,17 +35,13 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   @statement_parts ~w(what why done status)
   @statuses ~w(open met set_aside replaced)
   @common [%{"kind" => "common_room"}]
-  @event_ops ~w(pattern time place candidate propose_remap propose_join accept decline end zone status extra attach confirm remap join quiet unquiet)
+  @event_ops ~w(pattern time place placement_candidate propose_remap propose_join accept decline end zone status extra attach confirm_placement remap join quiet unquiet)
   @unknown [%{"kind" => "unclassified"}]
-  # An op both an event and his statement name: on an event it is hers
-  # (kumbukumbu/memory#19), on a goal or project his (kumbukumbu/memory#5).
-  @shared_ops Enum.filter(@event_ops, &is_map_key(@his, &1))
 
   def write(id, attrs, actor, pass \\ nil) do
-    with {rows, _} = book <- NounBook.load(id),
-         live = NounBook.live(id, rows),
-         {:ok, by} <- recorder(id, actor, pass, attrs["op"], his(live, attrs)),
-         {:ok, changes} <- change(id, live, attrs, by) do
+    with {:ok, by} <- recorder(id, actor, pass, attrs["op"]),
+         {rows, _} = book <- NounBook.load(id),
+         {:ok, changes} <- change(id, NounBook.live(id, rows), attrs, by) do
       save(id, book, changes, actor)
     end
   end
@@ -91,20 +87,20 @@ defmodule Oneiroi.Seshat.Library.Nouns do
     do: {:error, Error.new(:seshat_noun_invalid, :seshat_noun_command, named: named)}
 
   # His words, refused to her and to a pass (kumbukumbu/memory#7).
-  defp recorder(_, %Actor{kind: :resident}, _, op, his) when is_map_key(his, op),
-    do: refuse(his[op])
+  defp recorder(_, %Actor{kind: :resident}, _, op) when is_map_key(@his, op),
+    do: refuse(@his[op])
 
-  defp recorder(id, %Actor{kind: :resident, id: id}, nil, op, _)
+  defp recorder(id, %Actor{kind: :resident, id: id}, nil, op)
        when op not in ~w(approve_kind refuse_kind), do: {:ok, "resident:" <> id}
 
-  defp recorder(id, %Actor{kind: :resident, id: id}, pass, op, his) when is_binary(pass) do
+  defp recorder(id, %Actor{kind: :resident, id: id}, pass, op) when is_binary(pass) do
     if op in ~w(create observe propose_merge) or op in EventCommands.pass_ops(),
       do: {:ok, "pass:" <> pass},
-      else: recorder(nil, nil, nil, op, his)
+      else: recorder(nil, nil, nil, op)
   end
 
-  defp recorder(id, %Actor{kind: :witness, id: account}, nil, op, his)
-       when op in ~w(approve_kind refuse_kind merge split create) or is_map_key(his, op) do
+  defp recorder(id, %Actor{kind: :witness, id: account}, nil, op)
+       when op in ~w(approve_kind refuse_kind merge split create) or is_map_key(@his, op) do
     case AgathosDaimon.fetch(id) do
       {:ok, %{account_id: ^account}} -> {:ok, "witness:" <> account}
       _ -> refuse("Only her witness writes his statement or decides a kind.")
@@ -112,26 +108,14 @@ defmodule Oneiroi.Seshat.Library.Nouns do
   end
 
   # What he says otherwise reaches a noun when she records it (kumbukumbu/memory#7).
-  defp recorder(_, %Actor{kind: :witness}, nil, _, _),
+  defp recorder(_, %Actor{kind: :witness}, nil, _),
     do:
       refuse(
         "He writes his own statement on a goal or project and no other part: she records the rest as an observation citing what he said."
       )
 
-  defp recorder(_, _, _, _, _),
+  defp recorder(_, _, _, _),
     do: refuse("She records her nouns. Passes only create, observe or propose a merge.")
-
-  # His acts, less those an event names when the noun is an event.
-  defp his(rows, %{"op" => op, "noun" => noun}) when op in @shared_ops do
-    if Enum.any?(
-         NounView.project(rows, fn _ -> true end),
-         &(noun in &1.sides and &1.kind == "event")
-       ),
-       do: Map.drop(@his, @shared_ops),
-       else: @his
-  end
-
-  defp his(_, _), do: @his
 
   defp change(_, _, %{"op" => "ephemeral", "text" => text}, by) when is_binary(text),
     do: {:ok, [NounBook.row("ephemeral", nil, by, %{"text" => text})]}
@@ -339,16 +323,9 @@ defmodule Oneiroi.Seshat.Library.Nouns do
 
   # A retired goal or project still takes his statement events
   # (kumbukumbu/memory#6): her retirement is her lifecycle alone.
-  defp edit(%{doc: %{retired: true, kind: "event"}}, op, _) when op not in ~w(restore narrow),
-    do: refuse("Restore this retired noun first.")
-
   defp edit(%{doc: %{retired: true}}, op, _)
        when op not in ~w(restore narrow) and not is_map_key(@his, op),
        do: refuse("Restore this retired noun first.")
-
-  # An event's own ops reach the event, never his statement (kumbukumbu/memory#12).
-  defp edit(%{doc: %{kind: "event"}} = c, op, a) when op in @event_ops,
-    do: EventCommands.edit(c, op, a, &sourced(c.id, &1))
 
   defp edit(c, op, a)
        when is_map_key(@his, op) or op in ~w(candidate propose_wording propose_side),

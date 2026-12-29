@@ -566,12 +566,12 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     candidate =
       write(
         c,
-        "candidate",
+        "placement_candidate",
         %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
         "people"
       )
 
-    assert row(candidate, "candidate")["actor"] == "pass:people"
+    assert row(candidate, "placement_candidate")["actor"] == "pass:people"
     assert minted(c) == []
     assert [%{part: ^obs}] = doc(c, n).event.candidates
     refute Map.has_key?(doc(c, n).event.attachments, obs)
@@ -1133,7 +1133,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     write(
       c,
-      "candidate",
+      "placement_candidate",
       %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
       "people"
     )
@@ -1142,7 +1142,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     seen = doc(c, n, c.house)
     assert Enum.any?(seen.observations, &(&1["id"] == obs))
     assert seen.event.candidates == []
-    refute Enum.any?(seen.history, &(&1["op"] == "candidate"))
+    refute Enum.any?(seen.history, &(&1["op"] == "placement_candidate"))
     refute Jason.encode!(seen) =~ "2026-12-17"
     refute Jason.encode!(seen) =~ "19:00"
   end
@@ -2465,13 +2465,13 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     write(
       c,
-      "candidate",
+      "placement_candidate",
       %{"noun" => n, "part" => obs, "considered" => ["2026-12-10T19:00", "2026-12-24T19:00"]},
       "people"
     )
 
     assert [%{part: ^obs}] = doc(c, n).event.candidates
-    refute "candidate" in ops(doc(c, n, c.house))
+    refute "placement_candidate" in ops(doc(c, n, c.house))
 
     {m, _} = group(c)
     early = cite(c, m, "2026-12-10T19:00")
@@ -2547,13 +2547,13 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     write(
       c,
-      "candidate",
+      "placement_candidate",
       %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
       "people"
     )
 
     assert [%{part: ^obs}] = doc(c, n).event.candidates
-    assert mint["id"] in row(doc(c, n).history, "candidate")["requires"]
+    assert mint["id"] in row(doc(c, n).history, "placement_candidate")["requires"]
     seen = doc(c, n, c.house)
     assert [%{part: ^obs}] = seen.event.candidates
     refute "mint" in ops(seen)
@@ -3798,7 +3798,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     Nouns.write(
       c.id,
       %{
-        "op" => "candidate",
+        "op" => "placement_candidate",
         "noun" => n,
         "part" => obs,
         "considered" => considered,
@@ -3912,7 +3912,7 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
 
     assert {:ok, _} = considered(c, n, obs, [slot, "2026-12-22T19:00"])
     assert [%{part: ^obs}] = doc(c, n).event.candidates
-    assert "candidate" in ops(doc(c, n))
+    assert "placement_candidate" in ops(doc(c, n))
   end
 
   test "65.10r9 4 class: an occurrence named by anything but words is refused by name, never raised",
@@ -4056,12 +4056,16 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     {n, obs, place} = placed_tomorrow(c)
 
     assert {:error, his} =
-             Seshat.noun_write(c.id, %{"op" => "confirm", "noun" => n, "part" => place}, c.w)
+             Seshat.noun_write(
+               c.id,
+               %{"op" => "confirm_placement", "noun" => n, "part" => place},
+               c.w
+             )
 
     refute inspect(his) =~ "quoted candidate"
 
-    confirm = write(c, "confirm", %{"noun" => n, "part" => place})
-    assert row(confirm, "confirm")["part"] == place
+    confirm = write(c, "confirm_placement", %{"noun" => n, "part" => place})
+    assert row(confirm, "confirm_placement")["part"] == place
     assert %{how: "explicit"} = placed(c, n, obs)
 
     goal = noun(c, "Lantern", "goal")
@@ -4081,7 +4085,11 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     write(c, "retire", %{"noun" => n})
 
     assert {:error, e} =
-             Nouns.write(c.id, %{"op" => "confirm", "noun" => n, "part" => place}, c.actor)
+             Nouns.write(
+               c.id,
+               %{"op" => "confirm_placement", "noun" => n, "part" => place},
+               c.actor
+             )
 
     assert inspect(e) =~ "Restore this retired noun first."
   end
@@ -4101,11 +4109,11 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     cand =
       c
       |> write(
-        "candidate",
+        "placement_candidate",
         %{"noun" => n, "part" => obs, "considered" => ["2026-12-17T19:00", "2026-12-24T19:00"]},
         "people"
       )
-      |> id("candidate")
+      |> id("placement_candidate")
 
     assert [%{id: ^cand}] = doc(c, n).event.candidates
     assert doc(c, n).candidates == []

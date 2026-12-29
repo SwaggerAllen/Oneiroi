@@ -17,8 +17,8 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
   alias Oneiroi.Seshat.Library.NounView
 
   @common [%{"kind" => "common_room"}]
-  @pass_ops ~w(pattern time place candidate propose_remap propose_join)
-  @hers ~w(accept decline end zone cite status extra attach confirm remap join quiet unquiet)
+  @pass_ops ~w(pattern time place placement_candidate propose_remap propose_join)
+  @hers ~w(accept decline end zone cite status extra attach confirm_placement remap join quiet unquiet)
   # A remap proposal whose slot her reading no longer generates has
   # lapsed: neither accepted nor declined (kumbukumbu/memory#14).
   @lapsed "That remap proposal has lapsed: its slot is no longer generated. Remap the occurrence yourself if it still holds."
@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       pass?(c) and op not in @pass_ops ->
         refuse("A pass proposes; this is hers.")
 
-      not pass?(c) and op in ~w(place candidate) ->
+      not pass?(c) and op in ~w(place placement_candidate) ->
         refuse("Attach it yourself: placement is the platform's or a pass's.")
 
       true ->
@@ -226,10 +226,10 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     end
   end
 
-  defp run(c, "confirm", %{"part" => part}, _) do
+  defp run(c, "confirm_placement", %{"part" => part}, _) do
     case Enum.find(c.doc.history, &(&1["id"] == part and &1["op"] == "place")) do
       nil -> refuse("Name a placement.")
-      p -> {:ok, [row(c, "confirm", with_side(%{"part" => part}, p), [p])]}
+      p -> {:ok, [row(c, "confirm_placement", with_side(%{"part" => part}, p), [p])]}
     end
   end
 
@@ -267,7 +267,12 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
     with {:ok, one} <- minted(c, a["occurrence"]), do: propose(c, op, one, a)
   end
 
-  defp run(c, "candidate", %{"part" => part, "considered" => [_, _ | _] = considered}, _) do
+  defp run(
+         c,
+         "placement_candidate",
+         %{"part" => part, "considered" => [_, _ | _] = considered},
+         _
+       ) do
     with %{} = obs <- Enum.find(c.doc.observations, &(&1["id"] == part)),
          slots = Enum.map(considered, &slot_key(c, &1)),
          true <- Enum.all?(slots, &match?({:ok, _}, &1)),
@@ -277,7 +282,7 @@ defmodule Oneiroi.Seshat.Library.EventCommands do
       # and any occurrence minted there (kumbukumbu/memory#19).
       considered = for k <- keys, ref <- considered_rows(c, k), uniq: true, do: ref
       fields = with_side(%{"part" => part, "considered" => keys}, obs)
-      {:ok, [row(c, "candidate", fields, [obs | considered])]}
+      {:ok, [row(c, "placement_candidate", fields, [obs | considered])]}
     else
       [_ | _] ->
         refuse(

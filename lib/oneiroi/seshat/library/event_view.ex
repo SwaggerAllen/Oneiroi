@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   """
   alias Oneiroi.Seshat.Library.EventTime, as: T
 
-  @ops ~w(pattern time accept decline end zone mint extra status attach place candidate confirm remap propose_remap decline_remap join propose_join decline_join quiet unquiet)
+  @ops ~w(pattern time accept decline end zone mint extra status attach place placement_candidate confirm_placement remap propose_remap decline_remap join propose_join decline_join quiet unquiet)
   @observations ~w(first observe)
   # How far back a last-time link or a next occurrence is looked for.
   @back 400
@@ -87,7 +87,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
   defp quiet(_, quiet), do: quiet
 
   defp candidates(rows) do
-    for %{"op" => "candidate"} = r <- rows, not settled?(rows, r["part"], r) do
+    for %{"op" => "placement_candidate"} = r <- rows, not settled?(rows, r["part"], r) do
       %{id: r["id"], part: r["part"], considered: r["considered"], actor: r["actor"]}
     end
   end
@@ -361,7 +361,7 @@ defmodule Oneiroi.Seshat.Library.EventView do
     if r["id"] in held_places, do: acc, else: Map.put(acc, p, placed(r))
   end
 
-  defp attachment(%{"op" => "confirm", "part" => place} = r, acc, places, _)
+  defp attachment(%{"op" => "confirm_placement", "part" => place} = r, acc, places, _)
        when is_map_key(places, place) do
     p = places[place]
     Map.put(acc, p["part"], %{occurrences: p["occurrences"], how: "explicit", by: r["id"]})
