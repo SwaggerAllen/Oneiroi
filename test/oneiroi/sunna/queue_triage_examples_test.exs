@@ -403,7 +403,13 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     assert owed(ctx, s) == [a]
 
     refused =
-      Service.decide(ctx.h, s, r, %{outcome: "approved", note: "fine", pin: "abc1234"}, ctx.andrew)
+      Service.decide(
+        ctx.h,
+        s,
+        r,
+        %{outcome: "approved", note: "fine", pin: "abc1234"},
+        ctx.andrew
+      )
 
     assert {:error, %{kind: :sunna_queue_owed_work} = e} = refused
     words = Sunna.queue_refusal_words(e)

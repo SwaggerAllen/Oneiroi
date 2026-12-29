@@ -436,5 +436,6 @@ defmodule Oneiroi.Sunna.Queue.Task.Marks do
        )}
 
   defp error(check, msg),
-    do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_mark_move, check: check, named: msg)}
+    do:
+      {:error, Error.new(:sunna_queue_invalid, :sunna_queue_mark_move, check: check, named: msg)}
 end
