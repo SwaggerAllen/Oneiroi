@@ -194,10 +194,16 @@ export function StepButtons({ page, a, list, names, overview, prefix, flat = fal
   const [result, setResult] = useDraft(draftKey('work', 'move', task, a.act_id, 'result'));
   const [assignee, setAssignee] = useState(a.assignee);
   const known = list.filter((x) => x.action in MOVES);
-  const row = flat ? known : ROW.flatMap((n) => known.filter((x) => x.action === n));
-  const rest = flat ? [] : MORE.flatMap((n) => known.filter((x) => x.action === n));
-  const reasons = reasonLines(prefix, known);
-  const primary = [...row].reverse().find((x) => PRIMARY.includes(x.action));
+  const listed = flat ? known : ROW.flatMap((n) => known.filter((x) => x.action === n));
+  // One primary, last in the row: the first of Take, Finish… and Reopen… the
+  // list enables (else the first it gives); the others wait under More moves.
+  const primaries = listed.filter((x) => PRIMARY.includes(x.action));
+  const primary = flat ? undefined : (primaries.find((x) => x.enabled) ?? primaries[0]);
+  const row = flat ? listed : listed.filter((x) => !PRIMARY.includes(x.action));
+  const rest = flat
+    ? []
+    : [...primaries.filter((x) => x !== primary), ...MORE.flatMap((n) => known.filter((x) => x.action === n))];
+  const reasons = reasonLines(prefix, [...row, ...(primary ? [primary] : []), ...rest]);
   const run = (x: QueueAction, fields: Record<string, unknown>) => {
     const m = MOVES[x.action];
     setPressing(x.action);
@@ -239,6 +245,7 @@ export function StepButtons({ page, a, list, names, overview, prefix, flat = fal
             {more ? 'Fewer moves' : 'More moves'}
           </button>
         )}
+        {primary && button(primary)}
       </div>
       {more && rest.length > 0 && (
         <div className={w.moveRow} aria-label="More moves">

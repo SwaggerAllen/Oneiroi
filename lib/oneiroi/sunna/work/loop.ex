@@ -152,7 +152,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       do: :ok,
       else:
         {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_work_runs_back_none,
+         Error.new(:sunna_queue_runs_not_given_back, :sunna_work_runs_back_none,
            named:
              "#{a.act_id} has no runs counted since it last moved and is not blocked for running out: there are no runs to give back"
          )}

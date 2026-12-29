@@ -419,7 +419,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
       )
 
     # The tool says the same check by name, in its own frame.
-    [named | _] = String.split(words, ": the activity is not where")
+    [named | _] = String.split(words, ": an activity blocked for running out")
     assert said =~ named
     assert length(Sunna.queue_task(ctx.h, n).history) == history
     assert status(ctx, act) == "blocked"

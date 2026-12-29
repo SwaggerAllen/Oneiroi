@@ -125,7 +125,7 @@ defmodule Oneiroi.Sunna.Queue.Checks do
          Rules.out_of_runs?(a.reason),
        do:
          {:error,
-          Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_out_of_runs,
+          Error.new(:sunna_queue_runs_not_given_back, :sunna_queue_reopen_out_of_runs,
             named:
               "#{c.act} ran out of runs: a witness gives the runs back on its task, and that reopens it"
           )},

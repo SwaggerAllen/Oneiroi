@@ -750,7 +750,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
       do: :ok,
       else:
         {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_queue_waive_all_none,
+         Error.new(:sunna_queue_no_review_held, :sunna_queue_waive_all_none,
            named:
              "you hold no review on task ##{task.number}, so there is nothing of yours to waive"
          )}

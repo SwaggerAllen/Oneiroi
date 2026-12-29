@@ -17,6 +17,7 @@ paths:
   - test/oneiroi/sunna/queue_graph_test.exs
   - test/oneiroi/sunna/queue_lines_test.exs
   - test/oneiroi/sunna/queue_moves_test.exs
+  - test/oneiroi/sunna/task_page_actions_test.exs
   - test/oneiroi/sunna/queue_release_test.exs
   - test/oneiroi/sunna/queue_reset_test.exs
   - test/oneiroi/sunna/queue_restream_test.exs
@@ -40,6 +41,7 @@ paths:
   - test/oneiroi/sunna/queue_triage_sort_test.exs
   - test/oneiroi/sunna/waiver_notes_test.exs
   - test/oneiroi_web/queue_routes_test.exs
+  - test/oneiroi_web/task_page_actions_route_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs
 scope: The house queue: projects, templates, tasks, layers and steps, reviews, documents, promotions, waits and releases.
 ---
