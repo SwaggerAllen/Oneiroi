@@ -425,9 +425,11 @@ export interface HouseDoc {
   kind?: string;
   title: string;
   content: string;
-  /** The commit the read was made at, in full, and the house's own citation of what it read, pinned at it (seshat#79); null while the house is unnamed. */
+  /** The commit the read was made at (answered), in full, and the house's own citation of what it read, pinned at it (seshat#79, seshat/household#6); cited_as null while the house is unnamed. */
   commit?: string | null;
   cited_as?: string | null;
+  /** The last commit to change the path (seshat/household#6); absent from a server before it. */
+  head?: string | null;
   trunk?: HousePost;
   replies?: HousePost[];
   ballot?: HouseBallot | null;
@@ -435,9 +437,6 @@ export interface HouseDoc {
   sharing?: { mode: 'owner' | 'open'; owner_id: string | null; owner: string | null };
   /** A document's document posts, where its feedback is (seshat#83). */
   discussed?: { path: string; title: string; replies: number }[];
-  /** The commit answered and the last commit to change the path (seshat/household#6); absent from a server before them. */
-  commit?: string | null;
-  head?: string | null;
   /** A document post's document, at its latest draft (seshat#83). */
   doc?: { path: string; commit: string | null; content: string; present: boolean; use_citations?: string[] } | null;
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
