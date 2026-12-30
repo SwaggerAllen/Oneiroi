@@ -239,7 +239,10 @@ defmodule OneiroiWeb.MemoryJSON do
           }
         },
         feedback_given: %Schema{type: :boolean},
-        present: array(object(%{section: word, citations: array(word), records: array(word)})),
+        # A section's records as its plugin names them: the pins, the
+        # timeline and the promises by number, state by its key.
+        present:
+          array(object(%{section: word, citations: array(word), records: array(endpoint)})),
         returned_records:
           array(%Schema{
             type: :object,

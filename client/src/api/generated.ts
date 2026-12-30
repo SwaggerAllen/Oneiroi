@@ -3115,7 +3115,7 @@ export interface TurnLearning {
   missing?: ({ kind: string; target?: string; targets?: string[]; })[];
   outputs?: ({ kind: string; ref: string; })[];
   paths?: Record<string, (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]>;
-  present?: ({ citations: string[]; records: string[]; section: string; })[];
+  present?: ({ citations: string[]; records: (string | number)[]; section: string; })[];
   provenance?: string | null;
   reading?: string;
   refused?: ({ name: string; reason: string; })[];

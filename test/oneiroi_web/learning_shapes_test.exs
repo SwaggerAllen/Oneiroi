@@ -11,6 +11,7 @@ defmodule OneiroiWeb.LearningShapesTest do
   use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -19,6 +20,7 @@ defmodule OneiroiWeb.LearningShapesTest do
   alias Oneiroi.Kumbukumbu.RetrievalStore.EdgeTables
   alias Oneiroi.Kumbukumbu.RetrievalStore.LearnedEdge
   alias Oneiroi.Kumbukumbu.RetrievalStore.TurnLearning
+  alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Store.JournalEntry
@@ -87,7 +89,8 @@ defmodule OneiroiWeb.LearningShapesTest do
       recorded(c, turn, Enum.map(targets, &use(&1, "used", "feedback")),
         feedback: %{reading: "list", used: targets, refused: refused},
         feedback_record: %{
-          present: [%{section: "pins", citations: ["bookmark/1"], records: ["bookmark/1"]}],
+          # As the pins section records them: each pin by its number.
+          present: [%{section: "pins", citations: ["bookmark/1"], records: [1]}],
           outputs: [%{kind: "reply", ref: turn}]
         }
       )
@@ -173,6 +176,35 @@ defmodule OneiroiWeb.LearningShapesTest do
              "retrieval_run" => %{"query_count" => 1}
            } = body
 
+    shaped(body, "TurnLearning")
+  end
+
+  # What was present, as the brain records it (kumbukumbu/edges#4): the
+  # pins and the promises name their records by number, state by its key.
+  test "a turn run through the brain: its present records, refusals and outputs as written", c do
+    witness = Actor.new(:witness, c.account)
+    :ok = Oneiroi.Gaia.store_key(c.account, "sk-or-test", witness)
+    on_exit(fn -> Fake.clear(for: c.id) end)
+    :ok = Kumbukumbu.pin_bookmark(c.id, 1, c.brain)
+    {:ok, 1} = Oneiroi.Ethos.make_commitment(c.id, "witness", "I will water the garden.", c.brain)
+    {:ok, %{slug: slug}} = AgathosDaimon.fetch(c.id)
+
+    Fake.script(
+      fn _request ->
+        {:calls,
+         [%{name: "memory", arguments: %{action: "feedback", used: ["#{slug}:bookmark/1", 99]}}],
+         "A reply."}
+      end,
+      for: c.id
+    )
+
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.turn(c.id, c.key, "Hello", witness)
+    body = read(c, ref)
+
+    assert %{"reading" => "list", "present" => present, "refused" => [%{"name" => "99"}]} = body
+    assert %{"records" => [1]} = Enum.find(present, &(&1["section"] == "pins"))
+    assert %{"records" => [1]} = Enum.find(present, &(&1["section"] == "promised"))
+    assert [%{"kind" => "reply", "ref" => ^ref} | _] = body["outputs"]
     shaped(body, "TurnLearning")
   end
 
