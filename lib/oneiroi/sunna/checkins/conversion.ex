@@ -7,7 +7,11 @@ defmodule Oneiroi.Sunna.Checkins.Conversion do
   role and holds. Key, label, time, words, parts and the day's guard are
   not touched. Run from each scope's tick before it claims anything, so
   the release needs no step of its own; every part can be run again
-  safely, so a restart in the middle finishes it.
+  safely, so a restart in the middle finishes it. The starter templates
+  are provisioned at every tick, before and after a scope's schedules
+  are converted, so a template the platform defined in the old fixed
+  shape is redefined as its starter even in a household converted before
+  that shape was recognised.
 
   It also reads a snapshot claimed before the conversion as the schedule
   it was (`upgrade/1`), so a claim recovered after the release opens what
@@ -19,11 +23,17 @@ defmodule Oneiroi.Sunna.Checkins.Conversion do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
+  alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Schedules.Schedule
 
   @actor Actor.new(:job, "schedule")
+
+  # Who defined the starters before the conversion, and the fields a
+  # template's steps have gained since it stored them.
+  @legacy_definer "job:checkins"
+  @gained [:plugin, :settings]
 
   defp schedule(id), do: Commanded.aggregate_state(Oneiroi.Commanded, Schedule, "schedule-#{id}")
   defp queue(h), do: Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
@@ -32,24 +42,25 @@ defmodule Oneiroi.Sunna.Checkins.Conversion do
   def resident(h, id) do
     s = schedule(id)
 
-    if s.converted do
-      :ok
-    else
-      schedules =
-        for {key, c} <- s.checkins, is_nil(Map.get(c, :template)) do
-          id |> Rules.checkin_resident_schedule(c.parts) |> Map.put(:key, key)
-        end
+    with :ok <- provision(h), do: convert_resident(s, id)
+  end
 
-      with :ok <- provision(h),
-           {:ok, _} <-
-             Commands.schedule_dispatch_sited(%Commands.ConvertCheckins{
-               id: id,
-               schedules: schedules,
-               actor: @actor,
-               at: Clock.now()
-             }),
-           do: :ok
-    end
+  defp convert_resident(%{converted: true}, _id), do: :ok
+
+  defp convert_resident(s, id) do
+    schedules =
+      for {key, c} <- s.checkins, is_nil(Map.get(c, :template)) do
+        id |> Rules.checkin_resident_schedule(c.parts) |> Map.put(:key, key)
+      end
+
+    with {:ok, _} <-
+           Commands.schedule_dispatch_sited(%Commands.ConvertCheckins{
+             id: id,
+             schedules: schedules,
+             actor: @actor,
+             at: Clock.now()
+           }),
+         do: :ok
   end
 
   @doc "A household's check-ins made schedules, once."
@@ -107,7 +118,7 @@ defmodule Oneiroi.Sunna.Checkins.Conversion do
   defp template(q, h, name, t) do
     existing = q.templates[name]
 
-    if existing && existing != legacy(t.layers) do
+    if existing && not platform_legacy?(h, name, existing, t.layers) do
       :ok
     else
       dispatch(%C.DefineTemplate{
@@ -121,6 +132,42 @@ defmodule Oneiroi.Sunna.Checkins.Conversion do
       })
     end
   end
+
+  # Platform-made: its last definition the old check-in job's, which alone
+  # could define the two names before the conversion; a person's
+  # definition or edit stands. Legacy: the starter's steps as the old code
+  # stored them, compared on the fields each stored step carries but the
+  # plugin and its settings, which normalization has gained since: a
+  # template stored before them lacks them, and one stored after has them
+  # resolved from its type.
+  defp platform_legacy?(h, name, existing, layers),
+    do: legacy_shape?(existing, legacy(layers)) and definer(h, name) == @legacy_definer
+
+  defp definer(h, name) do
+    case Queue.template(h, name) do
+      %{defined_by: who} -> who
+      nil -> nil
+    end
+  end
+
+  defp legacy_shape?(existing, legacy) when is_list(existing) and is_list(legacy),
+    do: same_length?(existing, legacy) and Enum.all?(Enum.zip(existing, legacy), &legacy_layer?/1)
+
+  defp legacy_shape?(_existing, _legacy), do: false
+
+  defp legacy_layer?({stored, old}) when is_list(stored),
+    do: same_length?(stored, old) and Enum.all?(Enum.zip(stored, old), &legacy_step?/1)
+
+  defp legacy_layer?(_layer), do: false
+
+  defp legacy_step?({%{name: _, type: _} = stored, old}) do
+    keys = Map.keys(stored) -- @gained
+    Map.take(stored, keys) == Map.take(old, keys)
+  end
+
+  defp legacy_step?(_step), do: false
+
+  defp same_length?(a, b), do: length(a) == length(b)
 
   defp legacy(layers) do
     stripped = Enum.map(layers, fn l -> Enum.map(l, &Map.drop(&1, [:role, :artifact])) end)
