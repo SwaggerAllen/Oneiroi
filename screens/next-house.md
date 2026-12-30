@@ -1329,3 +1329,47 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat and a task session use the thread composer, "+" and all.
 - **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
 - **Chips naming this server** link as their short form does (client#46).
+
+## The task's thread with its history
+
+*Proposed by task #199's decision transfer, not built* (client#80 to client#85, sunna/queue#49 and #50). A house queue task's thread, opened in Work's Chat, shows the task's history beside its posts as one stream, newest first; the task's page loses its History card. A succession's queue is untouched.
+
+- **The stream** (client#80). The task page's history rows and the thread's entries together, a view over both reads that writes nothing. A row is one compact line, visibly not a post: its time, the history line's words as the task page has them today, and a tag naming its step (`199.3`) or `task`. A bar above it: **All**, **Posts only**, **Events only**, and the order toggle (newest first unless the viewer chose oldest first on this device). The filter is not remembered; the order is, per viewer per device.
+- **Each kind in each filter** (client#80, client#81):
+
+| Entry | All | Posts only | Events only |
+|---|---|---|---|
+| History row | shown | — | shown |
+| Platform line, matched | hidden; its row stands for it | — | hidden; its row stands for it |
+| Platform line, unmatched (any key, no key, `draft:`) | shown as a platform line | — | shown as a platform line |
+| Link line (seshat#130) | shown | shown (it points to a post) | — |
+| Person's post | shown | shown | — |
+| Trunk | shown, at the oldest end | shown, at the oldest end | — |
+
+- **The platform's lines and their keys** (seshat#131, client#81). `review:N`: a review's decision. `event:N`: a step repointed (`ArtifactRepointed`, one row per repointed step), a slot filled, a pull request attached, a merge by the platform and a merge settled, a gate added and a gate dropped (sunna/queue#29; each writes a "gate added" or "gate dropped" row), and her task session's claim and release (a row each, from the work line). Each of those is matched once its rows carry numbers. `draft:<path>@<commit>` (a draft changed) and `link:<thread>#<reply>` (a link line) name no event and are always shown; so is a review line written with no key.
+- **The task's page** (client#85). No History card. A **History** link sits with Chat, Records and Questions and opens the thread on Events only, in the viewer's order. The note-only move stays among the task's controls; Run now, each active resident step's live run lines, goes in a small card under the layers. The activity's page keeps its History section, and so does the page of a step removed by a reset.
+- **Paging** (client#82). The newest 30 entries of the filtered stream, then **Load older (n)**, 30 at a time, strictly older than the oldest drawn entry; arrivals placed by their key and said, "1 new entry" at the top, "1 earlier entry arrived: …" with a jump anywhere else, and "the platform's line for 199.3 is now shown as its event" when a row replaces its line.
+- **Marks** (client#83). The read mark goes only up to the oldest unread post not drawn; events after the viewer's mark carry a **new** pill that changes no count.
+- **Failed reads** (client#84). "Reading the task…"; "The task's history couldn't be read: events are missing here." with **Retry**; "The thread couldn't be read: posts and the platform's lines are missing." with **Retry** and no mark sent; both failed, one line with **Retry**; a stale read kept and marked.
+- **Not here.** Layer chips (T206), stamping a post with its layer, copy citation on event rows (T196), mentions and the citation picker (T194, T195), succession queues, retiring seshat#131's lines, and paging by the server.
+- **Its examples**, each a test the build writes:
+  1. *Newest on top.* 40 events and 3 posts, the latest an event "199.3 decided changes" at 20:10:05.120000Z: on opening, that row is first, tagged `199.3`.
+  2. *The record unmoved.* After opening, scrolling, toggling and filtering, `threads/work-task-<n>` is at the same commit, and `queue_task` returns the same rows in the same order, the two added fields aside.
+  3. *Matched by number.* `ReviewDecided` is event 9001, with a history row (9001, 0) and a line keyed `review:9001`: the view shows one entry, the row. With the history read lacking 9001 (stale), the line shows instead, then gives way to the row when it arrives, announced as in example 12.
+  4. *No word matching.* Two decisions with identical notes in the same second, events 9001 and 9002: two rows, both lines hidden, each by its own number. A line keyed `review:9003` with no row 9003 in hand stays shown.
+  5. *One event, two rows.* `ArtifactRepointed` 9100 moved 199.3 and 199.4: rows (9100, 0) and (9100, 1) both show, in that order, and the `event:9100` line is hidden. A `BatchDeleted` numbered 9200 that moves tasks 199 and 206 out of a batch gives each task its own (9200, 0), and neither page shows the other's. A rearrangement that writes "left batch 3" and "joined batch 4" for one task from one event gives them ordinals 0 and 1.
+  6. *Unmatched kinds.* A `draft:` line, a key-less review line and a line for an event whose rows have no numbers each show as platform lines in All and Events only, and never in Posts only. A link line shows in All and Posts only.
+  7. *History link.* A viewer who chose oldest first on this device taps History: the thread opens on Events only, oldest first. Another viewer, or the same viewer on a device with nothing chosen, gets newest first. A plain Chat opening shows All.
+  8. *Posts only, empty.* On a task with no posts: "No posts on this task yet."
+  9. *Controls kept.* The owner's note-only move stays on the task page; its event appears in the stream tagged `task`, and Run now shows beside an active resident step.
+  10. *Events only marks nothing read.* 3 unread posts. Opening by History (Events only) sends no mark past the oldest of them; the Chat link still says 3 unread, and switching to All draws them and marks them read.
+  11. *Window and unread.* 45 unread posts, window 30: opening draws the newest 30 and the mark stays before the oldest undrawn one, so 45 stay counted. "Load older (15)" draws the rest and the mark moves to the newest.
+  12. *Late arrival.* With the view open and posts drawn up to 20:12, a history row for an event at 20:09 arrives: it goes in at 20:09, the live region says "1 earlier entry arrived: …" with a jump, no drawn entry changes its order, and the viewer's anchor holds.
+  13. *Ties.* A row and a post both at 20:10:05.120000Z: oldest first puts the row first, newest first the post first. Two rows at that instant follow (N, ordinal). A post at 20:10:05.120400Z sorts after both: microseconds, not milliseconds.
+  14. *Paging under arrival.* The viewer has drawn 60 entries; a new row arrives in the middle of the second page, then Load older is tapped: the third page begins strictly older than the oldest drawn key, and no entry is drawn twice or skipped.
+  15. *History read fails.* Posts and all platform lines show, nothing is hidden, the failure line shows with Retry, and Events only shows the failure line rather than its empty state.
+  16. *Thread read fails.* Events show, the failure line shows, no mark is sent, and Posts only shows the failure line.
+  17. *New pill.* `since` is 20:00: an event at 20:05 carries "new" and changes no count. On a thread the viewer never opened (`seen` null), no event carries "new".
+  18. *Succession untouched.* A succession queue's task page still shows its History card, oldest first.
+  19. *Narrow and keyboard.* At 360 px rows wrap without cutting an act id or pin below 7 characters; the stream is a feed of articles, and the filter keeps focus on the chip it changed.
+  20. *Number equality, proved.* In a synchronous test (not an async inline fold, whose numbers are stand-ins), a dispatched `ReviewDecided`'s history row has the event number N of its `review:N` line.

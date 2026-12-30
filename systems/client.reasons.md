@@ -140,3 +140,21 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #80
+A task's record was split: what happened in the History card on the task's page, oldest first at the bottom, and what people said in its thread, so the latest event meant scrolling on one page and the conversation was on another. One stream, newest first, shows the latest at once. It stays a view because the record is the event log and the thread's file; a copy would be a second record that could drift. The order is a preference kept on the device because it is how one person reads on one screen, and nothing about the task; the filter is not kept because a History link that left a viewer on Events only would hide every later post from them.
+
+## #81
+Many of the platform's lines say what a history row already says, so the merged stream would show them twice; but a line hidden without proof would hide something the viewer never sees. A number both sides already hold proves the duplicate without comparing words or times, which repeat. Everything not proved stays, so the worst case is the duplication this replaces, never a loss.
+
+## #82
+Two reads merged on a screen that refreshes need an order that cannot depend on when each read arrived, or entries would jump and pages would repeat or skip. A key made from what the entries are, and paging by that key rather than by position, keeps both. A late entry placed silently under the viewer's eyes is easy to miss, so it is said. Thirty is enough for a phone's screen and a few scrolls; the reads are whole today, so the window costs nothing on the server.
+
+## #83
+Opening a thread marked everything read; with a window and an events filter, that would mark posts read that were never shown, and a count would vanish for posts nobody saw. Marking only up to the oldest post not drawn keeps the count honest. An event is the platform's and never unread, but a reader coming back wants to see what changed, so a pill shows it without touching any count.
+
+## #84
+Matching hides lines on the strength of the history read; with that read missing, hiding anything would be hiding on no proof. Saying what is missing, and never showing an empty state for a failure, keeps a failed read from looking like a quiet task. A thread that could not be read cannot be marked read, since nothing in it was shown.
+
+## #85
+With the history in the thread, the card would be a second place to read it. The History link reaches the thread on its events, as the card was the place to look for them. The card also held the note and the live run lines: a note is a queue move, so it stays among the task's controls, and the run lines say what is running now, so they stay beside the layers they belong to. The activity's page, and a removed step's, show one step's rows, which the task's stream does not single out, so they keep their History. A succession's queue has no task threads to read it in.
