@@ -114,7 +114,7 @@ An optimistic decision can show a review approved that the server refused, or lo
 
 ## #43
 The witness talks to a resident's task session where he already reads the task's threads, so the entries sit beside the thread in Work's Chat. It is drawn as Work's other chats are because it is the same conversation, and a view of its own would need a design step nobody asked for. The box says it is not where decisions are made because a conversation reads like a place to approve things. A resident who has not agreed shows only as existing, because her words are not his to read; the server refuses the read so that the screen is never the only thing keeping them.
-Text until PR #527.
+Text until PR #528.
 
 ## #180
 The witness talks to a resident's task session where he already reads the task's threads, so the entries sit beside the thread in Work's Chat. A task session is the same kind of conversation as her main chat, so it is her main chat's view and sending: a second implementation drew his message only once her turn was captured, with no outbox, working line or failure, so a message he sent looked lost, and every fix to one would have been owed to the other. What is her main chat's alone (her first day, the navigator, the domain chip, the read mark the workspace counts) stays there, because a task session is not where those are kept. Opening on the first send keeps the key it gave, so sending again never opens a second session. The box says it is not where decisions are made because a conversation reads like a place to approve things. A resident who has not agreed shows only as existing, because her words are not his to read; the server refuses the read so that the screen is never the only thing keeping them.
