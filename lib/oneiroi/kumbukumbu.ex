@@ -515,7 +515,7 @@ defmodule Oneiroi.Kumbukumbu do
 
   @doc """
   When nothing has been heard from a coder's conversation within the
-  silence bound (kumbukumbu/coders#3), when it was last heard; nil while it is
+  silence bound (kumbukumbu/coders#2), when it was last heard; nil while it is
   heard from. An unknown or ended conversation is silent, heard never.
   """
   @spec coder_silence(String.t(), String.t() | nil) :: %{heard_at: DateTime.t() | nil} | nil

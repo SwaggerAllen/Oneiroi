@@ -126,6 +126,11 @@ A step's binding to her primary's conversation, its settlement and its end; what
   - *Not this rule's.* Caps per machine, shared by every coding agent on it; caps for anyone but a resident's Claude Code; measuring load or caps that adjust themselves; what one step runs inside itself; and a pause. The handoff flag a return leaves standing is fixed in the fold that leaves it, never worked around here.
   - *What it changes.* sunna#117, sunna#148, sunna#191 and sunna#265 state its effect on each.
 
+- **#14 An unread hand-off to a conversation gone silent says so, on the step and on her read of the task.** Adds to sunna#219, which stands.
+  - *The words.* A step bound live and handed off whose latest letter is not yet read, bound to a conversation that has gone silent (kumbukumbu/coders#2: ended, gone, or nothing heard from it within the silence bound), adds to `handed off; addressed to <conversation>, not yet read` when the letter reached that key and when the conversation last spoke, or that it is gone: `; unread since <time>, and <conversation> has not spoken since <time>`, times in UTC to the minute. Nothing heard since the letter arrived is part of the test, so a conversation that spoke after the letter came is not flagged by this rule. The words are the step's binding words, read wherever they are read: the step and the task pages, and her own read of the task, whose layers now carry each step's binding words after its view.
+  - *What it is not.* It moves nothing and rings no bell: the conversation's next turn, or the slot's return to a working conversation (kumbukumbu/coders#2), is what delivers the letter; this only makes the wait visible to her and her witness.
+  - *Built in* `lib/oneiroi/sunna/coder/bindings.ex` and `lib/oneiroi/brain/queue/queue_tools.ex`, the silence read in `lib/oneiroi/kumbukumbu/coders/coder_slots.ex`; *tested by* `test/oneiroi/kumbukumbu/coder_letter_reach_test.exs`.
+
 ## #2 Depends on
 
 Boundary deps, as `Oneiroi.Sunna.Coder` declares them: agathos-daimon, gaia, kumbukumbu, sunna/commands, sunna/error, sunna/events, sunna/ports, sunna/queue, sunna/rules, sunna/store.

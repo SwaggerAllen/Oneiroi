@@ -1,7 +1,7 @@
 defmodule OneiroiWeb.CoderLetterReachRoutesTest do
   @moduledoc """
   T186 through the routes the Claude Code plugin calls (kumbukumbu#48,
-  kumbukumbu/coders#3): two conversations opened by the coder's token,
+  kumbukumbu/coders#2): two conversations opened by the coder's token,
   the newer one never speaking again; the letter watch's `/waiting` for
   the live one is empty until its next `/turn-start` past the silence
   bound takes the slot back, and then names the hand-off.

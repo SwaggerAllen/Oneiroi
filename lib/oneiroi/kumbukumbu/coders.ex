@@ -159,7 +159,7 @@ defmodule Oneiroi.Kumbukumbu.Coders do
        default: "60",
        tag: :bound,
        usage:
-         "how long nothing heard from a coder's conversation makes it silent (kumbukumbu/coders#3): a displaced conversation's turn takes the slot back from a holder this silent, and an unread hand-off to one says so; an hour, a guess, longer than a working session's pauses"}
+         "how long nothing heard from a coder's conversation makes it silent (kumbukumbu/coders#2): a displaced conversation's turn takes the slot back from a holder this silent, and an unread hand-off to one says so; an hour, a guess, longer than a working session's pauses"}
     ]
   end
 

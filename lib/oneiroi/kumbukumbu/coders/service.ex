@@ -67,7 +67,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
 
   # A displaced conversation that works while the slot's holder has gone
   # silent takes the slot back by the deliberate resume's path
-  # (kumbukumbu/coders#3): its sweep moves the holder's bindings and unread
+  # (kumbukumbu/coders#2): its sweep moves the holder's bindings and unread
   # letters here, so the conversation doing the work is the one they
   # reach. Two conversations both working never trade it.
   defp reclaim(resident_id, key, runtime, actor) do

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
   @moduledoc """
   Letters to her coder reach the conversation doing the work (T186,
-  kumbukumbu/coders#3, sunna/coder#14): one conversation, two in one
+  kumbukumbu/coders#2, sunna/coder#14): one conversation, two in one
   folder, and a live conversation displaced by one that never works,
   which takes the slot back at its next turn once the holder has gone
   silent; two working conversations never trade it; an unread hand-off
@@ -268,7 +268,7 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
     text
   end
 
-  describe "the slot over many turns (kumbukumbu/coders#3)" do
+  describe "the slot over many turns (kumbukumbu/coders#2)" do
     property "the slot changes hands at a turn only from a silent holder, and only the holder's inbox has the letter",
              _ctx do
       check all(

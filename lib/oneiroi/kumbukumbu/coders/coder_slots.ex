@@ -77,7 +77,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
   def eligible?(_session, _runtime), do: false
 
   @doc """
-  When a conversation was last heard from (kumbukumbu/coders#3): now while a
+  When a conversation was last heard from (kumbukumbu/coders#2): now while a
   turn of it is in flight within `KUMBUKUMBU_IN_FLIGHT_HOURS`
   (kumbukumbu#119), else when it last spoke or opened; nil for no
   conversation.
@@ -100,7 +100,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
   defp heard(%Session{} = s, _now), do: Session.last_at(s)
 
   @doc """
-  Whether a conversation has gone silent (kumbukumbu/coders#3): no
+  Whether a conversation has gone silent (kumbukumbu/coders#2): no
   conversation, one that ended, or nothing heard from it within
   `KUMBUKUMBU_CODER_SILENT_MINUTES`.
   """
@@ -121,7 +121,7 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
 
   @doc """
   Whether a turn starting in `session` takes the slot back
-  (kumbukumbu/coders#3): it is a conversation of her primary's runtime that a
+  (kumbukumbu/coders#2): it is a conversation of her primary's runtime that a
   slot-taking displaced, and the slot's holder has gone silent.
   """
   @spec reclaimable?(String.t(), Session.t() | nil, String.t() | nil) :: boolean()
