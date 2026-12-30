@@ -1,5 +1,9 @@
 # dioscuri: reasons
 
+## #7
+
+Text until PR #537.
+
 ## #8
 Setting up one resident and setting up several take identical steps, even where that costs some extra manual steps for a resident already set up, so a second resident changes nothing about the first.
 
