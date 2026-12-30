@@ -105,8 +105,8 @@ export function Backlog({
     scope: { id: JSON.stringify(backlogArrangementKey(QUEUE)) },
     mutationFn: (next: Entries) => qa.queueArrange(toArranged(next), backlog.data?.revision),
     onError: () => setEntries(backlog.data?.entries ?? null),
-    // Every queue read refreshes, but the save holds only until the backlog itself is read again, so the next move names the revision it saw.
-    onSettled: () => settleArrangement(queries, QUEUE, KEY),
+    // The answer is the backlog it wrote (sunna/backlog#14): set at once, so the next move names its revision; only the order's reads read again.
+    onSettled: (data) => settleArrangement(queries, QUEUE, KEY, data?.backlog),
   });
   // Any arrangement saving, this list's or a sort's Apply: until it is read back, every arranging control is off.
   const saving = useIsMutating(arrangement) > 0;

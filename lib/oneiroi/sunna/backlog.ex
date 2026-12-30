@@ -174,6 +174,9 @@ defmodule Oneiroi.Sunna.Backlog do
   @doc "See `BoardProjection.scheduled/2`."
   defexport(board_projection_scheduled(multi, e), do: BoardProjection.scheduled(multi, e))
 
+  @doc "See `BoardProjection.notice/2`."
+  defexport(board_projection_notice(multi, e), do: BoardProjection.notice(multi, e))
+
   @doc "See `BoardProjection.sorted/3`."
   defexport(board_projection_sorted(multi, e, record),
     do: BoardProjection.sorted(multi, e, record)

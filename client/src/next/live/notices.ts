@@ -10,6 +10,10 @@ export interface Notice {
   stream: string;
   ref: string | null;
   position: number;
+  /** Which reads the change reaches, where its fold named them (apsu#98); absent, everything its stream shows. */
+  changed?: string[];
+  /** Beside `changed`: the version the change wrote, read nothing again for when the page holds it. */
+  revision?: string;
 }
 
 export type Area = 'chat' | 'sessions' | 'memory' | 'memory-reports' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
@@ -56,6 +60,28 @@ export const PUSHED_FALLBACK_MS = 5 * 60_000;
 
 /** The document screen's context (its threads' counts, its tasks, its review), house-wide. */
 export const DOC_CONTEXT = ['household', 'queue', 'context'];
+
+/** The house queue's backlog read; its `revision` is what a backlog notice is checked against (apsu#98). */
+export const HOUSE_BACKLOG = ['household', 'queue', 'backlog'];
+
+/** The house backlog's arrangements while they save (sunna/backlog#14): their own notice waits for their answer. */
+export const HOUSE_ARRANGING = ['household', 'queue', 'arrange-backlog'];
+
+/**
+ * The reads a change of the backlog's order reaches (apsu#98, sunna#265):
+ * the backlog itself and every read that carries a step's place in the
+ * one order (the activity lists, Waiting on me, the questions, a task's
+ * page). Never the overview, triage, the plugins, the templates or the
+ * reviews: none of them reads the order. The bell's backlog is pushed by
+ * the server on the same notice (brain#94).
+ */
+export const orderKeys = (queue: unknown[]): unknown[][] => [
+  [...queue, 'backlog'],
+  [...queue, 'activities'],
+  [...queue, 'waiting'],
+  [...queue, 'questions'],
+  [...queue, 'task'],
+];
 
 /**
  * The query-key prefixes a notice should invalidate for this resident.
@@ -114,6 +140,11 @@ export function houseKeys(notice: Notice): unknown[][] {
   // (gaia#70 to #76). A resident's coverage is sealed and never arrives.
   if (notice.stream.startsWith('household')) return [['household']];
   if (notice.stream.startsWith('rounds') || notice.stream.startsWith('sheet')) return [['household', 'turns'], ['household', 'activity']];
+  // A queue change whose fold named what it reaches (apsu#98): the backlog
+  // and the order's reads for an arrangement; everything when a task's
+  // batch moved too. A name this table does not know reads everything.
+  const named = notice.changed ?? [];
+  if (named.length > 0 && named.every((name) => name === 'backlog')) return orderKeys(['household', 'queue']);
   return [['household', 'queue'], BELLS];
 }
 

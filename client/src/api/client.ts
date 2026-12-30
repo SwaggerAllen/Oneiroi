@@ -23,6 +23,7 @@ import type {
   QueueMove,
   QueueOverview,
   QueueBacklog,
+  QueueArranged,
   QueueSortPreview,
   BacklogArranged,
   QueueSpec,
@@ -985,8 +986,9 @@ export function queueRoutes(base: string) {
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueSortPreview: (batch: number) => call<QueueSortPreview>('GET', `${base}/backlog/sort/${batch}`),
     queueApplySort: (batch: number, { members, waits, leftovers }: Pick<QueueSortPreview, 'members' | 'waits' | 'leftovers'>) =>
-      call<{ ok: true }>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
-    queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
+      call<QueueArranged>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
+    /** Answers the backlog it wrote (sunna/backlog#14), set straight into the page's read. */
+    queueArrange: (entries: BacklogArranged[], revision?: string) => call<QueueArranged>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
       const q = new URLSearchParams();

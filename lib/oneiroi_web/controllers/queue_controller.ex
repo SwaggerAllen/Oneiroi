@@ -59,13 +59,18 @@ defmodule OneiroiWeb.QueueController do
     ]
   )
 
-  def show(conn, params) do
+  # One transaction for the whole read (apsu#69): its two dozen scoped
+  # reads each paid a begin, a scope and a commit of their own, three
+  # round trips a read, most of the time it took on a busy database.
+  def show(conn, params), do: json(conn, Oneiroi.Scope.batch(fn -> overview(conn, params) end))
+
+  defp overview(conn, params) do
     h = conn.assigns.household_id
     state = Sunna.queue_state(h)
     tasks = with_documents(h, tasks_with_lines(h, Sunna.queue_tasks(h)))
     waiting = for %{input: [_ | _]} = t <- tasks, do: t.number
 
-    json(conn, %{
+    %{
       # What waits on someone's input (sunna/queue#48): Work's header
       # count, opening the Backlog's Waiting on input filter.
       waiting_on_input: %{count: length(waiting), tasks: waiting},
@@ -87,7 +92,7 @@ defmodule OneiroiWeb.QueueController do
           do: %{name: name, title: t.title, layers: t.layers}
         ),
       tasks: tasks
-    })
+    }
   end
 
   # Each task's documents, and what it waits on from a person
@@ -1230,7 +1235,8 @@ defmodule OneiroiWeb.QueueController do
     ]
   )
 
-  def backlog(conn, _params), do: json(conn, Sunna.queue_backlog(conn.assigns.household_id))
+  def backlog(conn, _params),
+    do: json(conn, Oneiroi.Scope.batch(fn -> Sunna.queue_backlog(conn.assigns.household_id) end))
 
   operation(:review_entries,
     summary:
@@ -1281,14 +1287,18 @@ defmodule OneiroiWeb.QueueController do
     request_body:
       {"members, waits and leftovers from the preview", "application/json",
        %Schema{type: :object}},
-    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the backlog it wrote", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueArranged"}}
+    ]
   )
 
   def apply_sort(conn, %{"batch" => batch}),
     do:
-      done(
+      arranged(
         conn,
-        Sunna.queue_apply_sort(
+        Sunna.queue_apply_sort_answered(
           conn.assigns.household_id,
           int(batch),
           conn.body_params,
@@ -1298,22 +1308,31 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:arrange,
     summary:
-      "Arranges the backlog (sunna#103), a witness's: entries in order, each {batch, tasks, open} or {task, open}; every resident's line checks at once",
+      "Arranges the backlog (sunna#103), a witness's: entries in order, each {batch, tasks, open} or {task, open}; the lines whose order it moved check at once (sunna/backlog#14), and it answers the backlog it wrote",
     request_body: {"the entries", "application/json", %Schema{type: :object}},
-    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the backlog it wrote", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueArranged"}}
+    ]
   )
 
   def arrange(conn, p),
     do:
-      done(
+      arranged(
         conn,
-        Sunna.queue_arrange(
+        Sunna.queue_arrange_answered(
           conn.assigns.household_id,
           List.wrap(p["entries"]),
           actor(conn),
           p["revision"]
         )
       )
+
+  # The page sets its backlog from the answer instead of reading it again
+  # (sunna/backlog#14).
+  defp arranged(conn, {:ok, backlog}), do: json(conn, %{ok: true, backlog: backlog})
+  defp arranged(conn, refusal), do: done(conn, refusal)
 
   operation(:make_batch,
     summary:

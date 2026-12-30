@@ -7,7 +7,7 @@ import { Socket, type Channel } from 'phoenix';
 import { api } from '../../api/client';
 import type { RegressionCard, RunEnd } from '../../api/types';
 import { useShell } from '../state/store';
-import { BELLS, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
+import { BELLS, HOUSE_ARRANGING, HOUSE_BACKLOG, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
 import { residentKey, unreadKey } from '../state/keys';
 
 const CURSOR_KEY = 'oneiroi.next.cursor';
@@ -264,8 +264,18 @@ export class Live {
     let left = false;
     let flush: ReturnType<typeof setTimeout> | null = null;
     const pending = new Map<string, unknown[]>();
+    // Notices carrying the backlog revision they wrote (apsu#98): read
+    // nothing for one the page already holds, checked as the burst
+    // flushes, after any arrangement of its own still saving has answered.
+    const revised: { revision: string; keys: unknown[][] }[] = [];
+    const holds = (revision: string) => this.queries.getQueryData<{ revision?: string }>(HOUSE_BACKLOG)?.revision === revision;
     const invalidate = () => {
       flush = null;
+      if (revised.length > 0 && this.queries.isMutating({ mutationKey: HOUSE_ARRANGING }) > 0) {
+        flush = setTimeout(invalidate, COALESCE_MS);
+        return;
+      }
+      for (const r of revised.splice(0)) if (!holds(r.revision)) for (const k of r.keys) pending.set(JSON.stringify(k), k);
       const keys = [...pending.values()];
       pending.clear();
       for (const queryKey of keys) {
@@ -281,7 +291,12 @@ export class Live {
     void this.ready.then(() => {
       if (left || !this.socket) return;
       channel = this.socket.channel(`house:${householdId}`);
-      channel.on('notice', (n: Notice) => want(houseKeys(n)));
+      channel.on('notice', (n: Notice) => {
+        if (n.revision && n.changed) {
+          revised.push({ revision: n.revision, keys: houseKeys(n) });
+          if (flush === null) flush = setTimeout(invalidate, COALESCE_MS);
+        } else want(houseKeys(n));
+      });
       // A rejoin after an outage: what moved meanwhile is read again.
       channel.join().receive('ok', (reply?: { build?: string | null }) => {
         useShell.getState().sawBuild(reply?.build);

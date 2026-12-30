@@ -1388,6 +1388,20 @@ defmodule Oneiroi.Sunna do
     do: Queue.arrange(household_id, entries, actor, revision)
   )
 
+  @doc "`queue_arrange/4`, answering the backlog it wrote: its entries and revision (sunna/backlog#14)."
+  @spec queue_arrange_answered(String.t(), [map()], Oneiroi.Actor.t(), String.t() | nil) ::
+          {:ok, %{entries: [map()], revision: String.t() | nil}} | {:error, term()}
+  defexport(queue_arrange_answered(household_id, entries, actor, revision),
+    do: Queue.arrange_answered(household_id, entries, actor, revision)
+  )
+
+  @doc "`queue_apply_sort/4`, answering the backlog it wrote, as `queue_arrange_answered/4` does."
+  @spec queue_apply_sort_answered(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          {:ok, %{entries: [map()], revision: String.t() | nil}} | {:error, term()}
+  defexport(queue_apply_sort_answered(household_id, batch, inputs, actor),
+    do: Queue.apply_sort_answered(household_id, batch, inputs, actor)
+  )
+
   @doc "Pauses the house queue for every resident (sunna#94)."
   @spec queue_pause(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(queue_pause(household_id, note, actor), do: Queue.pause(household_id, note, actor))

@@ -1682,6 +1682,63 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end
   end
 
+  @doc """
+  The residents whose line a backlog change could move (sunna/backlog#14),
+  by id: each holding, herself or through her coder, a ready or active
+  step on a task whose order among her own such tasks, or whose entry's
+  open state, differs between the two backlogs' entries. Her next step
+  is the first of those in the one order (sunna#265), so a resident
+  outside this list has the same next step after the change as before.
+  """
+  def lines_moved(household_id, before, later) do
+    if before == later do
+      []
+    else
+      holders =
+        Scope.platform(fn ->
+          Repo.all(
+            from(a in S.Activity,
+              where: a.household_id == ^household_id and a.view in ["ready", "active"],
+              select: {a.task, a.assignee}
+            )
+          )
+        end)
+
+      moved_holders(holders, before, later)
+    end
+  end
+
+  @doc false
+  # Pure: `holders` the `{task, assignee}` of every ready or active step.
+  def moved_holders(holders, before, later) do
+    was = sequence(before)
+    now = sequence(later)
+
+    holders
+    |> Enum.flat_map(fn {task, assignee} ->
+      case Rules.assignee_parse(assignee) do
+        {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] -> [{id, task}]
+        _other -> []
+      end
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.filter(fn {_id, tasks} ->
+      mine = MapSet.new(tasks)
+
+      Enum.filter(was, &MapSet.member?(mine, elem(&1, 0))) !=
+        Enum.filter(now, &MapSet.member?(mine, elem(&1, 0)))
+    end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+  end
+
+  # The backlog's tasks in order, each with whether its entry is open.
+  defp sequence(entries) do
+    for e <- entries,
+        t <- if(e.kind == "batch", do: e.tasks, else: [e.number]),
+        do: {t, e.open == true}
+  end
+
   # Every task's place in the backlog (sunna#264): its entry's index over
   # the whole backlog, open or closed, its place in its batch (nil when
   # loose), and whether the entry is open.
