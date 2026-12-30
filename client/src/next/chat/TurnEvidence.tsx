@@ -124,17 +124,19 @@ function RecordView({ record, turnRef, target }: { record: TurnLearning; turnRef
   }
   const citations = new Set(record.cited?.map((c) => c.target));
   const changes = record.changes?.filter((c) => !target || endpoint(c.from) === target || endpoint(c.to) === target);
-  const failure = record.settlement_failure;
-  const duplicates = duplicatesLine(record.duplicates);
+  // The turn's whole-turn lines show only on the whole record; Use keeps one target's part (client#55 Where).
+  const whole = !target;
+  const failure = whole ? record.settlement_failure : undefined;
+  const duplicates = whole ? duplicatesLine(record.duplicates) : null;
   return (
     <div className={css.panel}>
       <p className={css.meta}>{record.identity ?? turnRef}</p>
-      {record.at && <p className={css.meta}>Recorded <time dateTime={record.at}>{when(record.at)}</time></p>}
+      {whole && record.at && <p className={css.meta}>Recorded <time dateTime={record.at}>{when(record.at)}</time></p>}
       {record.reading != null && (
         <p className={css.note}>Feedback · {readingWords(record.reading)}{record.provenance != null && ` · ${provenanceWords(record.provenance)}`}</p>
       )}
       {duplicates && <p className={css.note}>{duplicates}</p>}
-      {record.refused?.map((r, i) => (
+      {whole && record.refused?.map((r, i) => (
         <p key={i} className={css.note}>Refused · {r.name} · {r.reason}</p>
       ))}
       {failure && (
@@ -167,6 +169,8 @@ function RecordView({ record, turnRef, target }: { record: TurnLearning; turnRef
       {Array.from(facts, ([ref, rows]) => (
         <details key={ref} open={!!target}>
           <summary className={css.summary}>{ref} · {rows.map((row) => row.stage).join(' · ')}</summary>
+          {/* A bookmark links to its page here, never inside the summary, whose click is the toggle (client#55 Links). */}
+          {bookmarkNumber(ref) && <p className={css.note}>Its page · <Cite value={ref} /></p>}
           {rows.map((row, i) => <FactView key={i} fact={row} />)}
         </details>
       ))}

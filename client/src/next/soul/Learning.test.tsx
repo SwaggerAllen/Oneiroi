@@ -238,6 +238,56 @@ describe('links (client#55)', () => {
     await screen.findByText(/Feedback · A list/);
     expect(screen.queryByRole('link', { name: /Open the turn in chat/ })).toBeNull();
   });
+
+  it("a returned bookmark whose facts carry recorded origins links to its page from its facts, outside the toggle", async () => {
+    answer({
+      ...listTurn,
+      returned: { 'bookmark/2': 'random' },
+      facts: [{ target: 'bookmark/2', stage: 'returned', via: 'explored', at, evidence: { origins: [{ origin: 'random', path: [] }] } }],
+    });
+    page();
+    const summary = await screen.findByText('bookmark/2 · returned');
+    const link = screen.getByRole('link', { name: 'bookmark/2' });
+    expect(link.getAttribute('href')).toBe('#/r/mira/soul/memory/2');
+    expect(summary.contains(link)).toBe(false);
+    expect(summary.closest('details')?.contains(link)).toBe(true);
+  });
+});
+
+describe("Use keeps one target's part (client#55 Where)", () => {
+  // A record holding all four whole-turn lines, and a fact of the target Use asks about.
+  const all: TurnLearning = {
+    ...listTurn,
+    duplicates: 2,
+    refused: [{ name: 'bookmark/99', reason: 'no such bookmark' }],
+    settlement_failure: { reason: 'the store refused', failed_at: at, resolved_at: null, how: null },
+    facts: [{ target: journal, stage: 'used', via: 'feedback', at, evidence: null }],
+  };
+  const wholeLines = /Recorded|later feedback calls? skipped|Refused · |could not be settled/;
+
+  it("the turn page shows the record's time, duplicates, refusals and settlement failure", async () => {
+    answer(all);
+    page();
+    await screen.findByText(/Feedback · A list/);
+    expect(text()).toMatch(/Recorded/);
+    expect(text()).toMatch(/2 later feedback calls skipped/);
+    expect(text()).toMatch(/Refused · bookmark\/99 · no such bookmark/);
+    expect(text()).toMatch(/Her feedback could not be settled · the store refused/);
+  });
+
+  it("Use's latest turn evidence shows none of them, and keeps the reading in words", async () => {
+    answer(all);
+    vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [], private: [], left_out: 0, elsewhere: 0, description: '' });
+    vi.spyOn(api, 'bookmarks').mockResolvedValue([]);
+    vi.spyOn(api, 'tags').mockResolvedValue([]);
+    vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: journal, considered: 1, carried: 0, returned: 1, read: 0, used: 1, last_turn_ref: 't-9', last_read_at: null, last_returned_at: null, last_used_at: null }]);
+    render(wrap(<Memory onBack={() => undefined} />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
+    fireEvent.click(screen.getByText('Latest turn evidence'));
+    await screen.findByText(/Feedback · A list/);
+    expect(screen.getByText(`${journal} · used`)).toBeTruthy();
+    expect(text()).not.toMatch(wholeLines);
+  });
 });
 
 describe('rights (client#54)', () => {

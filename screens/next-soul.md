@@ -261,8 +261,10 @@ weights of the connections it changed (kumbukumbu#219 and kumbukumbu#220).
 Witness views follow ordinary metadata rights and exclude every
 resident-private target, count, path and delta under brain#222. The rest
 of its learning presentation is client#54 to client#57's: the reading in
-words, the refused names, the duplicates, the record's time, a failure to
-settle, bookmark links and The whole record;
+words, bookmark links and The whole record. The refused names, the
+duplicates, the record's time and a failure to settle are the whole
+turn's, so they show on the turn's page and in chat, never under one
+target (client#55);
 kumbukumbu#219, kumbukumbu#220 and kumbukumbu/edges#4 hold its data and
 its authorization.
 
