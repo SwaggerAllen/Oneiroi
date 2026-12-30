@@ -8,6 +8,7 @@ paths:
   - test/oneiroi/brain/audience_assembly_test.exs
   - test/oneiroi/brain/coder_assembly_test.exs
   - test/oneiroi/brain/coder_lease_roles_test.exs
+  - test/oneiroi/brain/dev_seed_test.exs
   - test/oneiroi/brain/fingerprint_test.exs
   - test/oneiroi/brain/fixture_run_test.exs
   - test/oneiroi/brain/history_stamp_test.exs
