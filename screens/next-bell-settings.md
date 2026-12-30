@@ -78,7 +78,7 @@ header's bell and gear. Built 2026-11-10.
     signal red border and label with ⚠, on a faint red wash, the same
     red on every theme. Dismissing settles the failures (marked lost); the bell's
     push tells his devices of a new one like any entry. An entry and the
-    chat's line for the same turn are one record (brain/needs_you#2):
+    chat's line for the same turn are one record (brain/needs_you#4):
     settled in either, it leaves both; running one again settles with it
     every failure the same turn answers, a sealed failure and an unsealed
     one each keeping its own entry; and a run of one already run again or

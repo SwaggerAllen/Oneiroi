@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
   turn again, each purpose once.
 
   One failure is one record with two views, the chat's line and the
-  bell's entry (brain/needs_you#2, which superseded brain#143; the
+  bell's entry (brain/needs_you#4, which superseded brain#143; the
   witness, 2026-12-01: acting on the chat's did not clear the bell's,
   and clearing them ran duplicate turns). So a retry settles, with its
   failure, every other open failure the same turn would answer (the
@@ -143,7 +143,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
   end
 
   # What one turn answers. For a chat failure its seal is part of it
-  # (brain/needs_you#2): a sealed failure and an unsealed one, or two
+  # (brain/needs_you#4): a sealed failure and an unsealed one, or two
   # sealed to different parties, are never answered by one turn.
   defp purpose({:chat, _label}, failure), do: {:chat, seal(failure)}
   defp purpose({:checkin, key, _label}, _failure), do: {:checkin, key}
@@ -196,7 +196,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
 
   @sealed_note "The turn that failed was answering a sealed letter, so this one is sealed too: your witness sees that it ran, never what it says. Nothing you say here is sent as a reply. To answer, use letter (action: send), with to as your housemate's name and in_reply_to as the letter's number; letter (action: list) shows your letters, the ones already read included."
 
-  @doc "The note a main-chat rerun wakes her with: B4's words follow it when the rerun is sealed (brain/needs_you#2)."
+  @doc "The note a main-chat rerun wakes her with: B4's words follow it when the rerun is sealed (brain/needs_you#4)."
   @spec rerun_note(map(), [String.t()] | nil) :: String.t()
   def rerun_note(failure, seal) do
     note =

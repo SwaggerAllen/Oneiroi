@@ -594,7 +594,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   defp failure_sealed?(%{sealed: [_ | _]}), do: true
   defp failure_sealed?(_e), do: false
 
-  # The parties a failure's row keeps (kumbukumbu/conversations#2): the
+  # The parties a failure's row keeps (kumbukumbu/conversations#3): the
   # event's, sorted and each once, so two lists of the same parties are
   # equal. A turn's seal is set when it is queued and never changes, so
   # two failures of one turn naming different parties is a fault: it
