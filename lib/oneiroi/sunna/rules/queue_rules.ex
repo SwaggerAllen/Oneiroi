@@ -122,10 +122,8 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   a blank title or outcome and one too long are told apart.
   """
   def task_head_invalid(c) do
-    case task_head_fault(c) do
-      nil -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid)}
-      named -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid, named: named)}
-    end
+    details = if named = task_head_fault(c), do: [named: named], else: []
+    {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid, details)}
   end
 
   defp task_head_fault(c) do

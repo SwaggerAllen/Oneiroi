@@ -11,6 +11,7 @@ paths:
   - test/oneiroi/sunna/questions_migration_test.exs
   - test/oneiroi/sunna/questions_object_test.exs
   - test/oneiroi/sunna/waiting_answers_test.exs
+  - test/oneiroi_web/answer_length_mcp_test.exs
 scope: Questions on a step, their routing, answers and rests, listens, late and waiting answers, and questionable marks.
 ---
 
