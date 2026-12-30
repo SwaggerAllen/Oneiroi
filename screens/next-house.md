@@ -704,7 +704,20 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   for its owner or a witness **Wait on it** (a task and a reason) and
   **Stop waiting** (with a note); while it waits its steps not yet
   started are offered to no line and read "waits on task #n", and anyone
-  may still move them. The tasks waiting on this one, with their reasons;
+  may still move them. *Proposed by task #200's decision transfer, not built (client#90,
+  client#91, sunna/queue#55 to #63):* while an ordinary wait stands, nothing
+  of the task starts or closes, by anyone: its steps, started ones
+  included, are offered to no line; Take, Hand off, Finish, Skip,
+  Promote, Approve and a live review's Waive are shown disabled, naming
+  the wait; a layer that would open reads "held: waits on #n". The
+  card and the pages carry the wait's banner in every state of the open
+  step, in words that say what the wait is doing ("Blocked by #n.
+  Unstarted steps wait.", "… keeps going. It cannot close into
+  downstream progress while #n blocks it. Nothing was cancelled.", a
+  fact settled from outside, a release held, a completion held), a
+  spin-off wait in its own words, a stuck step's block beside it and
+  styled apart, linking **Stop waiting…** and never offering cancel.
+  The tasks waiting on this one, with their reasons;
   its
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn

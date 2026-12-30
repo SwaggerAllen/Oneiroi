@@ -140,3 +140,9 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #90
+The wait showed only on a ready step, so a task with work under way looked unblocked while it was not. Showing it in every state, and saying what the wait is doing to the work, tells whoever reads the card whether to keep going, wait or stop waiting. It never offers cancel because the wait cancels nothing; Stop waiting is the way past.
+
+## #91
+A control hidden by a wait looks like a missing feature; one disabled with its reason says what to do. Holding the screen to the server's read keeps the client from guessing which moves the wait refuses.
