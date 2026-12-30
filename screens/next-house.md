@@ -510,7 +510,10 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     further; clearing one leaves the rest. **Clear filters** shows
     whenever any of the four is on, Whose and Project included, and
     removes `who`, `project`, every `label` and every `status` in one
-    update, leaving any other query key as it was.
+    update, leaving any other query key as it was. The filter row wraps
+    onto further lines on a narrow screen and never scrolls sideways, so
+    a filter a link sets (the header's waiting on input) and **Clear
+    filters** are always in sight.
   - *Views only.* Choosing, changing or clearing a filter writes
     nothing: no order, batch membership, task or activity state, label
     or mark. While any filter is on, Whose and Project included, a
