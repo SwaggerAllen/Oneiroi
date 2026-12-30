@@ -1058,9 +1058,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     nobody says the server's note, and why, under the box.
     Under each task, after its thread, one entry for each resident on the
     task, then its worker's where it has one, then its work document
-    threads (client#43, built at `#/work/chat/session/<task>/<resident or
-    worker>`): a resident's entry opens her task session in Work's chat
-    view, with a box reading "Talk here. Decide on the step." and links to
+    threads (client#180, built at `#/work/chat/session/<task>/<resident or
+    worker>`): a resident's entry opens her task session as her main
+    chat is drawn, its conversation and sending (his message shows at
+    once, her working line under it, her reply in its place, a failed
+    send or turn named with the way to send or run it again, earlier
+    messages paged in as he reads up), without her first day, the
+    navigator or the domain chip, with a box reading "Talk here. Decide
+    on the step." and links to
     the steps and questions waiting on the viewer, where the server says
     he may read and write it; a session locked to him (she has not agreed,
     it opened before her yes, or she is another witness's resident) shows
@@ -1070,8 +1075,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     a resident with no session yet reads "no session yet", in the list and
     in her entry, never that a session exists: where the server says he
     may write to her, the box shows and his first message opens her
-    session and then sends, his words staying in the box if the send
-    fails; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
+    session, once, and then sends, a send again going to the session it
+    opened; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
     the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
@@ -1326,6 +1331,6 @@ one, the sum is her counts. Filter the snapshot by any displayed field or refres
 
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
-- **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat and a task session use the thread composer, "+" and all.
+- **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat uses the thread composer, "+" and all; a task session uses her main chat's composer, "+" and all.
 - **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
 - **Chips naming this server** link as their short form does (client#46).
