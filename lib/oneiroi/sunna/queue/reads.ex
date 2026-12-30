@@ -716,7 +716,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   a new head (sunna#202).
   """
   def merge(%S.Task{resolve_conflicts: true} = task, facts, questions) do
-    pass = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: fact(f)
+    rows = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: f
+    pass = Enum.map(rows, &fact/1)
 
     %{
       latest: List.last(pass),
@@ -729,7 +730,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             Enum.any?(questions, &(&1.citation == task.escalation_act and &1.status == "open")),
           do: task.escalation_act
         ),
-      range_diff: range_diff(pass)
+      range_diff: range_diff(Enum.zip(pass, Enum.map(rows, &(&1.data["carried"] == true))))
     }
   end
 
@@ -758,18 +759,25 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   # The latest return whose approvals did not carry, once its new head is
-  # named: old base and approved head against new base and head. A
-  # behind-staging return's approvals carry unless the head moved by more
-  # than a clean merge of staging, a lapse after it (sunna#200, #202).
+  # named: old base and approved head against new base and head. Each
+  # fact comes with whether its return left the approvals standing, as
+  # the returns written before sunna/merge_pass#5 for a head behind
+  # staging did; those carry unless a lapse follows (sunna#200, #202).
   defp range_diff(pass) do
-    case Enum.find_index(Enum.reverse(pass), &(&1.kind == "return" and not &1.escalated)) do
-      nil -> nil
-      i -> endpoints(Enum.at(pass, length(pass) - 1 - i), Enum.take(pass, -i))
+    case Enum.find_index(Enum.reverse(pass), fn {f, _} ->
+           f.kind == "return" and not f.escalated
+         end) do
+      nil ->
+        nil
+
+      i ->
+        {r, carried?} = Enum.at(pass, length(pass) - 1 - i)
+        endpoints(r, carried?, pass |> Enum.take(-i) |> Enum.map(&elem(&1, 0)))
     end
   end
 
-  defp endpoints(%{new_head: h2} = r, after_it) when is_binary(h2) do
-    if r.reason != "behind_staging" or Enum.any?(after_it, &(&1.kind == "lapsed")) do
+  defp endpoints(%{new_head: h2} = r, carried?, after_it) when is_binary(h2) do
+    if not carried? or Enum.any?(after_it, &(&1.kind == "lapsed")) do
       b0 = r.approved_base
       b1 = r.new_base
 
@@ -784,7 +792,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end
   end
 
-  defp endpoints(_no_new_head, _after_it), do: nil
+  defp endpoints(_no_new_head, _carried?, _after_it), do: nil
 
   @doc """
   The range-diff of a task's latest return (sunna#202), for a review of
