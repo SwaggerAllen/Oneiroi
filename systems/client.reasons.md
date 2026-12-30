@@ -140,3 +140,15 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #120
+Types are made where templates are made, by the same people, so they sit together wherever the templates are. The form shows what follows from the base before it is saved (the proposal prompt, the external action, the suggested review) because those are what a type can't change, and the server's refusal is the floor for everything else.
+
+## #121
+A type's history is what lets anyone see why a step said what it said, so every version stays readable; the acts that can be refused are offered as the server's own check decides.
+
+## #122
+The pickers are where a type becomes useful, and also where a gate could slip in by side effect, so in an open task or an existing template the picker never offers a change into or out of a review, and the gate sheet is the way. Refusing an unknown verb before saving catches the typo that today makes an ungated step.
+
+## #123
+Everyone on the task should be able to read what its holder was asked to do, as far as they may read its values, and the template as written explains where each value came from.
