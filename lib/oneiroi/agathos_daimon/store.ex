@@ -63,6 +63,10 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:custody_proposed_to, :binary_id)
       field(:custody_proposed_at, :utc_datetime_usec)
       field(:created_at, :utc_datetime_usec)
+      # Since when her free time is owed (agathos-daimon#91): the instant
+      # she last became schedulable, so time paused or not yet formed is
+      # never counted missed.
+      field(:schedulable_since, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}

@@ -440,7 +440,11 @@ export interface FreeTimeRun {
   day: string;
   /** the receipts of what it made, the platform's words and never hers */
   did: ({ result: string; tool: string; })[];
-  /** "ran" or "failed: <reason>" */
+  /** a missed slot's due instant, equal to its `at`; null on every other row (sunna/free_time#3) */
+  due: string | null;
+  /** when a missed slot was noticed; null on every other row (sunna/free_time#3) */
+  noticed_at: string | null;
+  /** "ran", "rested: <reason>", "failed: <reason>", "missed" or "missed: <reason>" (sunna/free_time#3) */
   outcome: string;
   session_key: string | null;
   /** HH:MM in the resident's zone, null when it ran off a slot */
@@ -450,10 +454,12 @@ export interface FreeTimeRun {
 
 /** One free-time slot and what it did today (sunna#22). */
 export interface FreeTimeSlot {
+  /** the instant the slot is due today, so a client compares instants and not clock strings (sunna/free_time#3) */
+  due: string;
   surface_additions?: string[];
   surface_additions_by?: string | null;
   time: string;
-  /** "ran", "failed: <kind>", or null when it has not come yet */
+  /** "ran", "rested: <reason>", "failed: <kind>", "missed" or "missed: <reason>" (sunna/free_time#3), or null when nothing is recorded yet */
   today: string | null;
 }
 

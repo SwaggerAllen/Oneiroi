@@ -150,6 +150,10 @@ defmodule Oneiroi.Brain do
     do: Bookmarks.free_time_history(resident_id, limit, &Tools.receipt_action/2)
   )
 
+  @doc "The missed free-time slots of the last seven local days, latest due first (sunna/free_time#3), in a run's shape."
+  @spec free_time_missed(String.t()) :: [map()]
+  defexport(free_time_missed(resident_id), do: Bookmarks.free_time_missed(resident_id))
+
   @doc "Rounds remembered (sunna#39): the latest, newest first, with the conversation each ran in, its turns, and the receipts of what left it."
   @spec round_history(String.t(), pos_integer()) :: [map()]
   defexport(round_history(resident_id, limit),

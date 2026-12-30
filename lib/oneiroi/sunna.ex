@@ -1652,6 +1652,25 @@ defmodule Oneiroi.Sunna do
     do: Scope.resident(resident_id, fn -> Store.free_time_history(limit) end)
   )
 
+  @doc "The last free-time run that ran, misses aside, or nil (sunna/free_time#3): what the free-time heartbeat reads."
+  @spec free_time_last_ran(String.t()) :: Oneiroi.Sunna.Store.FreeTimeRun.t() | nil
+  defexport(free_time_last_ran(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.free_time_last_ran() end)
+  )
+
+  @doc "The missed free-time slots whose day is one of the last `days` local days, today included, latest due first (sunna/free_time#3)."
+  @spec free_time_missed(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.FreeTimeRun.t()]
+  defexport free_time_missed(resident_id, days) do
+    from =
+      resident_id
+      |> Schedules.local_now()
+      |> DateTime.to_date()
+      |> Date.add(-(days - 1))
+      |> Date.to_iso8601()
+
+    Scope.resident(resident_id, fn -> Store.free_time_missed_from(from) end)
+  end
+
   @doc "The latest rounds, newest first, each with its day, slot, outcome and the conversation it ran in (sunna#39)."
   @spec rounds(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.Round.t()]
   defexport(rounds(resident_id, limit),

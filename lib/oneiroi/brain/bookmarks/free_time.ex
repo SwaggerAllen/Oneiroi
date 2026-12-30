@@ -34,6 +34,18 @@ defmodule Oneiroi.Brain.Bookmarks.FreeTime do
   end
 
   @doc """
+  The missed slots (sunna/free_time#3) whose day is one of the last seven
+  local days, today included, latest due first, with no other limit: in
+  the shape of a run, with no conversation and nothing done.
+  """
+  @spec missed(String.t()) :: [map()]
+  def missed(resident_id),
+    do:
+      resident_id
+      |> Sunna.free_time_missed(7)
+      |> Enum.map(&Map.merge(base(&1), %{turns: 0, did: []}))
+
+  @doc """
   Her rounds, remembered (sunna#39): the latest `limit`, newest first,
   each with its day, slot, outcome, conversation and turns, and what left
   it, read from its tool calls as free time's receipts are; a round that
@@ -98,8 +110,21 @@ defmodule Oneiroi.Brain.Bookmarks.FreeTime do
 
   defp planning(_run), do: []
 
-  defp base(r),
-    do: %{day: r.day, slot: r.slot, outcome: r.outcome, session_key: r.session_key, at: r.at}
+  # A miss carries `due` (its `at`) and `noticed_at`; every other row,
+  # rounds included, carries them null (sunna/free_time#3).
+  defp base(r) do
+    noticed = Map.get(r, :noticed_at)
+
+    %{
+      day: r.day,
+      slot: r.slot,
+      outcome: r.outcome,
+      session_key: r.session_key,
+      at: r.at,
+      due: if(noticed, do: r.at),
+      noticed_at: noticed
+    }
+  end
 
   # A captured tool call reads `name(arguments) -> output`; a write's
   # output is the platform's line saying what it made.

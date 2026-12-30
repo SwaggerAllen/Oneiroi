@@ -94,6 +94,14 @@ defmodule Oneiroi.Sunna.Commands.RestFreeTime do
   use Oneiroi.Command, fields: [:id, :day, :slot, :reason]
 end
 
+defmodule Oneiroi.Sunna.Commands.RecordFreeTimeMissed do
+  # The tick's candidates for missed slots (sunna/free_time#3), all at once:
+  # `misses` a list of %{day, slot, due, reason}; `default_times` the
+  # default list (config, which no event carries), the list in force
+  # before her first FreeTimeScheduled.
+  use Oneiroi.Command, fields: [:id, :misses, :default_times]
+end
+
 defmodule Oneiroi.Sunna.Commands.AddFreeTimeOnce do
   # A one-off free-time slot (sunna#45): a day and a time in her zone,
   # either party's, on top of the standing list.

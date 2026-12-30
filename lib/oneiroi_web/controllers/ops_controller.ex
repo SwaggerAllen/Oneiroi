@@ -541,10 +541,9 @@ defmodule OneiroiWeb.OpsController do
   defp backup(_row), do: []
 
   defp free_time(id) do
-    last =
-      id
-      |> Oneiroi.Sunna.free_time_history(10)
-      |> Enum.find(&(&1.outcome == "ran"))
+    # The last run that ran, asked for directly (sunna/free_time#3): a run
+    # of misses or failures never hides it.
+    last = Oneiroi.Sunna.free_time_last_ran(id)
 
     [%{name: "free time", last: last && last.at, every_seconds: 26 * @hour}]
   end
