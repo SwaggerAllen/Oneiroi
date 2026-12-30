@@ -17,6 +17,11 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
     head, then the assignment, then the authority rule
     (sunna/questions#4). Its recall is the assignment's own words and the
     task's, its own memory lookup.
+  - **The house queue's word on a question** (sunna/questions#6): a
+    question asked of her, or what comes back to the asking step's
+    holder, is a turn of her task session too, opened for it if she has
+    none (`queue_session/3`, `queue_turn/6`), run by the question's own
+    job rather than enqueued here.
   - **Its end.** A round's turn, answered, passed, failed or expired,
     tells the round (`Oneiroi.Sunna.Wakes.TaskRounds.turn_ended/4`,
     named by atom, a no-op while no such module exists) whether she
@@ -365,6 +370,65 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
   end
 
   defp posted?(_a, _id, _since), do: false
+
+  # ---- the house queue's word on a question (sunna/questions#6) ----
+
+  @doc """
+  Her task session for the house queue's word on a question of the task
+  (sunna/questions#6): a question asked of her, or its answer, its
+  withdrawal or a notice reaching the asking step's holder. Her open
+  session for the task, or one opened now, whether she holds a step there
+  or only answers its question: `{:ok, key}`; `{:snooze, seconds}` while
+  a turn runs or waits there (sunna#193); `:closed` when the task is not
+  open, whose sessions are read and never written to.
+  """
+  @spec queue_session(String.t(), pos_integer(), String.t()) ::
+          {:ok, String.t()} | {:snooze, pos_integer()} | :closed | {:error, term()}
+  def queue_session(household_id, task, resident_id) do
+    with {:ok, page} <- open_task(household_id, task),
+         {:ok, key} <- session_of(household_id, task, resident_id, page),
+         nil <- Loop.session_busy(resident_id, key) do
+      {:ok, key}
+    else
+      wait when is_integer(wait) ->
+        {:snooze, wait}
+
+      {:error, %{kind: kind}}
+      when kind in [:sunna_task_turn_no_task, :sunna_task_turn_task_closed] ->
+        :closed
+
+      {:error, _} = failed ->
+        failed
+    end
+  end
+
+  defp session_of(household_id, task, resident_id, page) do
+    case Loop.open_session(resident_id, household_id, task) do
+      %{session_key: key} -> {:ok, key}
+      nil -> Loop.task_session_for(resident_id, household_id, task, page.task.title)
+    end
+  end
+
+  @doc """
+  The turn of her task session at `key` that carries the house queue's
+  `note` on a question (sunna/questions#6): the task's brief at its head
+  (sunna/work#4), then the note; `recall` its own memory lookup. Answers
+  the wake's result.
+  """
+  @spec queue_turn(String.t(), pos_integer(), String.t(), String.t(), String.t(), term()) ::
+          {:ok, term()} | {:error, term()}
+  def queue_turn(household_id, task, resident_id, key, note, recall) do
+    session = Scope.resident(resident_id, fn -> Store.work_session_by_key(key) end)
+
+    brief =
+      Brief.brief(household_id, task, resident_id, session.last_turn_ended_at, session.pins_seen)
+
+    Wake.wake(resident_id, key, brief <> "\n\n" <> note, :work,
+      surface_kind: :work_run,
+      wake_refs: %{task: task, space: household_id, kind: "question"},
+      recall: recall
+    )
+  end
 
   # ---- the session ----
 
