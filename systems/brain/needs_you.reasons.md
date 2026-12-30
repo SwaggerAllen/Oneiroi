@@ -141,7 +141,7 @@ A rest nobody sees is a stall; the bell is where the witness looks for what wait
 Two views of one fact that can be acted on separately become two facts: whichever was acted on second either ran a turn the first had already run, or told him nothing had happened. Settling the record from both, and refusing a second run in words rather than running it, makes the click he uses to clear a notice safe to use for that. Settling the failures one turn answers with it follows brain#89's credits rule, each purpose once; a wake per failed line of the same chat was a duplicate turn for each line he cleared.
 
 Two lists computed at once on a loaded database can finish out of order, and the older one, pushed last, would bring back a failure he had just settled; numbering each computation and pushing only the newest keeps the bell from undoing his act.
-Text until PR #PRNUM.
+Text until PR #535.
 
 ## brain#167
 Restarting paused runs one by one would make the witness do by hand what one decision already says, and a stop that paused work he cannot see on his bell is a stall nobody is told of. One entry keeps the bell to one thing waiting on him, and pushing each stop keeps each stop something he hears of.
