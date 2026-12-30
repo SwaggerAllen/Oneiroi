@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Queue.MergePass
   alias Oneiroi.Brain.Queue.MergePassRetryWorker
@@ -587,7 +588,7 @@ defmodule Oneiroi.Brain.MergePassTest do
             event_type: Atom.to_string(E.PrReturned),
             data: %E.PrReturned{
               actor: MergePass.actor(),
-              at: Oneiroi.Apsu.Clock.now(),
+              at: Clock.now(),
               id: ctx.h,
               task: t,
               act: review.act_id,
