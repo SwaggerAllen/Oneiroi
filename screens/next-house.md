@@ -413,6 +413,16 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
+  *Built (client#61, sunna/queue#48):* a task waiting on input says
+  **Waiting on input** on its card and its page, then what it waits on,
+  who first, each linked where it is answered: `Andrew: 198.8/q3` (a
+  step resting on its question, to the task's open questions),
+  `triage: #212 holds 198.8's finish` (to Triage), `Andrew: its
+  questionable mark` (to the task), `triage: its spin-off #212` (to
+  Triage). A ready review, or a step working on with a question open,
+  says nothing of it. Her coder's caps beneath N name the steps waiting
+  on input that the count leaves out (`code: 3 of 4 (120.8, 123.8,
+  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5).
   *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
   the viewer's on it, ready, active, pending behind a layer, blocked, waived or
   waiting on its merge: **Review →** for one, **Review (n) ▾** for
@@ -473,15 +483,17 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     Several labels AND: a task shows only if it carries every chosen
     label. In the address as `label`, one value per label, repeated.
   - *Status.* One choice among `ready`, `active`, `listening`,
-    `waiting`, `blocked`, `failed` and **questionable**. A task
+    `waiting`, `blocked`, `failed`, **questionable** and **waiting on
+    input** (`input`, client#61). A task
     matches a step status when an activity in its open layer has that
     view as the queue records it, never reinterpreted (blocked folds in
     no task wait the queue does not record as a blocked step). A task
     with no activity in its open layer (between steps) matches no
     Status choice, and still matches Label, Project and Whose.
     Questionable is matched by the task's open mark, not by any step's
-    view, so a marked task with a ready step shows under both. In the
-    address as `status`, one value.
+    view, so a marked task with a ready step shows under both. Waiting
+    on input is matched by the server's read on the task (sunna/queue#48),
+    never by its steps here. In the address as `status`, one value.
   - *With Whose naming a person.* Whose keeps its meaning and is applied
     first: it includes a task where the person (her coder counting as
     hers) holds any unfinished step, one neither done nor skipped, in
@@ -1169,7 +1181,9 @@ Fold back lists the waits it would move and, on a review with no
 throwback, asks which earlier work step takes the work. Drop needs a
 reason and warns when the source waits on it. **Decided** lists the last
 seven days, with show all, each naming who decided. Work's header shows
-the in-triage count and how many hold a step, and opens the view; the
+the in-triage count and how many hold a step, and opens the view; beside
+it, the number of tasks waiting on input (`3 waiting on input`,
+client#61, sunna/queue#48), opening the Backlog filtered to them; the
 count and the link are a witness's, the triage routes being his. Until
 T204's backlog tabs ship, the Backlog keeps its list and gains one link
 to Triage with the count, and Triage has a plain way back to the

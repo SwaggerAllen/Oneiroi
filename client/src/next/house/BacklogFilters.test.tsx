@@ -117,6 +117,17 @@ describe('Status', () => {
     await waitFor(() => expect(screen.queryByText('Task 7')).toBeNull());
   });
 
+  it('Waiting on input (client#61) by the server\'s entries on the task, never by its steps', async () => {
+    const waiting = { kind: 'question' as const, act: '150.1', question: '150.1/q1', task: null, who: 'witness:a' };
+    const tasks = [task(149), task(150, [], { input: [waiting] }), task(151, [], { input: [] })];
+    const cards = [card(149, R, 'ready'), card(150, R, 'active'), card(151, R, 'active')];
+    show({ tasks, cards, status: 'input' });
+    expect(await screen.findByText('Task 150')).toBeTruthy();
+    expect(screen.queryByText('Task 149')).toBeNull();
+    expect(screen.queryByText('Task 151')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Task #150 is waiting on input' }).textContent).toBe('Waiting on input · you: 150.1/q1');
+  });
+
   it('6. Questionable by the open mark, and ready by its step, banner and all', async () => {
     const tasks = [task(149, [], { mark }), task(150)];
     const cards = [card(149, R, 'ready'), card(150, R, 'ready')];
