@@ -85,3 +85,6 @@ A task that was in the backlog when it was dropped comes back there on its resto
 
 ## #12
 The witness asked, on 2026-12-29, for priority in triage as well. The accept is the decision that classifies a filing, so its priority is given there rather than by a second act after it; a rule batch over priority would otherwise claim the task by its old value and move it again on the next set. It is checked with the accept's other checks for sunna/backlog#11's reason: no task is ever half accepted. Nothing given keeps each one's own, so accepting several together never clears a priority someone gave one of them in triage.
+
+## #13
+The one order already decided which of her coder's hand-offs her line wrote first; with writing uncapped it also decides which written hand-off is delivered, so there is still one order and no second one for deliveries. Hand-offs keep their place before her own steps because each is written once and only from open entries, so the group is finite, and writing ahead is what closes the gap. A written hand-off in a closed entry is kept rather than dropped because closing an entry schedules nothing out of existence: reopening it puts the work back in its place.

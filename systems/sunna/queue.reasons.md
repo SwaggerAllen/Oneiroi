@@ -452,3 +452,12 @@ Residents now place tasks in hand batches and arrange the backlog by their own m
 
 ## #48
 The witness asked, on 2026-12-29, for a status on tasks waiting for questions or triage, so that it is obvious they need attention, and approved this rule on 2026-12-30. Every cause is already recorded (a rest, a held close, a mark, a spin-off wait and its triage), so a stored status would be a second record to keep in step with four others and would drift from them; one read deriving it each time keeps one account, and every surface reading that read keeps the card, the page and the count from disagreeing. A ready review and a working step with an open question are left out because they are work someone can do now, and calling them waiting would bury the tasks that truly cannot move. It adds nothing to the bell because the bell already reaches each answerer by name; what was missing was the task's own view of what holds it.
+
+## #65
+A coder step's words were written for a world where a slot held back her writing. Once writing is never held back, a step can be still to write, written and waiting, held or delivered, and each asks something different of the reader: her to write, nobody, someone to lift a hold, or the coder to read. Saying which, with the place among the hand-offs that could go now, tells the reader whose move it is; an unwritten step never says it waits for a slot because that would send the reader to the cap when the move is hers.
+
+## #66
+A step still to write is something she can do now, so it is counted as hers; a written one waits for the platform and nothing she does moves it, so counting it would give her a count she cannot bring to zero. One that needs a conversation named is hers again, because only she can name one.
+
+## #67
+The pause is the house's one switch for its work, and a delivery wakes a coder to work, so a paused house delivers nothing. With slots no longer holding her writing, her line never rests for a slot, so the rest's slot words are gone.
