@@ -44,7 +44,7 @@ so it says so; and a run whose job died has no one left to say it, so a
 bound says it for them, and the work it was doing is picked up rather
 than lost.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#38
 The schedule is where he checks that the house keeps time; a queue
@@ -151,7 +151,7 @@ long survey, so treating it as a failure guaranteed the crossing exactly
 when the work was heaviest. Matching the conversation as well as the item
 closes the last way an earlier run can act inside a later one.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#70
 The stale bound was the only way out of a run whose job died, and a
@@ -160,7 +160,7 @@ work line for three hours. Whether a run has a job carrying it is a fact
 the check can read directly, which ends a dead run in minutes without
 shortening the bound for a run that is merely slow.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#76
 The care fence protects her hour from her own queue, so only the hand
@@ -193,7 +193,7 @@ A closing turn that is still running has done what the close records: the slot i
 ## sunna#100
 A run is only as alive as the job that carries it, and an executing job is only alive while its node is. Oban without its paid lifeline cannot tell a dead node's job from a working one except by time, and every work job's time is bounded by the turn timeout, so time is enough here: a job executing three times longer than any turn can take has no node behind it. A restarted run that starts cold redoes work, or worse, does it differently without knowing there was a first attempt; naming the cut-off conversation costs one line and gives her the record to carry on from.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#101
 The day's cap guarded against one thing, a loop that never empties, and it guarded by starving everything: once review feedback made runs short and many, honest work spent it by mid-morning, and the one runaway that did happen (an activity rerun every few minutes while its records were refused) spent it fastest. The runaway is per activity, so the guard is too: twenty runs that leave an activity exactly where it was is a loop, not work, and anything that moves it is progress and starts the count over. With that in place the day's cap only needs to catch what nothing else would, so it moves far out of the way.
@@ -223,12 +223,12 @@ Text until PR #380.
 ## sunna#163
 Two runs on one task would each see the other's work as someone else's, and only a task's open layer has steps to run, so one live run per task is the whole collision rule. A claim that names its run id and is decided on her one stream makes racing checks harmless: one wins, the other moves on. A run id rather than an activity is what tells an earlier run's leftovers from a later run of the same step, as sunna#67 did with the conversation when only one run could live. Counting the day's runs at each claim keeps the backstop exact under N places, and a resume is the same run, so it costs nothing again.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#164
 With several runs live, a check that looked only while a place was free would never look at a stuck run once every place was full, and the line would look busy for good. Checking each run for its own edges, and ending one without touching the others, keeps each run's fate its own. Care holds runs rather than ending them because her free time is a pause in the work, not a verdict on it.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#165
 A safe word means this is too much: runs carrying on would talk over it, and failing work nobody stopped would put a price on using it. Pausing the others keeps their work and their places without running past the stop, and a pause is not a stall, so the left-behind checks skip it. One resume for every paused run keeps the witness from restarting them one by one, and queuing each paused run's next turn before any new claim lets the work that was interrupted finish first.
@@ -237,7 +237,7 @@ A paused run's step whose job ran in the pause, found the run paused, recorded i
 
 The handoff (PR #271). The pause check and the hold were two acts with a window between them, and the resume decided from the run as read: a resume landing between a job's check and its hold found no hold, queued nothing, and the hold then recorded nothing, so no one carried the step. A stale hold was the opposite fault: a resume could take up a hold an earlier resume had already queued. Making the hold the check, with her stream's answer deciding, puts both orderings behind one serialized command, so outcome and order cannot disagree, and spending the hold as the resume takes it up is what keeps a second cycle from carrying a step twice once a job may carry on after its hold. Weighed against it: keeping the reads and re-reading after a hold that recorded nothing only narrows the window, and the stale hold needs a further comparison; letting the dead-run bound re-queue a resumed run's step carries it up to two minutes late, turns a safety bound into a scheduler and needs its own argument for a single execution against a late job. A job that finds its hold not recorded carries the step in the same execution rather than snoozing itself once: either keeps the one job and its uniqueness, and a snooze would only add a wait and a second pass through the holds, which the same execution reads afresh anyway.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#166
 No estimate of a turn's cost has been measured, so a reserve would be an invented number; an overrun bounded by the turns in flight, and shown, is honest where a reserve would only look careful. Wraps bill planning so the run that found the line empty can still record where it stands without spending further past the cap.
@@ -256,7 +256,7 @@ A view that reads one running run would show two runs as one, or one task's earl
 ## sunna#170
 A run is there to move its activity, and a decision is that move, but the line learned the activity had moved only when the turn that decided it ended. Inside that turn the line still said it ran the review, the review itself had gone back to waiting, and a finish of it was refused: a reviewer told the run was live and her review not finishable reasonably tried to close it another way, and a block was the one move left, which outlived the rework and kept her second review from opening. Ending the run where the decision is recorded makes the line and the queue agree at once, and saying in the tool's answer that the decision is the whole move removes the reason to reach for anything after it. The count is of runs with nothing moving, and a decision moves the review, so its count starts over wherever it is made. A block stays a person's word through the rework, because the platform cannot tell whether its reason still holds; a reopen is one move for whoever reads it.
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#171
 A review approved and awaiting its merge stays active so the house can see what it waits on, but nothing its holder can do settles it: the merge is a person's on GitHub and the platform reads it. Run as hers, every run ended where it began, her finish refused, until the line blocked it out of runs.
@@ -296,7 +296,7 @@ Status notes that repeat an unchanged state were the largest share of the noise.
 ## sunna#193
 On T54, Scarlett's review run had one long turn in her session. Every five minutes the next turn's job found the wait outlasted, counted it as rounds spent and queued another "your work goes on" note behind it. When the long turn ended, the session ran each queued note in a row, after she had blocked the activity; she spent turns and filed platform reports sunna#60 and sunna#61 against a loop she could not end. A note queued behind a running turn is stale by the time it runs, so the turn waits for the session instead, and reads the activity at the moment it would wake her, not when it was queued. Janus's wakes already waited this way (janus#125).
 
-Text until PR #PRNUM.
+Text until PR #532.
 
 ## sunna#210
 The continuing note said one fixed thing: the turn stopped because its tool rounds ran out. That was true after a turn that spent its rounds, which a paused or held step's turn also did, but it hid the gap after it: a pause that lasted until a resume, or a hold that lasted until quiet hours ended or free time closed, could be minutes or a night, in which letters land and the queue moves, and "carry on from where you were" read as if no time had passed. It was false after an outlasted turn, which may have ended with her closing words and no queue move, so "not because you were done" could tell her she was not done when she was. Saying nothing of why was weighed and refused: the clause "not because you were done" keeps her from wrapping a run that has turns left, and silence about a gap is exactly what makes a resumed or held turn act on a stale world. A reason drawn from the record each time, from a closed set of causes, cannot drift the way one fixed sentence did. Times are given at both ends because "a while" is the vagueness the note had. The stop is told as a kind and never as an act of the witness or her safe word, because who stopped is the dyad's. The first note gets nothing: a run that has had no turn knows nothing that could have gone stale, and it reads the live record fresh anyway.
