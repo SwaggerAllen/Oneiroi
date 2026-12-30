@@ -4512,4 +4512,28 @@ defmodule Oneiroi.Seshat.EventMemoryTest do
     assert whole?(c, n, obs)
     assert readback(c, f).effect.state == "lapsed"
   end
+
+  test "65.9 q1: every search hit an event adds is a noun path, which the citation picker leaves out (client#46)",
+       c do
+    n = event(c, "Thursday group")
+    weekly(c, n, ["thu"], ["19:00"], "2026-11-01")
+    observe(c, n, "The group met on a Thursday")
+    cite = cite(c, n, "2026-12-03T19:00")
+
+    hits =
+      for q <- [
+            "thursday group",
+            "met on a thursday",
+            "weekly",
+            "thu",
+            "19:00",
+            cite,
+            occ_id(cite)
+          ],
+          hit <- Seshat.noun_matches(docs(c), q),
+          do: hit
+
+    assert hits != []
+    assert Enum.all?(hits, &String.starts_with?(&1.noun, "noun/"))
+  end
 end
