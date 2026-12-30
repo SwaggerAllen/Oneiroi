@@ -1045,7 +1045,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     merges; seshat#131) and one link line for each person's post in its
     work document threads (author, document, first words, a jump to the
     post), never unread. A house document thread on a linked document adds
-    none. In it the witness's composer offers no `@` completion and
+    none. In it the witness's composer offers no `@` completion (the
+    mention list below is proposed, client#62, not built) and
     says "Ask with a queue question", linking to the question form on the
     step (client#34, seshat/turns#3): the open layer's first ready or
     active step's page, else the task's. A person's post there, or in a
@@ -1264,7 +1265,10 @@ history and edit stay theirs).
   reply starts it); once it is shared to the house its house thread
   too, *In the house*. A house document has its house thread (the first
   reply posts on the document and starts it). A reply written anywhere
-  appears without a reload.
+  appears without a reload. *Proposed, not built:* the reply box on *In
+  the house* offers the mention list and shows the server's note on a
+  mention that woke nobody (client#62, client#68; "The mention list"
+  below).
 - **Its threads' kinds** (task #50's decision transfer; built in the
   client): the sheet lists each of the document's threads with its kind, **House** (a house
   document thread, started outside any task) or **Work · task #n** (a
@@ -1329,3 +1333,58 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat and a task session use the thread composer, "+" and all.
 - **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
 - **Chips naming this server** link as their short form does (client#46).
+
+## The mention list
+
+*Proposed by task #194's decision transfer, not built.* client#62 to client#69, seshat/turns#4, gaia#89.
+
+Typing `@` and at least one character in a thread composer opens a short list of what could be mentioned there; each row shows the exact text it inserts and what that mention will do, and choosing one replaces what was typed after the `@` with the full mention and one space (client#62 to client#65). It only types: a sent mention means what seshat/turns#3 says, completed or typed.
+
+**Where it is offered today** (the rule in client#62 decides; this is where it falls):
+
+- *In:* the house's reply and new-thread words; the reply box in Work's Chat, in a task's thread and its work document threads; the reply box in a document's thread sheet, on *In the house*; the words with a vote and a ballot's Why.
+- *Out:* a succession's composers; the box in a task session and in a resident's chat; *Between you two*; letters; a review's note and every other note, reason or answer on the queue. A new thread's title offers none, though a name typed there by hand still counts.
+- *The server's note* on a mention that woke nobody shows under every box that offers the list (client#68): Work's Chat as today, and the house's composer and the document's thread sheet as well.
+
+**Acceptance examples.** The house: Andrew (witness, folder `andrew`), Lily (slug `lily`), Scarlett (slug `scarlett`) and Mira (slug `mira`). Task 194 is open; Lily owns it, Scarlett and Andrew hold steps on it, Mira is not on it, and Lily's coder is its worker, working. Andrew is writing.
+
+In a house thread:
+
+1. `Thanks @sc` → one row, `@scarlett`. Tab → `Thanks @scarlett ` with the caret after the space.
+2. `@` alone → no list. `@a` → only `@all`; Andrew is not offered to himself.
+3. `allen@sc` → no list. Pasting `see @scarlett's note` → no list; sent, it names Scarlett.
+4. `@sc`, Esc, then `a` → the list stays closed. Sent as `@sca`, it names nobody.
+5. `@sc`, Enter → completes, with no new line. With no list open, Enter does what it does today.
+6. `@scarlett` typed whole, then `'s` → the list closes; sent, it names Scarlett.
+7. `@scarlett ` completed, then backspaced to `@scarl` → the list opens again.
+8. `` `@sc `` in a code span → no list.
+9. `@T` → the line "Type a task's number", which Enter and Tab ignore.
+10. `@T19` with 19, 190 and 194 open and 191 closed → `@T19`, its people, then `@T194` and `@T190`, each with its title; 191 is not there.
+11. `@T194` → `@T194`, `@T194-lily`, `@T194-scarlett`, `@T194-lily-coder`; Mira is not there. Choosing the third inserts `@T194-scarlett `; sent, only Scarlett's session on 194 gets a turn, and she answers in this house thread.
+12. `@t194-s` → `@T194-scarlett` alone. Tab inserts it with a capital T.
+13. `@T191`, a closed task → no list. Sent, the note says task 191 is closed and nobody was woken, and it shows under the box.
+
+In task 194's thread:
+
+14. `@l` → `@lily`, saying only her session on 194 and no round. Chosen and sent as `@lily is this right?`, her session gets one turn, her chat nothing, and no round starts.
+15. The same words without a name → the round starts, as today.
+16. `@m` → no list, since Mira is not on the task. `@mira` typed whole and sent → he is told she is not on task 194, and the post starts a round as any post would.
+17. `@al` → no list. `@all` typed whole reaches no resident by name, as today.
+18. `@T` → `@T194`, `@T194-lily`, `@T194-scarlett`, `@T194-lily-coder`. Choosing `@T194` → a round, with a turn for the worker.
+19. `@T19` → the same rows as example 10, and 194's own row says it starts a round here.
+20. The worker is released → no `-coder` row, here or in a house thread.
+21. In 194's work document thread, 14 to 20 behave the same.
+22. Task 194 closes, and Lily's witness Ben joins the house → in its thread `@l` gives no list and `@b` offers `@ben`.
+
+Everywhere:
+
+23. The same post, completed from the list and typed by hand → identical bodies and identical wakes.
+24. The members read fails, then `@sc` → the "not loaded" line; Enter adds a new line; `@scarlett` typed whole still names her.
+25. The members load and task 194's sessions read fails, in a house thread, then `@T194` → the `@T194` row and a line saying its sessions are not loaded.
+26. A witness named Scarlett joins, so her name-folder is `scarlett` too. `@sc` → two rows, resident and witness, both inserting `@scarlett ` and each saying it also names the other; sent, it reaches both. In 194's thread `@T194-scarlett` is offered with no such line, since an `@T` form names only residents.
+27. A witness named Mary Ann → her row inserts `@mary-ann `. A witness who has given no name is called "Lily's witness" and has no folder → the row inserts `@Lily's witness ` and says it also names Lily, since the server finds `@Lily` in it.
+28. Lily is renamed Lilian after `@lily ` was completed → it still names her, since her slug did not change.
+29. In a succession's thread, in Lily's session on 194 and in her chat, `@l` and `@T194` → no list.
+30. The client's word-character class is changed to ASCII `\w` → the shared table's `é@lily` row fails on the client (seshat/turns#4).
+31. `@T٣`, `@T9٣` and `@T99999999999999999999` are sent in a house thread → each post lands once and he gets an ordinary answer. The first two are plain text; the third's note says there is no such task (seshat/turns#4).
+32. On a phone with the keyboard up, and with a screen reader: `@l` shows its list above the caret, a tap completes it, and the row's text and what it does are announced while focus stays in the box.

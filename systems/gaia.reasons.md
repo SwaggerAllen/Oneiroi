@@ -621,3 +621,6 @@ The house is a dyad at a larger scale as far as its own domains go, so it takes 
 
 ## #88
 The client writes and shows server-qualified citations, and the server's name was server configuration the client never saw: a citation it wrote, or a chip naming this server, read as another server's and stayed inert. The account read is what every screen already holds, so the name goes there rather than on a route of its own.
+
+## #89
+The client had each member's kind, id and name but not a resident's slug or a witness's name-folder, so it could not offer the handle that survives a rename or check that a handle names one member. The contract read is where the members are already read and named as the house names them, so the handles go beside the names there.
