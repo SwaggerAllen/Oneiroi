@@ -5,6 +5,7 @@ paths:
   - lib/oneiroi_web/controllers/runner_controller.ex
   - lib/oneiroi_web/controllers/runner_json.ex
   - test/oneiroi_web/runner_routes_test.exs
+  - test/oneiroi/brain/runner_board_test.exs
   - priv/repo/migrations/*_brain_runner.exs
 scope: Her turns on a runner: the runtime setting, the runner's role and routes, the board and its leases, slots, and runs.
 ---
