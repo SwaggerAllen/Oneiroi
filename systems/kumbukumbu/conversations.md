@@ -19,6 +19,7 @@ paths:
   - priv/repo/migrations/20261219000300_kumbukumbu_turn_presentations.exs
   - priv/repo/migrations/20261224220000_kumbukumbu_tool_calls.exs
   - priv/repo/migrations/20261225010000_kumbukumbu_capture_failure_sealed.exs
+  - priv/repo/migrations/20261230200000_kumbukumbu_capture_failure_sealed_parties.exs
   - lib/oneiroi_web/controllers/conversation_controller.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/tool_call_controller.ex
@@ -143,6 +144,10 @@ Its tables, whose schemas and queries kumbukumbu/conversation-store holds with t
   - *What the words claim.* Emitted is the earliest copy the platform gets, never what the model chose upstream of it, and the view says so (brain#227). On a runner turn the schema is the list given to the runner, and is labelled so.
   - *Older turns.* A turn from before the record opens with what exists: the received arguments and the result from the stored line, and the schema where the turn has a digest; the emitted side says it was not recorded before this was built. A stored line that cannot be split with certainty is shown whole and unsplit, never guessed at. Where a turn had two tool lists and a call's round is unknown, both are offered, saying so.
   - *Where.* The read takes any turn its reader may read; the Chat screen alone opens it (screen:next-chat), and work runs and coder conversations have no screen for it yet.
+
+- **#2 A failed turn's row keeps its seal's parties as well as its mark, and two different seals on one turn leave her alone on it, for good.** Extends kumbukumbu#258, whose rule stands as it is.
+  - *The parties.* The capture failure's row keeps the parties of the seal its failure carries, sorted and each once, so two lists of the same parties are equal; none when the failure is not sealed or was recorded before they were kept. The mark and every read of it are unchanged, no response to the client carries the parties, and a rebuild from the events fills them.
+  - *Later failures of the same turn.* One without a seal keeps the row's parties; one with parties fills a row that had none; one with the same parties keeps them. One with different parties is a fault, since a turn's seal is set when it is queued and both records of a failed turn copy it: the row keeps her alone, neither list replacing the other nor the two joined, and stays so whatever comes later, with one warning naming the turn and no parties.
 
 ### Raw tool-call view acceptance examples
 

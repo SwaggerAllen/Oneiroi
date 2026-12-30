@@ -141,9 +141,13 @@ A rest nobody sees is a stall; the bell is where the witness looks for what wait
 Two views of one fact that can be acted on separately become two facts: whichever was acted on second either ran a turn the first had already run, or told him nothing had happened. Settling the record from both, and refusing a second run in words rather than running it, makes the click he uses to clear a notice safe to use for that. Settling the failures one turn answers with it follows brain#89's credits rule, each purpose once; a wake per failed line of the same chat was a duplicate turn for each line he cleared.
 
 Two lists computed at once on a loaded database can finish out of order, and the older one, pushed last, would bring back a failure he had just settled; numbering each computation and pushing only the newest keeps the bell from undoing his act.
+Text until PR #PRNUM.
 
 ## brain#167
 Restarting paused runs one by one would make the witness do by hand what one decision already says, and a stop that paused work he cannot see on his bell is a stall nobody is told of. One entry keeps the bell to one thing waiting on him, and pushing each stop keeps each stop something he hears of.
 
 ## brain#174
 The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.
+
+## #2
+brain#143's reasons hold for one record and one run per group. One turn for a failed sealed letter's wake and a failed message of his has no right seal: unsealed, it shows him the letter's words; sealed, it hides from him the answer to his own message. Splitting the group by seal costs a second click when both are open, and keeps each turn's seal the one its failures had. One reading of the seal, for the grouping and the rerun alike, keeps a failure grouped as unsealed from running sealed, or the reverse. Her alone, when the parties are not known, keeps the wake rather than refusing it, and never runs it unsealed, which is the fault itself. The note says so because a rerun's last message is not sent as the letter's reply: words she left in a sealed chat for her housemate would reach neither him nor her.

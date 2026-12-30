@@ -8,6 +8,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.ConversationStore
   alias Oneiroi.Kumbukumbu.Events
@@ -592,6 +594,39 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
   defp failure_sealed?(%{sealed: [_ | _]}), do: true
   defp failure_sealed?(_e), do: false
 
+  # The parties a failure's row keeps (kumbukumbu/conversations#2): the
+  # event's, sorted and each once, so two lists of the same parties are
+  # equal. A turn's seal is set when it is queued and never changes, so
+  # two failures of one turn naming different parties is a fault: it
+  # fails closed to her alone, for good, and neither list is kept.
+  defp failure_parties(held, e) do
+    case {held, parties(e.sealed)} do
+      {held, nil} ->
+        held
+
+      {nil, parties} ->
+        parties
+
+      {same, same} ->
+        same
+
+      {held, _other} ->
+        alone = ["resident:" <> e.resident_id]
+
+        if held != alone,
+          do:
+            Logger.warning(
+              "kumbukumbu: a failed turn named two different seals; kept to her alone",
+              turn_ref: e.turn_ref
+            )
+
+        alone
+    end
+  end
+
+  defp parties([_ | _] = parties), do: parties |> Enum.uniq() |> Enum.sort()
+  defp parties(_none), do: nil
+
   # Tool receipts can precede capture. Rebuild just the affected totals
   # from their original grains inside the same projection transaction.
   defp seal_retrieval(repo, %{sealed: [_ | _]} = e) do
@@ -812,9 +847,20 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
          )
        )}
     end)
+    |> Multi.run(:parties, fn repo, _changes ->
+      held =
+        repo.one(
+          from(f in CaptureFailure,
+            where: f.resident_id == ^e.resident_id and f.turn_ref == ^e.turn_ref,
+            select: f.sealed_parties
+          )
+        )
+
+      {:ok, failure_parties(held, e)}
+    end)
     |> Multi.insert(
       :failure,
-      fn %{party: party} ->
+      fn %{party: party, parties: parties} ->
         %CaptureFailure{
           resident_id: e.resident_id,
           turn_ref: e.turn_ref,
@@ -824,6 +870,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
           surface_kind: e.surface_kind,
           feedback_settlement: is_map(e.retrieval),
           sealed: failure_sealed?(e),
+          sealed_parties: parties,
           failed_at: e.at
         }
       end,
@@ -840,7 +887,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Projectors.Conversations do
               failed_at: ^e.at,
               resolved_at: nil,
               how: nil,
-              sealed: fragment("? OR EXCLUDED.sealed", f.sealed)
+              sealed: fragment("? OR EXCLUDED.sealed", f.sealed),
+              sealed_parties: fragment("EXCLUDED.sealed_parties")
             ]
           ]
         ),
