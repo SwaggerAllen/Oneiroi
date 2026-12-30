@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.Queue.TriageSort do
   queue that triage covers is sorted once. A started task, or an
   unstarted one in a live batch, stays in the backlog, recorded as
   accepted with why; an unstarted task in no batch goes to triage,
-  unattached. A check-in's task, a delegated session's task and a
+  unattached. A schedule's task, a delegated session's task and a
   succession workspace's queue are left exactly as they are. `plan/1`
   reads what it would do, task by task, writing nothing; `run/1` does
   it through each task's stream, and a repeat leaves what it sorted.

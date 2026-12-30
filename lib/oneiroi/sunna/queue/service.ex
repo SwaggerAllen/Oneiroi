@@ -22,10 +22,12 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Sunna.Queue.BatchSort
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream
   alias Oneiroi.Sunna.Queue.Sessions
   alias Oneiroi.Sunna.Queue.Space
+  alias Oneiroi.Sunna.Queue.Task, as: QueueTask
   alias Oneiroi.Sunna.Queue.Templates, as: QueueTemplates
   alias Oneiroi.Sunna.Queue.Triage
   alias Oneiroi.Sunna.Queue.TriageDesk
@@ -81,16 +83,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # through, each as its own act runs it (sunna/queue#18 to #20).
   defp acts(h, actor) do
     %{
-      drop: fn n, note ->
-        on_task(h, actor, %C.DropTask{
-          actor: actor,
-          at: Clock.now(),
-          id: h,
-          task: n,
-          note: note,
-          unstarted: true
-        })
-      end,
+      # As a drop of its own does it, settlement, folds and filings
+      # included (sunna/queue#37, #42), refusing a started task before any.
+      drop: fn n, note -> drop(h, n, note, actor, unstarted: true) end,
       reset: fn n, onto, ctx, actor ->
         reset_template(h, n, nil, onto, actor, house: ctx.house)
       end,
@@ -111,6 +106,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
       end
     }
   end
+
+  @doc "See `Triage.priority_offer/4`."
+  def priority_offer(h, n, actor, opts), do: Triage.priority_offer(h, n, actor, opts)
 
   @doc "See `Triage.restore_offer/3`."
   def restore_offer(h, n, actor), do: Triage.restore_offer(h, n, actor)
@@ -286,7 +284,11 @@ defmodule Oneiroi.Sunna.Queue.Service do
     with :ok <- member(household_id, actor),
          :ok <- Restream.ensure(household_id),
          {:ok, source} <- source(household_id, attrs[:source]),
-         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
+         {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner),
+         {:ok, drops} <- template_gates(household_id, attrs, layers),
+         {:ok, timing} <- opening_timing(attrs[:timing]),
+         {:ok, opened_by} <- opened_by(attrs[:opened_by], actor),
+         :ok <- given_settings_ok(household_id, attrs, layers, opened_by, actor) do
       # Every task an agent files opens in triage (sunna/queue#6), its
       # filing recorded with its opening.
       filing = TriageDesk.filing(household_id, attrs, actor, source)
@@ -308,7 +310,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
         links: List.wrap(attrs[:links]),
         builders: Reads.builders(household_id),
         source: source,
-        template_version: template_version(household_id, attrs)
+        template_version: template_version(household_id, attrs),
+        drops: drops,
+        timing: timing,
+        opened_by: opened_by
       }
 
       # Numbered by the household, then opened on its own stream
@@ -333,6 +338,137 @@ defmodule Oneiroi.Sunna.Queue.Service do
       {:ok, n}
     end
   end
+
+  # A template's drops, carried with its layers (sunna/queue#30); layers
+  # given whole beside a template keep its reviews, or the opening is
+  # refused, naming the gate act (sunna/queue#29).
+  defp template_gates(household_id, %{template: name} = attrs, layers) when is_binary(name) do
+    case Reads.template(household_id, name) do
+      nil ->
+        {:ok, []}
+
+      t ->
+        changed =
+          is_list(attrs[:layers]) &&
+            Rules.gates_given_review_change(t.layers["layers"], layers, attrs[:slots])
+
+        if changed,
+          do:
+            {:error,
+             Error.new(:sunna_queue_gate_act_required, :sunna_queue_open_gates,
+               named:
+                 Rules.gates_gate_act_words(
+                   "the layers given change the reviews of the template #{name}: #{changed}"
+                 )
+             )},
+          else: {:ok, t.layers["drops"] || []}
+    end
+  end
+
+  defp template_gates(_household_id, _attrs, _layers), do: {:ok, []}
+
+  # The settings the opener gives, or the schedule (sunna/queue#36): each
+  # one its step's plugin lets that giver set, a witness's only from a
+  # witness. A template's own were checked as it was defined.
+  defp given_settings_ok(household_id, attrs, layers, opened_by, actor) do
+    source = if is_map(opened_by), do: :schedule, else: :opener
+    witness? = actor.kind == :witness
+
+    specs =
+      case {attrs[:layers], attrs[:template] && Reads.template(household_id, attrs[:template])} do
+        {given, _} when is_list(given) -> List.flatten(layers)
+        {nil, %{layers: %{"layers" => t}}} -> given_steps(t, attrs[:settings] || %{})
+        _none -> []
+      end
+
+    Rules.fault_ok(
+      Rules.settings_fault(specs, source, witness?),
+      &Error.new(:sunna_queue_setting_refused, :sunna_queue_task_setting, named: &1)
+    )
+  end
+
+  @doc """
+  The first setting a schedule gives a template's steps that their
+  plugins do not let it give (sunna/queue#36, sunna/checkins#3), named,
+  or nil: `settings` is position (`"2.1"`, or `"2.1/<assignee>"`) to
+  name to value, read as the opening reads the opener's; `witness?`
+  whether a witness sets the schedule, who alone gives a witness's
+  setting. A position the template has no step at is named too.
+  """
+  def schedule_settings_fault(household_id, template, settings, witness?) do
+    case is_map(settings) && Reads.template(household_id, template) do
+      %{layers: %{"layers" => layers}} ->
+        unplaced =
+          Enum.find(Map.keys(settings), fn position ->
+            not placed?(layers, position)
+          end)
+
+        if unplaced,
+          do: "#{template} has no step #{unplaced}",
+          else: Rules.settings_fault(given_steps(layers, settings), :schedule, witness?)
+
+      _none ->
+        nil
+    end
+  end
+
+  defp placed?(layers, position) do
+    [at | _] = String.split(to_string(position), "/", parts: 2)
+
+    with [i, j] <- String.split(at, "."),
+         {i, ""} when i > 0 <- Integer.parse(i),
+         {j, ""} when j > 0 <- Integer.parse(j),
+         %{} <- layers |> Enum.at(i - 1, []) |> Enum.at(j - 1) do
+      true
+    else
+      _ -> false
+    end
+  end
+
+  # Each setting given at opening on the template step it names by
+  # position (`"2.1"`, or `"2.1/<assignee>"` for one resident's step).
+  defp given_steps(template, given) do
+    for {position, values} <- given do
+      [at | _] = String.split(to_string(position), "/", parts: 2)
+
+      spec =
+        with [i, j] <- String.split(at, "."),
+             {i, ""} <- Integer.parse(i),
+             {j, ""} <- Integer.parse(j),
+             %{} = spec <- template |> Enum.at(i - 1, []) |> Enum.at(j - 1) do
+          spec
+        else
+          _ -> %{}
+        end
+
+      %{
+        id: "step #{at}",
+        name: Rules.get(spec, :name),
+        type: Rules.get(spec, :type),
+        plugin: Rules.get(spec, :plugin),
+        settings: values
+      }
+    end
+  end
+
+  # A task's timing (sunna/queue#36): plain values, each optional.
+  defp opening_timing(given) do
+    Rules.timing(given)
+  end
+
+  # What opened a task when no person did (sunna/queue#36): given by the
+  # platform's own jobs alone (a schedule's opening), never by a member.
+  defp opened_by(nil, _actor), do: {:ok, nil}
+
+  defp opened_by(%{} = given, %Actor{kind: kind}) when kind in [:job, :platform],
+    do: {:ok, Map.new(given, fn {k, v} -> {to_string(k), v} end)}
+
+  defp opened_by(_given, _actor),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_task_opened_by,
+         named: "only the platform says what opened a task; a member's opening is her own"
+       )}
 
   # The version of its template a task copies (sunna#90, #205), held on
   # its own record; none for layers given whole.
@@ -615,7 +751,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
         act: act,
         assignee: assignee,
         note: note,
-        builders: Reads.builders(household_id)
+        builders: Reads.builders(household_id),
+        bound: QueuePlugins.bound(household_id)
       })
 
   @doc """
@@ -1028,6 +1165,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
         documents: [],
         reason: reason,
         builders: Reads.builders(household_id),
+        bound: QueuePlugins.bound(household_id),
         house: opts[:house] == true
       })
     end
@@ -1082,7 +1220,75 @@ defmodule Oneiroi.Sunna.Queue.Service do
   (the template's default when left out); `withhold` an approval that
   keeps the artifact where it is; `note`, required.
   """
-  def decide(household_id, task, act, attrs, %Actor{} = actor),
+  def decide(household_id, task, act, attrs, %Actor{} = actor) do
+    with :ok <- plugin_review_check(household_id, task, act, attrs[:outcome], actor) do
+      decide_review(household_id, task, act, attrs, actor)
+    end
+  end
+
+  # A review whose plugin closes it on a record of its own (xenia#28,
+  # influencer.review) is approved by the platform on that record; a
+  # hand approval while the plugin says its record is open is refused
+  # with the plugin's own words.
+  defp plugin_review_check(_h, _task, _act, _outcome, %Actor{kind: :platform}), do: :ok
+
+  defp plugin_review_check(h, task, act_id, outcome, _actor) do
+    with %{task: t, layers: layers} <- Reads.task(h, task),
+         acts = List.flatten(layers),
+         %{} = act <- Enum.find(acts, &(&1.act_id == act_id)),
+         %{close: :ledger_record, impl: impl} when is_atom(impl) and not is_nil(impl) <-
+           Rules.plugins_resolve(act),
+         true <- Code.ensure_loaded?(impl) and function_exported?(impl, :review_check, 2) do
+      ctx = %{
+        household_id: h,
+        task: %{number: task, title: t.title, owner: t.owner, acts: Enum.map(acts, &plugin_act/1)},
+        act: plugin_act(act),
+        resident_id: bound_resident(h, acts),
+        state: %{}
+      }
+
+      case impl.review_check(ctx, outcome) do
+        :ok ->
+          :ok
+
+        {:error, words} ->
+          {:error,
+           Error.new(:sunna_queue_plugin_check_refused, :sunna_queue_review_plugin, why: words)}
+      end
+    else
+      _not_a_plugin_review -> :ok
+    end
+  end
+
+  defp plugin_act(a) do
+    plugin =
+      case Rules.plugins_resolve(a) do
+        nil -> nil
+        m -> Rules.plugins_ref(m)
+      end
+
+    %{id: a.act_id, plugin: plugin, status: a.status, assignee: a.assignee, type: a.type}
+  end
+
+  # An influencer task's bound resident is the one its enable names
+  # (xenia#26), its pass's holder for a household enabled before.
+  defp bound_resident(h, acts) do
+    case QueuePlugins.bound(h)["influencer"] do
+      "resident:" <> id -> id
+      _none -> pass_holder(acts)
+    end
+  end
+
+  defp pass_holder(acts) do
+    Enum.find_value(acts, fn a ->
+      case {Rules.plugins_key(a), a.assignee} do
+        {"influencer.pass", "resident:" <> id} -> id
+        _other -> nil
+      end
+    end)
+  end
+
+  defp decide_review(household_id, task, act, attrs, actor),
     do:
       on_task(household_id, actor, %C.DecideReview{
         actor: actor,
@@ -1206,8 +1412,149 @@ defmodule Oneiroi.Sunna.Queue.Service do
         task: task,
         layers: stamp_surface_layers(layers, actor),
         note: note,
+        builders: Reads.builders(household_id),
+        enabled: QueuePlugins.enabled_units(household_id),
+        bound: QueuePlugins.bound(household_id)
+      })
+
+  @doc """
+  The gate act on a task (sunna/queue#29): `attrs` its `change` ("add" or
+  "drop") and `note`; for a drop `review`, the review's id; for an add
+  `guards`, the activity it goes in front of, or `position` (1-based, the
+  layer it makes) with `spec` (its name, holder and, at a position, its
+  artifact, destination and action).
+  """
+  def change_gate(household_id, task, attrs, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.ChangeGate{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        change: attrs[:change],
+        review: attrs[:review],
+        guards: attrs[:guards],
+        position: attrs[:position],
+        spec: attrs[:spec],
+        note: attrs[:note],
         builders: Reads.builders(household_id)
       })
+
+  @doc """
+  The gate act on a template (sunna/queue#29): as `change_gate/4`, steps
+  named by position (`"2.1"`). A change applies to tasks opened after;
+  an open task keeps the gates it was opened with.
+  """
+  def template_gate(household_id, name, attrs, %Actor{} = actor) do
+    with :ok <- member(household_id, actor),
+         %{} = t <- Reads.template(household_id, name) || no_template() do
+      at = DateTime.to_iso8601(Clock.now())
+
+      case Rules.gates_template_change(
+             t.layers["layers"],
+             t.layers["drops"] || [],
+             attrs,
+             Household.me(actor),
+             at
+           ) do
+        {:ok, layers, drops, gate} ->
+          dispatch(household_id, actor, %C.DefineTemplate{
+            actor: actor,
+            at: Clock.now(),
+            id: household_id,
+            name: name,
+            title: t.title,
+            layers: layers,
+            builders: Reads.builders(household_id),
+            gate: gate,
+            drops: drops
+          })
+
+        {:refused, words} ->
+          {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_gate, named: words)}
+      end
+    end
+  end
+
+  @doc """
+  A template's gate sheet (sunna/queue#29), as `viewer` may act on it:
+  each review by position with the action valid now, decided by the check
+  `template_gate/4` refuses by, and the Dropped list. Nil for a template
+  the house has not.
+  """
+  def template_gate_sheet(household_id, name, %Actor{} = viewer) do
+    with :ok <- member(household_id, viewer) do
+      case Reads.template(household_id, name) do
+        nil ->
+          nil
+
+        t ->
+          t.layers["layers"]
+          |> Rules.gates_template_sheet(t.layers["drops"] || [], viewer.kind)
+          |> Map.put(:template, name)
+      end
+    end
+  end
+
+  defp no_template,
+    do: {:error, Error.new(:sunna_queue_no_such_template, :sunna_queue_template_gate_absent)}
+
+  @doc """
+  A task's gate sheet (sunna/queue#29), as `viewer` may act on it: each
+  review's state, holder and layer, the person and note behind its state,
+  the one action valid now (decided by the checks the gate act refuses
+  by), the words a plugin asks shown before a drop saves; and the
+  Dropped list. Nil for a task the house has not.
+  """
+  def gate_sheet(household_id, task, %Actor{} = viewer) do
+    with :ok <- member(household_id, viewer) do
+      state =
+        Commanded.aggregate_state(
+          Oneiroi.Commanded,
+          QueueTask,
+          "task-#{household_id}-#{task}"
+        )
+
+      case QueueTask.Gates.sheet(state, task, viewer) do
+        nil -> nil
+        sheet -> with_history(sheet, Reads.task(household_id, task))
+      end
+    end
+  end
+
+  # The person and note behind each review's state, read off its history
+  # (sunna/queue#29): its decision, waiver or skip; a review decided with
+  # changes and open again reads reopened, its decision kept.
+  defp with_history(sheet, %{history: history}) do
+    reviews =
+      Enum.map(sheet.reviews, fn r ->
+        rows =
+          Enum.filter(history, &(&1.act_id == r.id and &1.what in ~w(decided waived skipped)))
+
+        case {r.state, List.last(rows)} do
+          {_state, nil} ->
+            Map.merge(r, %{by: nil, note: nil, at: nil})
+
+          {"pending", %{what: "decided"} = row} ->
+            Map.merge(r, %{
+              state: "reopened",
+              earlier: row.outcome,
+              by: who(row),
+              note: row.note,
+              at: row.at
+            })
+
+          {_state, row} ->
+            Map.merge(r, %{by: who(row), note: row.note, at: row.at, outcome: row.outcome})
+        end
+      end)
+
+    %{sheet | reviews: reviews}
+  end
+
+  defp with_history(sheet, _none), do: sheet
+
+  defp who(row), do: "#{row.actor_kind}:#{row.actor_id}"
 
   @doc "Attaches a document to a task (sunna#91): `role` a slot name or `source` (the default)."
   def attach_document(household_id, task, citation, role, %Actor{} = actor),
@@ -1239,19 +1586,16 @@ defmodule Oneiroi.Sunna.Queue.Service do
   lists, its page still read by its number.
   """
   def archive(household_id, task, note, %Actor{} = actor) do
-    # A fold into it stopped partway is finished first (sunna/queue#9).
+    # A fold into it stopped partway is finished first (sunna/queue#9),
+    # once the archive is known to be allowed.
     with :ok <- TriageDesk.not_folding(household_id, task),
+         :ok <- unrefused(household_id, actor, C.ArchiveTask, task, note),
          :ok <- TriageDesk.finish_folds_into(household_id, task),
          note = TriageDesk.closing_words(household_id, task, note),
          filing = filing_page(household_id, task),
+         :ok <- settled(household_id, task),
          :ok <-
-           on_task(household_id, actor, %C.ArchiveTask{
-             actor: actor,
-             at: Clock.now(),
-             id: household_id,
-             task: task,
-             note: note
-           }) do
+           on_task(household_id, actor, closing(C.ArchiveTask, household_id, task, note, actor)) do
       TriageDesk.closed_in_triage(household_id, filing, actor, note)
       TriageDesk.source_closed(household_id, task, "archived")
     end
@@ -1259,27 +1603,113 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   @doc """
   Drops a task, with a note: it counts as complete, releasing what waits
-  on it (§1). Owing folded work, the note first names that work and the
-  tasks waiting on it (sunna/queue#10); its filings in triage stay there,
-  unattached (sunna/queue#7).
+  on it (§1). Each activity whose plugin declares a settlement is settled
+  first, and the drop waits for all of them (sunna/queue#37). Owing folded
+  work, the note first names that work and the tasks waiting on it
+  (sunna/queue#10); its filings in triage stay there, unattached
+  (sunna/queue#7).
   """
-  def drop(household_id, task, note, %Actor{} = actor) do
-    # A fold into it stopped partway is finished first (sunna/queue#9).
+  def drop(household_id, task, note, %Actor{} = actor, opts \\ []) do
+    # A fold into it stopped partway is finished first (sunna/queue#9),
+    # once the drop is known to be allowed.
+    extra = Keyword.take(opts, [:unstarted])
+
     with :ok <- TriageDesk.not_folding(household_id, task),
+         :ok <- unrefused(household_id, actor, C.DropTask, task, note, extra),
          :ok <- TriageDesk.finish_folds_into(household_id, task),
          note = TriageDesk.closing_words(household_id, task, note),
          filing = filing_page(household_id, task),
+         :ok <- settled(household_id, task),
          :ok <-
-           on_task(household_id, actor, %C.DropTask{
-             actor: actor,
-             at: Clock.now(),
-             id: household_id,
-             task: task,
-             note: note
-           }) do
+           on_task(
+             household_id,
+             actor,
+             closing(C.DropTask, household_id, task, note, actor, extra)
+           ) do
       TriageDesk.closed_in_triage(household_id, filing, actor, note)
       TriageDesk.source_closed(household_id, task, "dropped")
     end
+  end
+
+  @doc """
+  Settlement, then the drop (sunna/queue#37): whatever drops the task (a
+  person's drop, an expiry), each activity whose plugin declares a
+  settlement settled first with its own reasons, the drop only once all
+  have finished. As `drop/4` does, a fold into it stopped partway is
+  finished first (sunna/queue#9), the note names folded work it owes
+  (sunna/queue#10), and its filings in triage are left there, unattached
+  (sunna/queue#7). Safe to run again: a crash before the drop is
+  finished by the next attempt, a task already dropped only has its
+  filings unattached again, and a closed task drops nothing.
+  """
+  def drop_settled(household_id, task, %Actor{} = actor, note) do
+    case Reads.task(household_id, task) do
+      %{task: %{status: "open"}} ->
+        port = Ports.impl!(:settlement)
+
+        with :ok <- TriageDesk.not_folding(household_id, task),
+             :ok <- refusal(household_id, actor, C.DropTask, task, note),
+             :ok <- TriageDesk.finish_folds_into(household_id, task),
+             note = TriageDesk.closing_words(household_id, task, note),
+             filing = filing_page(household_id, task),
+             :ok <- port.settle_task(household_id, task),
+             {:ok, _} <-
+               TaskMoves.dispatch_move(%C.DropTask{
+                 actor: actor,
+                 at: Clock.now(),
+                 id: household_id,
+                 task: task,
+                 note: with_never_ran(note, port.never_ran(household_id, task))
+               }) do
+          TriageDesk.closed_in_triage(household_id, filing, actor, note)
+          TriageDesk.source_closed(household_id, task, "dropped")
+        end
+
+      # A crash after the drop and before its filings were unattached.
+      %{task: %{status: "dropped"}} ->
+        TriageDesk.source_closed(household_id, task, "dropped")
+
+      _closed_or_none ->
+        :ok
+    end
+  end
+
+  # A step that never ran because its holder could not be woken is named
+  # on the drop, so its history says why (A50).
+  defp with_never_ran(note, nil), do: note
+  defp with_never_ran(note, words), do: "#{note}. #{words}"
+
+  # The settlement a drop waits for (sunna/queue#37), once the drop is
+  # known to be allowed.
+  defp settled(household_id, task) do
+    case Reads.task(household_id, task) do
+      %{task: %{status: "open"}} -> Ports.impl!(:settlement).settle_task(household_id, task)
+      _closed -> :ok
+    end
+  end
+
+  # A drop or an archive, as given.
+  defp closing(type, household_id, task, note, actor, extra \\ []),
+    do:
+      struct!(
+        type,
+        [actor: actor, at: Clock.now(), id: household_id, task: task, note: note] ++ extra
+      )
+
+  # Every refusal a close can give, decided before anything is settled,
+  # any run ended or any fold finished (sunna/queue#42): the member check,
+  # then the close's own, as its dispatch would decide it, writing
+  # nothing.
+  defp unrefused(household_id, actor, type, task, note, extra \\ []) do
+    with :ok <- member(household_id, actor),
+         :ok <- Restream.ensure(household_id),
+         do: refusal(household_id, actor, type, task, note, extra)
+  end
+
+  # The close's own refusal, its note the closing words as they read now.
+  defp refusal(household_id, actor, type, task, note, extra \\ []) do
+    words = TriageDesk.closing_words(household_id, task, note)
+    Commands.task_refusal(closing(type, household_id, task, words, actor, extra))
   end
 
   # A task in triage read before it closes, so its hold on its source is
@@ -1436,28 +1866,48 @@ defmodule Oneiroi.Sunna.Queue.Service do
   # moved to its task streams first, the first time (sunna#126).
   defp on_task(h, actor, %type{} = c)
        when type in [C.ReopenActivity, C.BlockActivity, C.DropTask, C.SkipActivity] do
-    with :ok <- member(h, actor) do
-      case Reads.task(h, c.task) do
-        %{task: %{checkin: s}} when is_map(s) and type == C.ReopenActivity ->
-          checkin_step().retry_step(h, c.task, c.act, c.note, actor)
-
-        # A session's step is never reopened while its resident's
-        # delegated sessions are off (agathos-daimon#75, sunna#267).
-        %{task: %{session: %{}, owner: "resident:" <> id}} when type == C.ReopenActivity ->
-          reopen_session(h, c, id)
-
-        %{task: %{checkin: s}} when is_map(s) ->
-          checkin_step().manual_step(h, c)
-
-        _ ->
-          moved(h, c)
-      end
-    end
+    with :ok <- member(h, actor), do: on_page(h, actor, c, Reads.task(h, c.task))
   end
 
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor), do: moved(household_id, command)
   end
+
+  # A task a schedule opened has its steps started by the schedule
+  # (sunna/checkins#5): a reopen is its retry, and its skip, block and drop
+  # end the step's live run first. So does a step whose run is the
+  # scheduled steps' in any task (a platform step delivering its own run,
+  # sunna/checkins#8).
+  defp on_page(h, actor, %C.ReopenActivity{} = c, %{task: task} = page) do
+    if is_map(task.checkin) or own_run?(page, c.act),
+      do: scheduled_steps().retry_step(h, c.task, c.act, c.note, actor),
+      else: reopen(h, c, page)
+  end
+
+  defp on_page(h, _actor, c, %{task: task} = page) do
+    if is_map(task.checkin) or own_run?(page, Map.get(c, :act)),
+      do: scheduled_steps().manual_step(h, c),
+      else: moved(h, c)
+  end
+
+  defp on_page(h, _actor, c, _none), do: moved(h, c)
+
+  # A session's step is never reopened while its resident's delegated
+  # sessions are off (agathos-daimon#75, sunna#267).
+  defp reopen(h, c, %{task: %{session: %{}, owner: "resident:" <> id}}),
+    do: reopen_session(h, c, id)
+
+  defp reopen(h, c, _page), do: moved(h, c)
+
+  # The step named is one whose run the scheduled steps keep.
+  defp own_run?(page, act) when is_binary(act) do
+    case Enum.find(List.flatten(page.layers), &(&1.act_id == act)) do
+      nil -> false
+      a -> scheduled_steps().runs_step?(a)
+    end
+  end
+
+  defp own_run?(_page, _act), do: false
 
   defp reopen_session(h, c, resident_id) do
     if Sessions.on?(resident_id),
@@ -1616,10 +2066,10 @@ defmodule Oneiroi.Sunna.Queue.Service do
   end
 
   # Up through the ports (systems/sunna/ports.md): her coder's bindings,
-  # a check-in task's steps, the work line's check and a listen's arrival
+  # a scheduled task's steps, the work line's check and a listen's arrival
   # are the subsystems above this one's, which read it.
   defp binder, do: Ports.impl!(:queue_binder)
-  defp checkin_step, do: Ports.impl!(:checkin_step)
+  defp scheduled_steps, do: Ports.impl!(:scheduled_steps)
 
   defp stamp_surface_layers(layers, actor) when is_list(layers) do
     Enum.map(layers, fn

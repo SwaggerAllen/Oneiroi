@@ -355,11 +355,21 @@ defmodule Oneiroi.Brain.Turn.Session do
   end
 
   defp run_turn(id, key, item, last, opts, domain) do
-    case get_in(opts, [:wake_refs, :checkin_run]) do
-      nil ->
+    case {get_in(opts, [:wake_refs, :checkin_run]), get_in(opts, [:wake_refs, :step_run])} do
+      {nil, nil} ->
         timed_turn(id, key, item, last, opts, domain)
 
-      run ->
+      {nil, run} ->
+        # A plugin step's turn, fenced at its start by one command
+        # (sunna/work#10): a second start of the same turn is refused.
+        turn = get_in(opts, [:wake_refs, :step_turn])
+
+        case Oneiroi.Sunna.step_run_start(id, run, turn, item.ref) do
+          :ok -> timed_turn(id, key, item, last, opts, domain)
+          error -> {:refused_start, error}
+        end
+
+      {run, _} ->
         case Oneiroi.Sunna.checkin_start(id, run, item.ref) do
           :ok -> timed_turn(id, key, item, last, opts, domain)
           error -> {:refused_start, error}
@@ -483,6 +493,15 @@ defmodule Oneiroi.Brain.Turn.Session do
 
     if run do
       Oneiroi.Sunna.checkin_end(state.resident_id, run, item.ref, result)
+    end
+
+    case get_in(item.opts, [:wake_refs, :step_run]) do
+      nil ->
+        :ok
+
+      step_run ->
+        turn = get_in(item.opts, [:wake_refs, :step_turn])
+        Oneiroi.Sunna.step_run_end(state.resident_id, step_run, turn, result)
     end
 
     cond do

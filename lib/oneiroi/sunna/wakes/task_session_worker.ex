@@ -61,6 +61,30 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
     TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(reviews, a), words)
   end
 
+  # The gate act (sunna/queue#29): the review's holder and the holders of
+  # the steps it stood or stands in front of, each once, never its actor.
+  def run(%{"step" => "gate", "words" => words} = a) do
+    holders =
+      case Queue.task(a["household_id"], a["task"]) do
+        %{layers: layers} ->
+          for row <- List.flatten(layers),
+              row.act_id in List.wrap(a["acts"]),
+              do: {row.assignee, row.act_id}
+
+        nil ->
+          []
+      end
+
+    recipients =
+      for {assignee, act} <- Enum.map(List.wrap(a["holders"]), &{&1, a["act"]}) ++ holders,
+          m = TaskWakes.member_of(assignee),
+          is_binary(m),
+          m != a["by"],
+          do: {m, act}
+
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients, words)
+  end
+
   # A fold (sunna/queue#9): the step it held and the step that owes its
   # work, each told the outcome's new line, a live run as it runs.
   def run(%{"step" => "folded"} = a) do

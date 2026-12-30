@@ -1,0 +1,1 @@
+**Turn {{turn}} of {{bound}} of this run on step {{act}} of task #{{task}}.** Your last turn ran out of rounds; carry on where it stopped, in this same conversation. The step ends by its own close rule, not by this turn's end.

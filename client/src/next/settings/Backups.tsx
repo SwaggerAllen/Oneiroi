@@ -226,7 +226,7 @@ function Reports() {
           );
         }}
       >
-        <TextArea label="What happened, in your words" value={text} onChange={(e) => setText(e.target.value)} />
+        <TextArea cite={{ filter: false }} label="What happened, in your words" value={text} onChange={(e) => setText(e.target.value)} />
         <div className={css.row}>
           <button type="submit" className={css.primary} disabled={text.trim() === '' || act.busy}>
             File a report

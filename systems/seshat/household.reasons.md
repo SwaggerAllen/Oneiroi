@@ -264,3 +264,5 @@ A review approves the revision it names, so the screen it is made on has to show
 
 ## #7
 A task's thread is the record of the task, so every post in its document threads should be findable from it, whoever wrote it; the worker is new as a poster, so it is named. A link line still points without being a post, so it starts no round and wakes nobody.
+## #8
+The picker's filter offers what could be shared with an input's readers, and nothing answered whether she could promote a document without promoting it. Running the promotion's own check, not a copy of it, keeps the answer from drifting from the act; saying only the verdict, and only to her own witness, keeps the read from telling anyone more than the promotion would have.

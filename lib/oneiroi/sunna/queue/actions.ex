@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Moves
+  alias Oneiroi.Sunna.Queue.Plugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.State
@@ -289,7 +290,8 @@ defmodule Oneiroi.Sunna.Queue.Actions do
         house: ctx.house,
         waits: inputs.waits,
         withdrawn: inputs.withdrawn,
-        released: inputs.released
+        released: inputs.released,
+        enabled: Plugins.enabled_units(h)
       }
 
       with :ok <- Triage.restore_loop(h, n, inputs.waits),

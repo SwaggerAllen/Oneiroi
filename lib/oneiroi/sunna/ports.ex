@@ -20,7 +20,7 @@ defmodule Oneiroi.Sunna.Ports do
 
   alias Oneiroi.Subsystem.Registry
 
-  @ports [:queue_binder, :checkin_step, :work_check, :listens]
+  @ports [:queue_binder, :scheduled_steps, :work_check, :listens, :settlement]
   @key {__MODULE__, :providers}
 
   # The system's own module as an atom, read at run time: the ports sit

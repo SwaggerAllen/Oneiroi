@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -301,14 +302,16 @@ function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; i
       {waitsOnWitness && !said && (
         <div className={css.decision}>
           {mode !== 'read' && (
-            <textarea
-              className={css.noteBox}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={mode === 'decline' ? 'Why, for her to read' : mode === 'agree' ? 'Your note, for her to read' : 'What you changed, and why'}
-              aria-label="Note"
-              rows={2}
-            />
+            <WithCite value={note} onChange={setNote}>
+              <textarea
+                className={css.noteBox}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={mode === 'decline' ? 'Why, for her to read' : mode === 'agree' ? 'Your note, for her to read' : 'What you changed, and why'}
+                aria-label="Note"
+                rows={2}
+              />
+            </WithCite>
           )}
           <div className={css.buttons}>
             {mode === 'read' && (

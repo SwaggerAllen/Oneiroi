@@ -121,9 +121,9 @@ function CorrectForm({ target, done }: { target: Target; done: () => void }) {
     <section className={settingsCss.card} aria-label={`Correct ${what}`}>
       <h2 className={settingsCss.subheading}>Correct {what}</h2>
       <p className={settingsCss.note}>It stays as written, marked corrected and linked to this. A correction spends no turn.</p>
-      <TextArea label="The wrong claim, as you now state it" value={claim} onChange={(e) => setClaim(e.target.value)} />
-      <TextArea label="The evidence that changed it" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
-      <TextArea label="What follows now" value={consequence} onChange={(e) => setConsequence(e.target.value)} placeholder="A changed lean, an argument withdrawn" />
+      <TextArea cite label="The wrong claim, as you now state it" value={claim} onChange={(e) => setClaim(e.target.value)} />
+      <TextArea cite label="The evidence that changed it" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
+      <TextArea cite label="What follows now" value={consequence} onChange={(e) => setConsequence(e.target.value)} placeholder="A changed lean, an argument withdrawn" />
       <div className={settingsCss.row}>
         <button
           type="button"
@@ -321,7 +321,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
       {!closed && correcting && <CorrectForm target={correcting} done={() => setCorrecting(null)} />}
       {!closed && (
         <>
-          <TextArea label="Your word" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />
+          <TextArea cite label="Your word" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />
           <div className={settingsCss.row}>
             <button type="button" className={settingsCss.primary} disabled={act.busy || !text.trim()} onClick={() => send('say')}>
               Say it
@@ -419,7 +419,7 @@ function Recommendation({ p, room }: { p: Preparation | undefined; room: Room })
                 </option>
               ))}
             </Select>
-            <TextArea label="Basis (she reads it)" value={basis} onChange={(e) => setBasis(e.target.value)} />
+            <TextArea cite label="Basis (she reads it)" value={basis} onChange={(e) => setBasis(e.target.value)} />
             <p className={settingsCss.note}>A basis may not compare candidates: no “more than”, no counts.</p>
           </>
         )}

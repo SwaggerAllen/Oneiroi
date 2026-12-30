@@ -88,6 +88,29 @@ Every action the current client's ScheduleContainer offers is here
 against Mira through the worktree's Vite server: Rhythm reads, a
 check-in added and deleted.
 
+- **Schedules that name a template** (sunna/checkins#3, #6; xenia#30).
+  The Rhythm's check-in form and the house's Time tab stay as they are.
+  Beside the house's check-ins a witness reads and sets, in **Schedules**,
+  each schedule that names one of the house's templates: its key, label,
+  time, clock (a resident's or the house's), template and project, the
+  holders of the roles the template leaves open and its holds (quiet
+  hours and her digest, offered only on a resident's clock), never a
+  plugin; **Add a schedule**, **Change** and **Remove** (confirmed once
+  in place, naming its clock, since a key is unique only on its clock).
+  A save or removal sends the household's queue notice. Its sheet says
+  that each task ends when the next one opens, so on a daily schedule
+  unfinished work is dropped with its task, and for a template with an `influencer.pass` it advises a
+  time well clear of midnight. A template that cannot resolve every
+  holder is refused, the server's words naming the step. Each check-in
+  form saves one schedule (sunna/checkins#3, #6, #9): a check-in of hers
+  is saved with the quiet-hours hold on, and checking its digest part
+  sets the digest hold, the server setting both. The sheet also gives its template's steps their settings
+  (sunna/queue#36): a field for each setting a step's plugin declares,
+  and on a step held by each resident one of each resident's own, a blank
+  one not given; the card lists those given, by step. A setting its
+  step's plugin does not let a schedule give, a witness's from anyone
+  else, is refused, the server's words naming it.
+
 - **Important dates** (Rhythm, spec §6.7): each with its kind (a
   deadline, an anniversary, a window, every year) and its countdown;
   added, changed and removed (remove asks twice). A date is a day, kept
@@ -112,3 +135,9 @@ who named them. A witness's additions belong to items he schedules and
 leave the resident's core and saved selections in effect. While the
 verb grammar is on (brain/tools#12) nothing is folded, so additions
 rest, kept and shown, with no effect.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" beside a check-in's words** in Rhythm, and beside a report's words, her workspace (client#47, client#50).

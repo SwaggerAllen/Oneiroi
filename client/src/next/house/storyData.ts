@@ -1,7 +1,7 @@
 import type { TriageEntry, TriageList } from '../../api/client';
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
 import type { Message, Transcript } from '../../api/types';
-import type { DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { ActivityPluginListed, DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -188,6 +188,8 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   closed: null,
   source_task: null,
   source_act: null,
+  schedule: null,
+  timing: null,
   documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
   ...extra,
 });
@@ -327,10 +329,15 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   binding: null,
   delegations: null,
   source: null,
+  plugin: null,
+  suggested_reviews: [],
+  reopen_refused: null,
+  settings: [],
   ...extra,
 });
 
 export const taskPage: QueueTaskPage = {
+  gates: null,
   counts: { chat_unread: 0, open_questions: 0 },
   questions: [],
   thread: 'threads/work-task-1',
@@ -340,6 +347,7 @@ export const taskPage: QueueTaskPage = {
   waivers: [],
   resets: [],
   merge: null,
+  priority: { offered: true, reason: null },
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
@@ -369,6 +377,7 @@ export const waivedTaskPage: QueueTaskPage = {
 export const docContext: DocumentContext = {
   threads: [],
   binding: null,
+  returns: null,
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,
@@ -700,9 +709,80 @@ export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unre
 export const taskPageQuestions: QueueTaskPage = { ...taskPageCounted, counts: { chat_unread: 1, open_questions: 1 }, questions: questions.filter((q) => q.task === 1) };
 
 /** The queue's api, for the Work pages. */
+/** The household's activity plugins (sunna/queue#34): the queue's built in, influencer conditional with what it still needs. */
+export const housePlugins: { plugins: ActivityPluginListed[] } = {
+  plugins: [
+    {
+      key: 'queue',
+      version: 1,
+      builtin: true,
+      state: 'enabled',
+      needs: [],
+      activities: [
+        { key: 'queue.draft@1', verbs: ['draft'], holders: ['resident', 'witness'], gated: false, settings: [] },
+        { key: 'queue.review@1', verbs: ['review'], holders: ['resident', 'witness'], gated: false, settings: [] },
+        { key: 'queue.merge@1', verbs: ['merge'], holders: ['platform'], gated: true, settings: [] },
+      ],
+      asks: [],
+      enabled: null,
+    },
+    {
+      key: 'influencer',
+      version: 1,
+      builtin: false,
+      state: 'conditional',
+      needs: [
+        { key: 'subscription', words: 'your attested subscription to the community list', met: false },
+        { key: 'mask', words: 'the mask attested', met: false },
+      ],
+      activities: [
+        { key: 'influencer.pass@1', verbs: ['pass'], holders: ['resident'], gated: false, settings: [] },
+        { key: 'influencer.review@1', verbs: ['review'], holders: ['witness'], gated: false, settings: [] },
+        { key: 'influencer.deliver@1', verbs: ['deliver'], holders: ['reader'], gated: true, settings: [] },
+      ],
+      asks: [{ key: 'resident', label: 'the resident it is bound to', kind: 'resident' }],
+      enabled: null,
+    },
+    {
+      key: 'checkin',
+      version: 1,
+      builtin: false,
+      state: 'enabled',
+      needs: [],
+      activities: [
+        {
+          key: 'checkin.thread@1',
+          verbs: ['checkin-thread'],
+          holders: ['platform'],
+          gated: false,
+          settings: [
+            { key: 'name', kind: 'string', bound: 40, witness_only: false },
+            { key: 'label', kind: 'string', bound: 120, witness_only: false },
+          ],
+        },
+        {
+          key: 'checkin.reply@1',
+          verbs: ['checkin-reply'],
+          holders: ['resident'],
+          gated: false,
+          settings: [
+            { key: 'name', kind: 'string', bound: 40, witness_only: false },
+            { key: 'label', kind: 'string', bound: 120, witness_only: false },
+            { key: 'words', kind: 'string', bound: 4000, witness_only: true },
+            { key: 'parts', kind: 'parts', bound: null, witness_only: true },
+          ],
+        },
+      ],
+      asks: [],
+      enabled: { by: 'platform', at: '2026-12-28T07:00:00Z', note: null },
+    },
+  ],
+};
+
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
+  activityPlugins: housePlugins,
   queueActivities: cards,
   // Questions as their own object (sunna#197): the list read and the one-question read.
   queueQuestions: questionsRead(questions),
@@ -1052,7 +1132,8 @@ export const triageEntry = (number: number, title: string, extra: Partial<Triage
   source_waits: false,
   requirements: { batch: 'missing', labels: 'proposed', layers: 'filled' },
   fold: 'not attached to a step',
-  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null },
+  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null, priority: null },
+  priority: null,
   template: 'spot-fix',
   mark: null,
   ...extra,
@@ -1063,7 +1144,7 @@ export const filing207 = triageEntry(207, 'The page needs a back bar', {
   attached: { task: 196, act: '196.1' },
   holds: { act: '196.1', holder: 'resident:r1', close_waiting: true, type: 'draft', takes_work: true },
   fold: 'open',
-  actions: { accept: null, fold: null, drop: null },
+  actions: { accept: null, fold: null, drop: null, priority: null },
 });
 
 /** 208, filed loose, with two layers by hand. */
@@ -1074,7 +1155,7 @@ export const filing216 = triageEntry(216, 'Promote twice', {
   attached: { task: 196, act: '196.2' },
   holds: { act: '196.2', holder: 'resident:r1', close_waiting: false, type: 'promote', takes_work: false },
   fold: 'open',
-  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null },
+  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null, priority: null },
 });
 
 export const triageList: TriageList = {

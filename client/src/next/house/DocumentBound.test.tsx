@@ -218,6 +218,49 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(screen.getAllByText(none.words)).toHaveLength(2);
   });
 
+  // sunna/queue#32: the screen offers and preselects only the returns the context reads as taken.
+  const pageWith = () =>
+    vi.spyOn(api, 'queueTask').mockResolvedValue({
+      layers: [[{ act_id: '11.5', type: 'test-once', name: 'Pass' }], [{ act_id: '11.6', type: 'draft', name: 'Draft' }], [{ act_id: '11.7', type: 'review', name: 'Review the plan' }]],
+      questions: [],
+    } as never);
+  const refused = hold('return_refused', "11.7's return would put 11.5 back to waiting, and 11.5 cannot be reopened: its work cannot be done twice; if you cannot approve, block your review with your reason");
+
+  it('a throwback a return cannot reach: only the targets taken are offered, the nearest taken preselected and sent', async () => {
+    const returns = { targets: [{ act: '11.5', hold: refused }, { act: '11.6', hold: null }], initial: '11.6' };
+    const { move } = open({ contexts: () => context(binding(), card({ throwback: '11.5' }), { returns }) });
+    pageWith();
+    await screen.findByText('Old words.');
+    const select = (await screen.findByLabelText('A refusal goes back to')) as HTMLSelectElement;
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual(['11.6']));
+    expect(select.value).toBe('11.6');
+    note();
+    fireEvent.click(button('Ask for changes'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'changes', note: 'Looks right.', pin: A, return_to: '11.6' }));
+  });
+
+  it('a throwback a return reaches names no target and sends none', async () => {
+    const returns = { targets: [{ act: '11.5', hold: null }, { act: '11.6', hold: null }], initial: '11.5' };
+    const { move } = open({ contexts: () => context(binding(), card({ throwback: '11.5' }), { returns }) });
+    pageWith();
+    await screen.findByText('Old words.');
+    note();
+    expect(screen.queryByLabelText('A refusal goes back to')).toBeNull();
+    fireEvent.click(button('Decline'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'declined', note: 'Looks right.', pin: A }));
+  });
+
+  it('no return taken: both refusals held in the route\'s words, with the block advice', async () => {
+    const returns = { targets: [{ act: '11.5', hold: refused }, { act: '11.6', hold: refused }], initial: null };
+    open({ contexts: () => context(binding({ controls: free({ changes: refused, declined: refused }) }), card({ throwback: null }), { returns }) });
+    pageWith();
+    await screen.findByText('Old words.');
+    note();
+    expect(button('Ask for changes').disabled).toBe(true);
+    expect(button('Decline').disabled).toBe(true);
+    expect(screen.getAllByText(refused.words)).toHaveLength(2);
+  });
+
   it('no revision: nothing read, approval held with no_revision (197.6 requirement 1)', async () => {
     const nr = hold('no_revision', '11.7 names no revision, so it cannot be approved');
     const { houseRead } = open({ contexts: () => context(binding({ revision: null, controls: free({ approve: nr }) })) });

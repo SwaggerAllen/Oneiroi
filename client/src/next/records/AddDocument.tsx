@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -57,7 +58,9 @@ export function AddDocument({
             </p>
             <input id="add-name" className={css.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="my-substack-post" aria-label="Name" />
             {name.trim() !== '' && <p className={css.meta}>{path ?? 'Letters, digits, dots, dashes and underscores only.'}</p>}
-            <textarea id="add-content" className={css.editor} value={content} onChange={(e) => setContent(e.target.value)} aria-label="The document" />
+            <WithCite value={content} onChange={setContent}>
+              <textarea id="add-content" className={css.editor} value={content} onChange={(e) => setContent(e.target.value)} aria-label="The document" />
+            </WithCite>
             <div className={css.restore}>
               <button
                 type="button"

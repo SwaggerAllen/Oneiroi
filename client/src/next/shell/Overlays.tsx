@@ -1,3 +1,5 @@
+import { WithCite } from './picker/CitePlus';
+import { forgetAccount } from './picker/recent';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
@@ -552,7 +554,11 @@ function Settings() {
       </nav>
       <div className={css.account}>
         <span className={css.note}>{me.data?.email} · witness</span>
-        <button type="button" className={css.secondary} onClick={() => void api.logout().then(() => window.location.reload())}>
+        <button type="button" className={css.secondary} onClick={() => void api.logout().then(() => {
+            // Signing out deletes this account's Recent citations (client#49).
+            if (me.data?.account_id) forgetAccount(me.data.account_id);
+            window.location.reload();
+          })}>
           Sign out
         </button>
       </div>
@@ -695,14 +701,16 @@ function Feedback() {
           An idea
         </button>
       </div>
-      <textarea
-        className={css.textarea}
-        rows={6}
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        aria-label="Your feedback"
-        placeholder="Something off, or something that delighted you? Tell the house — it gets read."
-      />
+      <WithCite value={body} onChange={setBody} filter={false}>
+        <textarea
+          className={css.textarea}
+          rows={6}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          aria-label="Your feedback"
+          placeholder="Something off, or something that delighted you? Tell the house — it gets read."
+        />
+      </WithCite>
       <button
         type="button"
         className={css.primary}

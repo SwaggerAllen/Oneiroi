@@ -11,6 +11,7 @@ import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { TriageCount, TriageLink, TriageView } from './Triage';
 import { Backlog } from './Backlog';
+import { ActivityPlugins } from './Plugins';
 import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
@@ -222,6 +223,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <Templates overview={q} />
       <BackfillPanel overview={q} />
       <Setup overview={q} />
+      <ActivityPlugins overview={q} />
     </>
   );
 }
@@ -608,7 +610,7 @@ export function NewTask({ overview, citation, onBack }: { overview: QueueOvervie
       </Select>
       <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
       <Field label="Slug (from the title if left empty)" value={slug} onChange={(e) => setSlug(e.target.value)} />
-      <TextArea label="Done when" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+      <TextArea cite label="Done when" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
       <Field label="A document's citation (e.g. lily:design/queue-ia)" value={design} onChange={(e) => setDesign(e.target.value)} />
       {design.trim() && (
         <Select label="As" value={as} onChange={(v) => setAs(v as 'design' | 'source')}>
@@ -714,3 +716,4 @@ function Setup({ overview: q }: { overview: QueueOverview }) {
     </Card>
   );
 }
+

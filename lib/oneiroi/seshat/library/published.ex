@@ -44,14 +44,28 @@ defmodule Oneiroi.Seshat.Library.Published do
   def publish(resident_id, path, commit, note, %Actor{} = actor) do
     repo = {:resident, resident_id}
 
+    with {:ok, %{path: path, commit: sha}} = ok <- check(resident_id, path, commit, actor),
+         note = noted(note),
+         {:ok, _} <- dispatch(resident_id, path, sha, note, actor),
+         {:ok, _} <- record(repo, path, sha, note, actor) do
+      ok
+    end
+  end
+
+  @doc """
+  Every check `publish/5` makes, and nothing it writes: `{:ok, %{path,
+  commit}}`, the draft a publish would publish, or the refusal it would
+  give. The one statement of who may publish what (seshat#85), read by
+  the publish and by the household reach read (seshat/household#8).
+  """
+  def check(resident_id, path, commit, %Actor{} = actor) do
+    repo = {:resident, resident_id}
+
     with {:ok, path} <- Kinds.normalize(resident_id, to_string(path)),
          :ok <- may_publish(resident_id, path, actor),
          {:ok, drafts} <- drafts(repo, path),
          {:ok, sha} <- draft(drafts, commit, path),
-         :ok <- after_public(drafts, sha, latest(resident_id, path), path),
-         note = noted(note),
-         {:ok, _} <- dispatch(resident_id, path, sha, note, actor),
-         {:ok, _} <- record(repo, path, sha, note, actor) do
+         :ok <- after_public(drafts, sha, latest(resident_id, path), path) do
       {:ok, %{path: path, commit: sha}}
     end
   end

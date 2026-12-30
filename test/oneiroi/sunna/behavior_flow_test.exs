@@ -343,6 +343,56 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert Reads.task(ctx.h, n).task.status == "complete"
   end
 
+  # ---- sunna/queue#30, sunna#118: dropping the merge's review ----
+
+  test "dropping the PR review says the platform won't merge it; merged by hand, the release still settles once main contains it",
+       ctx do
+    {:ok, n} = open(ctx, %{}, ctx.lily)
+    to_as_built(ctx, n)
+    review = named(ctx, n, "PR review").act_id
+
+    # The drop sheet's words, on the task's sheet and the template's.
+    sheet = Sunna.queue_gate_sheet(ctx.h, n, ctx.andrew)
+    assert %{drop: :offered, drop_words: words} = Enum.find(sheet.reviews, &(&1.id == review))
+    assert words =~ "the platform will not merge this pull request"
+    assert words =~ "the witness merges it himself on GitHub"
+
+    template = Sunna.queue_template_gate_sheet(ctx.h, "doc-to-pr", ctx.andrew)
+    assert %{drop_words: ^words} = Enum.find(template.reviews, &(&1.name == "PR review"))
+
+    # The as-built review, the author's, names no merge: no such words.
+    assert %{drop_words: nil} = Enum.find(sheet.reviews, &(&1.name == "As-built review"))
+
+    # The drop stays allowed.
+    assert :ok =
+             Service.change_gate(
+               ctx.h,
+               n,
+               %{change: "drop", review: review, note: "merging this one by hand"},
+               ctx.andrew
+             )
+
+    refute named(ctx, n, "PR review")
+    :ok = decide(ctx, n, "As-built review", ctx.lily, "approved")
+    assert %{status: "active", awaiting_release: true} = release = named(ctx, n, "Release")
+
+    # The platform never merges it: no live merge's review, so the merge
+    # pass has nothing of this task's.
+    refute Enum.any?(Sunna.queue_merge_pass_eligible(ctx.h), &(&1.task == n))
+
+    # The witness merges it into staging himself, outside the platform;
+    # the release reads it and settles once main contains that merge.
+    pr_into("staging", merged: true, commit: "6and601")
+    step = Enum.find(Sunna.queue_awaiting_release(), &(&1.act == release.act_id))
+    assert :not_contained = MergeWatchWorker.release(step)
+    assert %{awaiting_release: true} = named(ctx, n, "Release")
+
+    Pulls.contain("main", "6and601")
+    assert :ok = MergeWatchWorker.release(step)
+    assert %{status: "done", pin: "6and601"} = named(ctx, n, "Release")
+    assert Reads.task(ctx.h, n).task.status == "complete"
+  end
+
   test "a review whose pull request merged into another branch than its destination is blocked, saying both",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)

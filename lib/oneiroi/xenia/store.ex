@@ -47,7 +47,7 @@ defmodule Oneiroi.Xenia.Store do
 
   @doc "The reader's allowlists as set, or nil before the witness has set them."
   defmodule Presence do
-    @moduledoc "The witness's presence switch and handle (xenia#20), the follow list's last fetch and the rotation's cursor."
+    @moduledoc "The witness's presence switch and handle (xenia#26), the follow list's last fetch and the rotation's cursor."
     use Ecto.Schema
     @primary_key false
     schema "xenia_presence" do
@@ -58,13 +58,16 @@ defmodule Oneiroi.Xenia.Store do
       field(:follows_at, :utc_datetime_usec)
       field(:visible, :integer)
       field(:cursor, :string)
+      # The witness's attestations before influencer may be enabled (xenia#26).
+      field(:subscription_attested_at, :utc_datetime_usec)
+      field(:mask_attested_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
   end
 
   defmodule PresenceAccount do
-    @moduledoc "An account on the follow list (xenia#20): where it is, whether it is masked and why, when it was last sampled."
+    @moduledoc "An account on the follow list (xenia#26): where it is, whether it is masked and why, when it was last sampled."
     use Ecto.Schema
     @primary_key false
     schema "xenia_presence_account" do
@@ -86,7 +89,7 @@ defmodule Oneiroi.Xenia.Store do
   end
 
   defmodule PresencePass do
-    @moduledoc "A day's pass (xenia#20): the accounts sampled, the pool, the cuts' sizes and the outbound cap."
+    @moduledoc "A day's pass (xenia#26): the accounts sampled, the pool, the cuts' sizes and the outbound cap."
     use Ecto.Schema
     @primary_key false
     schema "xenia_presence_pass" do
@@ -99,13 +102,24 @@ defmodule Oneiroi.Xenia.Store do
       field(:serendipity, :integer)
       field(:cap, :integer)
       field(:drawn_at, :utc_datetime_usec)
+      # The influencer task it was drawn for (xenia#26, #30); nil for a
+      # night pass from before the plugin.
+      field(:task, :integer)
+      field(:household, :string)
+      field(:done_at, :utc_datetime_usec)
+      field(:closed_at, :utc_datetime_usec)
+      field(:closed_by, :string)
+      field(:settled_at, :utc_datetime_usec)
+      field(:review_act, :string)
+      field(:deliver_act, :string)
+      field(:gated, :boolean)
     end
 
     @type t :: %__MODULE__{}
   end
 
   defmodule PresenceRead do
-    @moduledoc "An item a pass handed the resident to read (xenia#20), with its counts, its score and its cut, and when she read it."
+    @moduledoc "An item a pass handed the resident to read (xenia#26), with its counts, its score and its cut, and when she read it."
     use Ecto.Schema
     @primary_key false
     schema "xenia_presence_read" do
@@ -130,7 +144,7 @@ defmodule Oneiroi.Xenia.Store do
   end
 
   defmodule PresenceInteraction do
-    @moduledoc "A like, comment or restack the resident staged (xenia#20), and its way through the review to being sent."
+    @moduledoc "A like, comment or restack the resident staged (xenia#26), and its way through the review to being sent."
     use Ecto.Schema
     @primary_key false
     schema "xenia_presence_interaction" do
@@ -151,6 +165,12 @@ defmodule Oneiroi.Xenia.Store do
       field(:sent_at, :utc_datetime_usec)
       field(:url, :string)
       field(:reason, :string)
+      # The send's claim (xenia#27) and whether a failure reached Substack.
+      field(:token, :string)
+      field(:claimed_at, :utc_datetime_usec)
+      field(:posted, :string)
+      # In its day's delivery set (xenia#28).
+      field(:in_set, :boolean, default: false)
     end
 
     @type t :: %__MODULE__{}
@@ -303,7 +323,7 @@ defmodule Oneiroi.Xenia.Store do
         from(r in Reply, where: ^tenant(), where: r.state == ^state, order_by: [desc: r.number])
       )
 
-  # ---- presence (xenia#20) ----
+  # ---- presence (xenia#26) ----
 
   @spec presence() :: Presence.t() | nil
   def presence, do: Repo.one(from(p in Presence, where: ^tenant(), limit: 1))
@@ -358,4 +378,49 @@ defmodule Oneiroi.Xenia.Store do
   @spec presence_interaction(pos_integer()) :: PresenceInteraction.t() | nil
   def presence_interaction(number),
     do: Repo.one(from(i in PresenceInteraction, where: ^tenant(), where: i.number == ^number))
+
+  @doc "The pass of number `number`, or nil."
+  @spec presence_pass_number(pos_integer()) :: PresencePass.t() | nil
+  def presence_pass_number(number),
+    do: Repo.one(from(p in PresencePass, where: ^tenant(), where: p.number == ^number))
+
+  @doc "The pass an influencer task drew (xenia#30), or nil."
+  @spec presence_pass_of_task(pos_integer()) :: PresencePass.t() | nil
+  def presence_pass_of_task(task),
+    do: Repo.one(from(p in PresencePass, where: ^tenant(), where: p.task == ^task, limit: 1))
+
+  @doc "A pass's interactions, oldest first."
+  @spec presence_pass_interactions(pos_integer()) :: [PresenceInteraction.t()]
+  def presence_pass_interactions(pass),
+    do:
+      Repo.all(
+        from(i in PresenceInteraction,
+          where: ^tenant(),
+          where: i.pass == ^pass,
+          order_by: [asc: i.number]
+        )
+      )
+
+  @doc """
+  What the reader may claim now (xenia#27, #28): approved, released, its
+  pass's delivery open and its task not ended, and in the delivery set
+  unless the review was dropped; oldest release first. `task` narrows
+  it to one task's pass.
+  """
+  @spec presence_due(DateTime.t(), pos_integer() | nil) :: [PresenceInteraction.t()]
+  def presence_due(now, task) do
+    query =
+      from(i in PresenceInteraction,
+        join: p in PresencePass,
+        on: p.resident_id == i.resident_id and p.number == i.pass,
+        where: ^tenant(),
+        where: i.state == "approved" and i.release_at <= ^now,
+        where: not is_nil(p.deliver_act) and is_nil(p.settled_at),
+        where: p.gated == false or i.in_set,
+        order_by: [asc: i.release_at, asc: i.number]
+      )
+
+    query = if task, do: from([i, p] in query, where: p.task == ^task), else: query
+    Repo.all(query)
+  end
 end

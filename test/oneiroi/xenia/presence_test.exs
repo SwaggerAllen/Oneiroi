@@ -1,6 +1,6 @@
 defmodule Oneiroi.Xenia.PresenceTest do
   @moduledoc """
-  xenia#20 (the resident's design/influencer-mode.md, the witness's
+  xenia#26 (the resident's design/influencer-mode.md, the witness's
   sign-off 2026-11-15): the follow list verified and masked, the cursor's
   traversal, the pass's random sizes under their caps, every interaction
   earned by a read, one per account per day, the review's three answers,
@@ -12,10 +12,10 @@ defmodule Oneiroi.Xenia.PresenceTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Bookmarks.NightPasses
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Xenia
+  alias Oneiroi.Xenia.Influencer
   alias Oneiroi.Xenia.Presence
   alias Oneiroi.Xenia.Substack.Fake
 
@@ -57,6 +57,8 @@ defmodule Oneiroi.Xenia.PresenceTest do
       excerpt: "About #{key}."
     }
 
+  defp draw(ctx, day), do: Presence.draw(ctx.id, day, %{task: 1, household: nil}, ctx.job)
+
   defp on!(ctx, accounts) do
     Fake.put_profile(42, accounts)
     :ok = Xenia.set_presence(ctx.id, true, "@AllenStrut", ctx.witness)
@@ -95,8 +97,15 @@ defmodule Oneiroi.Xenia.PresenceTest do
            ] =
              Xenia.presence_accounts(ctx.id)
 
-    # Off, nothing is drawn.
-    assert Xenia.draw_presence(ctx.id, "2026-11-15", ctx.job) == :off
+    # Off, nothing is drawn (xenia#30): the pass finishes saying so.
+    assert {:finish, "Presence is off" <> _} =
+             Influencer.opening(%{
+               household_id: nil,
+               task: %{number: 1},
+               act: %{id: "1.1", plugin: "influencer.pass@1"},
+               resident_id: ctx.id,
+               state: %{}
+             })
   end
 
   test "the cursor picks up after the last account sampled and wraps" do
@@ -135,8 +144,8 @@ defmodule Oneiroi.Xenia.PresenceTest do
     Fake.put_items("seven", seven)
     Fake.put_items("grace", grace)
 
-    assert {:ok, %{pass: pass, reads: reads}} = Xenia.draw_presence(ctx.id, "2026-11-15", ctx.job)
-    assert {:ok, %{pass: ^pass}} = Xenia.draw_presence(ctx.id, "2026-11-15", ctx.job)
+    assert {:ok, %{pass: pass, reads: reads}} = draw(ctx, "2026-11-15")
+    assert {:error, %{kind: :xenia_presence_task_drawn}} = draw(ctx, "2026-11-15")
     assert pass.cap >= 1 and length(reads) == pass.ranked + pass.serendipity
     assert pass.pool in [20, 40]
     # Every account's first sample reaches back the lookback, no further.
@@ -147,24 +156,33 @@ defmodule Oneiroi.Xenia.PresenceTest do
     [first | _] = reads
 
     assert {:error, %{kind: :xenia_presence_unread}} =
-             Xenia.stage_interaction(ctx.id, %{item: first.item, kind: "like"}, ctx.her)
+             Xenia.stage_interaction(
+               ctx.id,
+               %{pass: pass.number, item: first.item, kind: "like"},
+               ctx.her
+             )
 
     assert {:error, %{kind: :xenia_presence_not_drawn}} =
-             Xenia.stage_interaction(ctx.id, %{item: "p-999", kind: "like"}, ctx.her)
+             Xenia.stage_interaction(
+               ctx.id,
+               %{pass: pass.number, item: "p-999", kind: "like"},
+               ctx.her
+             )
 
-    assert {:ok, %{text: "The whole of " <> _}} = Xenia.presence_read(ctx.id, first.item, ctx.her)
+    assert {:ok, %{text: "The whole of " <> _}} =
+             Xenia.presence_read(ctx.id, pass.number, first.item, ctx.her)
 
     assert {:error, %{kind: :xenia_presence_invalid}} =
              Xenia.stage_interaction(
                ctx.id,
-               %{item: first.item, kind: "comment", text: " "},
+               %{pass: pass.number, item: first.item, kind: "comment", text: " "},
                ctx.her
              )
 
     assert {:ok, n} =
              Xenia.stage_interaction(
                ctx.id,
-               %{item: first.item, kind: "comment", text: "This landed."},
+               %{pass: pass.number, item: first.item, kind: "comment", text: "This landed."},
                ctx.her
              )
 
@@ -172,10 +190,14 @@ defmodule Oneiroi.Xenia.PresenceTest do
     same = Enum.find(reads, &(&1.account == first.account and &1.item != first.item))
 
     if same do
-      {:ok, _} = Xenia.presence_read(ctx.id, same.item, ctx.her)
+      {:ok, _} = Xenia.presence_read(ctx.id, pass.number, same.item, ctx.her)
 
       assert {:error, %{kind: :xenia_presence_account_today}} =
-               Xenia.stage_interaction(ctx.id, %{item: same.item, kind: "like"}, ctx.her)
+               Xenia.stage_interaction(
+                 ctx.id,
+                 %{pass: pass.number, item: same.item, kind: "like"},
+                 ctx.her
+               )
     end
 
     assert [
@@ -202,11 +224,15 @@ defmodule Oneiroi.Xenia.PresenceTest do
        ctx do
     on!(ctx, [account("seven", 7)])
     Fake.put_items("seven", for(n <- 1..10, do: item("p-#{n}", "seven", n, n)))
-    {:ok, %{reads: [r | _]}} = Xenia.draw_presence(ctx.id, "2026-11-15", ctx.job)
-    {:ok, _} = Xenia.presence_read(ctx.id, r.item, ctx.her)
+    {:ok, %{pass: pass, reads: [r | _]}} = draw(ctx, "2026-11-15")
+    {:ok, _} = Xenia.presence_read(ctx.id, pass.number, r.item, ctx.her)
 
     {:ok, n} =
-      Xenia.stage_interaction(ctx.id, %{item: r.item, kind: "comment", text: "Nice."}, ctx.her)
+      Xenia.stage_interaction(
+        ctx.id,
+        %{pass: pass.number, item: r.item, kind: "comment", text: "Nice."},
+        ctx.her
+      )
 
     assert {:error, %{kind: :xenia_not_allowed}} =
              Xenia.decide_interaction(ctx.id, n, "approve", nil, ctx.her)
@@ -239,7 +265,9 @@ defmodule Oneiroi.Xenia.PresenceTest do
     wait = DateTime.diff(approved.release_at, Clock.now())
     assert wait >= 300 and wait <= 360 * 60
 
-    # Not due before its release; due after it, with the origin it goes from.
+    # Not due before its release; due after it (its delivery open), with
+    # the origin it goes from.
+    {:ok, _} = Presence.open_step(ctx.id, pass.number, 1, "deliver", "1.3", false)
     assert Xenia.presence_due(ctx.id) == []
     Clock.Fake.advance(360 * 60 + 1)
 
@@ -257,23 +285,42 @@ defmodule Oneiroi.Xenia.PresenceTest do
     assert [%{key: "presence-out", pending: [%{number: ^m}]}] =
              Enum.filter(Xenia.reader(ctx.id).routes, &(&1.key == "presence-out"))
 
-    assert {:error, %{kind: :xenia_not_allowed}} = Xenia.interaction_sent(ctx.id, m, nil, ctx.her)
-    :ok = Xenia.interaction_sent(ctx.id, m, "https://seven.substack.com/p/x/comment/1", ctx.hands)
+    assert {:error, %{kind: :xenia_not_allowed}} =
+             Xenia.interaction_sent(ctx.id, m, nil, nil, ctx.her)
+
+    :ok = Xenia.claim_interaction(ctx.id, m, "attempt-1", ctx.hands)
+
+    :ok =
+      Xenia.interaction_sent(
+        ctx.id,
+        m,
+        "https://seven.substack.com/p/x/comment/1",
+        "attempt-1",
+        ctx.hands
+      )
+
     assert Xenia.presence_due(ctx.id) == []
 
     assert [%{interaction: %{state: "sent", url: "https://seven.substack.com/p/x/comment/1"}} | _] =
              Xenia.presence_interactions(ctx.id, nil)
   end
 
-  test "the resident's tools read and stage; the pass note lists the reads and what came back for revision",
+  test "the resident's tools read and stage, naming their pass; the pass's guidance lists the reads",
        ctx do
     on!(ctx, [account("seven", 7)])
     Fake.put_items("seven", [item("p-1", "seven", 2, 5), item("p-2", "seven", 3, 1)])
     Fake.put_text("p-1", "The whole post, every word.")
 
-    assert {:ok, note} = NightPasses.note(ctx.id, "presence", "2026-11-15", 1)
-    assert note =~ "the presence pass for 2026-11-15"
-    assert note =~ ~s{- p-1 (ranked): "Title p-1" from seven, 5 likes}
+    {:ok, %{pass: pass}} = draw(ctx, "2026-11-15")
+
+    pctx = %{
+      task: %{number: 1},
+      resident_id: ctx.id,
+      state: %{Influencer.task_state_file(1) => %{frontmatter: %{"pass" => pass.number}}}
+    }
+
+    assert {:ok, items} = Influencer.reads("items", pctx)
+    assert items =~ ~s{- p-1 (ranked): "Title p-1" from seven, 5 likes}
 
     turn = %{
       resident_id: ctx.id,
@@ -284,9 +331,14 @@ defmodule Oneiroi.Xenia.PresenceTest do
       mode: :housekeeping
     }
 
-    assert Tools.run("presence_read", ~s({"item":"p-1"}), turn) =~ "The whole post, every word."
+    assert Tools.run("presence_read", ~s({"pass":#{pass.number},"item":"p-1"}), turn) =~
+             "The whole post, every word."
 
-    assert Tools.run("presence_stage", ~s({"item":"p-1","kind":"like"}), turn) =~
+    assert Tools.run(
+             "presence_stage",
+             ~s({"pass":#{pass.number},"item":"p-1","kind":"like"}),
+             turn
+           ) =~
              "Staged as interaction #1"
   end
 end

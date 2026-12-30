@@ -333,10 +333,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Scope.platform(fn ->
       Repo.all(
         from(t in S.Template,
-          where:
-            t.household_id == ^household_id and
-              (t.name not in ["house-checkin", "resident-checkin"] or is_nil(t.defined_by) or
-                 t.defined_by != "job:checkins"),
+          where: t.household_id == ^household_id,
           order_by: t.name
         )
       )
@@ -348,13 +345,21 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Scope.platform(fn -> Repo.get_by(S.Template, household_id: household_id, name: name) end)
   end
 
-  def checkin(h, slug),
+  @doc "The task a schedule opened for an occurrence, by its project and slug, or nil (sunna/checkins#3)."
+  def scheduled_task(h, project, slug),
     do:
       Scope.platform(fn ->
-        Repo.get_by(S.Task, household_id: h, project: "check-ins", slug: slug)
+        Repo.one(
+          from(t in S.Task,
+            where:
+              t.household_id == ^h and t.project == ^project and t.slug == ^slug and
+                not is_nil(t.checkin)
+          )
+        )
       end)
 
-  def open_checkins(h, s),
+  @doc "The open tasks a schedule opened, by its scope and key, whatever their template (sunna/checkins#4)."
+  def open_scheduled(h, s),
     do:
       Scope.platform(fn ->
         Repo.all(
@@ -513,7 +518,17 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             # Its questions, each on its asking step, in asking order
             # (sunna#197), and how many are open (client#36).
             questions: Enum.map(questions, &question_view/1),
-            open_questions: Enum.count(questions, &(&1.status == "open"))
+            open_questions: Enum.count(questions, &(&1.status == "open")),
+            # What each activity's plugin suggests after it, advice only:
+            # applying one is the gate act (sunna/queue#29).
+            suggested_reviews:
+              for(
+                a <- acts,
+                s = Rules.gates_suggested(a),
+                s != [],
+                into: %{},
+                do: {a.act_id, s}
+              )
           }
       end
     end)
@@ -523,12 +538,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   defp checkin_history(history) do
     ended =
       for l <- history,
-          l.what in ["check-in completed", "check-in failed"],
+          # "check-in ..." on a run recorded before the generic name.
+          l.what in ["run completed", "run failed", "check-in completed", "check-in failed"],
           into: %{},
           do: {l.act_id, l.id}
 
     Enum.map(history, fn
-      %{what: "check-in start"} = l ->
+      %{what: start} = l when start in ["run start", "check-in start"] ->
         if Map.get(ended, l.act_id, 0) > l.id,
           do: l,
           else: %{l | note: "#{l.note} at #{DateTime.to_iso8601(l.at)}, end unrecorded"}
@@ -563,6 +579,67 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       end)
 
     Enum.reverse(lines)
+  end
+
+  @doc """
+  A task's page with the folders its steps name (sunna/queue#40,
+  seshat/citations#2): `folders`, activity id → `%{citation, pin, files}`
+  for each activity whose artifact is a folder's citation at a commit,
+  `files` its listing at that pin (each file's path, title and bytes),
+  what a review of it is shown; read through the wake port, an activity
+  whose folder cannot be read left out. Nil stays nil.
+  """
+  def with_folders(nil, _household_id), do: nil
+
+  def with_folders(%{layers: layers} = page, household_id) do
+    folders =
+      for a <- List.flatten(layers),
+          {slug, path, pin} <- List.wrap(folder_citation(a.artifact)),
+          id = resident_slugged(household_id, slug),
+          is_binary(id),
+          {:ok, rows} <- [work_files(id, :listing, %{folder: path <> "/", at: pin})],
+          into: %{} do
+        {a.act_id,
+         %{
+           citation: a.artifact,
+           pin: pin,
+           files: Enum.map(rows, &Map.take(&1, [:path, :title, :bytes]))
+         }}
+      end
+
+    Map.put(page, :folders, folders)
+  end
+
+  defp folder_citation(c) when is_binary(c) do
+    case Regex.run(~r/\A([^:\/]+):folder\/(.+?)\/?@([0-9A-Za-z]+)\z/, c) do
+      [_all, slug, path, pin] -> {slug, path, pin}
+      nil -> nil
+    end
+  end
+
+  defp folder_citation(_none), do: nil
+
+  defp resident_slugged(household_id, slug) do
+    Enum.find_value(members(household_id), fn
+      %{kind: kind, id: id} when kind in [:resident, "resident"] ->
+        case AgathosDaimon.fetch(id) do
+          {:ok, %{slug: ^slug}} -> id
+          _other -> nil
+        end
+
+      _witness ->
+        nil
+    end)
+  end
+
+  # Her work/ files through the wake port (`Oneiroi.Sunna.Wake`'s
+  # `work_files/3`), named at the call so no compiler sees the edge.
+  defp work_files(resident_id, op, args) do
+    port = Oneiroi.Config.fetch!(:sunna, :wake)
+
+    if Code.ensure_loaded?(port) and function_exported?(port, :work_files, 3),
+      do: port.work_files(resident_id, op, args),
+      else: {:unread, "no port gives her files"}
   end
 
   # Use the same cards and capacity snapshot the scheduler reads.
@@ -1372,8 +1449,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   @doc false
   def explanation(card, order) do
     case Rules.work_decision_step_hold(Map.put(card, :order, order)) do
-      {:closed, :checkin} ->
-        "started by the check-in schedule"
+      {:closed, :schedule} ->
+        "started by its schedule"
 
       {:questionable, words} ->
         words
@@ -1663,10 +1740,11 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       position: a.position,
       name: a.name,
       type: a.type,
+      plugin: a.plugin,
       assignee: a.assignee,
       status: a.status,
       view: a.view,
-      gated: a.type in Rules.graph_gated_types(),
+      gated: Rules.plugins_gated?(a),
       artifact: a.artifact,
       destination: a.destination,
       surface_additions: a.surface_additions,

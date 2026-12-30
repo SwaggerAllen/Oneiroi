@@ -42,6 +42,8 @@ defmodule Oneiroi.Sunna do
       Error,
       # oneiroi:allow unwrapped_export the wake port's behaviour, which the brain implements by name
       Wake,
+      # oneiroi:allow unwrapped_export the activity plugins' behaviour, which a plugin's code implements by name
+      Plugin,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.WorkSessionOpened,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
@@ -50,6 +52,10 @@ defmodule Oneiroi.Sunna do
       Events.Queue.ArtifactRepointed,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.Queue.BatchSorted,
+      # oneiroi:allow unwrapped_export an event seshat's QueueIndex matches (sunna/queue#29)
+      Events.Queue.GateAdded,
+      # oneiroi:allow unwrapped_export an event seshat's QueueIndex matches (sunna/queue#29)
+      Events.Queue.GateDropped,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
       Events.Queue.MergedByPlatform,
       # oneiroi:allow unwrapped_export an event seshat's QueueIndex or truss's LetterWakes matches
@@ -169,7 +175,7 @@ defmodule Oneiroi.Sunna do
   @spec set_checkin(String.t(), String.t() | nil, String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(set_checkin(resident_id, key, label, time, actor),
-    do: Schedules.set_checkin(resident_id, key, label, time, actor)
+    do: Checkins.set_resident_schedule(resident_id, key, label, time, actor, [])
   )
 
   @doc "Sets a check-in with what its note carries (sunna#28): `parts:` from `CheckinParts.keys/0`, `prompt:` the witness's words; either left out keeps what it had."
@@ -183,8 +189,26 @@ defmodule Oneiroi.Sunna do
         ) ::
           {:ok, String.t()} | {:error, term()}
   defexport(set_checkin(resident_id, key, label, time, actor, opts),
-    do: Schedules.set_checkin(resident_id, key, label, time, actor, opts)
+    do: Checkins.set_resident_schedule(resident_id, key, label, time, actor, opts)
   )
+
+  @doc "Sets a house check-in's schedule on the household's clock (sunna/checkins#3): `template:`, `project:`, `roles:`; a template that would leave a step with nobody is refused, naming the step."
+  @spec set_house_schedule(
+          String.t(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          keyword()
+        ) ::
+          :ok | {:error, term()}
+  defexport(set_house_schedule(h, key, label, time, actor, opts),
+    do: Checkins.set_house_schedule(h, key, label, time, actor, opts)
+  )
+
+  @doc "A task's local day, HH:MM and zone from its timing (sunna/queue#36), nils with none."
+  @spec scheduled_local(map() | nil) :: map()
+  defexport(scheduled_local(timing), span: false, do: Checkins.local(timing))
 
   @doc "Deletes a check-in."
   @spec delete_checkin(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -224,9 +248,9 @@ defmodule Oneiroi.Sunna do
     do: Checkins.house_tick(h, local, checkins)
   )
 
-  @doc "Runs a scheduled house step through its run fence."
-  @spec house_checkin_step(map(), function()) :: term()
-  defexport(house_checkin_step(args, house), do: Checkins.step_perform(args, house))
+  @doc "Runs a scheduled task's step through its run fence (sunna/checkins#5)."
+  @spec scheduled_step(map()) :: term()
+  defexport(scheduled_step(args), do: Checkins.step_perform(args))
   @doc "Records the sole turn start under a check-in run."
   @spec checkin_start(String.t(), String.t(), String.t()) :: term()
   defexport(checkin_start(id, run, turn), do: Checkins.step_start(id, run, turn))
@@ -507,6 +531,29 @@ defmodule Oneiroi.Sunna do
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
   defexport(work_line(resident_id), do: Work.line(resident_id))
+
+  @doc "Starts one step of a task with no backlog place by who holds it (sunna/work#9)."
+  defexport(start_step(household_id, task, act), do: Work.start_step(household_id, task, act))
+
+  @doc "Settlement, then the drop (sunna/queue#37): the task dropped once every settlement has finished."
+  defexport(drop_settled(household_id, task, actor, note),
+    do: Queue.drop_settled(household_id, task, actor, note)
+  )
+
+  @doc "Records a plugin run's turn start under its fence (sunna/work#10): `:ok`, or the fence's refusal."
+  defexport(step_run_start(id, run_id, turn, turn_ref),
+    do: Work.step_run_start(id, run_id, turn, turn_ref)
+  )
+
+  @doc "Records a plugin run's turn end (sunna/work#10)."
+  defexport(step_run_end(id, run_id, turn, result),
+    do: Work.step_run_end(id, run_id, turn, result)
+  )
+
+  @doc "The live plugin run a conversation of hers holds (sunna/queue#39), or nil."
+  defexport(step_run_for_session(resident_id, session_key),
+    do: Work.step_run_for_session(resident_id, session_key)
+  )
 
   # ---- the house queue (sunna#80) ----
 
@@ -1158,6 +1205,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_gated_types() :: [String.t()]
   defexport(queue_gated_types(), do: Rules.graph_gated_types())
 
+  @doc "Whether an activity is gated: its plugin declares an external action (sunna/queue#27, #28)."
+  @spec queue_gated?(map()) :: boolean()
+  defexport(queue_gated?(act), do: Rules.plugins_gated?(act))
+
   @doc "The check-in parts catalog (sunna#28): every part a check-in's note may carry."
   @spec checkin_parts() :: [map()]
   defexport(checkin_parts(), do: Schedules.parts_all())
@@ -1235,6 +1286,34 @@ defmodule Oneiroi.Sunna do
     do: Queue.edit_layers(household_id, task, layers, note, actor)
   )
 
+  @doc "The gate act on a task (sunna/queue#29): a review added or dropped, with a note."
+  @spec queue_change_gate(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_change_gate(household_id, task, attrs, actor),
+    do: Queue.change_gate(household_id, task, attrs, actor)
+  )
+
+  @doc "The gate act on a template (sunna/queue#29): a review added or dropped, with a note."
+  @spec queue_template_gate(String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_template_gate(household_id, name, attrs, actor),
+    do: Queue.template_gate(household_id, name, attrs, actor)
+  )
+
+  @doc "A template's gate sheet (sunna/queue#29), as the viewer may act on it."
+  @spec queue_template_gate_sheet(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          map() | nil | {:error, term()}
+  defexport(queue_template_gate_sheet(household_id, name, viewer),
+    do: Queue.template_gate_sheet(household_id, name, viewer)
+  )
+
+  @doc "A task's gate sheet (sunna/queue#29), as the viewer may act on it."
+  @spec queue_gate_sheet(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
+          map() | nil | {:error, term()}
+  defexport(queue_gate_sheet(household_id, task, viewer),
+    do: Queue.gate_sheet(household_id, task, viewer)
+  )
+
   @doc "Drops a task, with a note; it counts as complete for what waits on it."
   @spec queue_drop(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1264,7 +1343,14 @@ defmodule Oneiroi.Sunna do
     do: Queue.apply_sort(household_id, batch, inputs, actor)
   )
 
-  @doc "Whether a dropped task's page offers Restore, and why not (client#45, sunna/queue#19)."
+  @doc "Whether a task's page offers its priority control, and why not (client#59, sunna/queue#46)."
+  @spec queue_priority_offer(String.t(), pos_integer(), Oneiroi.Actor.t(), keyword()) ::
+          %{offered: boolean(), reason: String.t() | nil} | nil
+  defexport(queue_priority_offer(h, n, actor, opts \\ []),
+    do: Queue.priority_offer(h, n, actor, opts)
+  )
+
+  @doc "Whether a dropped task's page offers Restore, and why not (client#59, sunna/queue#19)."
   @spec queue_restore_offer(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           %{offered: boolean(), reason: String.t() | nil} | nil
   defexport(queue_restore_offer(h, n, actor), do: Queue.restore_offer(h, n, actor))
@@ -1311,6 +1397,39 @@ defmodule Oneiroi.Sunna do
   @spec queue_projects(String.t()) :: [Oneiroi.Sunna.Store.Queue.Project.t()]
   defexport(queue_projects(household_id), do: Queue.projects(household_id))
 
+  @doc "The household's activity plugins (sunna/queue#43, #34, brain/queue#3): each manifest with its enabled and conditional state."
+  @spec queue_plugins(String.t()) :: [map()]
+  defexport(queue_plugins(household_id), do: Queue.plugins(household_id))
+
+  @doc "Enables an activity plugin's unit in the household (sunna/queue#34): a witness's act, with what its enable asks."
+  @spec queue_enable_plugin(String.t(), String.t(), map(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_enable_plugin(household_id, key, asks, note, actor),
+    do: Queue.enable_plugin(household_id, key, asks, note, actor)
+  )
+
+  @doc "Disables an activity plugin's unit in the household (sunna/queue#34): a witness's act."
+  @spec queue_disable_plugin(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_disable_plugin(household_id, key, note, actor),
+    do: Queue.disable_plugin(household_id, key, note, actor)
+  )
+
+  @doc "The household's activity plugins by enable unit (sunna/queue#34): state, requirements, activities, asks and who enabled each."
+  @spec queue_plugin_units(String.t()) :: [map()]
+  defexport(queue_plugin_units(household_id), do: Queue.plugin_units(household_id))
+
+  @doc "What an activity's row shows of its plugin (sunna/queue#27, #29, #36) to a viewer, an assignee: its ref, suggested reviews and settings."
+  @spec queue_activity_plugin(map(), String.t() | nil) :: map()
+  defexport(queue_activity_plugin(act, viewer),
+    span: false,
+    do: Queue.activity_plugin_view(act, viewer)
+  )
+
+  @doc "A task's timing (sunna/queue#36), `%{scheduled_for, time_zone, closes_at}`, or nil."
+  @spec queue_task_timing(map()) :: map() | nil
+  defexport(queue_task_timing(task), span: false, do: Queue.task_timing(task))
+
   @doc "The household's templates."
   @spec queue_templates(String.t()) :: [Oneiroi.Sunna.Store.Queue.Template.t()]
   defexport(queue_templates(household_id), do: Queue.templates(household_id))
@@ -1348,6 +1467,10 @@ defmodule Oneiroi.Sunna do
   @doc "What an approval of a review read authorizes (sunna/queue#3, sunna#82, sunna#118)."
   @spec queue_review_authorizes(map()) :: map()
   defexport(queue_review_authorizes(read), span: false, do: Queue.review_authorizes(read))
+
+  @doc "Where a refusal of a review read may go, each earlier activity with the route's hold, and the one named first (sunna/queue#32)."
+  @spec queue_review_returns(map()) :: map()
+  defexport(queue_review_returns(read), span: false, do: Queue.review_returns(read))
 
   # ---- delegated sessions (sunna#264 to #268) ----
 

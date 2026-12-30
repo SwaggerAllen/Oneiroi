@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDraft } from '../state/drafts';
+import { CitePlus } from '../shell/picker/CitePlus';
 import type { SendTo } from '../../api/types';
 import { sendHint, type Recipient } from './sendTo';
 import * as chat from '../chat/chat.css';
@@ -116,6 +117,7 @@ export function Composer({
           </div>
         )}
         <div className={chat.composer} style={recipients ? { padding: 0 } : undefined}>
+          <CitePlus target={box} value={words} onChange={setWords} />
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {head}
             {/* In this column the chat input's `flex: 1` would set the height and undo the growing; its width is the column's. */}

@@ -395,6 +395,10 @@ defmodule Oneiroi.Nisaba do
   @spec prompt_message(String.t(), map()) :: map()
   defexport(prompt_message(name, assigns \\ %{}), span: false, do: Prompt.message(name, assigns))
 
+  @doc "A prompt template's text as shipped, its placeholders unfilled (sunna/queue#38)."
+  @spec prompt_text(String.t()) :: String.t()
+  defexport(prompt_text(name), span: false, do: Prompt.text(name))
+
   @doc "A prompt template's content hash."
   @spec prompt_hash(String.t()) :: String.t()
   defexport(prompt_hash(name), span: false, do: Prompt.hash(name))

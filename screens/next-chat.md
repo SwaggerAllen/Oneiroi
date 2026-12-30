@@ -336,3 +336,11 @@ inspector signals private recall with a completeness flag, placeholder,
 counter, token delta, tool receipt naming the target or hidden route.
 In the local fixture, the resident can inspect the complete private input through her own
 protected surface. Voluntarily spoken words remain in the conversation.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" beside the message box** opens the picker over her workspace (client#47, client#50). Insert calls the box's draft setter once; Enter to send, Shift+Enter and the touch behaviour stay as they are, and nothing is sent until the box sends.
+- **The peek's Propose promotion** (client#51): opening a sent citation of a resident's document that reads `promotable`, her witness sees **Propose promotion** in the peek.
+- **Chips naming this server** link as their short form does, in the conversation, the peek's markdown and the letters shown in Chat (client#46).

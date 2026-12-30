@@ -138,6 +138,10 @@ The order and each task's rank in it; hand and rule batches, their rules and the
   - *Several at once.* A decider may accept several with one batch and one set of labels: each is checked and recorded on its own, and one refusal never stops the others.
   - *After the accept.* The requirements are checked at the door: a task whose batch is later deleted, or whose last label is removed, stays in the backlog, shown as no batch or no label.
   - *How a task reaches the backlog.* By an accept; by a witness's own filing that meets the three (sunna/queue#6); by a delegated session's fire (sunna#264); by staying there at triage's release sort (sunna/queue#14); or by a restore of a task that was in the backlog when it was dropped (sunna/queue#19). A check-in's task is on no backlog (sunna#261). So the entries never arranged that sunna/backlog#5 lists after the arranged ones, closed, are only those the release sort left there and restored tasks, which come back loose at the bottom.
+- **#12 An accept may give the task a priority, set with the accept as one decision and checked before anything is written.** (Adds to sunna/backlog#11 and sunna/queue#16.)
+  - *Given or kept.* The decider may give a priority, a level 1 to 5 or none to clear it, with the accept; given none, the task keeps the priority it has, set while it was in triage (sunna/queue#20) or none. Several accepted together take the one priority given, each, or each keeps its own.
+  - *Checked first.* The priority is checked by the same check a single set runs (sunna/queue#16, sunna/queue#46), with the accept's other checks and before anything is written: a malformed level, or a decider the set would refuse, refuses the accept, naming why, and nothing of it is written, the task staying in triage as it was. Of several, only that one.
+  - *What it does.* The priority given is the one the accept's rule batch match reads (sunna/backlog#6) and the one a resident's accept is held to *Never unschedule* by (sunna/backlog#5). It lands with the accept's other parts in its one transition (sunna/backlog#11), a line on the task's history as any set is.
 
 ## #2 Depends on
 

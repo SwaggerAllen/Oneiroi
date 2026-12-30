@@ -92,8 +92,8 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     keepsake_register keepsake_note document_adopt document_unadopted journal_add journal_done
     journal_read scene_write contract_propose contract_agree contract_decline contract_renew
     contract_safe trial_list trial_account revision_add revision_list revision_accept
-    revision_decline report_file queue_list queue_task queue_templates queue_template_define
-    queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot
+    revision_decline report_file queue_list queue_task queue_templates activity_plugin_list queue_template_define
+    queue_project_open queue_task_open queue_task_edit queue_gate queue_move queue_decide queue_fill_slot
     queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_answer
     queue_question_withdraw queue_task_note queue_triage queue_triage_accept queue_triage_fold queue_triage_drop
     queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog
@@ -1420,15 +1420,21 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # the file's words at a commit: decided against the turn that wrote
   # them, never this one (kumbukumbu#83). A file the tool cannot find is
   # the tool's own refusal to give.
+  #
+  # The check is the promotion's own (seshat/household#8), the one the
+  # household reach read runs: `:no_file` passes here only because the
+  # tool refuses a missing file itself.
   defp file_allowed(name, args, turn, audience) do
-    with {path, commit} <- source_file(name, args),
-         {:ok, file} <- Seshat.file_provenance(turn.resident_id, path, commit),
-         {:ok, _decision} <-
-           Kumbukumbu.delivery_check_file(turn.resident_id, delivering(turn), audience, file) do
-      Copies.widening(name, path, commit, turn, audience)
-    else
-      {:error, %{kind: :kumbukumbu_withheld_by_policy}} = withheld -> withheld
-      _no_file -> :ok
+    case source_file(name, args) do
+      {path, commit} ->
+        case Seshat.promotion_file_check(turn.resident_id, path, commit, audience) do
+          :ok -> Copies.widening(name, path, commit, turn, audience)
+          {:withheld, error} -> {:error, error}
+          :no_file -> :ok
+        end
+
+      nil ->
+        :ok
     end
   end
 
@@ -1443,13 +1449,6 @@ defmodule Oneiroi.Brain.Tools.Runtime do
        do: {path, copy.full_commit}
 
   defp source_file(_name, _args), do: nil
-
-  defp delivering(turn),
-    do: %{
-      resident_id: turn.resident_id,
-      session_key: Map.get(turn, :session_key),
-      turn_ref: Map.get(turn, :turn_ref)
-    }
 
   # Her words composed in this turn, against this turn's ledger. A copy
   # with none of her own words beside the file asks nothing more.

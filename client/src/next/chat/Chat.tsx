@@ -27,6 +27,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { soulKey } from '../soul/keys';
 import { composerRefusal, useRuntime } from '../shell/runner';
 import { draftKey, useDraft } from '../state/drafts';
+import { CitePlus } from '../shell/picker/CitePlus';
 
 const READ_KEY = 'oneiroi.next.read.';
 
@@ -445,6 +446,7 @@ export function Chat({
           submit();
         }}
       >
+        <CitePlus target={box} value={draft} onChange={setDraft} />
         <textarea
           ref={box}
           className={css.input}

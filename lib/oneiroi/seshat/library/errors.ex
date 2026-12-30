@@ -9,6 +9,26 @@ defmodule Oneiroi.Seshat.Library.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      # The work kind (seshat/kinds#2, sunna/queue#39).
+      {:seshat_work_not_from_run,
+       "a file under work/ is written only by a plugin's setup and by a live run of the plugin whose root it is (sunna/queue#39); this write came from no such run",
+       remedy: "write it from a run of the plugin, or write the document elsewhere in the library"},
+      {:seshat_work_outside_root,
+       "a run of a plugin writes its state only inside its own root, work/<plugin key>/ (sunna/queue#39); the answer names the root",
+       remedy:
+         "write the state under the root named, or write an ordinary document without naming a base"},
+      {:seshat_work_base_moved,
+       "the state file moved since the commit this write read (sunna/queue#39): two writes never land over one base; the answer names the newer commit",
+       remedy: "read the file again at the newer commit, then write naming it"},
+      {:seshat_work_base_missing,
+       "a write to a plugin's declared state file names the commit it read (sunna/queue#39)",
+       remedy: "read the file, then write it naming that commit as its base"},
+      {:seshat_work_field_undeclared,
+       "a plugin's state file carries only the frontmatter fields its manifest declares (sunna/queue#39); the answer names the field",
+       remedy: "leave the field out, or say it in the file's body"},
+      {:seshat_work_opening_field,
+       "the opening's own fields of a state file are the platform's to write (sunna/queue#39); the answer names the field",
+       remedy: "keep the field as it stands"},
       {:seshat_publish_not_yours,
        "a draft is published by whoever owns the file: the resident her own records, a witness his own name-folder (human/<name>/)",
        remedy: "publish your own files; ask the resident to publish hers"},

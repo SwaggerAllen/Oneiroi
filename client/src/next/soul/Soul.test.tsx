@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
@@ -96,5 +96,21 @@ describe('Soul pages', () => {
     fireEvent.click(send);
     expect(await screen.findByText(/Proposed to Mira/)).toBeTruthy();
     expect(propose).toHaveBeenCalledWith('r1', 'SOUL.md', 'I am, still.', 'a comma');
+  });
+
+  it('gives the file as proposed its own "+" (client#47), not shown while the file is still being read', async () => {
+    let read!: (f: { name: string; content: string }[]) => void;
+    vi.spyOn(api, 'files').mockReturnValue(new Promise((r) => (read = r)) as never);
+    render(wrap(<FileEdit file="SOUL.md" onDone={() => undefined} />));
+    // The "+" WithCite draws beside this text area itself, not another's.
+    const plusBeside = (box: HTMLElement) => Array.from(box.parentElement!.parentElement!.children).find((c) => c.matches('button[aria-label="Add a citation"]')) ?? null;
+    const text = screen.getByRole('textbox', { name: 'SOUL.md, as you propose it' }) as HTMLTextAreaElement;
+    expect(text.disabled).toBe(true);
+    expect(plusBeside(text)).toBeNull();
+    expect(plusBeside(screen.getByRole('textbox', { name: 'Note' }))).not.toBeNull();
+    await act(async () => read([{ name: 'SOUL.md', content: 'I am.' }]));
+    expect(await screen.findByDisplayValue('I am.')).toBe(text);
+    expect(text.disabled).toBe(false);
+    expect(plusBeside(text)).not.toBeNull();
   });
 });

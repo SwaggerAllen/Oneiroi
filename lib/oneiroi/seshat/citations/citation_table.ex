@@ -40,7 +40,7 @@ defmodule Oneiroi.Seshat.Citations.CitationTable do
       nil ->
         kinds =
           Enum.uniq(
-            ["portraits"] ++
+            ["portraits", "folder"] ++
               Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds()
           )
 
