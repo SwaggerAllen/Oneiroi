@@ -974,9 +974,46 @@ defmodule Oneiroi.Brain.Tools.Runtime do
         {words, updated}
 
       {:run, _, _, _} ->
-        ran(action.key, arguments, turn, uses)
+        case stale_turn(action, args, turn) do
+          nil ->
+            ran(action.key, arguments, turn, uses)
+
+          words ->
+            mark(:refused)
+            {words, turn}
+        end
     end
   end
+
+  # A queue write from a work run's turn (sunna/work#13, brain/queue#11): checked
+  # against the run it carries first, the step's lease renewed and the run
+  # read from her work stream, and refused naming the run when the turn
+  # is stale; a promotion that names its step is that step's write too.
+  # Reads, and turns with no run, are never checked.
+  defp stale_turn(action, args, turn) do
+    refs = Map.get(turn, :wake_refs) || %{}
+
+    with run when is_binary(run) <- refs[:work_run] || refs["work_run"],
+         true <- run_write?(action, args),
+         {:error, e} <- Oneiroi.Sunna.work_turn_check(turn.resident_id, refs, turn.turn_ref) do
+      # The lease gone: the turn's deadline passed at once, so it starts
+      # no further call before its session stops it.
+      with deadline when is_reference(deadline) <- Map.get(turn, :lease),
+           true <- e.kind in [:sunna_work_turn_lease_lost, :sunna_work_turn_stop_asked],
+           do: :atomics.put(deadline, 1, 0)
+
+      Toolkit.not_done() <> ((e.details || [])[:named] || e.meaning || to_string(e.kind))
+    else
+      _through -> nil
+    end
+  end
+
+  defp run_write?(%{family: "queue"} = action, _args), do: spec(action.key).kind == :write
+
+  defp run_write?(%{family: "household", action: "promote"}, args),
+    do: is_binary(args["act"]) and args["act"] != ""
+
+  defp run_write?(_action, _args), do: false
 
   @doc "The canonical identity to name when a stop drops a call."
   def call_label(family, raw) do

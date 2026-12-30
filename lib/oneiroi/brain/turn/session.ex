@@ -4,6 +4,16 @@ defmodule Oneiroi.Brain.Turn.Session do
   Its job is to run the session's turns one at a time, so two messages
   sent at once do not interleave their captures (brain#45).
 
+  A work run's turn (sunna/work#13) is refused as busy while a turn runs, as
+  a check-in's is, and never queued. It starts by the work line's start
+  (holder, lease, start) before anything is assembled; while it runs the
+  session renews its step's lease every third of the lease and kills the
+  turn's task once no renewal has got through with a sixth of the lease
+  left, or at once when a renewal says the lease is lost or the check
+  asked the turn to stop. Every item that carries a run finishes through
+  one path, whoever waits: a refused start's own work, then the lease's
+  release, then the caller's answer.
+
   It keeps a queue and nothing the event store needs: the turns waiting,
   the one running (in a supervised task, so the process stays free to
   take the next message while a turn runs), and the refs it has seen
@@ -36,6 +46,9 @@ defmodule Oneiroi.Brain.Turn.Session do
   # How many refs a session remembers beyond the ones in the store, so a
   # retry that crosses a turn's end is still a duplicate.
   @recent 200
+
+  # A work turn's deadline before its lease is taken: none.
+  @no_deadline 9_223_372_036_854_775_807
 
   @doc "Runs a turn on the session's process and answers when it is done, starting the process if it is not running."
   @spec turn(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
@@ -206,14 +219,20 @@ defmodule Oneiroi.Brain.Turn.Session do
   end
 
   @impl GenServer
-  def init({resident_id, session_key}) do
+  def init({resident_id, session_key}), do: init({resident_id, session_key, []})
+
+  # `lease_port`: where a work turn's start, lease and release go
+  # (sunna/work#13), `Oneiroi.Sunna` but in the suite's two-node examples.
+  def init({resident_id, session_key, opts}) do
     {:ok,
      %{
        resident_id: resident_id,
        session_key: session_key,
        queue: :queue.new(),
        running: nil,
-       recent: []
+       recent: [],
+       lease: nil,
+       lease_port: Keyword.get(opts, :lease_port, Oneiroi.Sunna)
      }}
   end
 
@@ -228,12 +247,20 @@ defmodule Oneiroi.Brain.Turn.Session do
   def handle_call({:wake, item, waiter}, _from, state) do
     # Decide here, in queue order, so no other turn can slip in between
     # the availability check and admission (sunna#193, #261).
-    if state.running && get_in(item.opts, [:wake_refs, :checkin_run]) do
-      GenServer.reply(waiter, {:error, Error.new(:brain_session_busy, :brain_checkin_busy)})
-      {:reply, :ok, state}
-    else
-      item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
-      {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+    # A work run's wake is never queued either (sunna/work#13): refused while
+    # a turn runs, its job puts itself off and reads everything again.
+    cond do
+      state.running && get_in(item.opts, [:wake_refs, :checkin_run]) ->
+        GenServer.reply(waiter, {:error, Error.new(:brain_session_busy, :brain_checkin_busy)})
+        {:reply, :ok, state}
+
+      state.running && work_run(item) ->
+        GenServer.reply(waiter, {:error, Error.new(:brain_session_busy, :brain_work_busy)})
+        {:reply, :ok, state}
+
+      true ->
+        item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
+        {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
     end
   end
 
@@ -299,17 +326,110 @@ defmodule Oneiroi.Brain.Turn.Session do
   end
 
   # The task died before answering: the caller gets the failure, and the
-  # next message still runs.
+  # next message still runs. One the session killed for its lease
+  # (sunna/work#13) says so, and the work line leaves its run to the check.
   def handle_info(
         {:DOWN, task_ref, :process, _pid, reason},
         %{running: %{task: %Task{ref: task_ref}}} = state
       ) do
-    failure = Error.caught(:brain_turn_crashed, :brain_session_turn_crashed, reason)
+    failure =
+      if Map.get(state.running, :lease_killed),
+        do: Error.new(:brain_turn_lease_lost, :brain_session_lease_killed),
+        else: Error.caught(:brain_turn_crashed, :brain_session_turn_crashed, reason)
+
     crashed(state, state.running, failure)
     {:noreply, done(state, {:error, failure})}
   end
 
+  # ---- a work turn's lease (sunna/work#13) ----
+
+  # Taken at the turn's start, the moment its take was sent: the session
+  # counts from there on its own clock.
+  def handle_info({:brain_lease, ref, sent, lease_ms}, %{running: %{ref: ref} = item} = state) do
+    lease = %{ref: ref, ms: lease_ms, gen: 0, final: false, deadline: item.deadline}
+    {:noreply, %{state | lease: renewed(lease, sent)}}
+  end
+
+  # Each renewal off this process, so a slow database never holds the
+  # session from killing the turn at its deadline.
+  def handle_info({:lease_renew, ref}, %{lease: %{ref: ref, final: false}} = state) do
+    session = self()
+    port = state.lease_port
+    resident_id = state.resident_id
+    sent = now_ms()
+
+    {:ok, _pid} =
+      Task.Supervisor.start_child(@tasks, fn ->
+        send(session, {:lease_renewed, ref, sent, renew(port, resident_id, ref)})
+      end)
+
+    {:noreply, state}
+  end
+
+  def handle_info(
+        {:lease_renewed, ref, sent, answer},
+        %{lease: %{ref: ref, final: false}} = state
+      ) do
+    case answer do
+      {:ok, :live} ->
+        {:noreply, %{state | lease: renewed(state.lease, sent)}}
+
+      # A renewal that failed is tried again until the deadline.
+      {:error, %{kind: kind}} when kind not in [:sunna_work_turn_lease_lost] ->
+        Process.send_after(self(), {:lease_renew, ref}, max(div(state.lease.ms, 18), 1))
+        {:noreply, state}
+
+      # Lost, or the check asked the turn to stop: final, nothing renews
+      # it again and nothing un-kills it.
+      _lost_or_stop ->
+        {:noreply, kill(state)}
+    end
+  end
+
+  def handle_info(
+        {:lease_deadline, ref, gen},
+        %{lease: %{ref: ref, gen: gen, final: false}} = state
+      ),
+      do: {:noreply, kill(state)}
+
   def handle_info(_other, state), do: {:noreply, state}
+
+  # A renewal that got through, sent at `sent`: the next one a third of
+  # the lease on, the kill a sixth of it before the lease runs out, the
+  # turn's own deadline moved with it.
+  defp renewed(lease, sent) do
+    gen = lease.gen + 1
+    deadline = sent + lease.ms - div(lease.ms, 6)
+    :atomics.put(lease.deadline, 1, deadline)
+    Process.send_after(self(), {:lease_renew, lease.ref}, max(div(lease.ms, 3), 1))
+    Process.send_after(self(), {:lease_deadline, lease.ref, gen}, max(deadline - now_ms(), 0))
+    %{lease | gen: gen}
+  end
+
+  defp renew(port, resident_id, ref) do
+    port.work_turn_renew(resident_id, ref)
+  rescue
+    e -> {:error, Error.caught(:brain_session_unavailable, :brain_session_lease_renew_raised, e)}
+  end
+
+  # The turn stopped by its own node (sunna/work#13): its deadline passed at
+  # once, so it starts no further call, and its task killed.
+  defp kill(%{lease: lease, running: %{task: %Task{pid: pid}} = item} = state) do
+    :atomics.put(lease.deadline, 1, 0)
+    Process.exit(pid, :kill)
+
+    Logger.warning("brain: a work turn stopped for its step's lease (#{lease.ref})",
+      component: "brain"
+    )
+
+    %{state | lease: %{lease | final: true}, running: Map.put(item, :lease_killed, true)}
+  end
+
+  defp kill(state), do: state
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
+
+  defp work_run(item), do: get_in(item.opts, [:wake_refs, :work_run])
 
   # ---- the queue ----
 
@@ -341,12 +461,23 @@ defmodule Oneiroi.Brain.Turn.Session do
 
         for f <- followers, do: status(state, f.ref, "batched", %{into: item.ref})
 
+        # A work turn's deadline (sunna/work#13): none until its lease is
+        # taken, then moved by every renewal; the turn reads it before
+        # each model call and each tool call.
+        deadline = :atomics.new(1, signed: true)
+        :atomics.put(deadline, 1, @no_deadline)
+        opts = if work_run(item), do: Keyword.put(opts, :lease_deadline, deadline), else: opts
+        session = self()
+        port = state.lease_port
+
         task =
           Task.Supervisor.async_nolink(@tasks, fn ->
-            run_turn(id, key, item, last, opts, domain)
+            run_turn(id, key, item, last, opts, domain, {session, port, deadline})
           end)
 
-        running = item |> Map.put(:task, task) |> Map.put(:batch, batch)
+        running =
+          item |> Map.put(:task, task) |> Map.put(:batch, batch) |> Map.put(:deadline, deadline)
+
         %{state | queue: queue, running: running}
 
       {:empty, _queue} ->
@@ -354,26 +485,48 @@ defmodule Oneiroi.Brain.Turn.Session do
     end
   end
 
-  defp run_turn(id, key, item, last, opts, domain) do
-    case {get_in(opts, [:wake_refs, :checkin_run]), get_in(opts, [:wake_refs, :step_run])} do
-      {nil, nil} ->
+  defp run_turn(id, key, item, last, opts, domain, lease) do
+    refs = Keyword.get(opts, :wake_refs) || %{}
+
+    case {refs[:checkin_run], refs[:step_run], refs[:work_run]} do
+      # A work run's turn (sunna/work#13): the holder, the lease, the start,
+      # in that order, before anything is assembled; refused, nothing
+      # starts and the completion path does the rest.
+      {nil, nil, run} when is_binary(run) ->
+        work_turn(id, key, item, last, opts, domain, lease)
+
+      {nil, nil, nil} ->
         timed_turn(id, key, item, last, opts, domain)
 
-      {nil, run} ->
-        # A plugin step's turn, fenced at its start by one command
-        # (sunna/work#10): a second start of the same turn is refused.
-        turn = get_in(opts, [:wake_refs, :step_turn])
+      # A plugin step's turn, fenced at its start by one command
+      # (sunna/work#10): a second start of the same turn is refused.
+      {nil, run, _} ->
+        fenced(Oneiroi.Sunna.step_run_start(id, run, refs[:step_turn], item.ref), fn ->
+          timed_turn(id, key, item, last, opts, domain)
+        end)
 
-        case Oneiroi.Sunna.step_run_start(id, run, turn, item.ref) do
-          :ok -> timed_turn(id, key, item, last, opts, domain)
-          error -> {:refused_start, error}
-        end
+      {run, _, _} ->
+        fenced(Oneiroi.Sunna.checkin_start(id, run, item.ref), fn ->
+          timed_turn(id, key, item, last, opts, domain)
+        end)
+    end
+  end
 
-      {run, _} ->
-        case Oneiroi.Sunna.checkin_start(id, run, item.ref) do
-          :ok -> timed_turn(id, key, item, last, opts, domain)
-          error -> {:refused_start, error}
-        end
+  defp fenced(:ok, turn), do: turn.()
+  defp fenced(error, _turn), do: {:refused_start, error}
+
+  defp work_turn(id, key, item, last, opts, domain, {session, port, deadline}) do
+    sent = now_ms()
+
+    case port.work_turn_start(id, Keyword.get(opts, :wake_refs), item.ref) do
+      {:ok, seconds} ->
+        lease_ms = seconds * 1000
+        :atomics.put(deadline, 1, sent + lease_ms - div(lease_ms, 6))
+        send(session, {:brain_lease, item.ref, sent, lease_ms})
+        timed_turn(id, key, item, last, opts, domain)
+
+      {:error, _} = refused ->
+        {:refused_start, refused}
     end
   end
 
@@ -484,11 +637,17 @@ defmodule Oneiroi.Brain.Turn.Session do
   end
 
   defp done(%{running: item} = state, {:refused_start, error}) do
+    # A work turn's completion path (sunna/work#13): the refused start's own
+    # work and the lease's release, neither reading who waits, then the
+    # answer to a caller if there is one.
+    completed_work(state, item, error)
     if item.from, do: GenServer.reply(item.from, error)
-    next(%{state | running: nil})
+    next(%{state | running: nil, lease: nil})
   end
 
   defp done(%{running: item} = state, result) do
+    completed_work(state, item, nil)
+
     run = get_in(item.opts, [:wake_refs, :checkin_run])
 
     if run do
@@ -511,7 +670,56 @@ defmodule Oneiroi.Brain.Turn.Session do
     end
 
     recent = Enum.take(Enum.map(Map.get(item, :batch, [item]), & &1.ref) ++ state.recent, @recent)
-    next(%{state | running: nil, recent: recent})
+    next(%{state | running: nil, recent: recent, lease: nil})
+  end
+
+  # A work run's item ending, however it ended (sunna/work#13), before its
+  # caller hears: a refused start's own work, then the lease released by
+  # this turn's ref. A step that fails is logged and the session goes on:
+  # the lease runs out by itself, and the job or the next check reads
+  # the run again.
+  defp completed_work(state, item, refused) do
+    if work_run(item) do
+      _ = refused_work(state, item, refused)
+
+      guarded("lease release", fn ->
+        state.lease_port.work_turn_release(state.resident_id, item.ref)
+      end)
+    end
+
+    :ok
+  end
+
+  defp refused_work(_state, _item, nil), do: :ok
+
+  defp refused_work(state, item, refused) do
+    refs = get_in(item.opts, [:wake_refs])
+
+    guarded("refused start", fn ->
+      state.lease_port.work_turn_refused(state.resident_id, refs, refused)
+    end)
+  end
+
+  defp guarded(what, fun) do
+    case fun.() do
+      :ok ->
+        :ok
+
+      {:ok, _} ->
+        :ok
+
+      other ->
+        Logger.warning("brain: a work turn's #{what} failed: #{inspect(other, limit: 5)}",
+          component: "brain"
+        )
+    end
+  rescue
+    e ->
+      error = Error.caught(:brain_session_unavailable, :brain_session_work_cleanup_raised, e)
+
+      Logger.warning("brain: a work turn's #{what} raised: #{inspect(error.kind)}",
+        component: "brain"
+      )
   end
 
   # The answer of a wake its caller stopped waiting for, handed to the
