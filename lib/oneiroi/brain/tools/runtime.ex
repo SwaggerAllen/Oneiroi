@@ -990,17 +990,23 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # read from her work stream, and refused naming the run when the turn
   # is stale; a promotion that names its step is that step's write too.
   # Reads, and turns with no run, are never checked.
+  #
+  # A passed deadline holds the value below any monotonic reading that
+  # `Oneiroi.Brain.Turn.Lease.passed/0` names (that subsystem is not one
+  # this one may call, so the value is written here too); 0 would put it
+  # far in the future, the monotonic clock being negative.
+  @lease_passed -9_223_372_036_854_775_808
   defp stale_turn(action, args, turn) do
     refs = Map.get(turn, :wake_refs) || %{}
 
     with run when is_binary(run) <- refs[:work_run] || refs["work_run"],
          true <- run_write?(action, args),
          {:error, e} <- Oneiroi.Sunna.work_turn_check(turn.resident_id, refs, turn.turn_ref) do
-      # The lease gone: the turn's deadline passed at once, so it starts
-      # no further call before its session stops it.
+      # The lease gone or marked: the turn's deadline passed at once, for
+      # good, so it starts no further call before its session stops it.
       with deadline when is_reference(deadline) <- Map.get(turn, :lease),
            true <- e.kind in [:sunna_work_turn_lease_lost, :sunna_work_turn_stop_asked],
-           do: :atomics.put(deadline, 1, 0)
+           do: :atomics.put(deadline, 1, @lease_passed)
 
       Toolkit.not_done() <> ((e.details || [])[:named] || e.meaning || to_string(e.kind))
     else

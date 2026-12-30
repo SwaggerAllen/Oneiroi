@@ -794,17 +794,21 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp waits?({:ok, :outlasted}), do: true
   defp waits?(_ok), do: false
 
-  @doc "Whether the tick should ask for a check: a live run left behind, a mechanical step waiting, or a free place with work of hers ready while the house queue runs."
+  @doc "Whether the tick should ask for a check: a live run left behind, an overlong run whose turn's lease is not yet marked, a mechanical step waiting, or a free place with work of hers ready while the house queue runs."
   def due?(resident_id) do
     leased = TurnLease.leased_runs(resident_id)
+    unmarked = TurnLease.unmarked_runs(resident_id)
 
     Scope.resident(resident_id, fn ->
       state = Store.work_line()
       live = Store.work_runs()
 
       # A run left behind is asked about whatever else holds (sunna#41,
-      # #164): the check is the only place that ends it.
-      Enum.any?(live, &left_behind?(&1, leased)) or mechanical_waiting?(resident_id) or
+      # #164): the check is the only place that ends it. So is an overlong
+      # run whose turn holds its lease, until the check has marked it
+      # (sunna/work#13): the check is the only place that asks it to stop.
+      Enum.any?(live, &(left_behind?(&1, leased) or stop_owed?(&1, unmarked))) or
+        mechanical_waiting?(resident_id) or
         (house_running?(resident_id) and
            places_taken(resident_id, live) < places(resident_id, state) and
            not stopped?(state) and not household_full?(resident_id) and
@@ -887,6 +891,11 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp left_behind?(run, leased),
     do: not MapSet.member?(leased, run.run_id) and (stalled?(run) or dead?(run))
+
+  # A live, unpaused run past the stale bound whose turn's lease the check
+  # has not yet marked (sunna/work#13): the check is owed, to ask it to stop.
+  defp stop_owed?(%{state: "paused"}, _unmarked), do: false
+  defp stop_owed?(run, unmarked), do: MapSet.member?(unmarked, run.run_id) and stalled?(run)
 
   # A run with no job left to carry it (sunna#70): a restart killed its
   # turn mid-call, and a work job has one attempt, so nothing will end

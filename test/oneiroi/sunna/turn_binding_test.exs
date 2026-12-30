@@ -648,6 +648,38 @@ defmodule Oneiroi.Sunna.TurnBindingTest do
     assert ended(ctx, run_id) == []
   end
 
+  test "example 13, from the tick: with one place, an overlong run whose turn holds its lease is asked for and marked, never cut; released, the next check cuts it",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    {run_id, _key} = claim!(ctx)
+    r = ref()
+    assert {:ok, _} = start(ctx, run_id, 1, r)
+    [%{id: id}] = jobs(run_id)
+    set_job(id, state: "executing", attempted_at: Clock.now())
+
+    # Her one place taken and nothing mechanical waiting: no check is owed.
+    refute Loop.due?(ctx.id)
+
+    # Past the stale bound, the lease still live on the database's clock.
+    stale = Oneiroi.Config.fetch!(:sunna, :work_run_stale_minutes)
+    Clock.Fake.put(DateTime.add(Clock.now(), (stale + 1) * 60, :second))
+    assert leased?(ctx, run_id)
+    assert Loop.due?(ctx.id)
+
+    _ = Loop.check(ctx.id)
+    assert ended(ctx, run_id) == []
+    assert %{stop_asked: true} = lease_row(r)
+
+    # Marked, the tick asks no more for it until the lease is gone.
+    refute Loop.due?(ctx.id)
+    assert {:ok, :stop_asked} = TurnLease.renew(ctx.id, r)
+
+    :ok = Sunna.work_turn_release(ctx.id, r)
+    assert Loop.due?(ctx.id)
+    _ = Loop.check(ctx.id)
+    assert [%{cut: true}] = ended(ctx, run_id)
+  end
+
   test "example 14c: a renewal after the lease ran out is refused and changes nothing, with the step free or taken",
        ctx do
     {run_id, _key} = claim!(ctx)

@@ -14,11 +14,13 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna.Error, as: SunnaError
+  alias Oneiroi.Sunna.Work.TurnLease
 
   defmodule Port do
     @moduledoc false
@@ -100,7 +102,7 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
     %{id: resident.id, key: key, session: session}
   end
 
-  defp work(ref),
+  defp work(ref, household \\ Ecto.UUID.generate()),
     do: %{
       ref: ref,
       text: "a run's turn",
@@ -114,7 +116,7 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
           space: "house",
           work_run: "run-1",
           work_turn: 1,
-          work_household: Ecto.UUID.generate()
+          work_household: household
         }
       ]
     }
@@ -234,6 +236,84 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
     assert_receive {:model, next}, 2_000
     send(next, :go)
     assert_receive {^chat_tag, {:ok, _}}, 5_000
+  end
+
+  test "a passed deadline is below any monotonic reading, and moving it never lifts it" do
+    deadline = :atomics.new(1, signed: true)
+    :atomics.put(deadline, 1, System.monotonic_time(:millisecond) + 60_000)
+    refute Lease.lapsed?(%{lease: deadline})
+
+    :ok = Lease.lapse(%{lease: deadline})
+    assert Lease.lapsed?(%{lease: deadline})
+    assert :atomics.get(deadline, 1) == Lease.passed()
+    assert Lease.passed() < System.monotonic_time(:millisecond)
+
+    assert Lease.move(deadline, System.monotonic_time(:millisecond) + 60_000) == :passed
+    assert Lease.lapsed?(%{lease: deadline})
+  end
+
+  test "a write refused as stop asked passes the deadline: the turn starts no further tool call and no model call",
+       ctx do
+    # The step's lease as the check left it: the turn's own, marked.
+    household = Ecto.UUID.generate()
+    r = ref()
+    Port.answers(:start, [{:ok, 30}])
+
+    :ok =
+      TurnLease.take(ctx.id, %{
+        household: household,
+        act: "1.1",
+        run_id: "run-1",
+        turn: 1,
+        turn_ref: r
+      })
+
+    assert TurnLease.ask_stop(ctx.id, "run-1") == 1
+    test = self()
+
+    Fake.script(
+      fn _request ->
+        send(test, {:model, self()})
+
+        {:calls,
+         [
+           %{
+             name: "queue",
+             arguments: %{action: "move", task: 1, act: "1.1", move: "finish", note: "drafted"}
+           },
+           %{name: "bookmark", arguments: %{action: "add", line: "after the stop", summary: "s"}}
+         ]}
+      end,
+      for: ctx.id
+    )
+
+    tag = wake(ctx, work(r, household))
+    assert_receive {:model, _}, 2_000
+    # The next round's model call refused by the loop itself, not a kill.
+    assert_receive {^tag, {:error, %{cause: :brain_loop_lease_lapsed}}}, 5_000
+    refute_received {:model, _}
+    assert Kumbukumbu.bookmarks(ctx.id) == []
+    assert_receive {:lease_release, ^r}, 1_000
+  end
+
+  test "a live renewal that lands after a write passed the deadline does not lift it", ctx do
+    r = ref()
+    Port.answers(:start, [{:ok, 30}])
+    tag = wake(ctx, work(r))
+    assert_receive {:model, model}, 2_000
+
+    %{lease: %{ref: ^r, deadline: deadline}} = :sys.get_state(ctx.session)
+    :ok = Lease.lapse(deadline)
+
+    # A renewal sent before the write, answered live after it.
+    send(ctx.session, {:lease_renewed, r, System.monotonic_time(:millisecond), {:ok, :live}})
+    _ = :sys.get_state(ctx.session)
+    assert :atomics.get(deadline, 1) == Lease.passed()
+    assert Lease.lapsed?(%{lease: deadline})
+
+    send(model, :go)
+    assert_receive {^tag, _}, 5_000
+    assert_receive {:lease_release, ^r}, 1_000
   end
 
   test "example 22: a turn that ends in time releases its lease, its renewals all live", ctx do

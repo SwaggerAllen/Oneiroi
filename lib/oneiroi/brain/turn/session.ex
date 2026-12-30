@@ -35,6 +35,7 @@ defmodule Oneiroi.Brain.Turn.Session do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Brain.Turn.Run
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -396,11 +397,12 @@ defmodule Oneiroi.Brain.Turn.Session do
 
   # A renewal that got through, sent at `sent`: the next one a third of
   # the lease on, the kill a sixth of it before the lease runs out, the
-  # turn's own deadline moved with it.
+  # turn's own deadline moved with it, unless a write already passed it:
+  # a passed deadline stays passed.
   defp renewed(lease, sent) do
     gen = lease.gen + 1
     deadline = sent + lease.ms - div(lease.ms, 6)
-    :atomics.put(lease.deadline, 1, deadline)
+    _ = Lease.move(lease.deadline, deadline)
     Process.send_after(self(), {:lease_renew, lease.ref}, max(div(lease.ms, 3), 1))
     Process.send_after(self(), {:lease_deadline, lease.ref, gen}, max(deadline - now_ms(), 0))
     %{lease | gen: gen}
@@ -415,7 +417,7 @@ defmodule Oneiroi.Brain.Turn.Session do
   # The turn stopped by its own node (sunna/work#13): its deadline passed at
   # once, so it starts no further call, and its task killed.
   defp kill(%{lease: lease, running: %{task: %Task{pid: pid}} = item} = state) do
-    :atomics.put(lease.deadline, 1, 0)
+    Lease.lapse(lease.deadline)
     Process.exit(pid, :kill)
 
     Logger.warning("brain: a work turn stopped for its step's lease (#{lease.ref})",
@@ -521,7 +523,7 @@ defmodule Oneiroi.Brain.Turn.Session do
     case port.work_turn_start(id, Keyword.get(opts, :wake_refs), item.ref) do
       {:ok, seconds} ->
         lease_ms = seconds * 1000
-        :atomics.put(deadline, 1, sent + lease_ms - div(lease_ms, 6))
+        _ = Lease.move(deadline, sent + lease_ms - div(lease_ms, 6))
         send(session, {:brain_lease, item.ref, sent, lease_ms})
         timed_turn(id, key, item, last, opts, domain)
 

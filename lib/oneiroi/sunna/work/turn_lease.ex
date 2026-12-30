@@ -134,6 +134,26 @@ defmodule Oneiroi.Sunna.Work.TurnLease do
   end
 
   @doc """
+  Her runs whose turn holds an unexpired lease the check has not yet
+  marked (sunna/work#13): an overlong one among them is what the tick
+  asks a check for, so the mark gets written.
+  """
+  @spec unmarked_runs(String.t()) :: MapSet.t(String.t())
+  def unmarked_runs(resident_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(l in Row,
+          where:
+            l.resident_id == ^resident_id and l.expires_at > fragment("clock_timestamp()") and
+              not l.stop_asked,
+          select: l.run_id
+        )
+      )
+    end)
+    |> MapSet.new()
+  end
+
+  @doc """
   Asks a run's running turn to stop (sunna/work#13): its unexpired lease
   marked, read back by the next renewal that gets through. The number of
   leases marked.
