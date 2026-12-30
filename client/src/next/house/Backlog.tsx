@@ -562,20 +562,8 @@ function NewBatch({ entries, tasks, onMade, act, locked }: { entries: Entries; t
       return `Batch ${number} made.`;
     });
 
-  return (
-    <div className={w.backlogBatch}>
-      <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
-      <label className={css.check}>
-        <input type="checkbox" checked={computed} onChange={(e) => setComputed(e.target.checked)} />
-        Build by rule
-      </label>
-      {computed ? <BatchControls key={String(top)} top={top} open={open} name={name} done={() => { setShown(false); setName(''); setPicked([]); }}/> : <>
-      <span className={css.note}>Its tasks</span>
-      {live.map((n) => (
-        <label key={n} className={css.check}>
-          <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />#{n} {tasks.get(n)?.title ?? ''}
-        </label>
-      ))}</>}
+  const options = (
+    <>
       <label className={css.check}>
         <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />
         At the top (else at the bottom)
@@ -584,14 +572,35 @@ function NewBatch({ entries, tasks, onMade, act, locked }: { entries: Entries; t
         <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />
         Open it now
       </label>
-      <div className={css.row}>
-        {!computed && <button type="button" className={css.primary} disabled={act.busy} onClick={make}>
-          Make the batch
-        </button>}
-        <button type="button" className={css.secondary} onClick={() => setShown(false)}>
-          Cancel
-        </button>
-      </div>
+    </>
+  );
+  const cancel = <button type="button" className={css.secondary} onClick={() => setShown(false)}>
+            Cancel
+        </button>;
+
+  return (
+    <div className={w.backlogBatch}>
+      <Field label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
+      <label className={css.check}>
+        <input type="checkbox" checked={computed} onChange={(e) => setComputed(e.target.checked)} />
+        Build by rule
+      </label>
+      {computed ? <BatchControls top={top} open={open} name={name} options={options} cancel={cancel} done={() => { setShown(false); setName(''); setPicked([]); }}/> : <>
+      <span className={css.note}>Its tasks</span>
+      {live.map((n) => (
+        <label key={n} className={css.check}>
+          <input type="checkbox" checked={picked.includes(n)} onChange={(e) => setPicked(e.target.checked ? [...picked, n] : picked.filter((x) => x !== n))} />#{n} {tasks.get(n)?.title ?? ''}
+        </label>
+      ))}</>}
+      {!computed && <>
+        {options}
+        <div className={css.row}>
+          <button type="button" className={css.primary} disabled={act.busy} onClick={make}>
+            Make the batch
+          </button>
+          {cancel}
+        </div>
+      </>}
     </div>
   );
 }

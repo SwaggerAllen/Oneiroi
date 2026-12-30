@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
@@ -130,13 +130,22 @@ function RestoredLines({ r }: { r: Restored }) {
 }
 
 type Preview = {preview: string; add: QueueTask[]; remove: QueueTask[]; held: QueueTask[]};
-export function BatchControls({batch,rule='',name,top,open,done,locked=false}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void;locked?: boolean}) {
+/** A new batch's make button says why it is off until a preview of the current rule and position is read (the server refuses a missing or stale one). */
+const MAKE_REASON = 'batch-make-reason';
+/**
+ * A rule batch's rule, preview and save. Editing one (batch) folds under Manage batch and saves as Save rule; a new one is always open and
+ * ends in Make the batch beside the caller's options and cancel, disabled with its reason until the current rule has been previewed.
+ */
+export function BatchControls({batch,rule='',name,top,open,done,locked=false,options,cancel}: {batch?: number;rule?: string;name?: string;top?: boolean;open?: boolean;done?: () => void;locked?: boolean;options?: ReactNode;cancel?: ReactNode}) {
   const {api,key} = useQueueSpace();
   const act = useAction(key);
   const [text,setText] = useState(rule);
   const [note,setNote] = useState('');
-  const [preview,setPreview] = useState<Preview>();
+  const [read_,setRead] = useState<Preview & {rule: string; position?: string}>();
   const args = batch ? {batch} : {position: top ? 'top' : 'bottom'};
+  // A preview holds only for the rule and position it was read with.
+  const preview = read_ && read_.rule === text && read_.position === (args as {position?: string}).position ? read_ : undefined;
+  const setPreview = (p?: Preview) => setRead(p && {...p, rule: text, position: (args as {position?: string}).position});
   // Under a Backlog filter a batch's Manage batch stays, disabled with the reason, and opens nothing (screen:next-house).
   if (locked) return <details open={false}><summary aria-disabled="true" aria-describedby={REORDER_REASON} onClick={e => e.preventDefault()}>Manage batch</summary></details>;
   const read = async () => setPreview(await api.queueAction<Preview>({action:'batch_preview',rule:text,...args}));
@@ -149,19 +158,28 @@ export function BatchControls({batch,rule='',name,top,open,done,locked=false}: {
       throw e;
     }
   });
-  return <details open={!batch}><summary>{batch ? 'Manage batch' : 'Rule and preview'}</summary>
+  const body = <>
     {(!batch || rule) && <div className={css.column}>
-      <Field label="Rule" placeholder="label = bug AND project = tools" value={text} onChange={e => {setText(e.target.value);setPreview(undefined);}}/>
+      <Field label="Rule" placeholder="label = bug AND project = tools" value={text} onChange={e => {setText(e.target.value);}}/>
       <button type="button" disabled={act.busy || !text} className={css.secondary} onClick={() => void act.run(read)}>Preview</button>
       {preview && <>
         {(['add','remove','held'] as const).map(k => <p key={k}>{k} · {preview[k].map(t => '#'+t.number+' '+t.title+(t.batch ? ' (Batch '+t.batch+')':'')).join(', ') || 'none'}</p>)}
-        <button type="button" className={css.primary} disabled={act.busy} onClick={save}>Save rule</button>
+        {batch && <button type="button" className={css.primary} disabled={act.busy} onClick={save}>Save rule</button>}
       </>}
     </div>}
+    {!batch && <>
+      {options}
+      <div className={css.row}>
+        <button type="button" className={css.primary} disabled={act.busy || !preview} aria-describedby={preview ? undefined : MAKE_REASON} onClick={save}>Make the batch</button>
+        {cancel}
+      </div>
+      {!preview && <span id={MAKE_REASON} className={css.note}>{text.trim() ? 'Preview the rule first' : 'Write a rule first'}</span>}
+    </>}
     {batch && <div className={css.row}>
       <Field label="Deletion note" value={note} onChange={e => setNote(e.target.value)}/>
       <button type="button" className={css.secondary} disabled={!note.trim() || act.busy} onClick={() => void act.run(async () => {await api.queueAction({action:'batch_delete',batch,note});})}>Delete batch</button>
     </div>}
     <Said said={act.said}/>
-  </details>;
+  </>;
+  return batch ? <details><summary>Manage batch</summary>{body}</details> : <div className={css.column}>{body}</div>;
 }
