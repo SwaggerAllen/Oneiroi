@@ -98,6 +98,11 @@ sender’s resident channel refreshes the letter display after settlement
 when the reader is on that channel. A copy read in another resident’s
 mail picks up the list on its next refresh.
 
+Proposed and not built (task #203's decision transfer: client#130, client#132, xenia#32 to xenia#35, kumbukumbu/memory#30, kumbukumbu/memory#31):
+- **The correspondent's card** at the head of each outside conversation (client#130): her name for each correspondent, the kind, full, placeholder or retired, the latest observation's date and her current reading, with Open to the noun; for one not connected, the sender's details, any proposal with no answer you can see, and **Propose who this is…** (one of the nouns you can read, or a new person). It reads "no connection to show" whether there is none or one you cannot see.
+- **Conversations by the server's key** (client#132, xenia#33): the outside mail grouped as the server groups it, by platform, her account and thread or sender, so one person writing to two of her addresses is two conversations.
+- Her correspondence list's line names the noun a message is connected to, where you can see it (xenia#34).
+
 Not built:
 - marking a thread read from here (the resident marks her mail read);
 - a count of unread outside mail on the Chat switch.

@@ -295,6 +295,8 @@ A domain choice offers only the domains the agreement declares as his
 (another person's the server refuses him); a form's words stay until
 the act succeeds, then it clears and closes.
 
+**Identities and conversations** (proposed by task #203's decision transfer, not built: client#131, kumbukumbu/memory#25 to kumbukumbu/memory#34, brain/bookmarks#8). A person or group noun gains, under its names, its live identities (who it is as a correspondent: a sender on a platform, a name in a conversation document, a name in an archived thread), then **Conversations**, newest message first, each with its key, surface, her account and its last message's date, opening the conversation in Mail. Ended identities show only in its history, and a growth offer says whether it is for days or for an exchange, with the exchange's two citations. The witness's view shows only what his reads reach, with nothing marking what is absent.
+
 ## Tool-use counts
 
 Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While

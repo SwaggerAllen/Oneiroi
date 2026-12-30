@@ -215,3 +215,33 @@ The memory-surface check is what lets her trust what retrieval did, and with thr
 
 ## #11
 Migration has to carry his words verbatim, attribute lines she wrote as hers, and never guess which noun a section is, or the move would rewrite his voice or merge things neither of them chose. An all-or-nothing cutover keeps today's file working until the new form is whole. A new resident's files are drafted and written before first contact as they always were, so the migration runs where the proposal flow would otherwise begin. The file is wrapped by hand, so a physical line is no unit of meaning: a part is the paragraph or item its author wrote, and a wrapped line that happens to open with a label's word must not make a part of its own. Her mark closes an entry she wrote whole, often several paragraphs in one edit, so it reaches back to the mark before it or the heading; reading it as closing one paragraph made the rest of her entry his words. A migrated line's citations hide it from an audience that cannot reach the cited noun, as any of his parts' do, but a citation of a noun that does not exist would hide it from everyone, his own words included, so only existing nouns are linked. The cutover replaces his list, and his framing cannot be added back from the page, so what he listed before it is kept rather than lost.
+
+## #25
+Nothing connected a handle, an address or a `from` line to a noun, so she could get neither from a conversation to the person nor back. An exact key makes a connection something she decides rather than something a resemblance decides for her: a nearness match would file a stranger's words under a friend. Her account is left out of the identity because a person is the same person whichever of her addresses they write to, as a block already treats them, while it stays in the conversation, where it says which of her addresses the exchange is on. Holding a document identity by lineage keeps it through a rename, and her witness and the house are never correspondents because they are already in her life by other doors.
+
+## #26
+Evidence from the correspondent's own words is what makes a connection checkable: a mention elsewhere shows that a name came up, not that this sender is that person. One live connection per identity, checked on the conditioned read, keeps two turns from filing one sender under two people. Ending rewrites nothing because what was recorded was her honest reading at the time; the readback lists only what rests on this correspondent's own records so she can review it without anything being searched or rewritten for her.
+
+## #27
+An identity is evidence about a person and has to carry the same privacy as the words it rests on. Its ending must carry exactly its labels, or a reader could see a connection and not its end, and take an ended one for live. A reader who reaches one side of a merge already sees that side alone, and the identities have to follow, or a connection would give the merge away.
+
+## #28
+An observation's date is when the thing happened, and a letter's own time is that moment; the time she recorded it is not. An unsent draft is her words and not yet anything said to anyone, so it is cited as the turn that wrote it. UTC keeps noun dates on the one clock they already use.
+
+## #29
+Her witness defined a conversation for someone as one both sides have written in. Under #7 only she grows a noun, so the exchange becomes a reason growth is offered, and she still decides. One conversation on one account of hers is the only place both sides are certain to be the same exchange.
+
+## #30
+His proposal lets him say who a correspondent is without writing her memory: he writes no part of a noun (#7), and a proposal is his testimony waiting for her answer. Stale is computed rather than stored so that it can never be wrong after a restore or an ending, and accepting never ends a connection so that moving a person between nouns is always her deliberate act.
+
+## #31
+Deriving from the reader's own projection is the only way a derived row cannot leak what the projection removed. A message carries no domain, so a proposal grounded in one is unclassified and stays in the dyad. Telling him that something is hidden would give away the hidden thing, so the words he sees are chosen to be true whether there is nothing or something he may not see.
+
+## #32
+A first direct message is someone writing to her, which is enough for a cheap placeholder; a public comment or a copy on a list is not. A pass never connects a correspondent to an existing noun because a wrong connection files a stranger's words under someone she knows, while a duplicate placeholder costs one merge.
+
+## #33
+The pass is several turns, and each noun write already commits on its own, so a cursor shared with them would either throw away sound work when a late turn fails or stop the pass from reading back its own writes. A cursor written last, and only from where it started, makes a failed pass repeat its items rather than lose them, and the rules above make the repeat harmless.
+
+## #34
+The examples are the approved proposal's acceptance list, carried whole so the build is held to each case by a named test.

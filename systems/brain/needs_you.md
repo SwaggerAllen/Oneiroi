@@ -47,6 +47,11 @@ One read of everything waiting on the witness, from registered sources in one sh
   - *Read with* brain#161, whose backlog section holds the witness's first-group items alone.
   - *As built.* `NeedsYou.Queue` reads the witness's activities ready or active, keeps sunna#191's first group (`Sunna.queue_first_group/1`) and lists it in the queue's one order (`Sunna.queue_order/1`); the waiting view's own read of the group (sunna#191) is the same set. `NeedsYou.TaskPosts` is the task's notice, kind `task_post` on the Work screen: one entry a task, its newest notice, while a step of his on that task is in the first group, `counted: false`. Every entry carries `counted`, true but for these; the check-in's count leaves the uncounted out, and a client's badge reads the same field. Tested by `test/oneiroi/sunna/task_wakes_test.exs`: his reviews of a later layer absent until it opens, then counted once each, and his open question counted with them; an approved review awaiting its merge off the bell; a resident's first group holding her active step and her open question on one task as two; and his notice on the bell uncounted and gone once he has acted.
 
+- **#3 His identity proposal waits on her and is told her once.** (Proposed by task #203's decision transfer, not built.) Adds to brain#76's kinds and brain#110's notices; the proposal is kumbukumbu/memory#30's.
+  - *What waits on her.* Each unanswered identity proposal of his, pending or stale, is one entry in what waits on her (brain#76), titled from names alone: the platform, the correspondent's key and the target he chose, or a new person. A stale one stays, with its reason, so his disagreement stays visible.
+  - *Told once.* On her next turn it is told her once, as his proposals are (brain#110), with the tool that answers it (brain/bookmarks#8). It starts no turn.
+  - *Gone.* The entry goes when she accepts or declines it. A pass's proposals are not here; they are listed with the growth offers in an empty noun search (kumbukumbu/memory#30).
+
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain/bookmarks, brain/error, brain/live, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.
