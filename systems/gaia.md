@@ -275,6 +275,7 @@ contribution rule under it (#84, #85).
   - *A rename.* A new name is seen at the client's next read of the account; the old one is never kept for it.
   - *As built.* `GET /v1/me` answers `server`, `APSU_SERVER_NAME` as it is read at that request, or null. Tested by `test/oneiroi_web/me_server_name_test.exs` (two accounts, a rename, unset); the client reads it through `client/src/next/shell/serverName.ts` (client#46).
 
+- **#87 A memory report about an event's handling carries its reason and the noun document as its subject's kind, and nothing of the occurrence.** (Adds to gaia#82.) A memory report's content may be a noun's handling with the reason occurrence miscomputed or observation misplaced (seshat/memory_reports#5); its subject's kind is the noun document. It carries no occurrence identity, time, pattern, zone or placement, since it carries the filer's account alone. Everything else in #67, #68 and #82 holds for it.
 ## #10 Initial vs target
 
 Initial (P0.4): everything in #1 for one account kind, the witness, with
