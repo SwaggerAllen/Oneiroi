@@ -6,7 +6,7 @@ import type { QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../.
 import { Backlog } from './Backlog';
 import { BatchControls } from './Classification';
 import { queueApi } from './queueSpace';
-import { REORDER_REASON } from './queueText';
+import { REORDER_REASON, SAVING, UNSENT_WORDS } from './queueText';
 
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
@@ -287,5 +287,70 @@ describe('a new rule batch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     expect(await screen.findByRole('button', { name: 'Save rule' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make the batch' })).toBeNull();
+  });
+});
+
+// After a move, the next one was taken and dropped with nothing said while
+// the first was still being read back (a rule batch moved, then moved again).
+describe('a move while the backlog saves (screen:next-house)', () => {
+  const entries = (order: 'batch-first' | 'task-first') => {
+    const batch = { kind: 'batch' as const, number: 1, name: 'Bugs', open: true, top: order === 'batch-first', tasks: [1, 2], rule: 'label = bug', batch_kind: 'rule' };
+    const loose = { kind: 'task' as const, number: 3, open: order === 'task-first', top: order === 'task-first' };
+    return order === 'batch-first' ? [batch, loose] : [loose, batch];
+  };
+  const mount = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Backlog overview={overview('witness:a')} names={{ 'witness:a': 'you', 'resident:l': 'Lily' }} cards={cards} />
+      </QueryClientProvider>,
+    );
+  const move = (word: string) => within(screen.getByRole('group', { name: 'Move Batch 1' })).getByRole('button', { name: word });
+
+  it('turns every arranging control off until the backlog is read back, then the next move names the revision it read', async () => {
+    const read = vi.spyOn(api, 'queueBacklog')
+      .mockResolvedValueOnce({ revision: 'r1', entries: entries('batch-first'), finished: [] })
+      .mockResolvedValue({ revision: 'r2', entries: entries('task-first'), finished: [] });
+    // Every other queue read is slow, as production's database was: the save waits only for the backlog's.
+    vi.spyOn(api, 'queueReviewEntries').mockResolvedValueOnce({ entries: [] }).mockReturnValue(new Promise(() => {}));
+    let saved!: (v: { ok: true }) => void;
+    const arrange = vi.spyOn(api, 'queueArrange')
+      .mockImplementationOnce(() => new Promise((resolve) => { saved = resolve; }))
+      .mockResolvedValue({ ok: true });
+    mount();
+    await screen.findByRole('region', { name: 'Batch 1' });
+    fireEvent.click(move('Down'));
+    await waitFor(() => expect(arrange).toHaveBeenCalledWith([{ task: 3, open: false }, { batch: 1, tasks: [1, 2], open: true }], 'r1'));
+    expect(screen.getByRole('status').textContent).toBe('Saving backlog…');
+    const controls = [...['Top', 'Up', 'Down', 'Bottom'].map(move), screen.getByRole('button', { name: 'Drag task #1' }), screen.getByRole('button', { name: 'Closed' })];
+    for (const control of controls) {
+      expect(control.hasAttribute('disabled')).toBe(true);
+      expect(control.getAttribute('aria-describedby')).toBe(SAVING);
+    }
+    fireEvent.click(move('Up'));
+    expect(arrange).toHaveBeenCalledTimes(1);
+    saved({ ok: true });
+    await waitFor(() => expect(screen.queryByText('Saving backlog…')).toBeNull());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(move('Top').hasAttribute('disabled')).toBe(false);
+    fireEvent.click(move('Top'));
+    await waitFor(() => expect(arrange).toHaveBeenCalledTimes(2));
+    expect(arrange).toHaveBeenLastCalledWith([{ batch: 1, tasks: [1, 2], open: true }, { task: 3, open: true }], 'r2');
+    expect(screen.queryByText(UNSENT_WORDS)).toBeNull();
+  });
+
+  it('says so when a change lands while another saves, rather than dropping it', async () => {
+    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: 'r1', entries: entries('batch-first'), finished: [] });
+    let made!: (v: { number: number }) => void;
+    vi.spyOn(api, 'queueMakeBatch').mockImplementation(() => new Promise((resolve) => { made = resolve; }));
+    const arrange = vi.spyOn(api, 'queueArrange').mockReturnValue(new Promise(() => {}));
+    mount();
+    await screen.findByRole('region', { name: 'Batch 1' });
+    // A hand batch asked for, and while it is being made, a move goes out and is still saving when it comes back.
+    fireEvent.click(screen.getByRole('button', { name: 'New batch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the batch' }));
+    fireEvent.click(move('Down'));
+    made({ number: 2 });
+    expect(await screen.findByText(UNSENT_WORDS)).toBeTruthy();
+    expect(arrange).toHaveBeenCalledTimes(1);
   });
 });
