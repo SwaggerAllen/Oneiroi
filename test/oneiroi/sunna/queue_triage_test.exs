@@ -447,6 +447,112 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
     end
   end
 
+  # sunna/queue#59, #61: the last clearing's reconciliation, in the
+  # clearing's own command and as its actor: the held close first, then
+  # the standing waivers' pass, then the completion, once.
+  test "61: the reconciliation runs in order, as the clearing's actor, once" do
+    her = Actor.new(:resident, "r")
+
+    layers = [
+      [%{id: "300.1", name: "Review", type: "review", assignee: "witness:#{@h}"}],
+      [
+        %{id: "300.2", name: "Hers", type: "review", assignee: "resident:r"},
+        %{id: "300.3", name: "Last", type: "review", assignee: "witness:#{@h}"}
+      ]
+    ]
+
+    s = fold([opened(300, layers: layers), opened(301)])
+    {s, _} = run!(s, cmd(C.StandWaiver, %{task: 300, note: "all mine", actor: her}))
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 300,
+          on: 301,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [300, 301], waits: %{}}
+        })
+      )
+
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 300, act: "300.1"}))
+    {s, events} = run!(s, review("approved", %{task: 300, act: "300.1", pin: "p"}))
+    # Recorded, the next layer open, her review not waived while it waits.
+    refute E.ReviewWaived in kinds(events)
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 300, act: "300.3"}))
+    # Approved, it ends nothing while her review is open: recorded.
+    {s, _} = run!(s, review("approved", %{task: 300, act: "300.3", pin: "p"}))
+
+    platform = Actor.platform()
+
+    {s, events} =
+      run!(
+        s,
+        cmd(C.ClearTaskWait, %{task: 300, on: 301, how: "done", note: nil, actor: platform})
+      )
+
+    k = kinds(events)
+    assert hd(k) == E.TaskWaitCleared
+    assert List.last(k) == E.TaskCompleted
+    assert Enum.count(k, &(&1 == E.TaskCompleted)) == 1
+    assert Enum.find_index(k, &(&1 == E.ReviewWaived)) < length(k) - 1
+    assert Enum.all?(events, &(&1.actor == platform))
+    assert s.acts["300.2"].waived_by == "resident:r"
+
+    # Nothing more: a second clearing writes nothing, and nothing completes twice.
+    {_s, again} = run(s, cmd(C.ClearTaskWait, %{task: 300, on: 301, how: "done", note: nil}))
+    refute is_list(again) and E.TaskCompleted in kinds(again)
+
+    # A held close: taken up first, then the completion.
+    one = [[%{id: "302.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+    s = fold([opened(302, layers: one), opened(303)])
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 302,
+          on: 303,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [302, 303], waits: %{}}
+        })
+      )
+
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 302, act: "302.1"}))
+
+    {s, [%E.CloseHeld{why: "wait"}]} =
+      run!(s, review("approved", %{task: 302, act: "302.1", pin: "p"}))
+
+    {_s, events} =
+      run!(
+        s,
+        cmd(C.ClearTaskWait, %{task: 302, on: 303, how: "done", note: nil, actor: platform})
+      )
+
+    k = kinds(events)
+    assert hd(k) == E.TaskWaitCleared
+    assert List.last(k) == E.TaskCompleted
+
+    assert Enum.find_index(k, &(&1 == E.HeldCloseEnded)) <
+             Enum.find_index(k, &(&1 == E.TaskCompleted))
+
+    assert Enum.count(k, &(&1 == E.TaskCompleted)) == 1
+
+    assert [%E.HeldCloseEnded{note: "Taken up: the wait on #303 cleared."}] =
+             Enum.filter(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    # The decision taken up, and what it completes in its own pass, stay
+    # its decider's (sunna/queue#7); the clearing and the take-up are the
+    # clearing's.
+    {decided, rest} =
+      Enum.split_with(events, &(match?(%E.ReviewDecided{}, &1) or match?(%E.TaskCompleted{}, &1)))
+
+    assert Enum.all?(decided, &(&1.actor == witness()))
+    assert Enum.all?(rest, &(&1.actor == platform))
+  end
+
   test "21: a waiver in front of a gated step is refused as before, naming it, and nothing is held" do
     layers = [
       [

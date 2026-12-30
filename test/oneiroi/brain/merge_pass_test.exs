@@ -290,6 +290,36 @@ defmodule Oneiroi.Brain.MergePassTest do
     assert [] = pass(ctx)
   end
 
+  # sunna/queue#61 example 19 (sunna/merge_pass#4): a pull request of a
+  # task that waits on another task, of either kind, is not eligible, and
+  # the pass calls nothing for it; at the clear it is eligible again.
+  test "61 example 19: a waiting task's pull request is not eligible for the pass, until the wait clears",
+       ctx do
+    t = ready(ctx, 11, "ha")
+    Pulls.status("staging", "ha", "ahead")
+
+    {:ok, other} =
+      Oneiroi.Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "other",
+          title: "Other",
+          outcome: "done",
+          layers: [[%{name: "Do it", type: "draft", assignee: ctx.a_andrew}]]
+        },
+        ctx.andrew
+      )
+
+    :ok = Service.set_task_wait(ctx.h, t, other, "needs it", ctx.andrew)
+    assert [] = pass(ctx)
+    refute Enum.any?(Pulls.writes(), &match?({:merge, 11, _, _}, &1))
+    assert act(ctx, t, "PR review").status == "active"
+
+    :ok = Service.clear_task_wait(ctx.h, t, other, "not needed after all", ctx.andrew)
+    assert [{^t, {:merged, "ha"}}] = pass(ctx)
+  end
+
   test "example 2: a conflict returns the pull request to resolve-conflicts, the reviews back to waiting, a bounce counted",
        ctx do
     t = ready(ctx, 21, "h1")

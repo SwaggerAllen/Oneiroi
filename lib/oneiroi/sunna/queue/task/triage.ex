@@ -924,9 +924,13 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
       true ->
         original = if is_binary(head), do: put_head(original, head), else: original
-        retry(s, c, act, original, "took", "Taken up: what held it was decided.", fold, exec)
+        retry(s, c, act, original, "took", took_words(c), fold, exec)
     end
   end
+
+  # A clearing's take-up says which wait it came on (sunna/queue#59).
+  defp took_words(%C.ClearTaskWait{on: on}), do: "Taken up: the wait on ##{on} cleared."
+  defp took_words(_c), do: "Taken up: what held it was decided."
 
   # A held approval with a pin, on a step with an artifact, is checked
   # against the head read as it is taken up (sunna/queue#7); one with no

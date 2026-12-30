@@ -21,7 +21,11 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   For a move on a task, every resident whose coder holds a step on that
   task is asked: the steps a move readies are that task's, and a slot
   it frees is the coder's whose step it moved, whatever task the step
-  that gets the slot is on.
+  that gets the slot is on. A wait's clearing also asks every resident
+  who holds a step on the task herself (sunna/queue#59): what the wait
+  offered to no one is offered again, and the check's own read decides,
+  a wait still standing included. A wait set asks no line: each line
+  reads the task's waits as it claims (sunna/queue#56).
 
   Beside the task-session wake (`Oneiroi.Sunna.Wakes.TaskSessions`, sunna#189,
   #190), never in place of it, and never a second run: a check claims as
@@ -85,7 +89,9 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   @impl Commanded.Event.Handler
   def handle(%mod{id: household_id, task: task} = event, _metadata)
       when mod in @task_moves and is_binary(household_id) and is_integer(task) do
-    (coders_on(household_id, task) ++ named(event)) |> Enum.uniq() |> ask()
+    (coders_on(household_id, task) ++ named(event) ++ holders_on(event))
+    |> Enum.uniq()
+    |> ask()
   end
 
   def handle(_event, _metadata), do: :ok
@@ -118,6 +124,30 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
     do: layers |> List.wrap() |> List.flatten() |> Enum.map(&assignee/1) |> coders()
 
   defp named(_event), do: []
+
+  # The residents holding a step of the task themselves, asked when its
+  # wait clears (sunna/queue#59).
+  defp holders_on(%E.TaskWaitCleared{id: household_id, task: task}) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where:
+            a.household_id == ^household_id and a.task == ^task and
+              like(a.assignee, "resident:%") and a.status in ["pending", "active"],
+          distinct: true,
+          select: a.assignee
+        )
+      )
+    end)
+    |> Enum.flat_map(fn a ->
+      case Rules.assignee_parse(a) do
+        {:ok, %{kind: :resident, id: id}} -> [id]
+        _other -> []
+      end
+    end)
+  end
+
+  defp holders_on(_event), do: []
 
   defp assignee(%{"assignee" => a}), do: a
   defp assignee(%{assignee: a}), do: a

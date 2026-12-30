@@ -26,6 +26,35 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Rules
 
+  # How each command a task's stream takes stands against a wait
+  # (sunna/queue#60), read by a test against the router's dispatch list.
+  @classified %{
+    not_applicable: ~w(OpenTask),
+    close_held:
+      ~w(FinishActivity SkipActivity DecideReview StandWaiver EditLayers ChangeGate AnswerQuestion WithdrawQuestion TakeHeldClose LapseApprovals),
+    by_hand:
+      ~w(TakeActivity HandOffActivity ListenActivity EndListen BlockActivity FailActivity ReopenActivity MoveToOwnLayer AssignActivity WithdrawWaiver AddQuestion RouteQuestion AttachPr FillSlot AttachDocument DetachDocument RespellArtifacts NoteTask NoticeWitness ChangeMark DropTask ResetTask ArchiveTask RestoreTask SetTaskWait ClearTaskWait HoldStep ReleaseHold UnattachFiling WithdrawHeldClose SortTask DecideTriage FoldIn),
+    platform_waits: ~w(SkipNothingToDo),
+    fact: ~w(SettleMerge SettleAutoMerge SettleRelease),
+    unchanged:
+      ~w(SettleBinding EndBinding ResumeBinding MoveBinding BlockForLimit RestStep LiftRest RecordSessionCall CountSessionTurn RecordSessionLetter HoldAutoMerge ReturnPr HoldMergePass RecordRerun)
+  }
+
+  @doc """
+  How each command a task's stream takes stands against a standing wait
+  (sunna/queue#60), by its name: `:by_hand` (the wait refuses none of
+  it; a take by the work line, `line: true`, is the line's claim, which
+  waits), `:close_held` (a close that would end the task is recorded and
+  held), `:platform_waits` (the platform's own act, doing nothing while
+  the wait stands), `:fact` (recorded, what follows it waiting),
+  `:unchanged` (bookkeeping) or `:not_applicable`; nil for a command
+  left unclassified.
+  """
+  @spec classification(String.t()) :: atom() | nil
+  def classification(name) do
+    Enum.find_value(@classified, fn {class, names} -> if name in names, do: class end)
+  end
+
   @doc "The commands this part decides."
   @spec handles() :: [module()]
   def handles, do: [C.SetTaskWait, C.ClearTaskWait]
