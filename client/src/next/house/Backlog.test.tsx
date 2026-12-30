@@ -362,9 +362,12 @@ describe('what one move reads (sunna/backlog#14)', () => {
     { kind: 'task' as const, number: 3, open: false, top: false },
   ];
   // The Work page's other reads of the queue, mounted beside the backlog as the page mounts them.
-  function Beside({ reads }: { reads: Record<string, () => Promise<unknown>> }) {
-    for (const [name, read] of Object.entries(reads)) useQuery({ queryKey: name === 'overview' ? ['household', 'queue'] : ['household', 'queue', ...name.split('/')], queryFn: read });
+  function Read({ name, read }: { name: string; read: () => Promise<unknown> }) {
+    useQuery({ queryKey: name === 'overview' ? ['household', 'queue'] : ['household', 'queue', ...name.split('/')], queryFn: read });
     return null;
+  }
+  function Beside({ reads }: { reads: Record<string, () => Promise<unknown>> }) {
+    return Object.entries(reads).map(([name, read]) => <Read key={name} name={name} read={read} />);
   }
   const reads = () => ({
     overview: vi.fn(() => Promise.resolve(overview('witness:a'))),
