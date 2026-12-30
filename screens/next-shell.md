@@ -315,7 +315,7 @@ Not built: proposed by task #196's decision transfer (client#70 to client#74, se
 | resident | `transcript/<session>/<turn>` and `transcript/<session>` whole | none | yes | yes | chat's turns and Sessions; Time's day sessions |
 | resident | `transcript/<session>#<turn>` (`turn_anchor`) | — | — | never copied; the turn's full form is | — |
 | resident | `transcript/<session>/<sequence>` (`sequence`) | — | — | never copied; a view holding only a sequence is disabled | — |
-| resident | `folder/<path>/` (seshat/citations#2; the server's grammar only, not the client's port nor the shared table) | — | — | none in this task (an open question to the task's owner; the lean) | a step's result or slot only, as a stored string |
+| resident | `folder/<path>/` (seshat/citations#2; the server's grammar only, not the client's port nor the shared table) | — | — | none in this task: only the server's grammar reads the form and no view shows a folder as a thing (T293 brings the client and the shared table up to it) | a step's result or slot only, as a stored string |
 | house | `doc/<path>` | shown commit | yes | yes | house Records, the document screen |
 | house | `thread/<id>` whole | loaded commit (seshat/household#9) | yes | yes | Chat's cards and opened threads, Work's Chat, the document screen's thread |
 | house | `thread/<id>/<n>` reply | loaded commit | yes | yes | an opened thread's replies, the thread sheet |

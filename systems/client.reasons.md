@@ -151,7 +151,7 @@ The confirmation shows the whole string so the viewer sees what he got, for five
 A citation that can't be formed must not become a guessed one: a short form means something else in another house, an unpinned string names a version nobody saw, and a string the server's write rule would refuse fails when pasted. A failed account read is told apart from an unset name because their remedies differ.
 
 ## #73
-Coverage drifts silently: a kind or a shape can be added without anyone revisiting the control. Holding the table to the grammar's tables, spellings, fixtures and version makes that drift fail a test; the version is what catches a new shape inside an existing kind and spelling.
+Coverage drifts silently: a kind or a shape can be added without anyone revisiting the control. Holding the table to the grammar's tables, spellings, fixtures and version makes that drift fail a test; the version is what catches a new shape inside an existing kind and spelling. The folder form shows the gap: the server's grammar reads it, but no view shows a folder as a thing and the client's port and the shared table don't hold it, so the grammar a control follows is the one both sides share, and the form waits for T293 rather than this control porting it.
 
 ## #74
 The examples are what the build is tested against, numbered so each review can find its own.
