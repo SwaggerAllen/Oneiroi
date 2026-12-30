@@ -705,18 +705,19 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   **Stop waiting** (with a note); while it waits its steps not yet
   started are offered to no line and read "waits on task #n", and anyone
   may still move them. *Proposed by task #200's decision transfer, not built (client#90,
-  client#91, sunna/queue#55 to #63):* while an ordinary wait stands, nothing
-  of the task starts or closes, by anyone: its steps, started ones
-  included, are offered to no line; Take, Hand off, Finish, Skip,
-  Promote, Approve and a live review's Waive are shown disabled, naming
-  the wait; a layer that would open reads "held: waits on #n". The
-  card and the pages carry the wait's banner in every state of the open
-  step, in words that say what the wait is doing ("Blocked by #n.
-  Unstarted steps wait.", "… keeps going. It cannot close into
-  downstream progress while #n blocks it. Nothing was cancelled.", a
-  fact settled from outside, a release held, a completion held), a
-  spin-off wait in its own words, a stuck step's block beside it and
-  styled apart, linking **Stop waiting…** and never offering cancel.
+  client#91, sunna/queue#55 to #61):* every wait holds the same, a
+  spin-off's or any other, and the same whenever it was set: its steps
+  are offered to no line and no platform step, a close that would
+  complete the task or open its release is recorded and reads that it
+  takes effect when the wait clears, and the platform merges, releases
+  and completes nothing of it; a person may still move a step by hand.
+  The card and the pages carry the wait's banner in every state of the
+  open step, in words that say what the wait is doing ("Blocked by #n.
+  Unstarted steps wait.", "… keeps going; what follows it waits until #n
+  clears. Nothing was cancelled.", a close held, a fact settled from
+  outside, a release held, a completion held), a stuck step's block
+  beside it and styled apart, linking **Stop waiting…** and never
+  offering cancel.
   The tasks waiting on this one, with their reasons;
   its
   history (open while one of its activities runs, and ending then with a
