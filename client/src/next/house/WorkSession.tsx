@@ -1,18 +1,15 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, type ReactNode } from 'react';
 import { api, type HousePost, type TaskSessionEntry, type TaskWorkerEntry, type WorkThreads } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
-import { MessageView } from '../chat/Chat';
+import { Chat } from '../chat/Chat';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
-import { sessionsKey } from '../chat/keys';
 import { Markdown } from '../chat/Markdown';
-import { newRef } from '../chat/outbox';
-import { useLive } from '../live/context';
 import { ScrollArea } from '../shell/ScrollArea';
 import * as css from '../settings/settings.css';
 import { draftKey } from '../state/drafts';
-import { Composer } from './Composer';
+import { sessionSlot } from '../state/generations';
 import { taskSessions, thread as threadKey, when } from './keys';
 import { actName } from './queueText';
 import { useQueueSpace } from './queueSpace';
@@ -21,7 +18,7 @@ import { workHref, workPath } from './workRoutes';
 
 type Lock = 'not_agreed' | 'opened_before_consent' | 'other_witness';
 
-/** What a locked entry says in its message box's place (client#43): that the session exists, never its words. */
+/** What a locked entry says in its message box's place (client#180): that the session exists, never its words. */
 const LOCKED: Record<Lock, string> = {
   not_agreed: 'She has not agreed to her witness reading her work sessions. It exists; its words are hers.',
   opened_before_consent: 'This session opened before she agreed to her witness reading her work sessions. It exists; its words are hers.',
@@ -29,7 +26,7 @@ const LOCKED: Record<Lock, string> = {
 };
 
 /**
- * What an entry with no session says (client#43, sunna/work#5): there is
+ * What an entry with no session says (client#180, sunna/work#5): there is
  * none, so nothing says one exists; where his message may open it, that
  * his first message does, and where it may not, the check that says no.
  */
@@ -46,7 +43,7 @@ const lockOf = (e: TaskSessionEntry): Lock | null => (e.locked_reason ? e.locked
 /** Whether the server lets the viewer write to her (sunna/work#5): to her open session he reads, or, with none yet, a first message that opens it. */
 const boxFor = (e: TaskSessionEntry) => e.writable && (e.state === 'none' || (e.state === 'open' && e.readable && !!e.session_key));
 
-/** The line every task session's message box carries (client#43): what it is not. */
+/** The line every task session's message box carries (client#180): what it is not. */
 const TALK_HERE = 'Talk here. Decide on the step.';
 
 const WORKER_STATE: Record<TaskWorkerEntry['state'], string> = { working: 'working', released: 'released', lost: 'lost' };
@@ -65,7 +62,7 @@ function entryMeta(e: TaskSessionEntry): string {
 }
 
 /**
- * A task's sessions under it in Work's Chat (client#43): one entry for
+ * A task's sessions under it in Work's Chat (client#180): one entry for
  * each resident on the task, then its worker's where it has one, read
  * from the task's sessions route. A locked entry is listed too: that the
  * session exists is no secret, its words are.
@@ -101,9 +98,10 @@ export function SessionRows({ task, onOpen }: { task: number; onOpen: (who: stri
 }
 
 /**
- * A task's session open in Work's Chat (client#43): drawn as Work's other
- * chats are, its conversation and, where the server says the viewer may
- * write, the composer. `who` is a resident's id or `worker`.
+ * A task's session open in Work's Chat (client#180): a resident's whose
+ * words he may read, or who has none yet and may take his first message,
+ * drawn as her main chat is; any other entry, and the worker's, as the
+ * lines saying what there is. `who` is a resident's id or `worker`.
  */
 export function WorkSession({ overview: q, task, who, threads, onBack }: { overview: QueueOverview; task: number; who: string; threads?: WorkThreads; onBack: () => void }) {
   const read = useQuery({ queryKey: taskSessions(task), queryFn: () => api.householdTaskSessions(task) });
@@ -111,127 +109,107 @@ export function WorkSession({ overview: q, task, who, threads, onBack }: { overv
   const entry = who === 'worker' ? null : (read.data?.residents.find((r) => r.resident_id === who) ?? null);
   const worker = who === 'worker' ? (read.data?.worker ?? null) : null;
   const name = entry?.name ?? worker?.name ?? '';
-  const writable = !!entry && boxFor(entry);
+  const head = (
+    <>
+      <div className={w.top}>
+        <button type="button" className={css.back} onClick={onBack}>
+          ‹ Chat
+        </button>
+        <a className={w.taskLink} href={workHref(workPath.task(task))}>
+          #{task}
+          {title ? ` · ${title}` : ''} ›
+        </a>
+      </div>
+      {name && <h1 className={w.pageTitle}>{name}</h1>}
+    </>
+  );
+  if (entry && asChat(entry)) {
+    return (
+      <div className={tabCss.tab}>
+        <TaskChat overview={q} task={task} entry={entry} head={head} />
+      </div>
+    );
+  }
   return (
     <div className={tabCss.tab}>
       <div className={chat.column}>
         <ScrollArea label={name || 'A task session'}>
           <div className={chat.list}>
-            <div className={w.top}>
-              <button type="button" className={css.back} onClick={onBack}>
-                ‹ Chat
-              </button>
-              <a className={w.taskLink} href={workHref(workPath.task(task))}>
-                #{task}
-                {title ? ` · ${title}` : ''} ›
-              </a>
-            </div>
-            {name && <h1 className={w.pageTitle}>{name}</h1>}
+            {head}
             {read.isPending && <p className={chat.system}>Reading the task's sessions…</p>}
             {read.isError && <p className={chat.system}>The task's sessions could not be read.</p>}
             {read.data && !entry && !worker && <p className={chat.system}>{who === 'worker' ? 'This task has no worker.' : 'She has no entry on this task.'}</p>}
-            {entry && <ResidentSession task={task} entry={entry} />}
+            {entry && <ResidentSession entry={entry} />}
             {worker && read.data && <WorkerView task={task} worker={worker} residents={read.data.residents} threads={threads} />}
           </div>
         </ScrollArea>
-        {entry && writable && <SessionBox overview={q} task={task} entry={entry} />}
       </div>
     </div>
   );
 }
 
-/** Her session's words where the server lets the viewer read them; otherwise only that it exists, or, with none yet, that there is none; no read is asked for. */
-function ResidentSession({ task, entry }: { task: number; entry: TaskSessionEntry }) {
+/** Whether her session draws as a conversation: its words his to read, or none yet and his first message may open it. */
+const asChat = (e: TaskSessionEntry) => (e.state === 'none' ? boxFor(e) : e.readable && !!e.session_key);
+
+/** Where the server does not let the viewer read her session: only that it exists, or, with none yet, that there is none; no read is asked for. */
+function ResidentSession({ entry }: { entry: TaskSessionEntry }) {
   const lock = lockOf(entry);
-  const none = <p className={chat.system}>{NONE[entry.writable ? 'writable' : (lock ?? 'closed')]}</p>;
-  if (entry.state === 'none') return none;
-  if (!entry.readable) return <p className={chat.system}>{lock ? LOCKED[lock] : 'This session exists; its words are not shown here.'}</p>;
-  if (!entry.session_key) return none;
-  return (
-    <>
-      <Transcript task={task} residentId={entry.resident_id} sessionKey={entry.session_key} />
-      {entry.state === 'closed' && <p className={chat.system}>The task is closed: its sessions read, and take no message.</p>}
-      {entry.state === 'open' && !entry.writable && <p className={chat.system}>You can read this session; it takes no message from you.</p>}
-    </>
-  );
-}
-
-const PAGE = 60;
-
-/** The session's transcript through the conversation's own read, its messages drawn as the chat draws them, live on its channel. */
-function Transcript({ task, residentId, sessionKey }: { task: number; residentId: string; sessionKey: string }) {
-  const [limit, setLimit] = useState(PAGE);
-  const key = sessionsKey(residentId, 'work', sessionKey);
-  const page = useQuery({ queryKey: [...key, limit], queryFn: () => api.transcriptPage(residentId, sessionKey, limit) });
-  const queries = useQueryClient();
-  const live = useLive();
-  useEffect(() => {
-    if (!live) return undefined;
-    const again = () => void queries.invalidateQueries({ queryKey: key });
-    const quiet = () => undefined;
-    // Made private while open (sunna/work#3): her words leave the cache at once, and the task's sessions read again, so the entry turns locked.
-    const locked = () => {
-      // Reset, not removed: the open read forgets its words now and asks again, which the server refuses.
-      void queries.resetQueries({ queryKey: key });
-      void queries.invalidateQueries({ queryKey: taskSessions(task) });
-    };
-    return live.session(residentId, sessionKey, { joined: again, started: quiet, status: quiet, turn: again, settled: again, failed: again, locked });
-    // The key is the resident's and the session's: those two are the dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, task, residentId, sessionKey, queries]);
-  // A refusal shows no words: the server's answer is all there is to say.
-  if (page.isError) return <p className={chat.system}>Its words could not be read here.</p>;
-  if (!page.data) return <p className={chat.system}>Reading the session…</p>;
-  const { messages, more } = page.data;
-  return (
-    <>
-      {more && (
-        <button type="button" className={chat.linkButton} style={{ alignSelf: 'center' }} onClick={() => setLimit(limit + PAGE)}>
-          Earlier messages
-        </button>
-      )}
-      {messages.length === 0 && <p className={chat.system}>Nothing said in it yet.</p>}
-      {messages.map((m) => (
-        <MessageView key={m.cursor} m={m} unreadRule={false} domainRule={null} onCite={() => undefined} reacts={null} />
-      ))}
-    </>
-  );
+  if (entry.state === 'none' || !entry.session_key) return <p className={chat.system}>{NONE[entry.writable ? 'writable' : (lock ?? 'closed')]}</p>;
+  return <p className={chat.system}>{lock ? LOCKED[lock] : 'This session exists; its words are not shown here.'}</p>;
 }
 
 /**
- * The composer under a session the viewer may write to (client#43,
- * sunna/work#5): the conversation's message route, and the line saying
- * what it is not. With no session yet, the first send opens hers on the
- * task, then sends; the key the open gave is kept, so a send that fails
- * after it leaves his words in the box and the next goes to that session
- * without opening another. It stays mounted as the entry turns open, so
- * what the box holds and what it said stay with it.
+ * Her task session as her main chat is drawn (client#180): the chat's own
+ * conversation and send, its outbox showing his message at once, her
+ * working line under it and her reply landing in place, a failed send or
+ * turn named with the way to run it again, earlier messages paged in as
+ * he reads up. Around it the task's own pieces: the back bar and title,
+ * the line saying what the box is not, with none yet his first send
+ * opening her session (sunna/work#5) once, the key it gave kept, and, made
+ * private while open (sunna/work#3), its words dropped and the entry read
+ * again. It stays mounted as the entry turns open, so what the box holds
+ * and what it said stay with it.
  */
-function SessionBox({ overview: q, task, entry }: { overview: QueueOverview; task: number; entry: TaskSessionEntry }) {
-  const opened = useRef<string | null>(null);
-  const keyOf = async (): Promise<string> => {
-    if (entry.session_key) return entry.session_key;
-    if (opened.current) return opened.current;
-    const { key } = await api.householdTaskSessionOpen(task, entry.resident_id);
-    opened.current = key;
+function TaskChat({ overview: q, task, entry, head }: { overview: QueueOverview; task: number; entry: TaskSessionEntry; head: ReactNode }) {
+  const queries = useQueryClient();
+  const resident = entry.resident_id;
+  const open = useCallback(async () => {
+    const { key } = await api.householdTaskSessionOpen(task, resident);
+    // The task's sessions read again: an entry that had none turns open.
+    void queries.invalidateQueries({ queryKey: taskSessions(task) });
     return key;
-  };
-  // The ref is read only when sending; the box reads again what the entry's key names.
-  const sessionKey = entry.session_key;
+  }, [queries, task, resident]);
+  const onLocked = useCallback(() => void queries.invalidateQueries({ queryKey: taskSessions(task) }), [queries, task]);
+  const writable = boxFor(entry);
+  const her = entry.name ?? 'her';
   return (
-    <Composer
-      label={`Talk with ${entry.name}`}
-      wordsLabel="Your message"
-      placeholder={`Talk with ${entry.name} about #${task}`}
-      sendLabel="Send"
-      send={async (words) => {
-        const key = await keyOf();
-        await api.submit(entry.resident_id, key, words, newRef());
+    <Chat
+      residentId={resident}
+      residentName={her}
+      onCite={() => undefined}
+      session={{
+        key: entry.session_key ?? null,
+        slot: sessionSlot(resident, `task/${task}`),
+        open,
+        onLocked,
+        draft: draftKey('work', 'session', `${task}/${resident}`),
+        writable,
+        head: (
+          <>
+            {head}
+            {entry.state === 'none' && <p className={chat.system}>{NONE.writable}</p>}
+          </>
+        ),
+        foot: (
+          <>
+            {entry.state === 'closed' && <p className={chat.system}>The task is closed: its sessions read, and take no message.</p>}
+            {entry.state === 'open' && !entry.writable && <p className={chat.system}>You can read this session; it takes no message from you.</p>}
+          </>
+        ),
+        aside: <Waiting overview={q} task={task} />,
+        empty: entry.state === 'none' ? undefined : 'Nothing said in it yet.',
+        placeholder: `Talk with ${her} about #${task}`,
       }}
-      // The task's sessions read again: an entry that had none turns open.
-      keys={sessionKey ? [taskSessions(task), sessionsKey(entry.resident_id, 'work', sessionKey)] : [taskSessions(task)]}
-      draft={draftKey('work', 'session', `${task}/${entry.resident_id}`)}
-      aside={<Waiting overview={q} task={task} />}
     />
   );
 }
@@ -260,7 +238,7 @@ export function Waiting({ overview: q, task }: { overview: QueueOverview; task: 
 }
 
 /**
- * The task's worker (client#43, sunna/coder#3): its state and its posts
+ * The task's worker (client#180, sunna/coder#3): its state and its posts
  * in the task's threads, those under its name, with no message box.
  */
 function WorkerView({ task, worker, residents, threads }: { task: number; worker: TaskWorkerEntry; residents: TaskSessionEntry[]; threads?: WorkThreads }) {
