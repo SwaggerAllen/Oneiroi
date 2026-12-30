@@ -110,6 +110,22 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   defp named_source(_n), do: nil
 
   @doc """
+  The tasks a task waits on now, of either kind, read off its rows as a
+  platform act reads them just before it acts (sunna/queue#56).
+  """
+  def waits_on(household_id, number) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(w in S.TaskWait,
+          where: w.household_id == ^household_id and w.task == ^number,
+          order_by: w.waits_on,
+          select: w.waits_on
+        )
+      )
+    end)
+  end
+
+  @doc """
   What each task waits on (sunna#144): task number → `[%{number, title,
   reason, set_by, set_at}]`, for the tasks given, or every task's.
   """
@@ -1274,6 +1290,155 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end)
   end
 
+  @doc """
+  What each waiting task's wait is doing (client#90, sunna/queue#55 to
+  #58): for each open task of these numbers (every open task when nil)
+  that waits on another, `%{state, words, waits, steps, stuck}`; a task
+  waiting on none is left out. `waits` names each task waited on and
+  whether it is a spin-off; `state`, in the order it is read, is
+  `completion_held` (every step done, the completion recorded only when
+  the last wait clears), `release_held` (its release step waits to be
+  opened), `close_held` (a close recorded and held), `settled_outside`
+  (a step settled by an outside merge since the wait was set),
+  `started` (a step under way, which carries on) or `unstarted`;
+  `steps` the steps the words name; `stuck` each blocked or failed step
+  with its reason, shown beside the banner and never merged into it. The
+  one read the Backlog's card, the task page and each activity page take.
+  """
+  def wait_banners(household_id, numbers \\ nil) do
+    waits = task_waits(household_id, numbers)
+
+    if waits == %{} do
+      %{}
+    else
+      waiting = Map.keys(waits)
+
+      {tasks, rows, merged} =
+        Scope.platform(fn ->
+          {Repo.all(
+             from(t in S.Task,
+               where:
+                 t.household_id == ^household_id and t.number in ^waiting and t.status == "open",
+               select: t.number
+             )
+           ),
+           Repo.all(
+             from(a in S.Activity,
+               where: a.household_id == ^household_id and a.task in ^waiting,
+               order_by: [a.task, a.layer, a.position],
+               select: %{
+                 task: a.task,
+                 act: a.act_id,
+                 type: a.type,
+                 status: a.status,
+                 view: a.view,
+                 reason: a.reason,
+                 held_close: a.held_close
+               }
+             )
+           ),
+           Repo.all(
+             from(h in S.History,
+               where:
+                 h.household_id == ^household_id and h.task in ^waiting and h.what == "merged",
+               select: {h.task, h.act_id, h.at}
+             )
+           )}
+        end)
+
+      acts = Enum.group_by(rows, & &1.task)
+      merges = Enum.group_by(merged, &elem(&1, 0), &Tuple.delete_at(&1, 0))
+
+      for n <- tasks, into: %{} do
+        {n, banner(Map.fetch!(waits, n), Map.get(acts, n, []), Map.get(merges, n, []))}
+      end
+    end
+  end
+
+  defp banner(waits, acts, merges) do
+    names =
+      Enum.map_join(waits, ", ", fn w ->
+        if w.spin_off == true, do: "its spin-off ##{w.number}", else: "##{w.number}"
+      end)
+
+    since =
+      waits
+      |> Enum.map(& &1.set_at)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.max(DateTime, fn -> nil end)
+
+    {state, steps} = banner_state(acts, merges, since)
+
+    %{
+      state: state,
+      words: banner_words(state, names, steps),
+      waits:
+        Enum.map(waits, &%{number: &1.number, title: &1.title, spin_off: &1.spin_off == true}),
+      steps: steps,
+      stuck:
+        for(
+          a <- acts,
+          a.status in ["blocked", "failed"],
+          do: %{act: a.act, words: "Stuck: #{a.reason || a.status} (#{a.act})"}
+        )
+    }
+  end
+
+  defp banner_state(acts, merges, since) do
+    held = for a <- acts, held_by_wait?(a.held_close), do: a.act
+    started = for a <- acts, a.status in ["active", "listening", "blocked", "failed"], do: a.act
+    outside = for {act, at} <- merges, since && DateTime.compare(at, since) != :lt, do: act
+
+    cond do
+      acts != [] and Enum.all?(acts, &(&1.status in ["done", "skipped"])) ->
+        {"completion_held", []}
+
+      Enum.any?(acts, &(&1.type == "release" and &1.status == "pending" and &1.view == "ready")) ->
+        {"release_held", for(a <- acts, a.type == "release", a.status == "pending", do: a.act)}
+
+      held != [] ->
+        {"close_held", held}
+
+      outside != [] ->
+        {"settled_outside", Enum.uniq(outside)}
+
+      started != [] ->
+        {"started", started}
+
+      true ->
+        {"unstarted", []}
+    end
+  end
+
+  defp held_by_wait?(%{} = hc), do: (hc["why"] || hc[:why]) in ["wait", "spin_off"]
+  defp held_by_wait?(_none), do: false
+
+  defp banner_words("completion_held", names, _),
+    do: "Blocked by #{names}. Everything here is done; the task completes when #{names} clears."
+
+  defp banner_words("release_held", names, _), do: "release held: waits on #{names}"
+
+  defp banner_words("close_held", names, steps),
+    do:
+      "Blocked by #{names}. #{and_words(steps)} is finished; it takes effect when #{names} clears."
+
+  defp banner_words("settled_outside", names, steps),
+    do:
+      "Blocked by #{names}. #{and_words(steps)} settled by an outside merge; what follows waits until #{names} clears."
+
+  defp banner_words("started", names, [_one] = steps),
+    do:
+      "Blocked by #{names}. #{and_words(steps)} keeps going; what follows it waits until #{names} clears. Nothing was cancelled."
+
+  defp banner_words("started", names, steps),
+    do:
+      "Blocked by #{names}. #{and_words(steps)} keep going; what follows them waits until #{names} clears. Nothing was cancelled."
+
+  defp banner_words("unstarted", names, _), do: "Blocked by #{names}. Unstarted steps wait."
+
+  defp and_words([one]), do: one
+  defp and_words(many), do: Enum.join(Enum.drop(many, -1), ", ") <> " and " <> List.last(many)
+
   defp input_numbers(query, nil), do: query
   defp input_numbers(query, numbers), do: from(t in query, where: t.number in ^numbers)
 
@@ -1561,6 +1726,10 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   defp triage_words(:not_ready), do: nil
   defp triage_words({:triage, _}), do: "in triage: accepted first"
   defp triage_words({:held_close, _, "spin_off"}), do: "its close waits on the spin-off"
+
+  defp triage_words({:held_close, _, "wait"}),
+    do: "its close is recorded and takes effect when its task's waits clear"
+
   defp triage_words({:held_close, _, _}), do: "its close waits for triage"
 
   defp position_words(%{entry: i} = o) do

@@ -91,6 +91,10 @@ defmodule Oneiroi.Sunna.Work.Rest do
   defp held({:live_run, act}), do: "#{act}'s task has a run going"
   defp held({:triage, act}), do: "#{act}'s task is in triage"
   defp held({:held_close, act, "spin_off"}), do: "#{act}'s close waits on its spin-off"
+
+  defp held({:held_close, act, "wait"}),
+    do: "#{act}'s close is recorded and takes effect when its task's waits clear"
+
   defp held({:held_close, act, _}), do: "#{act}'s close waits for triage"
 
   defp more(0), do: ""

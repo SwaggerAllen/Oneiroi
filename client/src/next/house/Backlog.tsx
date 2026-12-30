@@ -10,6 +10,7 @@ import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, 
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
+import { WaitBanner } from './WaitBanner';
 import * as w from './work.css';
 import { backlogArrangementKey, settleArrangement, useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath, workHref } from './workRoutes';
@@ -305,6 +306,8 @@ function Rows({
             <ReviewEntries entries={reviews.get(n) ?? []} />
           </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
+          {/* What its waits on other tasks are doing, whatever its step's state (client#90). */}
+          {t && <WaitBanner task={t} />}
           <span className={w.meta}>
             #{n} · {t?.project ?? ''}
           </span>

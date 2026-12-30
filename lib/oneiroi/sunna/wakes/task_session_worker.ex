@@ -12,7 +12,8 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
     review had returned changes to, that review once it is ready again.
     Triage's (sunna/queue#9, #11): a fold, the step it held and the step
     that owes its work; a held close returned, its step; a spin-off
-    dropped, the source's steps.
+    dropped, the source's steps. A wait set (sunna/queue#55): each holder
+    of a started step, once, naming her started steps.
     Read off the task as it stands once the move is folded, so a review
     in a later layer, or one that has returned changes and waits, is
     told nothing until its own step reopens.
@@ -111,6 +112,38 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessionWorker do
       "task ##{a["on"]}, which this task waited on, was dropped, so the task no longer waits on it: #{a["note"]}"
 
     TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(steps(a), a), words)
+  end
+
+  # A wait set (sunna/queue#55): each distinct holder of a started step
+  # (active, listening, blocked or failed) told once, naming her started
+  # steps, on that step's own destination; a holder of none told nothing.
+  def run(%{"step" => "waited"} = a) do
+    recipients =
+      case Queue.task(a["household_id"], a["task"]) do
+        %{layers: layers} ->
+          layers
+          |> List.flatten()
+          |> Enum.filter(&(&1.status in ~w(active listening blocked failed)))
+          |> Enum.group_by(&TaskWakes.member_of(&1.assignee))
+          |> Enum.reject(fn {m, _} -> is_nil(m) end)
+          |> Enum.sort()
+
+        nil ->
+          []
+      end
+
+    Enum.each(recipients, fn {member, steps} ->
+      ids = Enum.map(steps, & &1.act_id)
+
+      words =
+        "task ##{a["task"]} now waits on task ##{a["on"]} (#{a["reason"]}): " <>
+          "#{Enum.join(ids, ", ")} #{if length(ids) == 1, do: "keeps", else: "keep"} going and may finish; " <>
+          "what follows waits until ##{a["on"]} clears. Nothing was cancelled."
+
+      TaskWakes.line(a["household_id"], a["task"], ref(a), [{member, hd(ids)}], words)
+    end)
+
+    :ok
   end
 
   def run(_args), do: :ok

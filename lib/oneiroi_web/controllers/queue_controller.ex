@@ -96,12 +96,15 @@ defmodule OneiroiWeb.QueueController do
     numbers = Enum.map(tasks, & &1.number)
     docs = Sunna.queue_documents(h, numbers)
     input = Sunna.queue_waiting_on_input(h, numbers)
+    # What its wait is doing, in the server's words (client#90).
+    blocked = Sunna.queue_wait_banners(h, numbers)
 
     Enum.map(
       tasks,
       &Map.merge(&1, %{
         documents: Map.get(docs, &1.number, []),
-        input: Map.get(input, &1.number, [])
+        input: Map.get(input, &1.number, []),
+        blocked: Map.get(blocked, &1.number)
       })
     )
   end

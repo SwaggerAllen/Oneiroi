@@ -116,6 +116,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
   # is not. A waiver may open the next layer, so completion is read after.
   defp waived_on_assign(_, %{mark: %{}}, _, _), do: []
 
+  # While the task waits it is assigned and not waived; the reconciliation
+  # waives it at the clear if it is still hers then (sunna/queue#57, #59).
+  defp waived_on_assign(_, %{waits_on: [_ | _]}, _, _), do: []
+
   defp waived_on_assign(s, task, act, c) do
     s = put_act(s, act.id, assignee: c.assignee)
     act = s.acts[act.id]

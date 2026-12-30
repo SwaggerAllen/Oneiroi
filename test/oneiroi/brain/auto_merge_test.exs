@@ -175,10 +175,10 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
   defp merge_review(ctx, n), do: act(ctx, n, "PR review")
 
-  # sunna/merge_pass#3, sunna/queue#15 example 78: a source waiting on
-  # its spin-off is merged by neither route, and an ordinary wait holds
-  # no merge.
-  test "78: a spin-off wait holds the merge; an ordinary wait does not", ctx do
+  # sunna/merge_pass#4 (superseding #3), sunna/queue#15 example 78: a
+  # task waiting on any task, a spin-off or not, is merged by neither
+  # route, the one hold naming each wait and which is a spin-off.
+  test "78: every wait holds the merge, a spin-off's and an ordinary one alike", ctx do
     n = all_approved(ctx)
     id = merge_review(ctx, n).act_id
     assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
@@ -197,7 +197,8 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       )
 
     :ok = Oneiroi.Sunna.queue_task_wait(ctx.h, n, other, "an ordinary wait", ctx.andrew)
-    assert {:ok, _} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+    assert {:held, "spin_off", line} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+    assert line == "waits on ##{other} (sunna/queue#55)"
 
     {:ok, spun} =
       Oneiroi.Sunna.queue_open_task(
@@ -216,12 +217,18 @@ defmodule Oneiroi.Brain.AutoMergeTest do
 
     assert [^spun] = QueueAutoMerge.spin_offs(ctx.h, n)
     assert {:held, "spin_off", line} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
-    assert line =~ "##{spun}"
+    assert line == "waits on ##{other}, its spin-off ##{spun} (sunna/queue#55)"
+
+    # The ordinary wait cleared, the spin-off's alone holds it.
+    :ok = Service.clear_task_wait(ctx.h, n, other, "not needed", ctx.andrew)
+    assert {:held, "spin_off", line} = Oneiroi.Sunna.queue_auto_merge_gate(ctx.h, n, id)
+    assert line == "waits on its spin-off ##{spun} (sunna/queue#55)"
   end
 
-  # sunna/merge_pass#3, sunna/queue#15 example 79: merged by hand while
-  # its spin-off is open, the merge is recorded, and the release step
-  # waits until the spin-off wait clears.
+  # sunna/merge_pass#4, sunna/queue#57 and #61 example 18 (sunna/queue#15
+  # example 79): merged by hand while the task waits, the merge settles as
+  # the fact it is; the release step stays pending, its wait for its
+  # release recorded only by the reconciliation when the wait clears.
   test "79: a merge by hand while a spin-off waits is recorded; the release waits for the wait to clear",
        ctx do
     n = all_approved(ctx)
@@ -245,8 +252,8 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert :ok = Service.settle_merge(ctx.h, n, id, @head, Oneiroi.Actor.platform(), "staging")
     page = Reads.task(ctx.h, n)
     assert Enum.any?(page.history, &(&1.act_id == id))
-    assert %{status: "pending", view: "waiting"} = act(ctx, n, "Release")
-    assert %{held_close: %{"why" => "spin_off"}} = merge_review(ctx, n)
+    assert %{status: "done", held_close: nil} = merge_review(ctx, n)
+    assert %{status: "pending", awaiting_release: false} = act(ctx, n, "Release")
 
     {:ok, ^spun} = Oneiroi.Sunna.queue_triage_drop(ctx.h, spun, "not needed", ctx.andrew, %{})
 

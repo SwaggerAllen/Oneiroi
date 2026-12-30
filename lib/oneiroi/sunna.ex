@@ -1011,6 +1011,19 @@ defmodule Oneiroi.Sunna do
     do: MergePass.auto_merge_gate(household_id, task, act)
   )
 
+  @doc "What each waiting task's wait is doing, its banner's words from the server (client#90)."
+  @spec queue_wait_banners(String.t(), [integer()] | nil) :: %{integer() => map()}
+  defexport(queue_wait_banners(household_id, numbers \\ nil),
+    do: Queue.wait_banners(household_id, numbers)
+  )
+
+  @doc """
+  The tasks a task waits on now, of either kind, read as a platform act
+  reads them just before it acts (sunna/queue#56, sunna/merge_pass#4).
+  """
+  @spec queue_waits_on(String.t(), pos_integer()) :: [pos_integer()]
+  defexport(queue_waits_on(household_id, task), do: Queue.waits_on(household_id, task))
+
   @doc "Settles a merge's review into staging the platform merged (sunna#182)."
   @spec queue_settle_auto_merge(
           String.t(),

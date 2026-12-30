@@ -633,7 +633,7 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
   if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
   // A release waits on main (sunna#161): the platform settles it.
   if (c.awaiting_release) return `waits on the release into main${ago(c.updated_at)}`;
-  // Its task waits on another (sunna#144): information, never a lock.
+  // Its task waits on another (client#91, sunna/queue#55): offered to no one while the wait stands.
   if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
   // Past its class's cap, her coder's step waits for a slot, neither ready nor blocked (sunna#215).
   if (c.view === 'ready' && c.slot_wait) return c.slot_wait.words;

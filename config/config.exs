@@ -56,7 +56,7 @@ config :oneiroi, Oneiroi.Commanded,
   # The cadence is a guess, not measured.
   snapshotting: %{
     Oneiroi.Sunna.Queue.Household => [snapshot_every: 50, snapshot_version: 11],
-    Oneiroi.Sunna.Queue.Task => [snapshot_every: 50, snapshot_version: 7],
+    Oneiroi.Sunna.Queue.Task => [snapshot_every: 50, snapshot_version: 8],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1],
     Oneiroi.Seshat.HouseFiles => [snapshot_every: 100, snapshot_version: 2],

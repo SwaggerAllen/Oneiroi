@@ -23,6 +23,7 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueRecords" => records(),
       "QueueTask" => task(),
       "QueueInput" => input(),
+      "QueueWaitBanner" => wait_banner(),
       "QueueDocument" => document(),
       "QueueSpec" => spec(),
       "QueueOverview" => overview(),
@@ -724,6 +725,59 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
+  defp wait_banner do
+    %Schema{
+      title: "QueueWaitBanner",
+      description:
+        "A waiting task's banner (client#90): what its waits hold now, in words the card and the pages show as they are.",
+      type: :object,
+      additionalProperties: false,
+      required: [:state, :words, :waits, :steps, :stuck],
+      properties: %{
+        state: %Schema{
+          type: :string,
+          enum: [
+            "unstarted",
+            "started",
+            "close_held",
+            "settled_outside",
+            "release_held",
+            "completion_held"
+          ]
+        },
+        words: %Schema{type: :string},
+        waits: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:number, :title, :spin_off],
+            properties: %{
+              number: %Schema{type: :integer},
+              title: %Schema{type: :string},
+              spin_off: %Schema{type: :boolean}
+            }
+          }
+        },
+        steps: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description: "The steps the words name."
+        },
+        stuck: %Schema{
+          type: :array,
+          description: "Each blocked or failed step, shown beside the banner and styled apart.",
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act, :words],
+            properties: %{act: %Schema{type: :string}, words: %Schema{type: :string}}
+          }
+        }
+      }
+    }
+  end
+
   defp input do
     %Schema{
       title: "QueueInput",
@@ -836,6 +890,12 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "What it waits on from a person (sunna/queue#48), derived and never stored: empty when nothing.",
           items: ref("QueueInput")
+        },
+        blocked: %Schema{
+          allOf: [ref("QueueWaitBanner")],
+          nullable: true,
+          description:
+            "What its waits on other tasks are doing, in the server's words (client#90, sunna/queue#55): null when it waits on none."
         },
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},

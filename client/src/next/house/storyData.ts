@@ -285,6 +285,21 @@ export const waitingOverview: QueueOverview = {
   waiting_on_input: { count: 3, tasks: [1, 2, 3] },
 };
 
+/**
+ * Waits on other tasks (client#90, sunna/queue#55 to #58): task 1 waits on
+ * #7 with its step started, task 2 on its spin-off #212 with its review's
+ * approval held, task 3 on #7 with every step done and its completion
+ * held, a stuck step beside it. The server's words.
+ */
+export const blockedOverview: QueueOverview = {
+  ...overview,
+  tasks: [
+    task(1, 'On rivers', { blocked: { state: 'started', words: 'Blocked by #7. Draft keeps going; what follows it waits until #7 clears. Nothing was cancelled.', waits: [{ number: 7, title: 'The weir', spin_off: false }], steps: ['1.1'], stuck: [] } }),
+    task(2, 'The herons', { blocked: { state: 'close_held', words: 'Blocked by its spin-off #212. Review is finished; it takes effect when its spin-off #212 clears.', waits: [{ number: 212, title: 'Heron counts', spin_off: true }], steps: ['2.2'], stuck: [] } }),
+    task(3, 'Spec the succession page', { owner: 'witness:a1', blocked: { state: 'completion_held', words: 'Blocked by #7. Everything here is done; the task completes when #7 clears.', waits: [{ number: 7, title: 'The weir', spin_off: false }], steps: [], stuck: [{ act: '3.1', words: 'Stuck: the key is missing (3.1)' }] } }),
+  ],
+};
+
 export const cards: QueueCard[] = [
   card(1, 'On rivers', 'resident:r1', 'ready'),
   card(1, 'On rivers', 'witness:a1', 'waiting', 1),

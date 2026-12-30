@@ -188,9 +188,22 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   # that conversation's binding as the edge worked it out (sunna#219):
   # `resident_id`, `runtime`, `session_key`, `title` and the step's
   # `letters` routed there; all nil for any other take.
+  # `line`: the work line's claim of the step, refused while the task
+  # waits (sunna/queue#56); a person's take is not.
   defmodule TakeActivity do
     use Oneiroi.Command,
-      fields: [:id, :task, :act, :head, :resident_id, :runtime, :session_key, :title, :letters]
+      fields: [
+        :id,
+        :task,
+        :act,
+        :head,
+        :resident_id,
+        :runtime,
+        :session_key,
+        :title,
+        :letters,
+        :line
+      ]
   end
 
   # `pin` is the revision acted on; `head` the artifact's head as the

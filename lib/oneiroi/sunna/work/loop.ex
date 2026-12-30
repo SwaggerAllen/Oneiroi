@@ -972,6 +972,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
         h
         |> Queue.activities(%{who: her(resident_id), views: ["ready", "active"]})
         |> Enum.filter(&(Rules.plugins_close(&1) == :promotion))
+        # A task waiting on another is promoted by nothing (sunna/queue#56).
+        |> Enum.filter(&(&1.task_waits == []))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
         |> Queue.queue_order()
         |> Map.fetch!(:scheduled)
@@ -985,10 +987,17 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # One on a workspace's citation is the one decision's (sunna#214): a
   # house document passes itself (sunna#95), a house copy is skipped,
   # refreshed or blocked; one on her own document is promoted as before.
+  # Its task's waits read again before any copy is made or refreshed
+  # (sunna/queue#56): a wait set since holds it; her own promote by hand
+  # stays hers.
   defp mechanically(resident_id, card) do
-    case decided(resident_id, card) do
-      :own -> promote_own(resident_id, card)
-      done -> done
+    if Queue.waits_on(card.household, card.task) == [] do
+      case decided(resident_id, card) do
+        :own -> promote_own(resident_id, card)
+        done -> done
+      end
+    else
+      :waits
     end
   end
 
@@ -1441,6 +1450,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
     her = Actor.new(:resident, resident_id)
 
     with {:ok, row} <- resident(resident_id),
+         :ok <- unwaited(card),
          :ok <- taken(card, her),
          {:ok, run_id, key} <- conversation(resident_id, row, card),
          {:ok, [_started]} <- claim(resident_id, card, run_id, key) do
@@ -1453,6 +1463,11 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
       {:error, %{kind: :sunna_work_claim_runs_full}} ->
         :running
+
+      # A wait landed since the check read the card (sunna/queue#56):
+      # claimed for nothing; the line goes on to the next.
+      :waits ->
+        :next
 
       {:error, %{kind: :sunna_work_claim_household_full} = e} ->
         {:refused, {:household_full, Keyword.get(e.details, :household_max)}}
@@ -1624,14 +1639,34 @@ defmodule Oneiroi.Sunna.Work.Loop do
         private: Keyword.get(opts, :private, false)
       )
 
+  # The task's waits read as the claim acts, never as the card read them
+  # (sunna/queue#56): a ready step of a task set waiting since, and her
+  # coder's handoff of one, are claimed for nothing.
+  defp unwaited(%{view: "ready"} = card) do
+    if Queue.waits_on(card.household, card.task) == [], do: :ok, else: :waits
+  end
+
+  defp unwaited(_card), do: :ok
+
   # A ready activity is hers once her run starts; an active one already is.
-  # Her Claude Code's is handed off, never taken (sunna#117).
+  # Her Claude Code's is handed off, never taken (sunna#117). The line's
+  # take is refused by the task itself when a wait landed between this
+  # read and the take (sunna/queue#56).
   defp taken(%{view: "active"}, _her), do: :ok
 
   defp taken(card, her) do
     case Rules.assignee_parse(card.assignee) do
-      {:ok, %Assignee{kind: :coder}} -> :ok
-      _other -> Queue.take(card.household, card.task, card.act, her)
+      {:ok, %Assignee{kind: :coder}} ->
+        :ok
+
+      _other ->
+        case Queue.take(card.household, card.task, card.act, her, line: true) do
+          {:error, %{details: details}} = refused ->
+            if Keyword.get(details, :waits) == true, do: :waits, else: refused
+
+          other ->
+            other
+        end
     end
   end
 

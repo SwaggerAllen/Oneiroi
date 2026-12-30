@@ -7,8 +7,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   release manager when the task waited on completes or is dropped
   (`QueueRelease`, sunna#125).
 
-  The wait governs the order and what is offered, never a move: nothing
-  here is read by another part's checks.
+  The wait refuses no move a person makes (sunna/queue#55). What it holds
+  the other parts read through `Acts.waits/1`: the completing pass adds
+  nothing while one stands (`Acts.completing/4`, sunna/queue#57), a
+  person's close that would end the task is held (`Triage`), a step
+  that can't go on rests (`Rests`), and the last wait's clearing
+  reconciles what was held, once (sunna/queue#59).
 
   Writes the task's `waits_on`.
   """

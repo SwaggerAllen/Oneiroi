@@ -16,6 +16,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { WaitBanner } from './WaitBanner';
 import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -143,6 +144,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       </p>
       {openedBy && <ScheduleLine task={task} />}
       <Lineage page={page.data} />
+      {/* What its waits are doing (client#90), above the waits it names and their Stop waiting. */}
+      <WaitBanner task={task} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit && !scheduled} />
       <TaskLinks number={task.number} counts={page.data.counts} />
       {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
@@ -357,6 +360,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {glyph(a.type)} {a.type}
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
+      {/* The task's waits, the same banner as its page and its card (client#90). */}
+      <WaitBanner task={task} />
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {a.view === 'ready' && mine ? 'Ready for you' : `${a.view[0].toUpperCase()}${a.view.slice(1)}`}

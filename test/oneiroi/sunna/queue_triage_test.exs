@@ -419,28 +419,32 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
     assert E.ActivityDone in kinds(events)
   end
 
-  test "80: a last close waits on the source's spin-off, and completes when the wait clears" do
-    layers = [[%{id: "196.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
-    s = fold([opened(196, layers: layers), opened(207)])
+  # sunna/queue#55, #58: every wait holds a last close alike, a spin-off's
+  # or an ordinary one, and the clearing takes it up and completes.
+  test "80: a last close waits on the task's wait, of either kind, and completes when the wait clears" do
+    for spin_off <- [true, false] do
+      layers = [[%{id: "196.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+      s = fold([opened(196, layers: layers), opened(207)])
 
-    {s, _} =
-      run!(
-        s,
-        cmd(C.SetTaskWait, %{
-          task: 196,
-          on: 207,
-          reason: "196 needs 207",
-          spin_off: true,
-          waits: %{known: [196, 207], waits: %{}}
-        })
-      )
+      {s, _} =
+        run!(
+          s,
+          cmd(C.SetTaskWait, %{
+            task: 196,
+            on: 207,
+            reason: "196 needs 207",
+            spin_off: spin_off,
+            waits: %{known: [196, 207], waits: %{}}
+          })
+        )
 
-    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
-    {s, events} = run!(s, review("approved", %{act: "196.1", pin: "p"}))
-    assert [%E.CloseHeld{why: "spin_off"}] = events
-    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 207, how: "done", note: nil}))
-    assert E.TaskCompleted in kinds(events)
-    assert s.acts["196.1"].status == "done"
+      {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+      {s, events} = run!(s, review("approved", %{act: "196.1", pin: "p"}))
+      assert [%E.CloseHeld{why: "wait"}] = events
+      {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 207, how: "done", note: nil}))
+      assert E.TaskCompleted in kinds(events)
+      assert s.acts["196.1"].status == "done"
+    end
   end
 
   test "21: a waiver in front of a gated step is refused as before, naming it, and nothing is held" do

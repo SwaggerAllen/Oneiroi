@@ -1752,6 +1752,8 @@ export interface QueueTask {
   archived_at: string | null;
   batch?: number | null;
   batch_rule?: string | null;
+  /** What its waits on other tasks are doing, in the server's words (client#90, sunna/queue#55): null when it waits on none. */
+  blocked?: QueueWaitBanner | null;
   /** Its returns for conflict or failing checks (sunna#203). */
   bounces: number;
   /** A closed task's line (sunna#147), each note from its own event: `complete: every layer done or skipped`, `dropped: <note>`, `dropped at archiving: <note>`, each with ` · archived: <note>` when archived; null while open. */
@@ -1859,6 +1861,17 @@ export interface QueueTaskWait {
 
 /** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status; listening, her own step waiting for named arrivals (sunna#216). */
 export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped' | 'listening';
+
+/** A waiting task's banner (client#90): what its waits hold now, in words the card and the pages show as they are. */
+export interface QueueWaitBanner {
+  state: 'unstarted' | 'started' | 'close_held' | 'settled_outside' | 'release_held' | 'completion_held';
+  /** The steps the words name. */
+  steps: string[];
+  /** Each blocked or failed step, shown beside the banner and styled apart. */
+  stuck: ({ act: string; words: string; })[];
+  waits: ({ number: number; spin_off: boolean; title: string; })[];
+  words: string;
+}
 
 /** Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. */
 export interface QueueWaiting {

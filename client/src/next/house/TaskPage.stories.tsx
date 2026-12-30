@@ -4,7 +4,7 @@ import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
-import { coderTaskPage, escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
+import { blockedOverview, coderTaskPage, escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
 
 // A task's page, an activity's, and a new activity's.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -23,6 +23,11 @@ export const LongNarrow: Story = {
 };
 
 export const Activity: Story = { parameters: on(), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+
+// Waiting on another task (client#90): the banner in the server's words, on the task's page and its activity's.
+const blockedPage = { ...taskPage, task: { ...taskPage.task, blocked: blockedOverview.tasks[0].blocked }, waits_on: [{ number: 7, title: 'The weir', reason: 'needs its numbers' }] };
+export const Blocked: Story = { parameters: on({ ...queueApi, queueTask: blockedPage }) };
+export const BlockedActivity: Story = { parameters: on({ ...queueApi, queueTask: blockedPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 export const NewActivity: Story = { parameters: on(), render: (a) => <NewActivityPage {...a} /> };
 
 // A review waived under a standing waiver (sunna#180, #181), and a merge's review the platform holds (sunna#182).

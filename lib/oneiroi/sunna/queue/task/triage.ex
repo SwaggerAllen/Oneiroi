@@ -52,6 +52,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
     C.ReopenActivity
   ]
 
+  # The closes a person makes by hand, which a wait holds when they would
+  # end the task (sunna/queue#55, #60); a settlement is a fact, and is not.
+  @by_hand [C.FinishActivity, C.DecideReview, C.SkipActivity]
+
   # The closes a held close records, by their command (sunna/queue#7).
   @replayable %{
     "FinishActivity" => C.FinishActivity,
@@ -283,6 +287,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
         |> owed_done(s, c, fold)
         |> owner_withdrawal(s, c)
         |> then(&take_up(s, c, &1, fold, exec))
+        |> then(&reconciled(s, c, &1, fold))
 
       # Untouched, the command's own result goes back in its own shape.
       if out == events, do: result, else: out
@@ -520,8 +525,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   # ---- what a command's events become ----
 
-  # A close a held step's filings hold, or a completing close a spin-off
-  # wait holds, is recorded and waits (sunna/queue#7, #11).
+  # A close a held step's filings hold is recorded and waits (sunna/queue#7).
+  # So is a person's close that would complete the task or open its
+  # release while any wait stands, of either kind (sunna/queue#55); a
+  # fact from outside (a merge or a release settled) is recorded as it
+  # is, and what follows it waits (sunna/queue#57). Waive all my reviews
+  # waives her live reviews at once, holding the one whose waiver would
+  # end the task (sunna/queue#61 example 16).
+  defp held(events, s, %C.StandWaiver{} = c, fold), do: stood_held(events, s, c, fold)
+
   defp held(events, s, c, fold) do
     task = s.tasks[Map.get(c, :task)]
     act = Map.get(c, :act)
@@ -533,18 +545,80 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       held_by(task, act) != [] and closes?(events, act) ->
         [close_held(task, act, c, "triage")]
 
-      spin_held?(s, task, c, events, fold) ->
-        [close_held(task, act, c, "spin_off")]
+      wait_held?(s, c, events, fold) ->
+        [close_held(task, act, c, "wait")]
 
       true ->
         events
     end
   end
 
-  defp spin_held?(s, task, c, events, fold) do
-    spin_waits(task) != [] and completes?(events) and
-      spin_waits(Enum.reduce(events, s, &fold.(&2, &1)).tasks[c.task]) != []
+  # By hand, the close of its own step, under a wait standing before and
+  # after it, ending the task: its graph complete, or its release opened.
+  defp wait_held?(s, %type{} = c, events, fold) when type in @by_hand do
+    after_s = Enum.reduce(events, s, &fold.(&2, &1))
+
+    Acts.waiting?(s.tasks[c.task]) and Acts.waiting?(after_s.tasks[c.task]) and
+      closes?(events, c.act) and ends?(s, after_s, c.task)
   end
+
+  defp wait_held?(_s, _c, _events, _fold), do: false
+
+  @doc """
+  Whether these events end the task (sunna/queue#55): its graph complete,
+  or a layer opened holding a release step still pending.
+  """
+  @spec ends?(map(), map(), pos_integer()) :: boolean()
+  def ends?(s, after_s, n) do
+    t = after_s.tasks[n]
+
+    Rules.graph_complete?(t, after_s.acts) or
+      (Rules.graph_open_layer(t, after_s.acts) != Rules.graph_open_layer(s.tasks[n], s.acts) and
+         Acts.release_pending?(after_s, t))
+  end
+
+  # Waive all my reviews while the task waits (sunna#184, sunna/queue#57):
+  # her own ready reviews waived at once as the standing pass would, never
+  # another's standing waiver; each in turn, the one whose waiver would
+  # end the task held as her waiver of it, and none after it.
+  defp stood_held(events, s, c, fold) do
+    task = s.tasks[c.task]
+
+    if is_list(events) and Acts.waiting?(task) do
+      after_s = Enum.reduce(events, s, &fold.(&2, &1))
+      by = Acts.me(c.actor)
+
+      ready =
+        for %E.ReviewWaived{by: ^by} = w <-
+              Acts.standing_waived(after_s, after_s.tasks[c.task], c),
+            do: w
+
+      {_state, out} =
+        Enum.reduce_while(ready, {after_s, events}, fn w, {state, acc} ->
+          next = Acts.waived(state, w)
+
+          if ends?(state, next, c.task),
+            do: {:halt, {state, acc ++ [close_held(task, w.act, waive_command(c, w), "wait")]}},
+            else: {:cont, {next, acc ++ [w]}}
+        end)
+
+      out
+    else
+      events
+    end
+  end
+
+  # Her waiver of one review, as the held close records it.
+  defp waive_command(c, w),
+    do: %C.DecideReview{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      task: c.task,
+      act: w.act,
+      outcome: "waived",
+      note: w.note
+    }
 
   defp replayable?(%type{}), do: type in Map.values(@replayable)
 
@@ -554,12 +628,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
       %E.ReviewDecided{act: ^act} -> true
       %E.ReviewWaived{act: ^act} -> true
       %E.MergeAwaited{act: ^act} -> true
+      %E.ActivitySkipped{act: ^act} -> true
       _ -> false
     end)
   end
-
-  defp completes?(events),
-    do: Enum.any?(events, &(match?(%E.TaskCompleted{}, &1) or match?(%E.ReleaseAwaited{}, &1)))
 
   defp close_held(task, act, c, why) do
     %E.CloseHeld{
@@ -581,6 +653,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   defp held_words(task, _act, "spin_off"),
     do: "Recorded; waits on the spin-off #{Enum.map_join(spin_waits(task), ", ", &"##{&1}")}."
+
+  defp held_words(task, _act, "wait"),
+    do: "Recorded; it takes effect when #{Acts.waits_words(task)} clears."
 
   # The owing step's finish says what was done for the folded work, even
   # when nothing had to change (sunna/queue#10).
@@ -673,8 +748,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   defp closing_note(c), do: c.note
 
-  # A hold's last release, or a spin-off wait's clearing, takes the held
-  # close up in the same command (sunna/queue#7, #11).
+  # A hold's last release, or a wait's clearing, takes the held close up
+  # in the same command (sunna/queue#7, #59); so does a mark's end or the
+  # owing step's finish, when it was the last hold. Under a mark or owed
+  # work a clearing takes up nothing: the last of those to lift does
+  # (sunna/queue#59).
   defp take_up(s, c, events, fold, exec) do
     after_s = Enum.reduce(events, s, &fold.(&2, &1))
 
@@ -692,7 +770,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   end
 
   defp take_one({act, hc}, {state, acc}, c, events, fold, exec) do
-    if free?(state.tasks[c.task], act, hc) and touched?(c, events, act) do
+    task = state.tasks[c.task]
+
+    if free?(task, act, hc) and touched?(c, events, act) and
+         not (Rules.get(hc, :why) in ["spin_off", "wait"] and Acts.held_back?(task)) do
       extra = take(state, c, act, head_for(c, act), fold, exec)
       {Enum.reduce(extra, state, &fold.(&2, &1)), acc ++ extra}
     else
@@ -708,7 +789,34 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   # Only what this command freed is taken up here.
   defp touched?(%C.ReleaseHold{act: act}, _events, act), do: true
-  defp touched?(_c, events, _act), do: Enum.any?(events, &match?(%E.TaskWaitCleared{}, &1))
+
+  defp touched?(_c, events, _act),
+    do:
+      Enum.any?(events, fn
+        %E.TaskWaitCleared{} -> true
+        %E.MarkChanged{question: nil} -> true
+        %E.OwedWorkDone{} -> true
+        _ -> false
+      end)
+
+  # The last wait's clearing reconciles what the waits held, after the
+  # held closes it freed (sunna/queue#59): the standing waivers' pass for
+  # the reviews ready then, the release step's wait, then the completion,
+  # once, all by the completing pass, which a mark or owed work still
+  # standing holds. A mark's end or the owing step's finish runs it as
+  # its own move's completing pass does.
+  defp reconciled(s, %C.ClearTaskWait{} = c, events, fold) do
+    task = s.tasks[c.task]
+    after_s = Enum.reduce(events, s, &fold.(&2, &1))
+    later = after_s.tasks[c.task]
+
+    if is_map(task) and Acts.waiting?(task) and is_map(later) and later.status == "open" and
+         not Acts.waiting?(later) and Enum.any?(events, &match?(%E.TaskWaitCleared{}, &1)),
+       do: events ++ Acts.completing(after_s, [], c, fold),
+       else: events
+  end
+
+  defp reconciled(_s, _c, events, _fold), do: events
 
   # A close held by triage is free once its filings are decided; taken
   # up, it is held again if it still completes the task under a spin-off
@@ -723,7 +831,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
 
   defp free?(task, act, hc) do
     held_by(task, act) == [] and
-      (Rules.get(hc, :why) != "spin_off" or spin_waits(task) == [])
+      (Rules.get(hc, :why) not in ["spin_off", "wait"] or not Acts.waiting?(task))
   end
 
   @doc """

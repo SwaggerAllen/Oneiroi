@@ -269,6 +269,14 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.state/1`."
   defexport(state(household_id), do: Reads.state(household_id))
 
+  @doc "See `Reads.wait_banners/2`."
+  defexport(wait_banners(household_id, numbers \\ nil),
+    do: Reads.wait_banners(household_id, numbers)
+  )
+
+  @doc "See `Reads.waits_on/2`."
+  defexport(waits_on(household_id, number), do: Reads.waits_on(household_id, number))
+
   @doc "See `Reads.task/2`, with `Reads.with_folders/2`'s folder listings."
   defexport(task(household_id, number),
     do: household_id |> Reads.task(number) |> Reads.with_folders(household_id)

@@ -363,7 +363,16 @@ defmodule Oneiroi.Brain.Queue.MergePass do
 
   # ---- the merge (sunna#200) ----
 
+  # The waits read again immediately before the call (sunna/merge_pass#4):
+  # a wait landed since eligibility means no merge call this pass; the
+  # last wait's clearing is the next trigger.
   defp merge(c, pr, tip, token, opts, again?) do
+    if Sunna.queue_waits_on(c.household, c.task) == [],
+      do: merge_now(c, pr, tip, token, opts, again?),
+      else: {:held, "task_waits"}
+  end
+
+  defp merge_now(c, pr, tip, token, opts, again?) do
     case Pulls.merge(pr.number, pr.head, token) do
       {:ok, _merged} ->
         merged(c, pr, tip, token)

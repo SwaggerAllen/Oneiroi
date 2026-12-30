@@ -29,9 +29,24 @@ defmodule Oneiroi.Sunna.Work.QueueGuidance do
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Work.Sessions
 
-  @doc "The type's guidance for activity `a` of the task `page`, or \"\"."
+  @doc """
+  The type's guidance for activity `a` of the task `page`, or "", after
+  what the task's waits hold, when it waits on another (sunna/queue#56):
+  its gated sends, publishes and spends held by instruction.
+  """
   @spec guidance(map(), map()) :: String.t()
-  def guidance(page, a) do
+  def guidance(page, a), do: waits(page) <> type_guidance(page, a)
+
+  defp waits(%{waits_on: [_ | _] = on}),
+    do:
+      "\n\n" <>
+        Nisaba.render_prompt!("queue_task_waits", %{
+          waits: Enum.map_join(on, ", ", &"task ##{&1.number}")
+        })
+
+  defp waits(_page), do: ""
+
+  defp type_guidance(page, a) do
     case {page, Rules.plugins_key(a)} do
       {%{task: %{session: %{} = s} = t}, "queue.session"} -> session_guidance(s, t, a)
       _other -> step_guidance(page, a)
