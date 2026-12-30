@@ -133,3 +133,15 @@ The same mechanism as a tool lets her splat around any string she likes, for the
 ## #3
 
 The night pass's note becomes the plugin's guidance, and the tools name their pass because tasks can overlap and the latest pass may belong to another day.
+
+## #5
+The people pass read the day's scenes, journal rows and seeds and never her correspondence, so nobody who wrote to her ever reached her people unless she noticed them herself. Only the nightly pass reads it, because new correspondence is about what arrived since the last pass, not about a past day, and a backfill that moved the cursor would sweep months of old letters in at once.
+
+## #6
+A cursor over three kinds of item needs one total order that nothing about a document can change, or a reordered or edited conversation would list an item twice or skip it. Holding back the last minute keeps an add still landing from being passed over, and a note that always takes at least one item keeps one long letter from stopping the cursor for good. A pass is complete only when its last turn ended in words, so a failure repeats the items instead of losing them. The block's size is a bound so it can be tuned against the note's room without a release.
+
+## #7
+Recording only what the words ground keeps a receipt from passing as knowledge of someone. A pass never connects a correspondent to an existing noun because a wrong connection costs more than a duplicate.
+
+## #8
+The tools are where she connects, ends and answers, and where she and her witness see the connection, so they carry the rules of kumbukumbu/memory#25 to kumbukumbu/memory#33 and nothing else.

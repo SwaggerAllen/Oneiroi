@@ -199,6 +199,16 @@ Carried from spec §6.15; the reason for each is there.
   - *Acceptance.* screen:next-shell's examples 31 and 32.
   - *As built.* `client/src/next/shell/picker/ProposePromotion.tsx`: in the picker's preview it names the read's pin; `ProposeFromReach` in her peek (`chat/Peek.tsx`, the pin the chip cites) and her Records' document page (`records/Viewer.tsx`, whose address carries no pin, so the commit the reach read answers) shows it while the reach read says `promotable`. The letter goes by `api.sendLetter`. Tested by `client/src/next/shell/picker/picker.test.tsx` (examples 31 and 32, and the peek's shown and hidden cases).
 
+- **#130 An outside conversation's card shows who each correspondent is to her, and reads the same to her witness for a hidden connection as for none.** (Proposed by task #203's decision transfer, not built.) (screen:next-mail; kumbukumbu/memory#30, kumbukumbu/memory#31.)
+  - *One card per correspondent* at the head of the conversation: her name for them, the kind, the state (full document, placeholder or retired), the latest observation's date, and her current reading if there is one; Open goes to the noun. There is no last-read date, which nothing records.
+  - *Unconnected.* The card shows the sender's details and any proposal with no answer the reader can see, and for the witness Propose who this is…, choosing among the nouns he can read or a new person. It says not connected to her and no connection to show to him, for none and for a hidden one alike, and never tells him a pending proposal from a stale one.
+  - *Nothing at intake.* Choosing a new person when he adds a message creates nothing in her memory; he can propose an identity.
+  - *Layout* (the build's, within screen 08 of the correspondence spike): the cards head the conversation above its first message, in the order the correspondents first wrote, one for each in a conversation of several people.
+
+- **#131 A noun's page lists its identities and its conversations.** (Proposed by task #203's decision transfer, not built.) (screen:next-records; brain/bookmarks#8.) Under the noun's names: its live identities, then Conversations, newest message first, each with its key, surface, her account where it has one and its last message's date, opening the conversation. Ended identities show only in the history. The witness's view is built from his reads (kumbukumbu/memory#31) and shows nothing of what he cannot reach.
+
+- **#132 Outside conversations are grouped by the server's key.** (Proposed by task #203's decision transfer, not built.) (xenia#33.) Mail groups messages and replies by the conversation key the server sends, and `client/src/next/inbox/threads.ts` keeps no grouping of its own.
+
 ## #6 Initial vs target
 
 Initial: the skeleton (P0.3), then the shell with Chat, Memory and Ledger

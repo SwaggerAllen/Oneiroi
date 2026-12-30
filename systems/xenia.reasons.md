@@ -174,3 +174,15 @@ The pass finds its own day so that no caller, schedule or person, can tell it wh
 A day nobody finished must not send tomorrow what was approved for today, and the settlement is the platform's own so it never reads as his decision.
 
 No pre-plugin record is settled because the original influencer mode was never used, so there is none to carry or close.
+
+## #32
+Whether a message was addressed to her is the difference between someone writing to her and her reading something public, and only the adapter that collected it knows which. Inferring it from the words would let the words decide. Unknown is the safe reading of anything older or unrecognized, because only direct makes anything happen on its own.
+
+## #33
+A conversation key computed in the client could not be relied on by the server, which now needs it for exchanges and for a noun's conversations. Her account is part of the key because the same person writing to two of her addresses is two exchanges, while exact comparison and encoding keep two conversations from ever sharing a key. A reply that answers a message belongs to that message's sender because drafting copies the envelope from the message, and a mismatched `to` is only possible in older or imported records.
+
+## #34
+Unread is how she notices that a letter still needs her. A housekeeping pass is her on duty, reading everything new at night; if that read marked messages read, every letter would look handled the next morning before she had answered it.
+
+## #35
+The follow is the read its reader already has, so the pass's exception to marking read has to hold on the follow as well, or citing a message in the pass would mark it read when reading it would not.

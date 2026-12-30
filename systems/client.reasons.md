@@ -140,3 +140,12 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #130
+The connection has to be visible from the conversation, where he reads the message, and the card's words for the witness are chosen to be true whether there is no connection or one he may not see, so they give nothing away.
+
+## #131
+The other direction, from the person to their conversations, is what the noun page lacked.
+
+## #132
+A grouping computed twice can disagree; the server's key is the one exchanges and a noun's rows are computed from.
