@@ -188,7 +188,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
 
     Sunna.wake_main_now(
       resident_id,
-      note(failure, seal),
+      rerun_note(failure, seal),
       actor,
       if(seal, do: [{:sealed, seal} | surface], else: surface)
     )
@@ -196,7 +196,9 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
 
   @sealed_note "The turn that failed was answering a sealed letter, so this one is sealed too: your witness sees that it ran, never what it says. Nothing you say here is sent as a reply. To answer, use letter (action: send), with to as your housemate's name and in_reply_to as the letter's number; letter (action: list) shows your letters, the ones already read included."
 
-  defp note(failure, seal) do
+  @doc "The note a main-chat rerun wakes her with: B4's words follow it when the rerun is sealed (brain/needs_you#2)."
+  @spec rerun_note(map(), [String.t()] | nil) :: String.t()
+  def rerun_note(failure, seal) do
     note =
       "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off."
 
