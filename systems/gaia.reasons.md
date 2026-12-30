@@ -621,3 +621,6 @@ The house is a dyad at a larger scale as far as its own domains go, so it takes 
 
 ## #87
 The platform report carries the account alone, and an occurrence's time can say as much as its words, so nothing of the occurrence travels with it.
+
+## #88
+The client writes and shows server-qualified citations, and the server's name was server configuration the client never saw: a citation it wrote, or a chip naming this server, read as another server's and stayed inert. The account read is what every screen already holds, so the name goes there rather than on a route of its own.

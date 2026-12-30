@@ -1,4 +1,6 @@
-import { type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { CitePlus } from '../shell/picker/CitePlus';
+import * as picker from '../shell/picker/picker.css';
 import type { Said as SaidValue } from '../state/useAction';
 import * as ui from '../ui/parts';
 import * as css from './settings.css';
@@ -24,16 +26,29 @@ export function Field(props: InputHTMLAttributes<HTMLInputElement> & { label: st
 export function TextArea({
   label,
   mono = false,
+  cite = false,
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label: string;
   mono?: boolean;
+  /** The citation picker's "+" beside it (client#47); `{ filter: false }` hides its reach filter. */
+  cite?: boolean | { filter: boolean };
 }) {
-  return (
+  const box = useRef<HTMLTextAreaElement>(null);
+  const field = (
     <label className={css.field}>
       <span>{label}</span>
-      <textarea className={mono ? css.textareaMono : css.textarea} rows={3} {...rest} />
+      <textarea ref={box} className={mono ? css.textareaMono : css.textarea} rows={3} {...rest} />
     </label>
+  );
+  if (!cite) return field;
+  // Insert is the input's own setter, called once: its onChange, given the new text as a keystroke's event would carry it.
+  const set = (text: string) => rest.onChange?.({ target: { value: text }, currentTarget: { value: text } } as ChangeEvent<HTMLTextAreaElement>);
+  return (
+    <div className={picker.withPlus}>
+      <div className={picker.grow}>{field}</div>
+      {!rest.disabled && <CitePlus target={box} value={String(rest.value ?? '')} onChange={set} filter={cite === true || cite.filter} />}
+    </div>
   );
 }
 

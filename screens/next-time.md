@@ -135,3 +135,9 @@ who named them. A witness's additions belong to items he schedules and
 leave the resident's core and saved selections in effect. While the
 verb grammar is on (brain/tools#12) nothing is folded, so additions
 rest, kept and shown, with no effect.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" beside a check-in's words** in Rhythm, and beside a report's words, her workspace (client#47, client#50).

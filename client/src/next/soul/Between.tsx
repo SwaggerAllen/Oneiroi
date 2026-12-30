@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -159,8 +160,12 @@ function Revise() {
           </select>
         </label>
       </div>
-      <textarea className={css.noteBox} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="The correction, as it should read" aria-label="The correction" />
-      <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
+      <WithCite value={text} onChange={setText}>
+        <textarea className={css.noteBox} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="The correction, as it should read" aria-label="The correction" />
+      </WithCite>
+      <WithCite value={note} onChange={setNote}>
+        <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
+      </WithCite>
       <div className={css.buttons}>
         <button type="submit" className={css.primary} disabled={!targetId.trim() || !text.trim() || !note.trim() || revise.busy}>
           {kind === 'stance' ? `Propose to ${name}` : 'Correct it'}

@@ -305,6 +305,9 @@ Task, activity and question ids are written into notes, results and letters cons
 ## #16
 About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
 
+## #46
+The witness asked, on 2026-12-29, for priority in triage as well. The screen must offer the control exactly to those the set accepts it from; asking the set's own check, rather than writing the rule again for the read, keeps the two from drifting apart, as the restore's offer does (sunna/queue#19). The triage read carries the priority because it is what the card and the accept start from.
+
 ## #17
 Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
 

@@ -121,3 +121,42 @@ describe("a task's sessions and rounds reach the server's routes", () => {
     expect(routed('GET', '/v1/households/h1/tasks/7/sessions')).toBe(false);
   });
 });
+
+// The citation picker's reads (client#46 to client#51), each matched against
+// the server's routes: the account (gaia.ex), the reach read, the house read
+// and search, a resident's search, versions and follow (seshat.ex).
+describe("the citation picker's reads reach the server's routes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const routesOf = (file: string) => {
+    const source = readFileSync(resolve(process.cwd(), `../lib/oneiroi_web/routes/${file}`), 'utf8');
+    return [...source.matchAll(/\{:witness,\s*:(get|post|put|delete),\s*"([^"]+)"/g)].map(([, verb, path]) => ({
+      verb: verb.toUpperCase(),
+      pattern: new RegExp(`^/v1${path.replace(/:[a-z_]+/g, '[^/?]+')}(\\?.*)?$`),
+    }));
+  };
+  const routes = [...routesOf('gaia.ex'), ...routesOf('seshat.ex'), ...routesOf('kumbukumbu.ex')];
+  const routed = (method: string, path: string) => routes.some((r) => r.verb === method && r.pattern.test(path));
+
+  it('asks for each on a route the server has', async () => {
+    const fetch = vi.fn(async (_path: string, _init?: RequestInit) => Response.json({ documents: [], results: [], versions: [] }));
+    vi.stubGlobal('fetch', fetch);
+    await api.me();
+    await api.householdReach('r1', ['design/x.md']);
+    await api.householdRead('threads/plans');
+    await api.householdSearch('week', 'everything');
+    await api.citationFollow('r1', 'lily:letter/3');
+    await api.citationFollow('r1', `lily:design/x.md@${'a'.repeat(40)}`, true);
+    const asked = fetch.mock.calls.map(([path, init]) => ({ method: init?.method ?? 'GET', path, body: init?.body ?? null }));
+    expect(asked.map(({ method, path }) => ({ method, path }))).toEqual([
+      { method: 'GET', path: '/v1/me' },
+      { method: 'POST', path: '/v1/residents/r1/household/reach' },
+      { method: 'GET', path: '/v1/household/read?path=threads%2Fplans' },
+      { method: 'GET', path: '/v1/household/search?q=week&scope=everything' },
+      { method: 'GET', path: '/v1/residents/r1/library/follow?citation=lily%3Aletter%2F3' },
+      { method: 'GET', path: `/v1/residents/r1/library/follow?citation=lily%3Adesign%2Fx.md%40${'a'.repeat(40)}&pinned=true` },
+    ]);
+    expect(JSON.parse(String(asked[1].body))).toEqual({ paths: ['design/x.md'] });
+    for (const a of asked) expect(routed(a.method, a.path), `${a.method} ${a.path} has no route`).toBe(true);
+  });
+});

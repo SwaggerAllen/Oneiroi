@@ -316,7 +316,8 @@ describe("a question's own page (sunna#197)", () => {
     const more = screen.getByLabelText('More moves');
     for (const name of ['Finish', 'Skip', 'Reopen', 'Reopen…', 'Take', 'Block', 'Failed', 'Assign']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: /own layer/i })).toBeNull();
-    expect(within(more).getAllByRole('button').map((b) => b.textContent)).toEqual(['Withdraw', 'Supersede…']);
+    // The withdraw note's citation "+" (client#47) is no move.
+    expect(within(more).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Add a citation').map((b) => b.textContent)).toEqual(['Withdraw', 'Supersede…']);
   });
 
   it('is withdrawn with a required note', async () => {

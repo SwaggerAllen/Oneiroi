@@ -15,6 +15,7 @@ import { StepChat } from './Thread';
 import { successionKeep, useGo, useSuccession } from './hooks';
 import { useSubject } from '../state/resident';
 import { WorkspacePage } from './Workspace';
+import { CiteScopeContext } from '../shell/picker/scope';
 import * as css from './succession.css';
 
 /** The pages open before the fork, and with no succession at all: the steps run on the fork. */
@@ -33,6 +34,17 @@ const BEFORE_THE_FORK = ['', 'config', 'overview', 'log', 'hers'];
  * pause control here.
  */
 export function SuccessionPage() {
+  // Its inputs' picker searches the house, shows no filter and says so (client#50).
+  return (
+    <CiteScopeContext.Provider value={SUCCESSION_SCOPE}>
+      <SuccessionBody />
+    </CiteScopeContext.Provider>
+  );
+}
+
+const SUCCESSION_SCOPE = { kind: 'succession' } as const;
+
+function SuccessionBody() {
   const path = usePagePath();
   const { slug } = useSubject();
   const go = useGo();

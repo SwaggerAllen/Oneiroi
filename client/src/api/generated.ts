@@ -558,6 +558,20 @@ export interface HouseLetter {
   use_citations?: string[];
 }
 
+/** Whether a resident's documents could reach her house (seshat/household#8): each path asked, in the order asked. Advice, never permission: her promotion is checked again when she makes it. */
+export interface HouseholdReach {
+  documents: HouseholdReachDocument[];
+}
+
+/** One path's reach: `open`, that commit already published to the house; `promotable`, her promotion of it at that commit would pass every check a promotion makes; `held`, it would be refused, or the path has no committed version. `held` never says why. */
+export interface HouseholdReachDocument {
+  /** the path's current committed version, in full; null when it has none, or when it is held */
+  commit: string | null;
+  /** the path as asked */
+  path: string;
+  reach: 'open' | 'promotable' | 'held';
+}
+
 /** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
 export interface IndexNow {
   description: string;
@@ -1788,11 +1802,13 @@ export interface QueueTaskPage {
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  /** Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue. */
+  priority?: { offered: boolean; reason: string | null; } | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
-  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  /** Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
   restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;

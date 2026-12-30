@@ -1281,13 +1281,25 @@ defmodule OneiroiWeb.QueueJSON do
           nullable: true,
           description: "Its gate sheet (sunna/queue#29, #30), as the viewer may act on it."
         },
+        priority: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:offered, :reason],
+          description:
+            "Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue.",
+          properties: %{
+            offered: %Schema{type: :boolean},
+            reason: %Schema{type: :string, nullable: true}
+          }
+        },
         restore: %Schema{
           type: :object,
           nullable: true,
           additionalProperties: false,
           required: [:offered, :reason],
           description:
-            "Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
+            "Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue.",
           properties: %{
             offered: %Schema{type: :boolean},
             reason: %Schema{type: :string, nullable: true}

@@ -432,12 +432,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_triage_accept",
-        "Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
+        "Accept tasks from triage into the backlog (sunna/backlog#12): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels and priority match a rule batch; labels, at least one; priority, 1 (Now) to 5 (Maybe never) or none to clear it, set with the accept as a task's own priority set would set it, a refusal refusing the accept (left out, each keeps its own); template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
         %{
           task: %{type: "integer"},
           tasks: %{type: "array", items: %{type: "integer"}},
           batch: %{type: "integer"},
           labels: %{type: "array", items: %{type: "string"}},
+          priority: %{type: "string"},
           template: %{type: "string"},
           source_waits: %{type: "boolean"},
           note: %{type: "string"}
@@ -916,8 +917,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
-  defp run("queue_triage", args, h, _actor, _me) do
-    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
+  defp run("queue_triage", args, h, actor, _me) do
+    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true, actor: actor))
   end
 
   defp run("queue_triage_" <> action, args, h, actor, _me)
@@ -1135,6 +1136,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     do: %{
       batch: numbered(args["batch"]),
       labels: args["labels"],
+      priority: args["priority"],
       template: trimmed(args["template"]),
       source_waits: args["source_waits"],
       owing: trimmed(args["owing"]),

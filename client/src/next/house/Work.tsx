@@ -610,7 +610,7 @@ export function NewTask({ overview, citation, onBack }: { overview: QueueOvervie
       </Select>
       <Field label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
       <Field label="Slug (from the title if left empty)" value={slug} onChange={(e) => setSlug(e.target.value)} />
-      <TextArea label="Done when" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+      <TextArea cite label="Done when" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
       <Field label="A document's citation (e.g. lily:design/queue-ia)" value={design} onChange={(e) => setDesign(e.target.value)} />
       {design.trim() && (
         <Select label="As" value={as} onChange={(v) => setAs(v as 'design' | 'source')}>

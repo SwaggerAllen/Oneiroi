@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WithCite } from '../shell/picker/CitePlus';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, type EventPage, type GoalsEntry, type GoalsState, type NounDocument, type NounPart, type NounStatementAct } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -105,7 +106,7 @@ export function GoalsList({ goals, docs, act, busy, domains = [] }: { goals: Goa
       {(e.noun || withdrawn(e)) && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
       {e.framing && (() => { const f = current(e); return f && <Framing part={f} act={act} busy={busy} />; })()}
     </div>)}
-    <Words label="Write framing" busy={busy} onSave={text => act({ op: 'framing', text })} />
+    <Words cite label="Write framing" busy={busy} onSave={text => act({ op: 'framing', text })} />
     {docs.filter(d => his(d.kind) && (d.statement ?? []).length > 0 && !d.sides.some(s => listed.has(s))).map(d =>
       <button key={d.noun} className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: [...entries, { noun: d.noun }] })}>Add {d.name}</button>)}
     <Start act={act} busy={busy} domains={domains} />
@@ -120,7 +121,7 @@ function Framing({ part, act, busy }: { part: NounPart; act: Act; busy: boolean 
   return <article id={part.id}>
     <div className={css.meta}>Framing · his · {domainOf(part)}</div>
     <p>{part.text}</p>
-    <Words label="Change" initial={part.text} busy={busy} onSave={text => act({ op: 'framing', text, revises: part.statement ?? part.id })} />
+    <Words cite label="Change" initial={part.text} busy={busy} onSave={text => act({ op: 'framing', text, revises: part.statement ?? part.id })} />
     <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', part: part.id })}>Withdraw</button>
     <Words label="Set its domain" busy={busy} onSave={domain => act({ op: 'domain', part: part.id, domain: domain.trim() })} />
   </article>;
@@ -139,7 +140,7 @@ function Start({ act, busy, domains }: { act: Act; busy: boolean; domains: strin
     <input aria-label="Name" value={name} onChange={e => setName(e.target.value)} />
     <select aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)}><option value="goal">goal</option><option value="project">project</option></select>
     <select aria-label="First part" value={part} onChange={e => setPart(e.target.value)}>{Object.entries(PARTS).filter(([k]) => k !== 'status').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-    <textarea aria-label="Its words" value={text} onChange={e => setText(e.target.value)} />
+    <WithCite value={text} onChange={setText}><textarea aria-label="Its words" value={text} onChange={e => setText(e.target.value)} /></WithCite>
     <DomainChoice label="Its domain, name and first part" value={domain} onChange={setDomain} domains={domains} />
     <button type="submit" className={css.quiet} disabled={busy || name.trim() === '' || text.trim() === ''}>Start</button>
     <button type="button" className={css.quiet} onClick={() => setName(null)}>Cancel</button>
@@ -166,7 +167,7 @@ function Rewrite({ candidate, noun, act, busy, domains }: { candidate: NounPart;
   if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(candidate.text ?? '')}>Rewrite</button>;
   const send = () => act({ op: 'rewrite', noun, part: candidate.id, text, statement_part: 'what', domain, ...(own?.person && domain === own.domain ? { person: own.person } : {}) });
   return <form onSubmit={e => { e.preventDefault(); keep(send(), () => setText(null)); }}>
-    <textarea aria-label="Rewrite" value={text} onChange={e => setText(e.target.value)} />
+    <WithCite value={text} onChange={setText}><textarea aria-label="Rewrite" value={text} onChange={e => setText(e.target.value)} /></WithCite>
     <DomainChoice label="Its domain" value={domain} onChange={setDomain} domains={own?.domain && !domains.includes(own.domain) ? [own.domain, ...domains] : domains} />
     <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
     <button type="button" className={css.quiet} onClick={() => setText(null)}>Cancel</button>
@@ -182,11 +183,12 @@ function DomainChoice({ label, value, onChange, domains }: { label: string; valu
 }
 
 // His words stay in the box until the act succeeds; a refusal leaves them to correct.
-function Words({ label, onSave, busy, initial = '' }: { label: string; onSave: (text: string) => Promise<unknown> | void; busy: boolean; initial?: string }) {
+// `cite` puts the citation picker's "+" beside his prose (client#47); a domain's value never asks for it.
+function Words({ label, onSave, busy, initial = '', cite = false }: { label: string; onSave: (text: string) => Promise<unknown> | void; busy: boolean; initial?: string; cite?: boolean }) {
   const [text, setText] = useState<string | null>(null);
   if (text === null) return <button className={css.quiet} disabled={busy} onClick={() => setText(initial)}>{label}</button>;
   return <form onSubmit={e => { e.preventDefault(); keep(onSave(text), () => setText(null)); }}>
-    <textarea aria-label={label} value={text} onChange={e => setText(e.target.value)} />
+    {cite ? <WithCite value={text} onChange={setText}><textarea aria-label={label} value={text} onChange={e => setText(e.target.value)} /></WithCite> : <textarea aria-label={label} value={text} onChange={e => setText(e.target.value)} />}
     <button type="submit" className={css.quiet} disabled={busy || text.trim() === ''}>Save</button>
     <button type="button" className={css.quiet} onClick={() => setText(null)}>Cancel</button>
   </form>;
@@ -207,7 +209,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
     {parts.map(p => <article key={p.id} id={p.id}>
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`} · {domainOf(p)}</div>
       <p>{p.text}</p>
-      {p.part !== 'status' && <Words label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />}
+      {p.part !== 'status' && <Words cite label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />}
       <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'withdraw', noun, part: p.id })}>Withdraw</button>
       <Words label="Set its domain" busy={busy} onSave={domain => act({ op: 'domain', noun, part: p.id, domain: domain.trim() })} />
     </article>)}
@@ -222,7 +224,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
         const current = parts.find(p => p.part === 'status');
         act({ op: 'state', noun, part: 'status', status, replaced_by: status === 'replaced' ? replacedBy : undefined, revises: current ? current.statement ?? current.id : undefined });
       }}>Set status</button>
-    </> : <Words label="Write this part" busy={busy} onSave={text => act({ op: 'state', noun, part, text })} />}
+    </> : <Words cite label="Write this part" busy={busy} onSave={text => act({ op: 'state', noun, part, text })} />}
     {(doc.wordings ?? []).filter(w => w.state === 'open').map(w => <article key={w.id} className={css.card}>
       <div className={css.meta}>Her proposed wording · {w.recorded}</div>
       <p>{w.text}</p>

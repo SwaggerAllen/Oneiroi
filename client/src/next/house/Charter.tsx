@@ -199,7 +199,7 @@ function Ballot({ b }: { b: HouseBallot }) {
       </ol>
       <p className={css.meta}>{b.note}</p>
       {(b.votes ?? []).length > 0 && <p className={css.meta}>Voted: {(b.votes ?? []).map((v) => `${v.name} ${v.vote}`).join(' · ')}</p>}
-      <TextArea label="Words with your vote (optional)" value={words} onChange={(e) => setWords(e.target.value)} />
+      <TextArea cite label="Words with your vote (optional)" value={words} onChange={(e) => setWords(e.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={act.busy} onClick={() => vote('yes')}>
           Yes
@@ -352,7 +352,7 @@ function Propose({ catalog, items, setItems, current }: { catalog: HouseSetting[
         }}
       >
         <Field label="Title" value={title} placeholder={suggested || undefined} onChange={(e) => setTitle(e.target.value)} />
-        <TextArea label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <TextArea cite label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
         <BundleEditor items={items} setItems={setItems} catalog={catalog} current={current} />
         <Field label="Open for days" type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} />
         <Field label="A note for the record" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -423,7 +423,7 @@ function Found({ catalog }: { catalog: HouseSetting[] }) {
   return (
     <Card title="Found the charter" witness>
       <p className={css.text}>The house has no charter yet. Version 1 is its prose, and any rules and settings it starts with; it is in force once proposed, and changes after go by ballot.</p>
-      <TextArea label="The charter" value={prose} onChange={(e) => setProse(e.target.value)} />
+      <TextArea cite label="The charter" value={prose} onChange={(e) => setProse(e.target.value)} />
       <BundleEditor items={items} setItems={setItems} catalog={catalog} current={{}} />
       <Field label="A note for the record" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>

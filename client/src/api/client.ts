@@ -3,6 +3,7 @@ import type { Gift } from '../next/onboarding/gift';
 import type {
   CatalogModel,
   CitationFollow,
+  HouseholdReach,
   Category,
   DisclosureEntry,
   Judging,
@@ -429,6 +430,11 @@ export interface HouseDoc {
   kind?: string;
   title: string;
   content: string;
+  /** The commit the read was made at (answered), in full, and the house's own citation of what it read, pinned at it (seshat#79, seshat/household#6); cited_as null while the house is unnamed. */
+  commit?: string | null;
+  cited_as?: string | null;
+  /** The last commit to change the path (seshat/household#6); absent from a server before it. */
+  head?: string | null;
   trunk?: HousePost;
   replies?: HousePost[];
   ballot?: HouseBallot | null;
@@ -436,9 +442,6 @@ export interface HouseDoc {
   sharing?: { mode: 'owner' | 'open'; owner_id: string | null; owner: string | null };
   /** A document's document posts, where its feedback is (seshat#83). */
   discussed?: { path: string; title: string; replies: number }[];
-  /** The commit answered and the last commit to change the path (seshat/household#6); absent from a server before them. */
-  commit?: string | null;
-  head?: string | null;
   /** A document post's document, at its latest draft (seshat#83). */
   doc?: { path: string; commit: string | null; content: string; present: boolean; use_citations?: string[] } | null;
   /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
@@ -918,8 +921,10 @@ export interface TriageEntry {
   source_waits: boolean;
   requirements: { batch: TriageRequirement; labels: TriageRequirement; layers: TriageRequirement };
   fold: string;
-  /** Each decision open to the reader now (null), or why not, in the server's words. */
-  actions: { accept: string | null; fold: string | null; drop: string | null };
+  /** Each decision open to the reader now (null), or why not, in the server's words; `priority`, whether the reader may set its priority (sunna/queue#46). */
+  actions: { accept: string | null; fold: string | null; drop: string | null; priority?: string | null };
+  /** Its priority as it stands, 1 to 5, or null for none (sunna/queue#16). */
+  priority: number | null;
   template: string | null;
   mark: QueueTask['mark'] | null;
 }
@@ -953,6 +958,8 @@ export interface TriageAccept {
   labels: string[];
   source_waits?: boolean;
   note?: string;
+  /** Set with the accept (sunna/backlog#12): 1 to 5 as text, or none to clear it; left out, each keeps its own. */
+  priority?: string;
   /** A template of the house: the task is rebuilt on it as it is accepted. */
   template?: string | null;
 }
@@ -1122,7 +1129,7 @@ export const api = {
   signUp: (email: string, password: string, code: string | null) =>
     call<{ account_id: string; email: string }>('POST', '/v1/door/sign-up', { email, password, ...(code ? { code } : {}) }),
   me: () =>
-    call<{ account_id?: string; email: string; name?: string | null; folder?: string | null; residents: string[]; roles?: string[]; key?: { present: boolean }; github?: { present: boolean; stored_at: string | null } }>('GET', '/v1/me'),
+    call<{ account_id?: string; email: string; name?: string | null; folder?: string | null; residents: string[]; /** This server's name as citations spell it (gaia#88), null while unset; absent on a server from before it. */ server?: string | null; roles?: string[]; key?: { present: boolean }; github?: { present: boolean; stored_at: string | null } }>('GET', '/v1/me'),
   nameWitness: (name: string) => call<{ name: string; folder: string }>('PUT', '/v1/me/name', { name }),
   storeGithubToken: (token: string) => call<void>('PUT', '/v1/me/github-token', { token }),
   // The repositories' server (sima-qian#55): where you reach it, and your password there.
@@ -1647,8 +1654,11 @@ export const api = {
       discussions: Array<{ session_key: string; opened_at: string }>;
     }>('GET', `/v1/residents/${residentId}/library/documents/${path}${at ? `?at=${encodeURIComponent(at)}` : ''}`),
   // A citation followed for the reader (seshat#146, #152, client#38): the server's resolution with its notices, or its reason.
-  citationFollow: (residentId: string, citation: string) =>
-    call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}`),
+  // `pinned` reads it as it stood at its pin: only then does a document's answer carry the commit it opens and its words (seshat#147).
+  citationFollow: (residentId: string, citation: string, pinned = false) =>
+    call<CitationFollow>('GET', `/v1/residents/${residentId}/library/follow?citation=${encodeURIComponent(citation)}${pinned ? '&pinned=true' : ''}`),
+  // Her documents' reach to the house (seshat/household#8, client#50): one answer per path asked, in order; 404 for anyone not her witness.
+  householdReach: (residentId: string, paths: string[]) => call<HouseholdReach>('POST', `/v1/residents/${residentId}/household/reach`, { paths }),
   citedBy: (residentId: string, target: string) =>
     call<Array<{ from_path: string; target: string; resolved: boolean; label: string | null }>>(
       'GET',

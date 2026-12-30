@@ -324,3 +324,13 @@ a day and nothing of a call's words. While it is off, or no version
 names it, the view says the agreement does not give him this read and
 shows no count. A count is never shown as a score or set beside another
 resident's. Filter the snapshot by any displayed field or refresh it to read again.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" in the records editor and in Add a document** (client#47, client#50), her workspace. The editor's is not shown while its text area is disabled: before the file loads (an Insert then would save a draft of the citation alone, hiding the file's text, and Save would write it over the document) and once the lease is taken.
+- **"+" on her witness's words on a goal or project** (client#47), her workspace: "Its words" when he starts one, "Write this part" and "Change" on a statement part, "Write framing" and "Change" on framing, and "Rewrite" on a quoted candidate. "Set its domain" (a setting's value) and the name (a single line) have none. Insert only fills the box; Save sends it. Two limits: the picker offers no goals, projects or other nouns, though they are what a statement cites most, so a noun citation is still typed; and the Nouns screen shows saved words as plain text, so a citation there reads as its raw string, not a link, as a typed one already did.
+- **No "+" on a memory report's exact words, its correction or its account**: the exact words must match the version shown, the correction says exactly what the record should read, and the account is the platform's to read and carries no citation.
+- **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the document's title; the page's address carries no pin, so the letter names the commit the reach read answers.
+- **Chips naming this server** link as their short form does (client#46).
