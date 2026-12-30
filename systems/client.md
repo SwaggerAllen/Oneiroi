@@ -207,7 +207,7 @@ Carried from spec §6.15; the reason for each is there.
 
 - **#131 A noun's page lists its identities and its conversations.** (Proposed by task #203's decision transfer, not built.) (screen:next-records; brain/bookmarks#8.) Under the noun's names: its live identities, then Conversations, newest message first, each with its key, surface, her account where it has one and its last message's date, opening the conversation. Ended identities show only in the history. The witness's view is built from his reads (kumbukumbu/memory#31) and shows nothing of what he cannot reach.
 
-- **#132 Outside conversations are grouped by the server's key.** (Proposed by task #203's decision transfer, not built.) (xenia#33.) Mail groups messages and replies by the conversation key the server sends, and `client/src/next/inbox/threads.ts` keeps no grouping of its own.
+- **#132 Outside conversations are grouped by the server's key.** (Proposed by task #203's decision transfer, not built.) (xenia#33.) Mail groups messages and replies by the conversation key the server returns as a field of each message and reply, never one derived from text, and `client/src/next/inbox/threads.ts` keeps no grouping of its own.
 
 ## #6 Initial vs target
 
