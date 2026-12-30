@@ -136,6 +136,12 @@ header's bell and gear. Built 2026-11-10.
   waits on her lists "Your correction" (a proposal) and "Your notice,
   unread" with the server's title, each opening Records' memory
   reports; the read states are on that page.
+- **A consent ask** (proposed by task #77's decision transfer, not
+  built: brain/needs_you#2, seshat/memory_reports#10): her ask for his
+  consent to a filing's private part is one entry on the bell, opening
+  the filing's page in Records, pushed once; asked again it makes no
+  second entry. His ask of her is one entry in what waits on her. The
+  entry goes when the owner consents or says no.
 - **Feedback:** "Something's off" or "An idea", Lily's placeholder
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.

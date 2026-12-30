@@ -54,3 +54,18 @@ The not-found door is where she says what should have come; with the splat build
 
 ## #4
 The memory-surface check reaches goals only if she can report a wrong match on whatever matched, and his words now match too. A report is about the system's handling, so its hold reaches what the system does with his words and never the words, nor what he shares. Example 14 of the goals proposal, a wrong match reported on his statement, cannot be filed without it: the door as built names only her parts. Closing that here replaces the proposal's plan of an implement waiting on another task to close it. Holding his part out of her own read is the hold seshat#176 already gives every part, so she is told it before she files, and his list keeps the rendering whole.
+
+## #7
+The private part was the dyad's alone, and a screened account can fail to say enough about a miss in a private domain, so the platform could not learn what it needed even when the owner would have let it. Letting the owners release one filing's private part, beside a report that is unchanged, keeps everything else seshat#134 gave: no audience choice at filing, a report that never carries the words, and no reaction but her retrieval's.
+
+## #8
+Release is per filing because what the platform may need is case by case and never a general release; a standing consent would send private words nobody chose to send. The owner sees exactly what would travel because consent to words unseen is no consent. Every owner must agree because each domain's words are its owner's to release, and one owner's withdrawal stops the whole because the part is shown whole or not at all. Owners are counted now, not at consent, so a reclassification that brings in someone who never agreed stops the showing rather than showing their words without them. The common room needs both because a common-room record is still the dyad's, and reaching every audience but the public ones never meant reaching the platform team's view of private words. Consent and an effect are kept apart in labels and controls because a withdrawal of one read as the other would stop the wrong thing. Withdrawal stops the showing and cannot unread it, and saying so before the first consent keeps the owner from thinking otherwise.
+
+## #9
+A not-found has no single subject, and its places can name records in several domains, so the domains it touches are every domain its private part cites as well as its turn's and its subject's; counting wide errs toward one owner too many rather than one too few. A piece nobody in the dyad can answer for (unclassified, undeclared, or another's) has no owner who could consent, so it blocks, and naming every blocking piece at once with what clears it saves a round of refusals.
+
+## #10
+An owner may not know a filing exists, so the filer may ask; one ask per filing and owner, with retries and repeats answering the first, keeps an ask a request and never pressure, and keeps a restart from asking twice. The platform team asks outside the door because it reads reports and must not hold a lever on private words.
+
+## #11
+The examples are what the build tests, so each rule above has a case that fails if it is broken.

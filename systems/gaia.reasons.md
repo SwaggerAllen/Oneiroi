@@ -621,3 +621,9 @@ The house is a dyad at a larger scale as far as its own domains go, so it takes 
 
 ## #88
 The client writes and shows server-qualified citations, and the server's name was server configuration the client never saw: a citation it wrote, or a chip naming this server, read as another server's and stayed inert. The account read is what every screen already holds, so the name goes there rather than on a route of its own.
+
+## #90
+The report's rule is unchanged, and a domain owner's consent, which this decision once left to another, is now seshat/memory_reports#8's; it releases a private part to be read beside the report rather than changing what the report is, so the report stays the record of what was filed and its screen stays the only guard on what leaves in it.
+
+## #91
+The operator's screen is where the platform team reads reports, so a consented part is shown there beside the report it belongs to, labelled so nobody mistakes it for the report. The triage resident is told only that it exists, because what a resident reads stays in her transcript and memory, where a withdrawal could not stop it being shown, and withdrawal is half of what consent promises. Naming the owners outstanding tells the platform team whom the wait is on, at the cost of telling the operator that a filing touches the other party's domain before that party agrees; the owner's screen says so before the first consent.

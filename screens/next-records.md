@@ -160,10 +160,10 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   opens `reports`: the filings, hers and his, newest first, each with
   its notice's read state and opening `reports/<n>`; his corrections of
   hers with where each stands and her answer's note; the notices both
-  ways, unread first, his own unread one with **Mark opened**. No
-  consent is listed or given here: a report goes with its account
-  whatever the domain (gaia#68), and a domain owner's consent to such a
-  report is a separate decision, not made here.
+  ways, unread first, his own unread one with **Mark opened**. As
+  built, no consent is listed or given here: a report goes with its
+  account whatever the domain (gaia#68). The consent to show a filing's
+  private part to the platform team is proposed below and not built.
   Listing
   marks nothing read; reading a filing whose notice is his opens it,
   and the bell is read again. **Correct** shows on a `human/` document
@@ -195,6 +195,25 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   **Activate** (previewed first, as a filing is) are offered by its
   state; her filings show none of them, since only the filer moves an
   effect. A refusal is the server's line, naming the state.
+- **Consent to show a filing's private part** (proposed by task #77's
+  decision transfer, not built: seshat/memory_reports#8 to #11,
+  gaia#91, brain/needs_you#2). `reports/<n>` gains a **Consent**
+  block, apart from the Effect block and sharing no label or control
+  with it: each owner of the filing's domains with their state
+  (consented and since when, outstanding, or withdrawn and when), the
+  periods the part was shown, and a no to an ask. Where he is an owner,
+  a control to consent previews the private part exactly as the
+  operator would see it, says that a withdrawal cannot unread what was
+  read and that once one owner has consented the operator's row names
+  the owners and their states, and its confirm sends the body that was
+  shown; once he has consented, one to withdraw his consent; while she
+  has asked, one to say no. On a filing of his where she is an owner,
+  one to ask her consent. A refusal is the server's line: not an owner,
+  naming who is, or every blocking piece with what clears it
+  (seshat/memory_reports#9). The **Memory reports** list shows each
+  filing's consent state. A bell entry appears only for her ask, and
+  opens the filing's page. Layout, wording and the confirm step are the
+  build's.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

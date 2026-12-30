@@ -47,6 +47,11 @@ One read of everything waiting on the witness, from registered sources in one sh
   - *Read with* brain#161, whose backlog section holds the witness's first-group items alone.
   - *As built.* `NeedsYou.Queue` reads the witness's activities ready or active, keeps sunna#191's first group (`Sunna.queue_first_group/1`) and lists it in the queue's one order (`Sunna.queue_order/1`); the waiting view's own read of the group (sunna#191) is the same set. `NeedsYou.TaskPosts` is the task's notice, kind `task_post` on the Work screen: one entry a task, its newest notice, while a step of his on that task is in the first group, `counted: false`. Every entry carries `counted`, true but for these; the check-in's count leaves the uncounted out, and a client's badge reads the same field. Tested by `test/oneiroi/sunna/task_wakes_test.exs`: his reviews of a later layer absent until it opens, then counted once each, and his open question counted with them; an approved review awaiting its merge off the bell; a resident's first group holding her active step and her open question on one task as two; and his notice on the bell uncounted and gone once he has acted.
 
+- **#2 A consent ask is one entry: on his bell when she asks, in what waits on her when he asks.** (Proposed by task #77's decision transfer, not built.) Adds to brain#72's sources, brain#76's kinds and brain#110's notices, and pushes as brain#77 has it; the ask is seshat/memory_reports#10's.
+  - *Her ask of him.* One needs-you entry for each filing and owner asked, from Seshat's source, opening the filing's page; pushed once as any new entry is, and held through her quiet hours (brain#77). Its title names the filing by number and kind and carries none of the private part.
+  - *His ask of her.* On a filing of his, one entry in what waits on her (brain#76), told her once on her next turn as his proposals are (brain#110), with the tool that answers it. It starts no turn.
+  - *Once.* A retry or a repeated ask makes no second entry and no second push. The entry goes when the owner consents or says no.
+
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain/bookmarks, brain/error, brain/live, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.

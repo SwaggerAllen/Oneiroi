@@ -133,3 +133,6 @@ The same mechanism as a tool lets her splat around any string she likes, for the
 ## #3
 
 The night pass's note becomes the plugin's guidance, and the tools name their pass because tasks can overlap and the latest pass may belong to another day.
+
+## #4
+A separate action keeps consent from being mistaken for an effect's withdrawal or a proposal's answer, and previewing before confirming lets her see exactly what she releases, as filing already does.

@@ -147,3 +147,6 @@ Restarting paused runs one by one would make the witness do by hand what one dec
 
 ## brain#174
 The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.
+
+## #2
+An ask is something an owner holds, so it goes where what each holds already waits, and the existing once-only push and told-once notice keep an ask a request rather than pressure.
