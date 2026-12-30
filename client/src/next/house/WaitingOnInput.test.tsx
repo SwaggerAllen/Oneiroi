@@ -1,0 +1,80 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installApi, type ApiMocks } from '../../stories/mockApi';
+import { WorkHome } from '../App';
+import { useNavMemory } from '../state/nav';
+import { SubjectContext, type Subject } from '../state/resident';
+import { useShell } from '../state/store';
+import { startAt } from '../state/testing';
+import { inputWords } from './queueText';
+import { backlog, overview, triageApi, waitingOverview } from './storyData';
+
+// Waiting on input (client#61, sunna/queue#48): Work's header counts it
+// beside triage and opens the Backlog filtered to it; each card says on
+// whom it waits, in the server's entries, linking where it is answered.
+
+globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
+window.matchMedia ??= (query: string) =>
+  ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
+Element.prototype.animate ??= () => ({ finished: Promise.resolve(), cancel: () => undefined, onfinish: null }) as unknown as Animation;
+
+const WORK: Subject = { id: 'work', slug: 'work', name: 'Work', kind: 'work' };
+const residents = [{ id: 'r1', name: 'Lily', slug: 'lily', state: 'awake' }] as never;
+
+function mount(at: string, mocks: ApiMocks = {}) {
+  installApi({ ...triageApi, residents, queue: { ...waitingOverview, labels: { bug: { meaning: 'something broken' } } }, queueBacklog: backlog, ...mocks });
+  startAt(at);
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queries}>
+      <SubjectContext.Provider value={WORK}>
+        <WorkHome />
+      </SubjectContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  useShell.setState(useShell.getInitialState(), true);
+  useNavMemory.setState(useNavMemory.getInitialState(), true);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Waiting on input (client#61)', () => {
+  it("Work's header counts what waits on input and opens the Backlog filtered to it", async () => {
+    mount('#/work');
+    const count = await screen.findByRole('link', { name: '3 waiting on input' });
+    expect(count.getAttribute('href')).toBe('#/work?status=input');
+    fireEvent.click(count);
+    await waitFor(() => expect(window.location.hash).toBe('#/work?status=input'));
+    expect((screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement).value).toBe('input');
+  });
+
+  it('each card says what it waits on and on whom, linking where it is answered', async () => {
+    mount('#/work');
+    const one = await screen.findByRole('status', { name: 'Task #1 is waiting on input' });
+    expect(one.textContent).toMatch(/^Waiting on input · .+: 1\.2\/q1$/);
+    expect(one.querySelector('a')?.getAttribute('href')).toBe('#/work/questions?task=1&state=open');
+    const two = screen.getByRole('status', { name: 'Task #2 is waiting on input' });
+    expect(two.textContent).toBe("Waiting on input · triage: #212 holds 2.1's finish");
+    expect(two.querySelector('a')?.getAttribute('href')).toBe('#/work/triage');
+  });
+
+  it('a task waiting on no one says nothing, and an older server with no count shows none', async () => {
+    mount('#/work', { queue: { ...overview, labels: {} } });
+    await screen.findByRole('link', { name: /in triage/ });
+    expect(screen.queryByRole('link', { name: /waiting on input/ })).toBeNull();
+    expect(screen.queryByRole('status', { name: /is waiting on input/ })).toBeNull();
+  });
+
+  it("names the answerer by the house's names, and triage's deciders as triage", () => {
+    const names = { 'witness:a1': 'Andrew' };
+    expect(inputWords({ kind: 'question', act: '198.8', question: '198.8/q3', task: null, who: 'witness:a1' }, names)).toBe('Andrew: 198.8/q3');
+    expect(inputWords({ kind: 'spin_off', act: null, question: null, task: 212, who: null }, names)).toBe('triage: its spin-off #212');
+    expect(inputWords({ kind: 'mark', act: null, question: null, task: null, who: 'witness:a1' }, names)).toBe('Andrew: its questionable mark');
+  });
+});

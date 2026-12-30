@@ -11,7 +11,7 @@ Pure decisions that both the queue and the work line take: a task's and a templa
 
 ## #1 Owns
 
-The shape rules, the layer graph, assignees, slot allocation and the work decision.
+The shape rules, the layer graph, assignees, slot allocation, what a step or a task waits on from a person (sunna/queue#48, sunna/coder#5) and the work decision.
 
 ## Decisions
 

@@ -186,6 +186,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.closed_lines/2`."
   defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
 
+  @doc "See `Reads.waiting_on_input/2`."
+  defexport(waiting_on_input(household_id, numbers \\ nil),
+    do: Reads.waiting_on_input(household_id, numbers)
+  )
+
   @doc "See `Reads.coder_holdings/1`."
   defexport(coder_holdings(resident_id), do: Reads.coder_holdings(resident_id))
 

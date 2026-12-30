@@ -62,8 +62,13 @@ defmodule OneiroiWeb.QueueController do
   def show(conn, params) do
     h = conn.assigns.household_id
     state = Sunna.queue_state(h)
+    tasks = with_documents(h, tasks_with_lines(h, Sunna.queue_tasks(h)))
+    waiting = for %{input: [_ | _]} = t <- tasks, do: t.number
 
     json(conn, %{
+      # What waits on someone's input (sunna/queue#48): Work's header
+      # count, opening the Backlog's Waiting on input filter.
+      waiting_on_input: %{count: length(waiting), tasks: waiting},
       labels: elem(Sunna.queue_action(h, "labels", %{}, actor(conn)), 1),
       household_id: h,
       me: me(conn),
@@ -81,13 +86,24 @@ defmodule OneiroiWeb.QueueController do
           {name, t} <- Sunna.queue_starters(),
           do: %{name: name, title: t.title, layers: t.layers}
         ),
-      tasks: with_documents(h, tasks_with_lines(h, Sunna.queue_tasks(h)))
+      tasks: tasks
     })
   end
 
+  # Each task's documents, and what it waits on from a person
+  # (sunna/queue#48): the overview's tasks and the task page's alike.
   defp with_documents(h, tasks) do
-    docs = Sunna.queue_documents(h, Enum.map(tasks, & &1.number))
-    Enum.map(tasks, &Map.put(&1, :documents, Map.get(docs, &1.number, [])))
+    numbers = Enum.map(tasks, & &1.number)
+    docs = Sunna.queue_documents(h, numbers)
+    input = Sunna.queue_waiting_on_input(h, numbers)
+
+    Enum.map(
+      tasks,
+      &Map.merge(&1, %{
+        documents: Map.get(docs, &1.number, []),
+        input: Map.get(input, &1.number, [])
+      })
+    )
   end
 
   operation(:waiting,

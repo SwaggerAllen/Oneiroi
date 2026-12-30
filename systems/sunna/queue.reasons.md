@@ -449,3 +449,6 @@ The examples sit with the rules so the build is tested against the cases the pro
 
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.
+
+## #48
+The witness asked, on 2026-12-29, for a status on tasks waiting for questions or triage, so that it is obvious they need attention, and approved this rule on 2026-12-30. Every cause is already recorded (a rest, a held close, a mark, a spin-off wait and its triage), so a stored status would be a second record to keep in step with four others and would drift from them; one read deriving it each time keeps one account, and every surface reading that read keeps the card, the page and the count from disagreeing. A ready review and a working step with an open question are left out because they are work someone can do now, and calling them waiting would bury the tasks that truly cannot move. It adds nothing to the bell because the bell already reaches each answerer by name; what was missing was the task's own view of what holds it.

@@ -137,3 +137,6 @@ Citing in a house reply something of hers that could be shared there is natural,
 
 ## #51
 A citation of a private but promotable document is closed to the others until the owner promotes it, so the witness needs a way to ask. A letter he confirms keeps the promotion her act and adds nothing to the server; naming the commit matters because she could otherwise promote a later draft and leave the citation still closed.
+
+## #61
+The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
