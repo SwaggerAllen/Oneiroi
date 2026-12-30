@@ -1118,6 +1118,10 @@ export const BACKLOG_NOTE = 'backlog-note';
 /** The one reason line every disabled arranging control points to. */
 export const REORDER_REASON = 'backlog-reorder-reason';
 export const REORDER_WORDS = 'Clear filters to reorder: the order is stored for the whole backlog.';
+/** The backlog's saving line, which every arranging control points to while it is off. */
+export const SAVING = 'backlog-saving';
+/** A move that came while an arrangement was still saving: refused out loud, never dropped. */
+export const UNSENT_WORDS = 'That change was not sent: the backlog was still saving. Make it again.';
 
 
 /**
