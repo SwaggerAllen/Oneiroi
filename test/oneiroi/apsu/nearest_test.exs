@@ -1016,6 +1016,7 @@ defmodule Oneiroi.Apsu.NearestTest do
 
       assert log =~ "a test's read ran past its statement timeout"
       assert log =~ "a test's scan ran past its statement timeout"
+      assert log =~ "apsu_nearest_transaction_aborted"
 
       assert %{rows: [["0", "off"]]} =
                Repo.query!(

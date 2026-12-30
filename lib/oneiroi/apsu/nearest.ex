@@ -362,7 +362,17 @@ defmodule Oneiroi.Apsu.Nearest do
       )
     end)
   rescue
-    DBConnection.TransactionError -> :aborted
+    e in DBConnection.TransactionError ->
+      # A statement of the read ran outside a savepoint of its own: said,
+      # so the statement is found, while the bound's rollback recovers.
+      Logger.warning(
+        "apsu: a bounded read's statement aborted its transaction outside a savepoint of its own; the bound's savepoint puts it back (apsu#83)",
+        Oneiroi.Error.metadata(
+          Error.caught(:apsu_nearest_timed_out, :apsu_nearest_transaction_aborted, e)
+        )
+      )
+
+      :aborted
   end
 
   # A settings statement runs under whatever statement timeout is in
