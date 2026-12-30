@@ -5,7 +5,7 @@ import type { BacklogEntry, QueueSortPreview, QueueTask } from '../../api/types'
 import { saidOf } from '../settings/logic';
 import * as css from '../settings/settings.css';
 import * as sheet from '../shell/overlays.css';
-import { backlogArrangementKey, useQueueSpace } from './queueSpace';
+import { backlogArrangementKey, settleArrangement, useQueueSpace } from './queueSpace';
 import { nameOf, type Names } from './queueText';
 import * as w from './work.css';
 import { useWorkNav, workHref, workPath } from './workRoutes';
@@ -40,7 +40,7 @@ export function DependencySort({ batch, witness, tasks, names, last, onClose }: 
     mutationKey: backlogArrangementKey(key),
     scope: { id: JSON.stringify(backlogArrangementKey(key)) },
     mutationFn: ({ members, waits, leftovers }: QueueSortPreview) => api.queueApplySort(batch, { members, waits, leftovers }),
-    onSettled: () => queries.invalidateQueries({ queryKey: key }),
+    onSettled: () => settleArrangement(queries, key, [...key, 'backlog']),
   });
   const proposal = preview.data;
   const already = proposal?.proposed?.every((n, i) => n === proposal.members[i]);
