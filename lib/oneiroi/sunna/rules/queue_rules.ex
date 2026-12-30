@@ -37,6 +37,42 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   def words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max
 
+  @doc """
+  How text fails `words?/2`, so a refusal can say which (sunna#130): nil
+  when it passes, `:blank` when it is absent, not text or blank, and
+  `{:long, n}` when it is longer than `max`, `n` its length counted as
+  `words?/2` counts it.
+  """
+  def words_fault(text, max) do
+    cond do
+      not is_binary(text) or String.trim(text) == "" -> :blank
+      String.length(text) > max -> {:long, String.length(text)}
+      true -> nil
+    end
+  end
+
+  @doc """
+  A text past its bound, in words: `<what> is <n> characters; at most
+  <max>: <remedy>`, the numbers written with thousands separated.
+  """
+  def too_long_words(
+        what,
+        n,
+        max,
+        remedy \\ "shorten it, or put the detail in a document and cite it"
+      ),
+      do: "#{what} is #{thousands(n)} characters; at most #{thousands(max)}: #{remedy}"
+
+  defp thousands(n) when is_integer(n) do
+    n
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.graphemes()
+    |> Enum.chunk_every(3)
+    |> Enum.map_join(",", &Enum.join/1)
+    |> String.reverse()
+  end
+
   @doc "Whether text is absent or at most `max` characters."
   def short?(nil, _max), do: true
   def short?(text, max), do: is_binary(text) and String.length(text) <= max
@@ -81,8 +117,43 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       Assignee.member?(c.owner)
   end
 
-  @doc "A task's head refused as malformed."
-  def task_head_invalid, do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid)}
+  @doc """
+  A task's head refused as malformed, naming the part that is (sunna#130):
+  a blank title or outcome and one too long are told apart.
+  """
+  def task_head_invalid(c) do
+    case task_head_fault(c) do
+      nil -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid)}
+      named -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid, named: named)}
+    end
+  end
+
+  defp task_head_fault(c) do
+    cond do
+      not slug?(c.slug) ->
+        "the slug is lower-case letters, digits and dashes, at most 64"
+
+      fault = head_words_fault(c.title, 200, "title", "the task's name") ->
+        fault
+
+      fault = head_words_fault(c.outcome, @words, "outcome", "what done looks like") ->
+        fault
+
+      not Assignee.member?(c.owner) ->
+        "the owner is a member of the house, as its members list gives them"
+
+      true ->
+        nil
+    end
+  end
+
+  defp head_words_fault(text, max, part, what) do
+    case words_fault(text, max) do
+      nil -> nil
+      :blank -> "the #{part} is required: #{what}"
+      {:long, n} -> too_long_words("the #{part}", n, max)
+    end
+  end
 
   @doc """
   A task's layers as given, each activity numbered `<task>.<k>`, a
