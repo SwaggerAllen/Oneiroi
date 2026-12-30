@@ -69,7 +69,7 @@ defmodule Oneiroi.Sunna.Queue.Errors do
       {:sunna_queue_gate_note_required,
        "a gate change carries a note saying why (sunna/queue#29)", remedy: "give a note"},
       {:sunna_queue_reopen_refused,
-       "a done activity whose plugin refuses a reopen, or a step skipped for having nothing to do, is not reopened (sunna/queue#33)",
+       "a done activity whose plugin refuses a reopen, a skipped one whose plugin refuses that too, or a step skipped for having nothing to do, is not reopened, nor put back by a review's return (sunna/queue#47)",
        remedy: "nothing to rerun: the refusal says why its work cannot be done again"},
       {:sunna_queue_return_refused,
        "a review's return that would put back a step whose plugin refuses a reopen, or a nothing-to-do skip, is refused and nothing is recorded (sunna/queue#32)",
