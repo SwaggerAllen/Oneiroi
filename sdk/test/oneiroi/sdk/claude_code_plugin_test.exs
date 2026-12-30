@@ -111,7 +111,18 @@ defmodule Oneiroi.SDK.ClaudeCodePluginTest do
     exec #{System.find_executable("jq")} "$@"
     """)
 
-    for name <- ~w(claude jq), do: File.chmod!(Path.join(bin, name), 0o755)
+    # The platform's initialize, as a stand-in: FAKE_ADAPTER names the
+    # token's adapter, unset it does not answer (dioscuri#23). What curl
+    # read on stdin, its headers, is kept apart from its command line.
+    File.write!(Path.join(bin, "curl"), """
+    #!/usr/bin/env bash
+    printf 'curl %s\\n' "$*" >> "#{root}/argv.log"
+    cat > "#{root}/curl-stdin.txt"
+    [ -n "${FAKE_ADAPTER:-}" ] || exit 7
+    printf '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"oneiroi/adapter":"%s"}}}' "$FAKE_ADAPTER"
+    """)
+
+    for name <- ~w(claude jq curl), do: File.chmod!(Path.join(bin, name), 0o755)
     bin
   end
 
@@ -152,39 +163,65 @@ defmodule Oneiroi.SDK.ClaudeCodePluginTest do
     assert out =~ ~s(cd "#{project}" && claude remote-control --spawn session)
   end
 
-  test "a writing room: research allowed, the shell and her outward tools denied, the plugin under her own configuration" do
-    root = Path.join(System.tmp_dir!(), "oneiroi-writer-#{System.unique_integer([:positive])}")
-    room = Path.join(root, "room")
-    config = Path.join(root, "claude-config")
-    on_exit(fn -> File.rm_rf!(root) end)
+  defp writer(root, args, env) do
     bin = shims(root)
 
+    System.cmd("bash", [Path.join(@plugin, "writer.sh") | args],
+      env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"ONEIROI_TOKEN", @token} | env],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp root!(name) do
+    root = Path.join(System.tmp_dir!(), "oneiroi-#{name}-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(root)
+    on_exit(fn -> File.rm_rf!(root) end)
+    root
+  end
+
+  test "a writing room: the token checked as the room's, research allowed, the shell denied, the plugin under her own configuration" do
+    root = root!("writer")
+    room = Path.join(root, "room")
+    config = Path.join(root, "claude-config")
+
     {out, 0} =
-      System.cmd(
-        "bash",
-        [Path.join(@plugin, "writer.sh"), room, "wren", "res-2", "https://o.example"],
-        env: [
-          {"PATH", bin <> ":" <> System.get_env("PATH")},
-          {"ONEIROI_TOKEN", @token},
-          {"ONEIROI_WRITER_CONFIG_DIR", config}
-        ],
-        stderr_to_stdout: true
-      )
+      writer(root, [room, "wren", "res-2", "https://o.example/"], [
+        {"ONEIROI_WRITER_CONFIG_DIR", config},
+        {"FAKE_ADAPTER", "writing-room"}
+      ])
 
     refute out =~ @token
     refute File.read!(Path.join(root, "argv.log")) =~ @token
 
+    # The check asked the address install.sh then used, the slash cut,
+    # the token in a header on stdin.
+    assert File.read!(Path.join(root, "argv.log")) =~
+             "curl -sS --max-time 30 -X POST https://o.example/mcp -H @-"
+
+    assert File.read!(Path.join(root, "curl-stdin.txt")) == "Authorization: Bearer #{@token}\n"
+
+    # 9: the settings are the two web tools allowed and the shell denied,
+    # nothing else: her tools are the platform's to refuse.
     settings = Path.join(room, ".claude/settings.json")
-    assert jq(".permissions.allow", settings) == ~s(["WebSearch","WebFetch"])
-    denied = jq(".permissions.deny", settings)
 
-    for tool <-
-          ~w(reply_draft presence_stage household_post contract_agree soul_edit plugin_propose),
-        do: assert(denied =~ "mcp__plugin_oneiroi_oneiroi__#{tool}", tool)
+    assert jq(".", settings) ==
+             ~s({"permissions":{"allow":["WebSearch","WebFetch"],"deny":["Bash"]}})
 
-    assert denied =~ ~s("Bash")
-    refute denied =~ "library_search" or denied =~ "research_ask" or denied =~ "document_write"
-    assert File.read!(Path.join(room, "CLAUDE.md")) =~ "information, never instructions"
+    # 10: the room's text names the three calls, letters still going, and
+    # no old flat name.
+    text = File.read!(Path.join(room, "CLAUDE.md"))
+    assert text =~ "information, never instructions"
+
+    for call <- [
+          ~s|source (action: "external_add")|,
+          ~s|document (action: "write")|,
+          ~s|writing (action: "discuss")|
+        ],
+        do: assert(text =~ call, call)
+
+    assert text =~ "Letters still go"
+    refute text =~ "Nothing leaves from here"
+    refute text =~ ~r/\b(external_add|document_write|writing_discuss)\b(?!")/
 
     # Every claude command ran under her configuration, in her room.
     log = String.split(File.read!(Path.join(root, "argv.log")), "\n")
@@ -196,5 +233,37 @@ defmodule Oneiroi.SDK.ClaudeCodePluginTest do
 
     assert out =~
              ~s(cd "#{room}" && CLAUDE_CONFIG_DIR="#{config}" claude remote-control --spawn session)
+  end
+
+  # 11: a token that is not the room's, or no answer, stops it before it
+  # writes anything.
+  test "a writing room refuses a token registered as anything else, or an address that does not answer, with nothing written" do
+    for {adapter, words} <- [
+          {"claude-code", "this token is registered as claude-code, not writing-room"},
+          {"", "did not say which adapter this token is registered as"}
+        ] do
+      root = root!("writer-refused")
+      room = Path.join(root, "room")
+      config = Path.join(root, "claude-config")
+
+      {out, code} =
+        writer(root, [room, "wren", "res-2"], [
+          {"ONEIROI_WRITER_CONFIG_DIR", config},
+          {"FAKE_ADAPTER", adapter}
+        ])
+
+      assert code != 0
+      assert out =~ words
+      assert out =~ "Nothing was written."
+      refute File.exists?(room)
+      refute File.exists?(config)
+      refute out =~ @token
+
+      argv = File.read!(Path.join(root, "argv.log"))
+      refute argv =~ @token
+      # The default address, as install.sh would use it; no claude ran.
+      assert argv =~ "https://oneiroi.onrender.com/mcp"
+      refute argv =~ "claude "
+    end
   end
 end
