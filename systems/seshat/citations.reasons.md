@@ -108,3 +108,12 @@ A run that writes many documents needs one citable thing, and a listing at a com
 
 ## #4
 Her peek opens a citation unpinned, and copying its citation pinned at what was shown needs the commit the follow opened.
+
+## #5
+A folder citation was read on the server and not in the client, so the same text meant different things on the two sides, which is what one grammar exists to prevent.
+
+## #6
+The grammar's rule is that an added kind changes its version, and three additions skipped it, so nothing that keys on the version, the rebuild of older text and the copy control's coverage check among them, saw them.
+
+## #7
+Each side was held to the table, but nothing held the table to everything the server reads, so a shape added to the server alone passed both suites. Reading every text on both sides and requiring every rule and spelling to be exercised makes such a difference fail a test instead of reaching a chip.
