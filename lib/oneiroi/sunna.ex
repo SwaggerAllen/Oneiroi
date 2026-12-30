@@ -1646,7 +1646,7 @@ defmodule Oneiroi.Sunna do
     do: Schedules.remove_date(resident_id, number, actor)
   )
 
-  @doc "The latest free-time runs, newest first, each with its day, slot, outcome and the conversation it opened (sunna#25)."
+  @doc "The latest free-time runs, newest first, each with its day, slot, outcome and the conversation it opened (sunna/free_time#4), misses included."
   @spec free_time_history(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.FreeTimeRun.t()]
   defexport(free_time_history(resident_id, limit),
     do: Scope.resident(resident_id, fn -> Store.free_time_history(limit) end)

@@ -73,7 +73,7 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Lifecycle do
       fork_of: fork_of,
       custody: "account:" <> e.witness_account_id,
       created_at: e.at,
-      # Created active, she is schedulable from now (agathos-daimon#91); a
+      # Created active, she is schedulable from now (agathos-daimon#82); a
       # fork never is.
       schedulable_since: if(fork_of, do: nil, else: e.at)
     })

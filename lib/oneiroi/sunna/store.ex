@@ -478,7 +478,7 @@ defmodule Oneiroi.Sunna.Store do
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), where: r.day == ^day, order_by: r.at))
   )
 
-  @doc "The latest free-time runs, any day, newest first (sunna#25)."
+  @doc "The latest free-time runs, any day, newest first (sunna/free_time#4), misses included."
   @spec free_time_history(pos_integer()) :: [FreeTimeRun.t()]
   defexport(free_time_history(limit),
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))

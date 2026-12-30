@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { allZones, canAddSlot, isHours, isTime, isWindow, moveSlot, workInQuietWords } from './rules';
+import { allZones, canAddSlot, isHours, isTime, isWindow, missedWords, moveSlot, slotWords, workInQuietWords } from './rules';
 
 describe('rhythm rules', () => {
+  it("says a slot's words by its record, else by its due instant", () => {
+    const now = '2026-11-10T12:00:00Z';
+    expect(slotWords(null, '2026-11-10T12:00:01Z', now)).toBe('NOT YET TODAY');
+    expect(slotWords(null, '2026-11-10T12:00:00Z', now)).toBe('DUE, NOTHING RECORDED YET');
+    expect(slotWords(null, '2026-11-10T08:00:00Z', now)).toBe('DUE, NOTHING RECORDED YET');
+    expect(slotWords('ran', '2026-11-10T08:00:00Z', now)).toBe('RAN TODAY');
+    expect(slotWords('missed', '2026-11-10T08:00:00Z', now)).toBe('TODAY: MISSED');
+    expect(slotWords('rested: care', '2026-11-10T13:00:00Z', now)).toBe('TODAY: RESTED: CARE');
+  });
+
+  it('says a missed slot as day, time, one-off and reason', () => {
+    expect(missedWords({ day: '2026-11-09', slot: '22:30', outcome: 'missed' })).toBe('2026-11-09 22:30');
+    expect(missedWords({ day: '2026-11-09', slot: 'once 07:15', outcome: 'missed: it began, and no end was recorded' })).toBe(
+      '2026-11-09 07:15 · one-off · it began, and no end was recorded',
+    );
+  });
+
   it('reads times and windows', () => {
     expect(isTime('09:30')).toBe(true);
     expect(isTime('24:00')).toBe(false);

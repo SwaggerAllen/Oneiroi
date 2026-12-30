@@ -551,3 +551,6 @@ Taking the goals out of her prefix stays her choice; after the cutover the thing
 
 ## #81
 The export and the backup carry what the prefix reads, which for GOALS.md after the cutover is the rendering.
+
+## #82
+The tick already skips a resident who is paused, lapsed, forming or waiting for her first agreement, so the slots of that time were never owed; without an instant to start from, the first tick after her waking would have counted every one of them lost. The release's own instant for everyone existing keeps any loss from before the release, whose cause was never established, out of the record.

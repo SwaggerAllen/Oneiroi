@@ -52,7 +52,7 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Contract do
     |> Multi.update_all(
       :admission,
       from(r in Store.Resident, where: r.id == ^e.id and r.admission == "witness_only"),
-      # Her free time is owed from it (agathos-daimon#91).
+      # Her free time is owed from it (agathos-daimon#82).
       set: [admission: "open", schedulable_since: e.at]
     )
     |> Multi.update_all(

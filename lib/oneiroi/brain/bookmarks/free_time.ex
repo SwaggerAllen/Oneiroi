@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.Bookmarks.FreeTime do
   @moduledoc """
-  Her free time, remembered (brain#53, sunna#25): each run the schedule
+  Her free time, remembered (brain#53, sunna/free_time#4): each run the schedule
   recorded, with the conversation it opened and what it did there. What
   a pass did is in its transcript already, as the tool calls it made;
   the writes among them (a document written, a bookmark added, a letter

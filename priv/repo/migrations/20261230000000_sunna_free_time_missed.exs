@@ -7,7 +7,7 @@ defmodule Oneiroi.Repo.Migrations.SunnaFreeTimeMissed do
   # list with the instant it came into force, so the tick offers only
   # slots owed when they were due; and `schedulable_since` on the
   # resident, so time paused or not yet formed is never counted
-  # (agathos-daimon#91).
+  # (agathos-daimon#82).
   #
   # Both starting points are this release's own instant, and one
   # transaction's `now()`: every existing resident is schedulable from it,

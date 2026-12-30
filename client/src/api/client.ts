@@ -1747,6 +1747,8 @@ export const api = {
   schedule: (residentId: string) => call<ScheduleToday>('GET', `/v1/residents/${residentId}/schedule`),
   freeTimeRuns: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time${limit ? `?limit=${limit}` : ''}`),
+  // The slots missed in her last seven days, latest due first (sunna/free_time#4).
+  freeTimeMissed: (residentId: string) => call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time?missed=true`),
   rounds: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/rounds${limit ? `?limit=${limit}` : ''}`),
   addFreeTimeOnce: (residentId: string, time: string, day: string | null, surface_additions?: string[]) =>

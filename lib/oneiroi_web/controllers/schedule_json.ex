@@ -164,7 +164,7 @@ defmodule OneiroiWeb.ScheduleJSON do
       },
       title: "FreeTimeRun",
       description:
-        "One free-time run or round remembered (brain#53, sunna#25, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened."
+        "One free-time run or round remembered (brain#53, sunna/free_time#4, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened."
     )
   end
 
