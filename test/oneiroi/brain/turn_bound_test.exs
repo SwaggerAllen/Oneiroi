@@ -613,6 +613,46 @@ defmodule Oneiroi.Brain.TurnBoundTest do
     assert log =~ "kumbukumbu_recall_admission_timed_out"
   end
 
+  # The index check made slow in the test's transaction: `pg_extension`
+  # read through a view of its own that sleeps, ahead of the catalog on
+  # the search path, so each check under a bound runs past it, as the
+  # check under a checkout's last millisecond did on 2026-12-30.
+  defp slowed_index_check do
+    Repo.query!("RESET ROLE")
+
+    for sql <- [
+          "CREATE VIEW public.pg_extension AS SELECT e.extname, e.extversion FROM pg_catalog.pg_extension e, pg_sleep(0.2)",
+          "GRANT SELECT ON public.pg_extension TO oneiroi_app",
+          "SET LOCAL search_path TO public, pg_catalog"
+        ],
+        do: Repo.query!(sql)
+
+    Repo.query!("SET ROLE oneiroi_app")
+  end
+
+  test "a turn whose index checks run past their bound recalls without those reads and goes on (apsu#83)",
+       c do
+    [heron | _] = seed(c, 1, 8)
+    text = "the heron by the water, #{c.slug}:#{heron}"
+    {_, _, []} = measured(c, text)
+
+    # Every background index asked again, each ask cut by its bound: on
+    # 2026-12-30 the cancelled ask aborted the turn's transaction and the
+    # next statement crashed the turn (brain_turn_crashed).
+    Enum.each(BackgroundIndexes.registry(), &Nearest.forget(&1.name))
+    configure(%{{:apsu, :nearest_timeout_ms} => 20})
+    slowed_index_check()
+
+    log =
+      capture_log(fn ->
+        assert {{shown, _index}, _, []} = measured(c, text)
+        assert %{message: %{content: "3 house letters wait" <> _}} = waiting(shown)
+      end)
+
+    assert log =~ "house passage read ran past its statement timeout"
+    refute log =~ "TransactionError"
+  end
+
   defp turns_query(c),
     do: Kumbukumbu.common_recall_turns_query(c.id, ["transcript/#{c.key}/#{c.ref}"], [])
 end

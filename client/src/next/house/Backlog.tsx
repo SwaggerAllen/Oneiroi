@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
 import { Field, Said } from '../settings/common';
@@ -6,12 +6,12 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, shownCount, standingOf, stepStatus, unpinned, type Names, type ShownEntry } from './queueText';
+import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, SAVING, shownCount, standingOf, stepStatus, unpinned, UNSENT_WORDS, type Names, type ShownEntry } from './queueText';
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
-import { backlogArrangementKey, useQueueSpace } from './queueSpace';
+import { backlogArrangementKey, settleArrangement, useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath, workHref } from './workRoutes';
 
 
@@ -98,18 +98,28 @@ export function Backlog({
   }, [backlog.data]);
 
   const queries = useQueryClient();
+  const arrangement = { mutationKey: backlogArrangementKey(QUEUE) };
   const arrange = useMutation({
-    mutationKey: backlogArrangementKey(QUEUE),
+    ...arrangement,
     scope: { id: JSON.stringify(backlogArrangementKey(QUEUE)) },
     mutationFn: (next: Entries) => qa.queueArrange(toArranged(next), backlog.data?.revision),
     onError: () => setEntries(backlog.data?.entries ?? null),
-    onSettled: () => queries.invalidateQueries({ queryKey: QUEUE }),
+    // Every queue read refreshes, but the save holds only until the backlog itself is read again, so the next move names the revision it saw.
+    onSettled: () => settleArrangement(queries, QUEUE, KEY),
   });
+  // Any arrangement saving, this list's or a sort's Apply: until it is read back, every arranging control is off.
+  const saving = useIsMutating(arrangement) > 0;
+  // A move that could not be sent is said, never dropped (screen:next-house).
+  const [unsent, setUnsent] = useState(false);
 
   const change = (next: Entries) => {
     // Views only: nothing arranges while any filter is on, whatever control asked.
     if (narrowed || !arranger) return;
-    if (queries.isMutating({ mutationKey: backlogArrangementKey(QUEUE) })) return;
+    if (queries.isMutating(arrangement)) {
+      setUnsent(true);
+      return;
+    }
+    setUnsent(false);
     setEntries(next);
     arrange.mutate(next);
   };
@@ -139,8 +149,13 @@ export function Backlog({
           {REORDER_WORDS}
         </p>
       )}
-      {arranger && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} locked={narrowed} />}
-      {arrange.isPending && <p role="status" className={css.note}>Saving backlog…</p>}
+      {arranger && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} locked={narrowed} saving={saving} />}
+      {saving && (
+        <p id={SAVING} role="status" className={css.note}>
+          Saving backlog…
+        </p>
+      )}
+      {unsent && <Said said={{ text: UNSENT_WORDS, refused: true }} />}
       {arrange.isError && <Said said={{ text: saidOf(arrange.error), refused: true }} />}
       <Said said={act.said} />
       {shown.length === 0 && !stepFiltered && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
@@ -159,7 +174,7 @@ export function Backlog({
         whose={whose}
         person={person}
         onChange={change}
-        saving={arrange.isPending}
+        saving={saving}
         onSort={setSorting}
       />
       {sorting !== null && !narrowed && (
@@ -225,6 +240,8 @@ function Rows({
   const [drag, setDrag] = useState<{ n: number; over: number | null } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const off = offWhen(locked);
+  // While an arrangement saves, every control that would arrange is off, pointing to the saving line: a move then is never taken and dropped.
+  const busy = saving ? { disabled: true, 'aria-describedby': SAVING } : {};
   // A filter turned on with a menu open or a drag under way ends them: nothing may still write.
   if (locked && (menu !== null || drag !== null)) {
     setMenu(null);
@@ -244,8 +261,9 @@ function Rows({
         className={w.handle}
         aria-label={`Drag task #${n}`}
         {...off}
+        {...busy}
         onPointerDown={(e) => {
-          if (locked) return;
+          if (locked || saving) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setDrag({ n, over: null });
         }}
@@ -298,10 +316,10 @@ function Rows({
           {/* Waiting on a merge it cannot see (sunna#140): the attach right here. */}
           {step?.awaiting_merge && !isPrCitation(step.artifact) && <AttachPr task={n} a={{ ...step, act_id: step.act }} />}
           {standing && <span className={standing === 'move' ? w.standingMove : w.standingLater}>{standing === 'move' ? `${theirs} move` : `${theirs} later`}</span>}
-          {menu === n && arranger && !locked && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} onChange={onChange} />}
+          {menu === n && arranger && !locked && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} saving={saving} onChange={onChange} />}
         </div>
         <div className={css.column} style={{ alignItems: 'flex-end', gap: 6 }}>
-          {loose && <OpenPill entry={loose.e} locked={locked} onFlip={arranger ? () => onChange(flip(entries, loose.i)) : undefined} />}
+          {loose && <OpenPill entry={loose.e} locked={locked} saving={saving} onFlip={arranger ? () => onChange(flip(entries, loose.i)) : undefined} />}
           {arranger && (
             <button type="button" className={w.handle} aria-label={`Move task #${n}`} aria-expanded={menu === n && !locked} {...off} onClick={() => !locked && setMenu(menu === n ? null : n)}>
               ⋯
@@ -331,11 +349,11 @@ function Rows({
                 {e.name ? ` · ${e.name}` : ''}
                 {whole && rows.length < (whole.get(e.number) ?? 0) ? ` · ${rows.length} of ${whole.get(e.number)} shown` : ''}
               </span>
-              <OpenPill entry={e} locked={locked} onFlip={arranger ? () => onChange(flip(entries, i)) : undefined} />
+              <OpenPill entry={e} locked={locked} saving={saving} onFlip={arranger ? () => onChange(flip(entries, i)) : undefined} />
             </div>
             {e.tasks.length > 0 && (
               <div className={css.row}>
-                <button type="button" className={css.secondary} disabled={saving} {...off} onClick={() => !locked && onSort(e.number)}>
+                <button type="button" className={css.secondary} {...off} {...busy} onClick={() => !locked && onSort(e.number)}>
                   Sort by dependencies
                 </button>
               </div>
@@ -343,7 +361,7 @@ function Rows({
             {arranger && (
               <div className={css.row} role="group" aria-label={`Move Batch ${e.number}`}>
                 {MOVES.map(([how, word]) => (
-                  <button key={how} type="button" className={css.secondary} {...off} onClick={() => !locked && onChange(moveEntry(entries, i, how))}>
+                  <button key={how} type="button" className={css.secondary} {...off} {...busy} onClick={() => !locked && onChange(moveEntry(entries, i, how))}>
                     {word}
                   </button>
                 ))}
@@ -491,24 +509,25 @@ function TaskLink({ n, title }: { n: number; title: string }) {
 }
 
 /** An entry's Open/Closed pill: a witness's to press, unless it is the top or a filter is on; a resident's a display, natively disabled. */
-function OpenPill({ entry, onFlip, locked = false }: { entry: BacklogEntry; onFlip?: () => void; locked?: boolean }) {
+function OpenPill({ entry, onFlip, locked = false, saving = false }: { entry: BacklogEntry; onFlip?: () => void; locked?: boolean; saving?: boolean }) {
   const word = entry.top ? 'Open · top' : entry.open ? 'Open' : 'Closed';
-  const off = !entry.top && onFlip ? offWhen(locked) : {};
+  const off = !entry.top && onFlip ? { ...offWhen(locked), ...(saving ? { 'aria-describedby': SAVING } : {}) } : {};
   return (
-    <button type="button" className={w.pill} aria-pressed={entry.open || entry.top} disabled={entry.top || !onFlip} {...off} onClick={() => !locked && onFlip?.()}>
+    <button type="button" className={w.pill} aria-pressed={entry.open || entry.top} disabled={entry.top || !onFlip || saving} {...off} onClick={() => !locked && onFlip?.()}>
       {word}
     </button>
   );
 }
 
-function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: Entries; batches: Batch[]; inBatch: boolean; onChange: (next: Entries) => void }) {
+function Menu({ n, entries, batches, inBatch, saving, onChange }: { n: number; entries: Entries; batches: Batch[]; inBatch: boolean; saving: boolean; onChange: (next: Entries) => void }) {
   const current = batches.find((b) => b.tasks.includes(n));
   const mine = current?.number ?? null;
+  const busy = saving ? { disabled: true, 'aria-describedby': SAVING } : {};
   return (
     <div className={w.backlogMenu}>
       <div className={css.row}>
         {MOVES.map(([how, word]) => (
-          <button key={how} type="button" className={css.secondary} onClick={() => onChange(moveTask(entries, n, how))}>
+          <button key={how} type="button" className={css.secondary} {...busy} onClick={() => onChange(moveTask(entries, n, how))}>
             {word}
           </button>
         ))}
@@ -517,11 +536,11 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
       <span className={css.note}>{inBatch ? 'Its batch' : 'Batch'}</span>
       <div className={w.segmented}>
         {batches.filter(b => !b.rule).map((b) => (
-          <button key={b.number} type="button" className={w.pill} aria-pressed={mine === b.number} onClick={() => onChange(toBatch(entries, n, b.number))}>
+          <button key={b.number} type="button" className={w.pill} aria-pressed={mine === b.number} {...busy} onClick={() => onChange(toBatch(entries, n, b.number))}>
             Batch {b.number}
           </button>
         ))}
-        <button type="button" className={w.pill} aria-pressed={mine === null} onClick={() => mine !== null && onChange(toBatch(entries, n, null))}>
+        <button type="button" className={w.pill} aria-pressed={mine === null} {...busy} onClick={() => mine !== null && onChange(toBatch(entries, n, null))}>
           No batch
         </button>
       </div></>}
@@ -530,7 +549,7 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
 }
 
 /** A new numbered batch: a name (optional), its tasks, where it goes, and whether it opens now. */
-function NewBatch({ entries, tasks, onMade, act, locked }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct>; locked: boolean }) {
+function NewBatch({ entries, tasks, onMade, act, locked, saving }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct>; locked: boolean; saving: boolean }) {
   const { api: qa } = useQueueSpace();
   const [shown, setShown] = useState(false);
   const [computed, setComputed] = useState(false);
@@ -595,7 +614,7 @@ function NewBatch({ entries, tasks, onMade, act, locked }: { entries: Entries; t
       {!computed && <>
         {options}
         <div className={css.row}>
-          <button type="button" className={css.primary} disabled={act.busy} onClick={make}>
+          <button type="button" className={css.primary} disabled={act.busy || saving} aria-describedby={saving ? SAVING : undefined} onClick={make}>
             Make the batch
           </button>
           {cancel}
