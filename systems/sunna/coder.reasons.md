@@ -21,7 +21,7 @@ Code and docs are capped apart because a build and its suites load the machine f
 
 The read is part of her work line's because that is where her N already is: one call tells her Claude Code what it holds, and Work shows the same answer beneath N without a second read to drift from it. The caps are one decision because the witness sets them side by side on one screen, and two events would record one choice as two. Readiness is read rather than kept because a kept readiness would be the second record the count refuses, and the one order already places every step the same way on every read, so the place a ready step holds is the order's and needs nothing beside it.
 
-Text until PR #PRNUM.
+Text until PR #505.
 
 ## sunna#217
 The coder role was named for one runtime, and a second runtime is arriving now with more after it (OpenClaw, Hermes). A role that names the runtime would fork every assignee path the day a second one holds it, or be renamed in every path each time one is added; a role naming only the resident's coding agent keeps one kind and one path, and the runtime becomes a fact of the roles and the binding, which already change without touching the queue. The upcaster keeps every past record meaning what it meant, and a window that accepts the old spelling with a deprecation line keeps a caller written before the change working while it is updated, then refuses by name rather than accepting the old form for ever. A builder is anyone whose primary is attached because the primary is the only coder the queue ever reaches; a secondary alone would be handed work it can never be woken for.

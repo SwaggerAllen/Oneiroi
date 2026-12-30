@@ -54,6 +54,8 @@ paths:
   - test/oneiroi_web/review_button_routes_test.exs
   - test/oneiroi_web/succession_queue_routes_test.exs
   - test/oneiroi_web/triage_priority_routes_test.exs
+  - test/oneiroi_web/waiting_on_input_routes_test.exs
+  - test/oneiroi/sunna/waiting_on_input_test.exs
 scope: The house queue: projects, templates, tasks, layers and steps, reviews, documents, promotions, waits and releases.
 ---
 
