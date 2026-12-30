@@ -2,7 +2,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   @moduledoc """
   Where a question and its answer go (sunna#157, #197).
 
-  A question added wakes its answerer: a resident's Oneiroi chat by a
+  A question added wakes its answerer: a resident in her task session on
+  the task, opened for it if she has none (sunna/questions#6), by a
   manifested wake (sunna#71, channel `question`) whose note carries the
   question with its task, step, lean and subject (`queue_question`), her quiet hours
   aside as a house check-in's are (sunna#65); a witness by his bell, where
@@ -15,7 +16,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
 
   An answer goes back to the asking step's holder by the same channels
   (`queue_answer`): her Claude Code by a letter from the house queue to
-  its conversation; a resident by her chat's wake; a witness by his
+  its conversation; a resident by the same wake of her task session; a witness by his
   bell's notice, the answer on the step's record. The record itself is
   the projection's (`Projectors.Queue`), which writes the answer onto
   the asking step's history.
@@ -38,11 +39,13 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   alias Oneiroi.Sunna.Rules.Assignee
   alias Oneiroi.Sunna.Wake
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.Work
 
   @actor Actor.new(:job, "house_queue")
 
   @doc "Wakes a question's answerer (sunna#157, #197): `{:ok, how}` or the reason it could not."
-  @spec asked(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
+  @spec asked(String.t(), pos_integer(), String.t()) ::
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def asked(household_id, task, question) do
     with {:ok, page, q} <- question(household_id, task, question) do
       names = names(household_id)
@@ -97,7 +100,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   tells anyone; a question closed meanwhile tells nobody.
   """
   @spec undelivered(String.t(), pos_integer(), String.t(), String.t(), term()) ::
-          {:ok, atom()} | {:error, term()}
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def undelivered(household_id, task, question, direction, reason)
       when direction in ["asked", "routed"] do
     with {:ok, page, q} <- question(household_id, task, question),
@@ -140,7 +143,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   defp failure_words(other), do: inspect(other, limit: 5, printable_limit: 200)
 
   @doc "Carries a question's answer to its asking step's holder (sunna#157, #197): `{:ok, how}` or the reason it could not."
-  @spec answered(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
+  @spec answered(String.t(), pos_integer(), String.t()) ::
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def answered(household_id, task, question) do
     with {:ok, page, q} <- question(household_id, task, question),
          %{} = asking <- act(page, q.asks) do
@@ -177,7 +181,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   `{:ok, how}`.
   """
   @spec withdrawn(String.t(), pos_integer(), String.t(), String.t() | nil) ::
-          {:ok, atom()} | {:error, term()}
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def withdrawn(household_id, task, question, by) do
     with {:ok, page, q} <- question(household_id, task, question),
          %{} = asking <- act(page, q.asks),
@@ -216,7 +220,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   a witness by his bell; `{:ok, how}`.
   """
   @spec cancelled(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, atom()} | {:error, term()}
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def cancelled(household_id, task, act, holder, reason) do
     text =
       Nisaba.render_prompt!("queue_reset_told", %{
@@ -237,7 +241,7 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   `{:ok, how}`.
   """
   @spec closed(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
-          {:ok, atom()} | {:error, term()}
+          {:ok, atom()} | {:snooze, pos_integer()} | {:error, term()}
   def closed(household_id, task, act, answerer, reason) do
     text =
       Nisaba.render_prompt!("queue_reset_told", %{
@@ -293,7 +297,8 @@ defmodule Oneiroi.Sunna.Questions.Routes do
   # Her coder: a letter from the house queue to the conversation the step
   # is bound to (sunna#219), or held for the step while its binding is
   # pending; a step never bound goes to the conversation most recently
-  # opened, as before; with none, her chat's wake.
+  # opened, as before; with none, her wake. A resident's is her task
+  # session's wake (sunna/questions#6).
   defp deliver(household_id, holder, text, cause) do
     case Rules.assignee_parse(holder) do
       {:ok, %Assignee{kind: :coder, id: id}} ->
@@ -359,9 +364,53 @@ defmodule Oneiroi.Sunna.Questions.Routes do
     end
   end
 
-  # A manifested wake (sunna#71) and her chat woken with the note, quiet
-  # hours aside as a house check-in's (sunna#65): the house is asking.
-  defp wake(household_id, resident_id, note, cause) do
+  # A manifested wake (sunna#71) of her task session on the task, opened
+  # for it if she has none (sunna/questions#6), quiet hours aside as a
+  # house check-in's are (sunna#65): the house is asking. A turn running
+  # there is waited for. Only a resident not active or not open to the
+  # house, or a task no longer open, whose sessions are read and never
+  # written to, goes to her chat's wake as before, which declines the first.
+  defp wake(household_id, resident_id, note, %{task: task} = cause) when is_integer(task) do
+    case session(household_id, task, resident_id) do
+      {:ok, key} -> session_wake(household_id, resident_id, key, note, cause)
+      :chat -> chat_wake(household_id, resident_id, note, cause)
+      other -> other
+    end
+  end
+
+  defp wake(household_id, resident_id, note, cause),
+    do: chat_wake(household_id, resident_id, note, cause)
+
+  defp session(household_id, task, resident_id) do
+    case Wake.wake_resident(resident_id) do
+      {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] ->
+        case Work.task_queue_session(household_id, task, resident_id) do
+          :closed -> :chat
+          other -> other
+        end
+
+      _declined ->
+        :chat
+    end
+  end
+
+  defp session_wake(household_id, resident_id, key, note, cause) do
+    {recall, cause} = Map.pop(cause, :recall, :none)
+
+    with {:ok, wake_id} <-
+           Wake.log_manifest(resident_id, "question", [cause], household_id: household_id),
+         _ <- Wake.log_read(resident_id, wake_id),
+         {:ok, _answer} <-
+           Wake.log_fail(
+             resident_id,
+             wake_id,
+             Work.task_queue_turn(household_id, cause.task, resident_id, key, note, recall)
+           ) do
+      {:ok, :session}
+    end
+  end
+
+  defp chat_wake(household_id, resident_id, note, cause) do
     {recall, cause} = Map.pop(cause, :recall, :none)
 
     with {:ok, wake_id} <-
