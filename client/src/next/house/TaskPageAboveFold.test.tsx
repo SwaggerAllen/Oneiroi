@@ -489,11 +489,11 @@ describe('the task page above the fold: asking and the priority, from the list',
     expect(within(await screen.findByLabelText('Now 1.2')).queryByRole('button', { name: 'Ask a question…' })).toBeNull();
   });
 
-  it("gates the priority on the task list's priority action, whoever the viewer is", async () => {
-    taskAs(LILY, holderReadyPage);
+  it("gates the priority on the page's own offer, whoever the viewer is (client#59)", async () => {
+    taskAs(LILY, { ...holderReadyPage, priority: { offered: true, reason: null } });
     expect(await screen.findByLabelText('Priority')).toBeTruthy();
     cleanup();
-    taskAs(SCARLETT, othersStepPage);
+    taskAs(SCARLETT, { ...othersStepPage, priority: { offered: false, reason: 'Only a witness or a resident sets it' } });
     await screen.findByLabelText('Now 1.2');
     expect(screen.queryByLabelText('Priority')).toBeNull();
   });

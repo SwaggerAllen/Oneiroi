@@ -5,7 +5,7 @@ import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
 import { nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
 import { ActionButton, ConfirmButton, MoveConsequences, Reasons } from './actions';
-import { actionOf, firstMissing, reasonLines, taskList } from './actionList';
+import { firstMissing, reasonLines, taskList } from './actionList';
 import { useQueueSpace } from './queueSpace';
 
 

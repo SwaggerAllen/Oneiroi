@@ -25,6 +25,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Queue.Service
+  alias Oneiroi.Sunna.Rules.Plugins
 
   @plan "human/andrew/plan.md"
 
@@ -430,7 +431,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
   test "property: for every step kind, Reopen and the review's return agree", ctx do
     id = ctx.andrew.id
     doc = "house/#{ctx.house}:doc/#{@plan}"
-    verbs = for m <- Oneiroi.Sunna.Rules.Plugins.all(), v <- m.verbs, v != "review", do: v
+    verbs = for m <- Plugins.all(), v <- m.verbs, v != "review", do: v
 
     seen =
       for verb <- Enum.uniq(verbs),

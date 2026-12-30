@@ -538,14 +538,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # finishes it.
   defp not_release(act, actor) do
     if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
-      do:
-        {:error,
-         advised(
-           Error.new(platform_kind(act), :sunna_queue_finish_release,
-             named: platform_words(act),
-             whole: true
-           )
-         )},
+      do: {:error, advised(platform_refusal(act))},
       else: :ok
   end
 
@@ -572,10 +565,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   # A release's refusal is a release's; any other step the platform ends
   # has a kind of its own, never the release's (sunna/queue#45).
-  defp platform_kind(act) do
+  defp platform_refusal(act) do
     if Rules.plugins_key(act) == "queue.release",
-      do: :sunna_queue_release_by_platform,
-      else: :sunna_queue_finish_by_platform
+      do:
+        Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+          named: platform_words(act),
+          whole: true
+        ),
+      else:
+        Error.new(:sunna_queue_finish_by_platform, :sunna_queue_finish_by_platform_run,
+          named: platform_words(act),
+          whole: true
+        )
   end
 
   defp platform_words(act) do
