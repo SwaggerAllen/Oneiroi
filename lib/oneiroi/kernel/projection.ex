@@ -55,7 +55,7 @@ defmodule Oneiroi.Projection do
             # Derived state's memory layer, once its rows have committed
             # with the fold's (apsu#79).
             Oneiroi.Derived.committed(changes)
-            Notices.projected(unquote(name), event, metadata)
+            Notices.projected(unquote(name), event, metadata, changes)
             Oneiroi.Projection.pace(unquote(pace))
           end
         end
