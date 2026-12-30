@@ -184,10 +184,10 @@ export interface CitationNotice {
 /** Her Claude Code's code and docs caps and what it holds against each (sunna#215): a step past its class's cap waits for a slot. */
 export interface ClaudeCodeCaps {
   /** implement, resolve-conflicts and any other type */
-  code: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  code: { cap: number; count: number; counted: string[]; input: string[]; waiting: string[]; };
   /** decision-transfer */
-  docs: { cap: number; count: number; counted: string[]; waiting: string[]; };
-  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
+  docs: { cap: number; count: number; counted: string[]; input: string[]; waiting: string[]; };
+  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8), not counting 127.8 (waiting on input); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
   words: string;
 }
 
@@ -1388,7 +1388,7 @@ export interface QueueCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { questions: string[]; since: string; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -1425,6 +1425,19 @@ export interface QueueDocument {
   citation: string | null;
   key: string;
   role: string;
+}
+
+/** One thing a task waits on from a person (sunna/queue#48): a step resting on its open question, a step's finish held by a filing in triage, the task's questionable mark, or its own spin-off in triage. */
+export interface QueueInput {
+  /** The step waiting (question, triage); null for the task's own. */
+  act: string | null;
+  kind: 'question' | 'triage' | 'mark' | 'spin_off';
+  /** The open question's citation (question). */
+  question: string | null;
+  /** The filing holding the finish (triage) or the spin-off (spin_off). */
+  task: number | null;
+  /** Who answers: the question's or the mark's answerer; null where triage decides (a witness, or a resident, sunna/queue#12). */
+  who: string | null;
 }
 
 /** A card that will come to the member later (sunna#191's second group), never counted, with what opens it. */
@@ -1484,7 +1497,7 @@ export interface QueueLaterCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { questions: string[]; since: string; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -1584,6 +1597,8 @@ export interface QueueOverview {
   starters: ({ layers: QueueSpec[][]; name: string; title: string; })[];
   tasks: QueueTask[];
   templates: ({ defined_at: string; layers: QueueSpec[][]; name: string; title: string; })[];
+  /** The open tasks waiting on someone's input (sunna/queue#48): how many, and their numbers in the tasks' order. */
+  waiting_on_input?: { count: number; tasks: number[]; };
 }
 
 /** A question (sunna#197): its own object attached to one step of its task, never an activity. */
@@ -1768,6 +1783,8 @@ export interface QueueTask {
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
+  /** What it waits on from a person (sunna/queue#48), derived and never stored: empty when nothing. */
+  input?: QueueInput[];
   labels?: string[];
   links: string[];
   mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;

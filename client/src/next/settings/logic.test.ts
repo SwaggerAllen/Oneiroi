@@ -58,7 +58,7 @@ describe('the work line', () => {
 
   it("says her Claude Code's caps in the server's own line (sunna#215)", () => {
     const words = 'code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8';
-    const caps = { code: { cap: 4, count: 3, counted: ['120.8', '123.8', '124.8'], waiting: ['125.8'] }, docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] }, words };
+    const caps = { code: { cap: 4, count: 3, counted: ['120.8', '123.8', '124.8'], input: [], waiting: ['125.8'] }, docs: { cap: 4, count: 1, counted: ['126.5'], input: [], waiting: [] }, words };
     expect(capsLine(caps)).toBe(`Her Claude Code at once (code and docs steps): ${words}.`);
   });
 

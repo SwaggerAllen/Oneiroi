@@ -148,7 +148,7 @@ describe("her line's runs (sunna#169)", () => {
   it("shows her coder's caps beneath N for anyone; a witness sets both, a resident only reads them (sunna#215)", async () => {
     const set = vi.spyOn(api, 'setClaudeCodeCaps').mockResolvedValue(undefined);
     line(twoRuns);
-    expect(await screen.findByText('Her Claude Code at once (code and docs steps): code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8.')).toBeTruthy();
+    expect(await screen.findByText('Her Claude Code at once (code and docs steps): code: 4 of 4 (120.8, 121.9, 123.8, 124.8), not counting 198.8 (waiting on input); docs: 1 of 4 (126.5); waiting for code: 125.8.')).toBeTruthy();
     const group = screen.getByRole('group', { name: "Her coder's caps" });
     const button = within(group).getByRole('button', { name: 'Set caps' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
