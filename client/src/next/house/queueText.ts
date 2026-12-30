@@ -1,6 +1,6 @@
 import type { WorkThreads } from '../../api/client';
 import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueInput, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -434,8 +434,30 @@ export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask
   });
 }
 
-/** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, and the task's open mark. */
-export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable'] as const;
+/** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, the task's open mark, and waiting on input (client#61). */
+export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable', 'input'] as const;
+
+/** A Status choice as the control says it: `input` is waiting on input (client#61), every other its own word. */
+export const statusWords = (status: string) => (status === 'input' ? 'waiting on input' : status);
+
+/**
+ * One thing a task waits on from a person (sunna/queue#48, client#61), in
+ * the house's words: who answers, then what (`Andrew: 198.8/q3`), or
+ * triage's (`triage: #212 holds 198.8's finish`). The server says what
+ * waits and on whom; this only names them.
+ */
+export function inputWords(e: QueueInput, names: Names): string {
+  switch (e.kind) {
+    case 'question':
+      return `${e.who ? nameOf(names, e.who) : 'its answerer'}: ${e.question ?? e.act ?? ''}`;
+    case 'triage':
+      return `triage: #${e.task} holds ${e.act}'s finish`;
+    case 'mark':
+      return `${e.who ? nameOf(names, e.who) : 'a witness'}: its questionable mark`;
+    case 'spin_off':
+      return `triage: its spin-off #${e.task}`;
+  }
+}
 
 /** Label and Status as the Backlog applies them after Whose and Project: every chosen label, and one status or none. `known` is the house's label set; a label outside it matches nothing. */
 export type StepFilter = { labels: string[]; status: string | null; known: Set<string> | null };
@@ -457,6 +479,8 @@ export function hasLabels(task: QueueTask | undefined, labels: string[], known: 
 export function matchesStatus(task: QueueTask | undefined, cards: QueueCard[], status: string, holders: string[] | null): boolean {
   if (!task || !(STATUSES as readonly string[]).includes(status)) return false;
   if (status === 'questionable') return !!task.mark;
+  // Waiting on input is the server's read on the task (sunna/queue#48), never derived from the steps here.
+  if (status === 'input') return (task.input ?? []).length > 0;
   if (task.open_layer === null) return false;
   return cards.some((c) => c.task === task.number && c.layer === task.open_layer && c.type !== 'question' && c.view === status && (holders === null || holders.includes(c.assignee)));
 }
@@ -1094,6 +1118,10 @@ export const BACKLOG_NOTE = 'backlog-note';
 /** The one reason line every disabled arranging control points to. */
 export const REORDER_REASON = 'backlog-reorder-reason';
 export const REORDER_WORDS = 'Clear filters to reorder: the order is stored for the whole backlog.';
+/** The backlog's saving line, which every arranging control points to while it is off. */
+export const SAVING = 'backlog-saving';
+/** A move that came while an arrangement was still saving: refused out loud, never dropped. */
+export const UNSENT_WORDS = 'That change was not sent: the backlog was still saving. Make it again.';
 
 
 /**

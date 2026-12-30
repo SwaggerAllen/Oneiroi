@@ -11,6 +11,7 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   says which count, which are ready and which wait, and in what words.
   """
 
+  alias Oneiroi.Sunna.Rules.Input
   alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.WorkDecision
 
@@ -42,13 +43,19 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   def caps(_none), do: %{code: @default, docs: @default}
 
   @doc """
-  Whether a step counts against its class (sunna#215): handed off and
-  still in progress, its status ready or active. Never a step back to
-  waiting, done, skipped, failed or blocked, whatever its handoff flag
-  still says: the flag alone counts nothing.
+  Whether a step counts against its class (sunna/coder#5): handed off and
+  still in progress, its status ready or active, and not waiting on input:
+  neither resting on an open question of its own (sunna#225) nor its
+  finish recorded and held by a filing in triage (sunna/queue#7), the one
+  test `Input.step/1` the waiting-on-input read takes too. Never a step
+  back to waiting, done, skipped, failed or blocked, whatever its handoff
+  flag still says: the flag alone counts nothing.
   """
-  def counted?(%{view: view, handed_off: true}) when view in ["ready", "active"], do: true
-  def counted?(_step), do: false
+  def counted?(step), do: live?(step) and not Input.frees_slot?(step)
+
+  @doc "A step handed off and in progress, its status ready or active, waiting on input or not."
+  def live?(%{view: view, handed_off: true}) when view in ["ready", "active"], do: true
+  def live?(_step), do: false
 
   @doc """
   Whether a step competes for a slot: ready, not handed off, in a task
@@ -62,21 +69,32 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   def candidate?(_step), do: false
 
   @doc """
-  Each class's holdings (sunna#215): `held`, every ready or active step
-  of hers; `candidates`, those competing for a slot, already in the one
-  order (sunna#265). Per class: its cap, its count and the steps counted,
-  and of its candidates the first `cap - count` ready, the rest waiting.
+  Each class's holdings (sunna/coder#5): `held`, every ready or active
+  step of hers; `candidates`, those competing for a slot, already in the
+  one order (sunna#265). Per class: its cap, its count and the steps
+  counted, the handed-off steps waiting on input and so not counted
+  (`input`), and of its candidates the first `cap - count` ready, the
+  rest waiting.
   A count past the cap (a race, the deploy, a lowering) readies none.
   """
   def allocate(held, candidates, caps) do
     for class <- @classes, into: %{} do
-      counted = Enum.filter(held, &(class(&1) == class and counted?(&1)))
+      {counted, input} =
+        held |> Enum.filter(&(class(&1) == class and live?(&1))) |> Enum.split_with(&counted?/1)
+
       cap = Map.fetch!(caps, class)
       free = max(cap - length(counted), 0)
       {ready, waiting} = candidates |> Enum.filter(&(class(&1) == class)) |> Enum.split(free)
 
       {class,
-       %{cap: cap, count: length(counted), counted: counted, ready: ready, waiting: waiting}}
+       %{
+         cap: cap,
+         count: length(counted),
+         counted: counted,
+         input: input,
+         ready: ready,
+         waiting: waiting
+       }}
     end
   end
 
@@ -101,16 +119,24 @@ defmodule Oneiroi.Sunna.Rules.Slots do
   end
 
   @doc """
-  Her Claude Code's read in one line (sunna#215): per class the count
-  against the cap with the steps counted, then the steps waiting for
-  each class's slot in order. `name` names a step (its act id, a queue
+  Her Claude Code's read in one line (sunna/coder#5): per class the count
+  against the cap with the steps counted and the steps waiting on input
+  it does not count, then the steps waiting for each class's slot in
+  order. `name` names a step (its act id, a queue
   other than her household's before it).
   """
   def line(holdings, name) do
     counts =
       for class <- @classes, h = holdings[class] do
         steps = if h.counted == [], do: "", else: " (#{Enum.map_join(h.counted, ", ", name)})"
-        "#{class}: #{h.count} of #{h.cap}#{steps}"
+        input = Map.get(h, :input, [])
+
+        uncounted =
+          if input == [],
+            do: "",
+            else: ", not counting #{Enum.map_join(input, ", ", name)} (waiting on input)"
+
+        "#{class}: #{h.count} of #{h.cap}#{steps}#{uncounted}"
       end
 
     waiting =
