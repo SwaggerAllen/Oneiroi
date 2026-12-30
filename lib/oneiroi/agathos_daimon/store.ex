@@ -412,6 +412,11 @@ defmodule Oneiroi.AgathosDaimon.Store do
   def names(ids),
     do: Map.new(Repo.all(from(r in Resident, where: r.id in ^ids, select: {r.id, r.name})))
 
+  @doc "The slugs of the residents `ids` names that the caller's scope sees, `%{id => slug}`."
+  @spec slugs([String.t()]) :: %{String.t() => String.t()}
+  def slugs(ids),
+    do: Map.new(Repo.all(from(r in Resident, where: r.id in ^ids, select: {r.id, r.slug})))
+
   @doc "A resident already imported from `source` at `root`, if any."
   @spec imported(String.t(), String.t()) :: Resident.t() | nil
   def imported(source, root),
