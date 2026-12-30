@@ -1006,6 +1006,10 @@ defmodule Oneiroi.Apsu.NearestTest do
     bare = fn -> Repo.query!("SELECT pg_sleep(1)") end
 
     Scope.platform(fn ->
+      # pgvector's own default (off before 1.0, strict_order from it).
+      %{rows: [[before]]} =
+        Repo.query!("SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')")
+
       log =
         ExUnit.CaptureLog.capture_log(fn ->
           assert [] == Nearest.bounded(bare, [], "a test's read")
@@ -1018,7 +1022,7 @@ defmodule Oneiroi.Apsu.NearestTest do
       assert log =~ "a test's scan ran past its statement timeout"
       assert log =~ "apsu_nearest_transaction_aborted"
 
-      assert %{rows: [["0", "off"]]} =
+      assert %{rows: [["0", ^before]]} =
                Repo.query!(
                  "SELECT current_setting('statement_timeout'), " <>
                    "coalesce(nullif(current_setting('hnsw.iterative_scan', true), ''), 'off')"
