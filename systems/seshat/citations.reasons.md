@@ -105,3 +105,6 @@ A run that writes many documents needs one citable thing, and a listing at a com
 ## #3
 
 `T<n>` names no scope as written, and the index stored its empty scope into a column that required one, so a single `T5` anywhere in a resident's files refused her whole index run. The index runs after every write, so every write after it, the reader's fetched copies among them, answered 500 while the copy had already landed in her repository and the fetch was never recorded. A house's commit lost all of that commit's occurrences the same way, quietly, since its failures are logged. The short form means the reader's own house, and the citing file's house is that house for every reader who reads the file through it; storing that name is what lets a task's cited-by find the mentions seshat#168 says it lists. Where there is no house to name, the occurrence is still a citation that does not resolve, which is kept and says why (seshat#9's rule), so the scope may be empty rather than the row missing.
+
+## #4
+Her peek opens a citation unpinned, and copying its citation pinned at what was shown needs the commit the follow opened.

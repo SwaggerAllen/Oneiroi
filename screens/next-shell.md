@@ -293,3 +293,71 @@ A "+" beside a text input opens a small picker: search, read, preview the exact 
 37. *What a result is.* A search result reads its kind, its workspace and its date where the hit carries one ("Bookmark · Lily · 2026-10-26", "Document · Lily"); in her Chat with the filter on, a house thread reads "Thread · The house" and a housemate's document "Document · Scarlett · 2026-10-30". A thread's matching reply is listed as the reply, titled by its thread, number and author ("Plans · #1 · Lily's witness"), reading "Reply · The house · 2026-10-27", beside its thread's one row. A Recent row reads its kind and workspace.
 38. *No answer before the read.* With the house's, the residents' or the account's read still out, words typed say "Searching…", never "Nothing found." nor that the house or server has no name; beside a housemate's failed search only the failure shows. In a house input with the residents read failed, a typed number gives that failure, and a Recent queue entry is counted unchecked; with no resident at all, "Can't look up queue numbers here". After the house's Retry, a typed number that failed on it reads again; a row whose read failed unchecked reads again when selected again.
 39. *A thread found by its reply.* "osprey" is only in reply 1 of an unclassified thread "Plans", so the search answers that reply alone. The picker lists "Plans", "Thread · The house" with no snippet or date, then "Plans · #1 · Lily's witness", "Reply · The house · 2026-10-27". Selecting "Plans" gives `house/strut@<server>:thread/plans@<commit>` and opens its replies with "Replies ›"; selecting the reply gives `house/strut@<server>:thread/plans/1@<commit>`, both at the thread read's commit. A reply that read no longer has, or a hit whose citation names another reply, inserts nothing.
+
+## Copy citation
+
+Not built: proposed by task #196's decision transfer (client#70 to client#74, seshat/household#9, seshat/citations#4, janus/workspace#4). Every citeable thing the client shows carries a copy-citation control that puts its one canonical citation on the clipboard: built from the thing's own parts by the builder the picker uses, pinned at the commit on the screen where the form pins, and never a short form (client#70). It sits in a single view's header and on each list or thread row, shown on hover and focus where the device hovers and always on touch; its confirmation names the whole string for five seconds, and a refused clipboard becomes a selected field (client#71). A control that cannot form its string is disabled with its reason (client#72). Each screen doc's Copy citation section names its places. Here, in the shell: the search sheets' hits and the picker's rows carry none (a hit is a pointer that holds no commit; the view it opens has the control), and nor does a citation chip in text (its string is already there).
+
+**Coverage** (client#73), reviewed at grammar version 5, derived from the client's kinds tables and its spelling type. `<srv>` is this server's name; "needs name" means disabled while it is unset. Screens are where the kind shows today.
+
+| Scope | Kind (ref family) | Pin | Needs name | Control | Shown on |
+|---|---|---|---|---|---|
+| resident | library document kinds and her own kinds, `work` among them (`<kind>/<path>.md`) | shown commit | yes | yes | Records' viewer and History |
+| resident | `keepsake`, `root`, `goals` (`<kind>/<name>`) | shown commit | yes | yes | Records' viewer |
+| resident | `web/<key>` (a record of `PINNABLE_RECORDS`) | her repository's commit at which the shown copy stood (seshat#151), never the upstream `commit` | yes | yes; disabled when the view holds no commit of her repository | Records' viewer (`external/web/`) |
+| resident | `doc/github/<owner>/<repo>/<path>` (a record of `PINNABLE_RECORDS`) | as `web` | yes | as `web` | Records' viewer (`external/doc/`) |
+| resident | `thread/<id>` whole, her own thread | her repository's commit it was read at (seshat/household#9) | yes | yes | the document screen's floating bar and thread sheet, on her document |
+| resident | `thread/<id>/<n>`, a reply in her own thread | none | yes | yes | the thread sheet's posts, on her document |
+| resident | `bookmark`, `position`, `prediction`, `date`, `habit`, `seed`, `soul`, `commitment` | none | yes | yes | Soul's Memory, pins and character pages; Time's dates; chat's navigator |
+| resident | `figure` | none | yes | yes | shown nowhere today |
+| resident | `noun`, `alias`, `observation`, `statement`, `candidate` (each by its key) | none | yes | yes; a noun's page copies the noun, and each part shown on it its own | Records' Nouns |
+| resident | `letter`, `self_letter`, `message`, `reply_draft` | none | yes | yes | Mail, chat's Mail, the bell's reply; Soul's letters to her next self |
+| resident | `transcript/<session>/<turn>` and `transcript/<session>` whole | none | yes | yes | chat's turns and Sessions; Time's day sessions |
+| resident | `transcript/<session>#<turn>` (`turn_anchor`) | — | — | never copied; the turn's full form is | — |
+| resident | `transcript/<session>/<sequence>` (`sequence`) | — | — | never copied; a view holding only a sequence is disabled | — |
+| resident | `folder/<path>/` (seshat/citations#2; the server's grammar only, not the client's port nor the shared table) | — | — | none in this task (an open question to the task's owner; the lean) | a step's result or slot only, as a stored string |
+| house | `doc/<path>` | shown commit | yes | yes | house Records, the document screen |
+| house | `thread/<id>` whole | loaded commit (seshat/household#9) | yes | yes | Chat's cards and opened threads, Work's Chat, the document screen's thread |
+| house | `thread/<id>/<n>` reply | loaded commit | yes | yes | an opened thread's replies, the thread sheet |
+| house | `task/<n>`, `step/<n>.<k>`, `question/<n>.<k>/q<m>` | none | yes | yes | Work |
+| house (short) | `T<n>` (`short_task`) | — | — | never copied; `house/<name>@<srv>:task/<n>` is | — |
+| succession | `doc/<path>` | shown commit | yes | yes | its workspace's Records |
+| succession | `thread/<id>` whole | loaded commit (seshat/household#9, janus/workspace#4) | yes | yes | its workspace's Chat, a step's Chat |
+| succession | thread reply | — | — | no form, no control (apsu#71) | — |
+| succession | `task`, `step`, `question` | none | yes | yes | its workspace's Work |
+| code | `pr/<n>` | none | no | yes | Work's attached pull requests and Records |
+| code (legacy) | `github:pr/<n>` (`legacy`) | — | — | never copied; the row's repository's full form is | — |
+| code | `file/<path>` | shown commit | no | yes | shown nowhere today but as chips |
+| code (address) | the code host's pull and blob addresses (`address`) | — | — | never copied; the `pr` or `file` form is | — |
+| code | `decision/<dir>/<name>/<n>`, `decision/systems/<system>/<subsystem>/<n>` | the commit the view shows; unpinned on the default branch with none | no | yes | shown nowhere today but as chips |
+| code | `section/<path>/<n>[.<m>…]` | as decision | no | yes | shown nowhere today but as chips |
+| code (short) | `<name>#<n>`, `system:<name>#<n>`, `screen:<name>#<n>`, `<system>/<subsystem>#<n>` (`short_decision`) | — | — | never copied; the decision's full form is | — |
+| code (short) | `spec §<n>` (`short_section`) | — | — | never copied; the section's full form is | — |
+| resident, house, succession | a form without its server, a document without its extension (`short`) | — | — | never copied; the form with both is | — |
+| any | a malformed ref or pin | — | — | disabled with its reason | — |
+| resident | one journal entry, one scene, one state line | — | — | no citable kind, no control; the document holding it has one | Time's day (entries, scenes) |
+| — | queue history events, reactions, a bare `#<n>` | — | — | no kind, no control | — |
+
+The spellings placed: `short`, `canonical`, `turn_anchor`, `sequence`, `legacy`, `full`, `address`, `short_decision`, `short_section`, `short_task`.
+
+**Acceptance examples** (client#74). Examples 1 to 8 and 13 to 15 assume the name is set; 16 is the unset state.
+
+1. *Document at the shown head.* A house document shown at 3c1ff9fae876, copied from its header: `house/strut@<srv>:doc/shared/lily/design/ui-spike-04-promote.md@3c1ff9fae876`; the confirmation shows that string.
+2. *Older version on screen.* A document shown at `9f31c2a` while its head is `c47d0e1` copies `…@9f31c2a`, never `c47d0e1`.
+3. *Her library document.* Her design document shown at `6488a9c`: `lily@<srv>:design/ui-spike-07-composer.md@6488a9c`.
+4. *Task, step, question: no pin.* Task 196's card copies `house/strut@<srv>:task/196`, step 196.3's row `house/strut@<srv>:step/196.3`, question 193.1/q2 `house/strut@<srv>:question/193.1/q2`; none carries a commit, and nothing copies `T196`.
+5. *House thread reply.* Reply 4 of a house thread whose view loaded at `45f732b`: `house/strut@<srv>:thread/2026-12-13-some-ui-changes-that-i-ve-been-mulling/4@45f732b`.
+6. *Transcript turn.* A turn in her chat: `lily@<srv>:transcript/<session>/<turn>`, no pin.
+7. *Records.* Bookmark 42: `lily@<srv>:bookmark/42`; letter 3114: `lily@<srv>:letter/3114`; a noun, an alias, an observation, a statement part and a candidate by key, `lily@<srv>:noun/<key>` and the like, none pinned.
+8. *Round trip, on valid fixtures.* Over fixtures whose targets exist and that the viewer may read and reply to, each string of examples 1 to 7 and 13 to 15, pasted into a house thread reply, passes the server's write rule unrewritten, is extracted as one occurrence with the same scope, server, kind, ref and pin, and resolves to the thing it was copied from.
+9. *Clipboard refused.* With `clipboard.writeText` refused, the confirmation becomes a selected field holding the whole string with "Couldn't copy — select and copy it"; nothing is written to the server.
+10. *No kind, no control.* A queue history event and a reaction show none.
+11. *Disabled with a reason.* A document view whose read carries no commit shows the control disabled, described "No commit loaded for this view; reload"; pressing it copies nothing.
+12. *Keyboard and phone.* Tabbing onto a bookmark row shows its control, named "Copy citation lily@<srv>:bookmark/42"; Enter copies and the confirmation is announced. On a 360 px phone the row shows it without hover, as a 44 px target, and the confirmation's string doesn't break inside `3c1ff9f`.
+13. *Outside repository document.* Her copy of `systems/apsu.md` shown as it stood at her repository's `a1b2c3d`, its frontmatter naming upstream `39597c9`: `lily@<srv>:doc/github/SwaggerAllen/Oneiroi/systems/apsu.md@a1b2c3d`, never `@39597c9` and never `doc/SwaggerAllen/…`. An outside page copies `lily@<srv>:web/<key>@<her commit>`. A view holding only the upstream commit or the fetch instant is disabled with "No commit of this resident's repository loaded for this copy; reload".
+14. *Succession reply: none.* In a succession's workspace a step's thread view has a control in its header (`succession/lily-7@<srv>:thread/<id>@<commit>`) and none on any entry; the same layout on the house's shelf has one on every reply.
+15. *Code.* A pull request row copies `github/SwaggerAllen/Oneiroi:pr/310`, no server, no pin, never `github:pr/310`. Given a decision's parts at `39597c9`, the builder gives `github/SwaggerAllen/Oneiroi:decision/systems/apsu/64@39597c9`, never `apsu#64`; a subsystem's, `…:decision/systems/kumbukumbu/memory/3@<commit>`; a section, `…:section/design/oneiroi-spec/9@39597c9`, never `spec §9`. No view shows a decision or section as a thing of its own today, so these three are held on the builder.
+16. *No server name.* With the account answering no name, a bookmark row's and a document header's controls are disabled, described "This server has no name yet (APSU_SERVER_NAME), so no citation can be formed"; the pull request row still copies, and its string pasted in a reply is stored unrefused. With the account read failed, the same controls say "Couldn't read your account, so no citation can be formed" and why, never that the server has no name.
+17. *Coverage holds, and drift fails it.* With the table and the grammar at version 5 the five checks pass (every kind has a row, all ten spellings are placed, every occurrence read from the shared table's and the corpus's texts finds its row, among them `T12`, `sunna/queue#3`, `sunna#151`, `spec §6.3`, `github:pr/12`, the two code-host addresses and the malformed ones, and every sample reads back as its target). Each of these then fails it: `GRAMMAR_VERSION` raised to 6 with the table left at 5; `alias` taken out of the table; a kind added to `RECORD_KINDS`; `short_task` left out of the spelling map (a compile error).
+18. *No false success.* A deleted task, a step the server sent as `196.` and a document whose shown commit isn't in its read never show "Copied" and never call the clipboard: each is disabled with its reason. A target the viewer can't read is not shown, so has no control.
+19. *A day's rows.* Her journal for 2026-12-27 shown in Records' viewer at `<commit>` copies `lily@<srv>:journal/2026-12-27.md@<commit>` from its header; entry 4 on Time's day has no control, and nothing copies `journal/2026-12-27/4` or its `.md` spelling.

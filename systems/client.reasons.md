@@ -140,3 +140,18 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #70
+The witness can't type citations from memory the way residents can, and a string assembled by hand is the likeliest to be wrong; a control on everything citeable gives him the string the grammar itself produces. It is built from the thing's own parts because the canonical form keeps a short form as written, and a short form names the reader's house, not the task's. The pin is the commit on the screen because a pinned citation is meant to name what its writer was looking at.
+
+## #71
+The confirmation shows the whole string so the viewer sees what he got, for five seconds because a full citation takes longer to read than the one word the existing copy button shows for two. A refused clipboard still hands the string over, since losing it is the one outcome worse than not copying. Hover keeps desktop lists quiet; touch has no hover.
+
+## #72
+A citation that can't be formed must not become a guessed one: a short form means something else in another house, an unpinned string names a version nobody saw, and a string the server's write rule would refuse fails when pasted. A failed account read is told apart from an unset name because their remedies differ.
+
+## #73
+Coverage drifts silently: a kind or a shape can be added without anyone revisiting the control. Holding the table to the grammar's tables, spellings, fixtures and version makes that drift fail a test; the version is what catches a new shape inside an existing kind and spelling.
+
+## #74
+The examples are what the build is tested against, numbered so each review can find its own.

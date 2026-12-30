@@ -1329,3 +1329,15 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat and a task session use the thread composer, "+" and all.
 - **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
 - **Chips naming this server** link as their short form does (client#46).
+
+## Copy citation
+
+Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's). The house's name comes from its shelf; a house with none disables every control on its things, "This house has no name for citations yet".
+
+- **Records**: a house document's view, the house's own files among them, copies `house/<name>@<srv>:doc/<path>@<commit>` at its read's commit, shown beside the control.
+- **The document screen**: its header copies the document at its shown pin. The floating bar and the thread sheet copy the thread whole, and each house reply `thread/<id>/<n>`, at the commit the thread's read answered; on her document, her thread whole at her repository's commit and each reply unpinned (seshat/household#9).
+- **Chat**: each thread card copies its thread at the commit the shelf was read at (seshat/household#9); an opened thread copies itself in its header and each reply on its row, at the commit it was read at.
+- **Work's Chat**: each thread row at the commit Work's thread list was read at; an opened thread as Chat's.
+- **Work**: each Backlog card and Triage card copies `task/<n>`; a task's page its task in the header and each step row its step; an activity's page `step/<n>.<k>`; a question's page and each question row (Questions beside, Work's Questions, the waiting view) `question/<n>.<k>/q<m>`; the waiting view's step rows their step. All unpinned, from the number in the data, never a label.
+- **Work's Records**: each record row copies its slot's citation in full, at the pin the row shows; a pull request `github/<owner>/<repo>:pr/<n>`, as the attached pull request on a step page does.
+- **None:** the Charter page (its read holds versions, not a commit; `CONTRACT.md`'s Records view has the control), search hits, gate sheet rows and the merge pass's facts (steps and questions named inside another step's facts, each with its own row elsewhere).

@@ -141,3 +141,10 @@ rest, kept and shown, with no effect.
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside a check-in's words** in Rhythm, and beside a report's words, her workspace (client#47, client#50).
+
+## Copy citation
+
+Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+
+- **A day**: each session row copies `transcript/<session>`; journal entries and scenes have none (no citable form, T277 and T210), and the day's journal and scenes files carry the control in Records' viewer.
+- **Important dates**: each row copies `date/<n>`.

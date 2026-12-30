@@ -271,6 +271,8 @@ The citation edges (`seshat_reference`) and records as citers (`seshat_record_re
   - *Her house.* `T<n>` in a file of a resident's library is stored as an occurrence of task `<n>` of her house's queue, under her house's name, and in a house's own documents and thread posts as one of that house's; so a task's cited-by lists it beside its full citations. It is still stored as written and resolved for its reader (apsu#92).
   - *No scope.* Where the grammar names no scope for an occurrence (`T<n>` in the file of a resident with no named house, or in a succession workspace's files; a platform short form with no repository configured), the occurrence is kept with an empty scope and reads as its resolution says, "no house" for the short form; it is never dropped and never refuses the file's index or the commit's occurrences.
   - *Length.* An occurrence's string and ref are kept whole, whatever their length.
+- **#4 A follow of a versioned target answers the commit it opened, pinned or not.** (Proposed by task #196's decision transfer, not built.) Adds to seshat#146; read by client#70. An unpinned follow of a document, a thread or an outside copy answers the commit it opened, as a pinned one does; for an outside copy, the commit of her repository at which the opened copy stood (seshat#151). A record's follow answers none.
+
 ## seshat#9 Pinakes, the citation index
 
 Greek, PIN-uh-keez.
