@@ -502,7 +502,7 @@ features:
     system: "brain, adapters, memory, schedule"
   - id: F101
     feature: "The resident's safe word stops a call before it runs on every tool path, and the turn names the first dropped call"
-    today: "Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release."
+    today: "Built (brain#206 to #209, kumbukumbu#202). The platform checks decoded arguments, stops a compaction flush, latches runner and coder turns and records one stop line. The streamed input cut takes a runner kit release. Proposed, not built (task #215's decision transfer: brain/turn#2, brain/turn#3, brain/runner#2, superseding brain#207 to #209): the flush's own words stop the turn as its calls do, before any summary or reply, keeping that round's cut words; clean words beside a dropped flush call kept; a runner stop at start in words latching a cause that names no call; the flush prompt telling her, in lowercase."
     system: "brain, memory, runner kit"
   - id: F102
     feature: "Noun documents: any noun that matters gets her own document, with aliases, a cheap placeholder that grows in place, dated and sourced observations each in its own domain, merges that keep both histories, and portraits become the person kind"

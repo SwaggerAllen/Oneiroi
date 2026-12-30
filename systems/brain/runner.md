@@ -47,6 +47,25 @@ Her runtime, the platform or a runner, as her witness's setting; the runner as a
   - Wait for complete, failure or lease expiry to conclude while calls are refused, unless the witness presses Stop first. Keep the calls already run on every ending. Use the board's first dropped label when present, otherwise label the kit's `dropped.name` from its input via `Tools.call_label/2`. An ending without the kit's cut words, including failure, expiry and a later witness Stop, says “(her words before the stop did not come back from her runner)”.
   - The platform protects calls on deploy. The matching streamed-input brake in the runner kit reaches the machine with a kit release. An older kit can return words written after a refused call in its completion, because the platform cannot order those words against the call. The kit update cuts the reply there. The future matching kit catch under T123 depends on this same rule, and the shared platform brake already applies to calls through that path when it is available.
 
+- **#2 A runner call latches the safe-word cause on its own turn, with or without a call to name.** (Proposed by task #215's decision transfer, not built. Supersedes brain#208; it adds the cause with no call, from the flush's words at start. Extends brain#157 through brain#160 and brain#172.)
+  - The runner's `/mcp` path checks brain#206 before dispatch and returns a tool error for the matching call. The board latches its label as the resident's safe-word cause, distinct from the witness's Stop under brain#61. Keep the first cause and, for a safe-word stop, the first dropped label when there is one.
+  - A turn whose flush stops on her words during start (brain/turn#2) latches the safe-word cause with no call named. It concludes at start, never reaches the backend, is never leased again and keeps its slot until its task ends. Every path below that names the first dropped call names none for it and says only that the safe word stopped the turn, in brain/turn#3's words.
+  - Apply the following to a safe-word-latched turn. The existing witness-stopped paths keep their current rules.
+
+    | Path | Safe-word-latched turn |
+    |---|---|
+    | Call pinned by header, or unpinned with `turn` naming it | Refuse on that turn, name the first dropped call when there is one and say the safe word stopped it. An explicitly named latched turn cannot fall through to another turn. |
+    | Unpinned call naming no turn | Use the newest eligible held turn, excluding every stopped turn. |
+    | Status and heartbeat | Admit and extend the lease so the runner's ending can arrive. |
+    | Complete | Admit and take the turn off the board. Conclude as safe-word-stopped regardless of the body's ending and keep the words returned. |
+    | Failed, whatever its reason | Admit and take the turn off the board. Conclude as safe-word-stopped without running the usual failure decision, counting a lapse, requeueing, applying a rate-limit hold, falling back or returning an ordinary failure refusal. |
+    | Lease expiry | Take the turn off the board and conclude as safe-word-stopped without lapsing or requeueing it. |
+    | Leasing, offline fallback and slot accounting | Never lease the latched turn again or fall it back to the platform. It counts against its slot until its task ends. |
+    | Witness Stop after the latch | End immediately, with the original safe-word cause and label, if any. |
+
+  - Wait for complete, failure or lease expiry to conclude while calls are refused, unless the witness presses Stop first or the turn already concluded at start. Keep the calls already run on every ending. Use the board's first dropped label when present, otherwise label the kit's `dropped.name` from its input via `Tools.call_label/2`. An ending without the kit's cut words, including failure, expiry and a later witness Stop, says “(her words before the stop did not come back from her runner)”; a turn concluded at start keeps the flush's cut text instead.
+  - The platform protects calls on deploy. The matching streamed-input brake in the runner kit reaches the machine with a kit release. An older kit can return words written after a refused call in its completion, because the platform cannot order those words against the call. The kit update cuts the reply there. The future matching kit catch under T123 depends on this same rule, and the shared platform brake already applies to calls through that path when it is available.
+
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/brain/runner.ex` declares them: brain/error, brain/live, brain/tools, agathos-daimon, nisaba, sunna.
