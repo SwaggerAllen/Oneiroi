@@ -18,6 +18,7 @@ paths:
   - priv/repo/migrations/*_gaia*.exs
   - test/oneiroi/gaia/**
   - test/oneiroi_web/contract_test.exs
+  - test/oneiroi_web/household_contract_handles_test.exs
   - lib/oneiroi_web/controllers/unread_controller.ex
   - priv/repo/migrations/20261101000010_witness_names_left_behind.exs
   - test/oneiroi_web/feedback_test.exs
@@ -274,10 +275,11 @@ contribution rule under it (#84, #85).
   - *What reads it.* The client forms the fully qualified citation (apsu#63) and links a chip naming this server as its short form (client#46, client#48); with no name, both are off and say why.
   - *A rename.* A new name is seen at the client's next read of the account; the old one is never kept for it.
   - *As built.* `GET /v1/me` answers `server`, `APSU_SERVER_NAME` as it is read at that request, or null. Tested by `test/oneiroi_web/me_server_name_test.exs` (two accounts, a rename, unset); the client reads it through `client/src/next/shell/serverName.ts` (client#46).
-- **#89 The contract read names each member's handles: the words a mention of them may use.** (Proposed by task #194's decision transfer, not built.) Adds to gaia#27's members; uses gaia#45 and seshat/turns#3.
+- **#89 The contract read names each member's handles: the words a mention of them may use.** Adds to gaia#27's members; uses gaia#45 and seshat/turns#3.
   - *What it carries.* Each member in the contract read carries its handles beside its kind, id and name: a resident's name and slug, a witness's name as the house calls him and his name-folder (gaia#45) once he has given a name. They are the handles the house's mention readers match (seshat/turns#4), never an email.
   - *Who reads it.* Every member who reads the contract, as now; the handles name nothing the house's repository does not already show (a resident's slug, a witness's folder).
   - *The build's, within bounds.* If the contract read cannot be read again often enough for client#67's 60 seconds, a separate members-only read answering kind, id, name and handles serves instead.
+  - *As built.* The contract read itself carries them; no separate read was needed. They come from one source, `Oneiroi.Gaia.household_member_handles/1`, which the house's mention reader and the task mention reader both match by, so the read and the readers cannot differ: a resident's slug then name, a witness's name then folder, a witness with no name only the name the house calls him. Tested by `test/oneiroi/seshat/mention_grammar_test.exs` (the read's handles each name that member alone through both readers) and `test/oneiroi_web/household_contract_handles_test.exs` (the route answers them, never an email).
   - *Acceptance.* screen:next-house's mention examples 26 to 28.
 
 ## #10 Initial vs target

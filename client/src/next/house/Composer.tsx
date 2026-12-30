@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDraft } from '../state/drafts';
 import { CitePlus } from '../shell/picker/CitePlus';
+import { Mentions } from './mentions/Mentions';
+import type { Where } from './mentions/list';
 import type { SendTo } from '../../api/types';
 import { sendHint, type Recipient } from './sendTo';
 import * as chat from '../chat/chat.css';
@@ -20,6 +22,12 @@ import * as css from './threads.css';
  * message. There is no turn mode and no checkbox: the dropdown and the
  * send button are the whole of it (Andrew, 2026-12-03). The house's
  * threads never show it: sending to one resident is a succession's alone.
+ *
+ * With `mentions` (where its words post: a house thread, or a task's
+ * thread or work document thread) the box offers the mention list
+ * (client#62); a succession's threads and a task session pass none. What
+ * `send` answers is said under the box, the server's note on a mention
+ * that woke nobody among it (client#68).
  */
 export function Composer({
   label,
@@ -33,6 +41,7 @@ export function Composer({
   ready = true,
   aside,
   draft,
+  mentions,
 }: {
   /** The draft's identity (client#31): what is written stays there until it is sent, whatever is navigated. */
   draft: string;
@@ -55,6 +64,8 @@ export function Composer({
   ready?: boolean;
   /** Beside the refusal line, over the form: the house's way to close a thread. */
   aside?: ReactNode;
+  /** Where the words post, for the mention list (client#62); absent, `@` is ordinary text. */
+  mentions?: Where;
 }) {
   const [words, setWords] = useDraft(draft);
   const [to, setTo] = useState<SendTo>('all');
@@ -118,6 +129,7 @@ export function Composer({
         )}
         <div className={chat.composer} style={recipients ? { padding: 0 } : undefined}>
           <CitePlus target={box} value={words} onChange={setWords} />
+          {mentions && <Mentions target={box} value={words} onChange={setWords} where={mentions} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {head}
             {/* In this column the chat input's `flex: 1` would set the height and undo the growing; its width is the column's. */}

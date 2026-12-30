@@ -1045,9 +1045,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     merges; seshat#131) and one link line for each person's post in its
     work document threads (author, document, first words, a jump to the
     post), never unread. A house document thread on a linked document adds
-    none. In it the witness's composer offers no `@` completion (the
-    mention list below is proposed, client#62, not built) and
-    says "Ask with a queue question", linking to the question form on the
+    none. In it the witness's composer offers the mention list (below,
+    client#62) and says "Ask with a queue question", linking to the question form on the
     step (client#34, seshat/turns#3): the open layer's first ready or
     active step's page, else the task's. A person's post there, or in a
     work document thread, starts or joins that thread's round for the
@@ -1265,9 +1264,9 @@ history and edit stay theirs).
   reply starts it); once it is shared to the house its house thread
   too, *In the house*. A house document has its house thread (the first
   reply posts on the document and starts it). A reply written anywhere
-  appears without a reload. *Proposed, not built:* the reply box on *In
-  the house* offers the mention list and shows the server's note on a
-  mention that woke nobody (client#62, client#68; "The mention list"
+  appears without a reload. The reply box on *In the house* offers the
+  mention list and shows the server's note on a mention that woke
+  nobody (client#62, client#68; "The mention list"
   below).
 - **Its threads' kinds** (task #50's decision transfer; built in the
   client): the sheet lists each of the document's threads with its kind, **House** (a house
@@ -1336,7 +1335,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## The mention list
 
-*Proposed by task #194's decision transfer, not built.* client#62 to client#69, seshat/turns#4, gaia#89.
+Built (task #194): client#62 to client#69, seshat/turns#4, gaia#89, in `client/src/next/house/mentions/`. Examples 1 to 31 are tested in jsdom and on the server; 32's phone and screen reader are not checked on a device.
 
 Typing `@` and at least one character in a thread composer opens a short list of what could be mentioned there; each row shows the exact text it inserts and what that mention will do, and choosing one replaces what was typed after the `@` with the full mention and one space (client#62 to client#65). It only types: a sent mention means what seshat/turns#3 says, completed or typed.
 
