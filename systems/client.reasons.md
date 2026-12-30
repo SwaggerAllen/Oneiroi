@@ -140,3 +140,27 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #140
+The Backlog page had become one long stack: the backlog, what finished, the templates, the setup and the plugins, with Triage reached by a link and leading back by a way of its own. A row of tabs gives each its own place, while Backlog stays one bottom tab, because all four are the backlog's. Triage keeps its address so client#44's links and Back keep working; its own way back goes because Queue is beside it, which leaves the row and the browser's Back as the only ways, with no second rule to keep in step. The row grants nothing, so who may read Triage stays the routes' decision. A succession's queue has no triage and stays one page, as it was built.
+
+## #141
+History is the finished list and nothing more. A log of changes to the backlog is out of scope. It is the same read moved, so nothing about what counts as finished can drift between two places. A History from which nothing opens is a dead end, so a title opens its task as a backlog row's does; nothing else becomes a control, so a row is never mistaken for a batch or a link to one. Every row is reachable without a fetch because the read already holds them all.
+
+## #142
+The Activity plugins card was built as part of setting up the house queue, and what it enables is what templates can use, so it sits with them. A template's way back went to the list because the templates were there; it goes where they now are.
+
+## #143
+A filter in force out of sight narrows a view without saying so, so every filter shown is applied and none is applied unseen. Triage and Templates have nothing the four filters narrow, so they carry none, and the filters come back from a memory of their own when Queue or History is pressed again. The bottom bar's stack cannot serve, since coming back to a place already on it drops what was above it; a value kept apart can. It lives in the page's memory only, so nothing is kept past a reload that the address does not say.
+
+## #144
+New task is one act wherever it is started, so it is one button in one place. Its Back went to the unfiltered list, losing the tab and filters it was opened from; the address now carries them, so the way back survives a reload, a bookmark and a share. `from` accepts only the four tabs' paths so an address can never send Back out of the backlog's tabs, and it grants nothing because the tab it names decides its own access. A document's start keeps the browser's back because the page it came from is not a tab.
+
+## #145
+The address is where you are (client#30), so each tab is one. Back steps through tabs and not through filter changes, matching how filters already replace their history entry. Naming the tabs in the back bar says where Back goes. The parser is shared with a succession's workspace, so the page, not the parser, keeps the views to the house.
+
+## #146
+The count counts the whole house, so off Queue it opens its own link rather than adding a status to whatever address is showing: on History that would show only the line that finished tasks have no current status, and on Triage or Templates it would put a filter where none may be. On Queue, keeping the other filters is how it behaves today.
+
+## #147
+As with sunna/queue#15, the examples are where the rules meet each other: the tabs, the two memories, `from` and the filters. Holding the build to each as a test is what lets it be checked against the documents without reading the proposal again.

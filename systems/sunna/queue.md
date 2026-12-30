@@ -652,6 +652,10 @@ The household's queue stream and each task's stream, their snapshot and the one-
     - 94. *A witness's own task at the sort.* A witness's own unstarted task in no batch is swept into triage.
     - 95. *Before the backlog's tabs.* With no tab row, the Backlog page's Triage link and Work's header count both open `#/work/triage`, and Back returns to the Backlog with its query.
     - 96. *With the tabs.* With the tab row, the same address opens with Triage selected, and there is no second link.
+- **#90 Example 95 of sunna/queue#15 holds only before the backlog's tab row, and example 96 is held once client#140 is built.** (Proposed by task #204's decision transfer, not built.) Adds to sunna/queue#15 and client#44.
+  - *In the house.* Once client#140 is built, the house's Backlog has the tab row, so example 95's condition (no tab row) never arises there. Its test goes, with Triage's "‹ Backlog" presses, and example 96 (the same address opens with Triage selected, and there is no second link) is true and is tested in `client/src/next/house/Triage.test.tsx` in its place.
+  - *Elsewhere.* A succession workspace's queue has neither the view nor the link, so neither example applies there, as now.
+  - *The rest.* The other ninety-four examples, and the test holding each, are unchanged.
 - **#26 The witness decides triage by default; a resident decides from her main conversation or a delegated session, never from the conversation that filed the task.** (Supersedes sunna/queue#12.)
   - *Who.* A witness, by default: his bell, his count, his screen. A resident, from her main conversation (surface kind `chat`) and from a delegated session (sunna#264) within its frozen scope (sunna/work#6); while her delegated sessions are switched off (agathos-daimon#75), from her main conversation alone.
   - *Never the filing conversation.* A decision from the conversation the filing records is refused, naming who may decide instead. A delegated session also cannot decide what the conversation that fired it filed, so firing one is no way round. A task filed in her main conversation waits for a witness, another resident, or a session she fired from elsewhere.
