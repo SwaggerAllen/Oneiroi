@@ -997,6 +997,41 @@ defmodule Oneiroi.Apsu.NearestTest do
     end)
   end
 
+  # 2026-12-30: a statement cancelled outside a savepoint of its own (the
+  # index check, `status/1`, under a checkout's last millisecond) aborted
+  # the turn's transaction, and putting the bound's settings back raised
+  # `DBConnection.TransactionError`, crashing the turn (apsu#83).
+  test "a bounded read cancelled outside a savepoint of its own leaves the transaction usable" do
+    configure(%{{:apsu, :nearest_timeout_ms} => 20})
+    bare = fn -> Repo.query!("SELECT pg_sleep(1)") end
+
+    Scope.platform(fn ->
+      # pgvector's own default (off before 1.0, strict_order from it).
+      %{rows: [[before]]} =
+        Repo.query!("SELECT coalesce(current_setting('hnsw.iterative_scan', true), 'off')")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert [] == Nearest.bounded(bare, [], "a test's read")
+          # Under the index's scan settings too, put back inside the bound.
+          assert [] ==
+                   Nearest.bounded(fn -> Nearest.scanning(10, bare) end, [], "a test's scan")
+        end)
+
+      assert log =~ "a test's read ran past its statement timeout"
+      assert log =~ "a test's scan ran past its statement timeout"
+      assert log =~ "apsu_nearest_transaction_aborted"
+
+      assert %{rows: [["0", ^before]]} =
+               Repo.query!(
+                 "SELECT current_setting('statement_timeout'), " <>
+                   "coalesce(nullif(current_setting('hnsw.iterative_scan', true), ''), 'off')"
+               )
+
+      assert [:read] == Nearest.bounded(fn -> [:read] end, [], "a test's read")
+    end)
+  end
+
   test "a checkout's bounded reads end by APSU_NEAREST_CHECKOUT_MS from its start (apsu#97)" do
     configure(%{{:apsu, :nearest_timeout_ms} => 300, {:apsu, :nearest_checkout_ms} => 500})
     slow = fn -> Repo.query!("SELECT pg_sleep(1)", [], Nearest.savepoint()) end
