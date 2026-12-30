@@ -51,5 +51,7 @@ Two flows running side by side over the same pull requests would leave some task
 ## #3
 A wait on a spin-off means the source must not ship without it, and the merge is how it ships. The pass read no task waits, so without this an approved pull request would merge past the spin-off. Clearing the wait triggers a pass because nothing else would: the pull request's checks may be long finished.
 
+Text until PR #509.
+
 ## #4
 A wait that holds the task's end has to hold its merge, since the merge is how the work ships; only a spin-off's wait did, so an ordinary wait set late let the work merge past what it waited on. The spin-off wait already had a hold with a line people read; giving every wait the same hold keeps one place that says why a merge waits. The pass reads the waits again just before its call because a wait can land between eligibility and the merge.

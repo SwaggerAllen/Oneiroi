@@ -553,6 +553,153 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
     assert Enum.all?(rest, &(&1.actor == platform))
   end
 
+  # sunna/queue#56: the platform's nothing-to-do skip reads the wait as it
+  # acts, in the aggregate itself, whatever its caller read.
+  test "56: the nothing-to-do skip skips nothing of a waiting task, and skips once it clears" do
+    s = fold([opened(310), opened(311)])
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 310,
+          on: 311,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [310, 311], waits: %{}}
+        })
+      )
+
+    skip =
+      cmd(C.SkipNothingToDo, %{
+        actor: Actor.new(:job, "plugins"),
+        task: 310,
+        skips: [%{"act" => "310.1", "words" => "nothing today"}],
+        note: "Nothing to do"
+      })
+
+    assert {_s, []} = run(s, skip)
+
+    {s, _} = run!(s, cmd(C.ClearTaskWait, %{task: 310, on: 311, how: "done", note: nil}))
+    {_s, events} = run!(s, skip)
+    assert events != []
+  end
+
+  # sunna/queue#61 example 29 (sunna/queue#59): a standing waiver across a
+  # mark and a wait waives its review once, when the last of the two lifts,
+  # in either order.
+  test "61 example 29: a standing waiver across a mark and a wait waives once, whichever lifts last" do
+    her = Actor.new(:resident, "r")
+
+    layers = [
+      [%{id: "320.1", name: "Draft", type: "implement", assignee: "witness:#{@h}"}],
+      [
+        %{id: "320.2", name: "Hers", type: "review", assignee: "resident:r"},
+        %{id: "320.3", name: "Last", type: "review", assignee: "witness:#{@h}"}
+      ]
+    ]
+
+    mark = fn s, action, args ->
+      run!(s, %C.ChangeMark{
+        actor: witness(),
+        id: @h,
+        at: @at,
+        task: 320,
+        action: action,
+        args: args,
+        witness: "witness:#{@h}",
+        members: ["witness:#{@h}"]
+      })
+    end
+
+    wait = fn s ->
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 320,
+          on: 321,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [320, 321], waits: %{}}
+        })
+      )
+    end
+
+    clear = fn s ->
+      run!(s, cmd(C.ClearTaskWait, %{task: 320, on: 321, how: "done", note: nil}))
+    end
+
+    proceed = fn s -> mark.(s, "mark_answer", %{"answer" => "proceed", "note" => "yes"}) end
+    waived = fn events -> Enum.count(events, &match?(%E.ReviewWaived{act: "320.2"}, &1)) end
+
+    start = fn ->
+      s = fold([opened(320, layers: layers), opened(321)])
+      {s, _} = run!(s, cmd(C.StandWaiver, %{task: 320, note: "all mine", actor: her}))
+      {s, _} = wait.(s)
+      {s, _} = run!(s, cmd(C.TakeActivity, %{task: 320, act: "320.1"}))
+      {s, events} = run!(s, finish(320, "320.1"))
+      assert waived.(events) == 0
+      {s, _} = mark.(s, "mark", %{"question" => "Why?"})
+      s
+    end
+
+    # The wait clears first: the clearing only; the mark's answer waives.
+    s = start.()
+    {s, events} = clear.(s)
+    assert waived.(events) == 0
+    {s, events} = proceed.(s)
+    assert waived.(events) == 1
+    assert s.acts["320.2"].waived_by == "resident:r"
+
+    # The mark is answered first: nothing waived; the clearing waives, once.
+    s = start.()
+    {s, events} = proceed.(s)
+    assert waived.(events) == 0
+    {s, events} = clear.(s)
+    assert waived.(events) == 1
+    assert s.acts["320.2"].waived_by == "resident:r"
+  end
+
+  # sunna/queue#61 example 13 (sunna/queue#55): a run that can't go on
+  # without the task waited on ends unfinished and its step rests, on an
+  # ordinary wait as on a spin-off's; one clearing of two lifts nothing,
+  # the last lifts it.
+  test "61 example 13: a step whose run can't go on rests on any wait, lifted by the last clearing" do
+    s = fold([opened(330), opened(331), opened(332)])
+
+    set = fn s, on ->
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 330,
+          on: on,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [330, 331, 332], waits: %{}}
+        })
+      )
+    end
+
+    {s, _} = set.(s, 331)
+    {s, _} = set.(s, 332)
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 330, act: "330.1"}))
+
+    {s, [%E.StepRested{act: "330.1", questions: []}]} =
+      run!(s, cmd(C.RestStep, %{task: 330, act: "330.1", run: "run-1"}))
+
+    assert s.acts["330.1"].status == "active"
+
+    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 330, on: 331, how: "done", note: nil}))
+    refute Enum.any?(events, &match?(%E.RestLifted{}, &1))
+
+    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 330, on: 332, how: "done", note: nil}))
+
+    assert [%E.RestLifted{act: "330.1", cause: "wait cleared"}] =
+             Enum.filter(events, &match?(%E.RestLifted{}, &1))
+
+    assert s.acts["330.1"].rested == nil
+  end
+
   test "21: a waiver in front of a gated step is refused as before, naming it, and nothing is held" do
     layers = [
       [

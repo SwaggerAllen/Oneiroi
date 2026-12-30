@@ -9,8 +9,13 @@ import { workHref, workPath } from './workRoutes';
  * styled apart and never merged into it. It offers no cancel: nothing was
  * cancelled. Nothing when the task waits on none. The words are the
  * server's (`blocked` on the task's read); this only draws them.
+ * `stopWaiting`: whoever may remove the wait gets **Stop waiting…**, a link
+ * to the task's page, where the move is (given off that page only).
  */
-export function WaitBanner({ task }: { task: QueueTask }) {
+/** Whoever may remove a task's wait: its owner or a witness, while it is open (sunna/queue#55). */
+export const mayStopWaiting = (task: QueueTask, me: string) => task.status === 'open' && (task.owner === me || me.startsWith('witness:'));
+
+export function WaitBanner({ task, stopWaiting = false }: { task: QueueTask; stopWaiting?: boolean }) {
   const b = task.blocked;
   if (!b) return null;
   return (
@@ -25,6 +30,12 @@ export function WaitBanner({ task }: { task: QueueTask }) {
             </a>
           </span>
         ))}
+        {stopWaiting && (
+          <span>
+            {' · '}
+            <a href={workHref(workPath.task(task.number))}>Stop waiting…</a>
+          </span>
+        )}
       </span>
       {b.stuck.map((s) => (
         <span key={s.act} aria-label={`${s.act} is stuck`} style={{ borderInlineStart: '4px solid #c0392b', padding: '6px 10px', background: '#c0392b14' }}>

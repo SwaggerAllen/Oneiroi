@@ -354,6 +354,8 @@ A question already holds a step's close while it is open; a find filed from a st
 ## #8
 Waits have to survive triage decisions or the work they guard can start early. A fold moves the folded task's work into the source, so whatever needed that work now needs the source; whatever the folded task needed, the source's folded work now needs. Siblings from one step may wait on each other before they are accepted because the step that found them often knows their order. Checking the moved waits together, and counting them from the moment of the fold, is what keeps a fold from making a loop that no single wait would.
 
+Text until PR #509.
+
 ## #9
 Some finds belong to the step that found them: the work is small, or it is the step's own outcome stated better. Folding returns it there with the decider's name on it, rather than spinning off a task that would be done before the source anyway. Only work steps take folded work because only they produce it; transfers and conflict resolutions are included because they must not widen scope on their own, and a fold is how a decider widens it on the record. The filing closes last and the fold completes on restart so that no waiter is released while the work has nowhere to be. A fold stopped partway is finished before its source closes, rather than refusing the close, so the source's owner is never stuck waiting for a restart, and the close then names the folded work it takes with it (sunna/queue#10).
 
@@ -362,6 +364,8 @@ A close made before a fold was made without the folded work, so it cannot stand.
 
 ## #11
 Sometimes the find is something the source cannot rightly go on without. An ordinary wait stops only new steps, and the merge pass does not read waits at all, so an approved pull request would merge past the spin-off. Holding the merge and the end makes the wait mean what it says, while letting a step under way finish keeps a draft that does not need the spin-off from stopping. The filer may set it because she holds the step and knows what it needs; the decider confirms or clears it. Setting it from the filing on, triage included, leaves no gap at the accept in which the next step could start.
+
+Text until PR #509.
 
 ## #12
 Triage is a second look, so the conversation that filed cannot give it, and a session it fires cannot either, or firing would be a way round. The witness decides by default; a resident's main conversation and her delegated sessions may decide because they are where she plans and arranges, while work runs, rounds, free time, check-ins and coders' conversations are where finds are made. A fold changes an outcome, which only a task's owner or a witness may do, so a resident folds only into her own. Accepting needs a batch, so a resident who may accept must be able to place a task in one.

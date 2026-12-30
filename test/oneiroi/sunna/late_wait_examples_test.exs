@@ -165,6 +165,30 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
     assert stuck == %{act: "#{n}.2", words: "Stuck: the key is missing (#{n}.2)"}
   end
 
+  # sunna/queue#61 example 13 through the read path: a step whose run ended
+  # without finishing rests on an ordinary wait as on a spin-off's, read as
+  # resting, not now, and until the wait clears; lifted at the clear.
+  test "13 (sunna/queue#55): a run that can't go on rests on the wait, read as resting until it clears",
+       ctx do
+    on = blocker(ctx, "on")
+    n = open(ctx, "t", [[step(ctx.a_lily)]])
+    :ok = Service.take(ctx.h, n, "#{n}.1", ctx.lily)
+    :ok = wait(ctx, n, on)
+    assert {:ok, :rested} = Service.rest_step(ctx.h, n, "#{n}.1", "run-1")
+
+    w = Reads.waiting_on(ctx.h, ctx.a_lily)
+    card = Enum.find(w.now ++ w.ready ++ w.later, &(&1.act == "#{n}.1"))
+    assert %{rest: %{waits_on: [^on]}} = card
+    assert Reads.resting?(card)
+    refute Reads.now?(card)
+
+    :ok = unwait(ctx, n, on)
+    assert act(ctx, n, "#{n}.1").status == "active"
+    w = Reads.waiting_on(ctx.h, ctx.a_lily)
+    card = Enum.find(w.now ++ w.ready ++ w.later, &(&1.act == "#{n}.1"))
+    refute Reads.resting?(card)
+  end
+
   # ---- set late ----
 
   test "5 (sunna/queue#55): a wait set on started work changes no status, withdraws no question, and tells each holder of a started step once",

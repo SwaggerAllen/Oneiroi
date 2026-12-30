@@ -593,19 +593,24 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
               Acts.standing_waived(after_s, after_s.tasks[c.task], c),
             do: w
 
-      {_state, out} =
-        Enum.reduce_while(ready, {after_s, events}, fn w, {state, acc} ->
-          next = Acts.waived(state, w)
-
-          if ends?(state, next, c.task),
-            do: {:halt, {state, acc ++ [close_held(task, w.act, waive_command(c, w), "wait")]}},
-            else: {:cont, {next, acc ++ [w]}}
-        end)
-
-      out
+      waived_until_end(ready, after_s, events, task, c)
     else
       events
     end
+  end
+
+  # Her waivers in order, until one would end the task: that one held.
+  defp waived_until_end(ready, after_s, events, task, c) do
+    {_state, out} =
+      Enum.reduce_while(ready, {after_s, events}, fn w, {state, acc} ->
+        next = Acts.waived(state, w)
+
+        if ends?(state, next, c.task),
+          do: {:halt, {state, acc ++ [close_held(task, w.act, waive_command(c, w), "wait")]}},
+          else: {:cont, {next, acc ++ [w]}}
+      end)
+
+    out
   end
 
   # Her waiver of one review, as the held close records it.

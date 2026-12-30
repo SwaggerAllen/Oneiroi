@@ -1384,31 +1384,33 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     }
   end
 
+  # The first that holds, in this order: every step done, a release held,
+  # a close held, a fact settled from outside, a step started.
   defp banner_state(acts, merges, since) do
-    held = for a <- acts, held_by_wait?(a.held_close), do: a.act
-    started = for a <- acts, a.status in ["active", "listening", "blocked", "failed"], do: a.act
-    outside = for {act, at} <- merges, since && DateTime.compare(at, since) != :lt, do: act
-
-    cond do
-      acts != [] and Enum.all?(acts, &(&1.status in ["done", "skipped"])) ->
-        {"completion_held", []}
-
-      Enum.any?(acts, &(&1.type == "release" and &1.status == "pending" and &1.view == "ready")) ->
-        {"release_held", for(a <- acts, a.type == "release", a.status == "pending", do: a.act)}
-
-      held != [] ->
-        {"close_held", held}
-
-      outside != [] ->
-        {"settled_outside", Enum.uniq(outside)}
-
-      started != [] ->
-        {"started", started}
-
-      true ->
-        {"unstarted", []}
+    if acts != [] and Enum.all?(acts, &(&1.status in ["done", "skipped"])) do
+      {"completion_held", []}
+    else
+      [
+        {"release_held", held_releases(acts)},
+        {"close_held", for(a <- acts, held_by_wait?(a.held_close), do: a.act)},
+        {"settled_outside", settled_since(merges, since)},
+        {"started",
+         for(a <- acts, a.status in ["active", "listening", "blocked", "failed"], do: a.act)}
+      ]
+      |> Enum.find({"unstarted", []}, fn {_state, steps} -> steps != [] end)
     end
   end
+
+  defp held_releases(acts) do
+    if Enum.any?(acts, &(&1.type == "release" and &1.status == "pending" and &1.view == "ready")),
+      do: for(a <- acts, a.type == "release", a.status == "pending", do: a.act),
+      else: []
+  end
+
+  defp settled_since(_merges, nil), do: []
+
+  defp settled_since(merges, since),
+    do: Enum.uniq(for {act, at} <- merges, DateTime.compare(at, since) != :lt, do: act)
 
   defp held_by_wait?(%{} = hc), do: (hc["why"] || hc[:why]) in ["wait", "spin_off"]
   defp held_by_wait?(_none), do: false
@@ -1504,19 +1506,19 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           {act, %{since: resting[act], questions: Enum.map(open, & &1.citation), asked: open}}
         end)
 
-      Map.merge(spun_rests(household_id, rows, resting), asked)
+      Map.merge(wait_rests(household_id, rows, resting), asked)
     end
   end
 
-  # A step resting on its task's wait on its own spin-off
-  # (sunna/queue#11), no question of its open: until the wait clears.
-  defp spun_rests(household_id, rows, resting) do
+  # A step resting on its task's wait on another task, of either kind
+  # (sunna/queue#55), no question of its open: until the last wait clears.
+  defp wait_rests(household_id, rows, resting) do
     tasks = for {a, _t} <- rows, Map.has_key?(resting, a.act_id), uniq: true, do: a.task
 
     spun =
       Repo.all(
         from(w in S.TaskWait,
-          where: w.household_id == ^household_id and w.task in ^tasks and w.spin_off == true,
+          where: w.household_id == ^household_id and w.task in ^tasks,
           order_by: w.waits_on,
           select: {w.task, w.waits_on}
         )
@@ -1527,7 +1529,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
         Map.has_key?(resting, a.act_id),
         [_ | _] = on <- [Map.get(spun, a.task, [])],
         into: %{},
-        do: {a.act_id, %{since: resting[a.act_id], questions: [], spin_off: on}}
+        do: {a.act_id, %{since: resting[a.act_id], questions: [], waits_on: on}}
   end
 
   # Each listening step's open listen (sunna#216): what it waits for, when
@@ -1653,7 +1655,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
 
   @doc "Whether a card rests on its own open questions (sunna#225): offered to no line, ready or active."
   def resting?(%{rest: %{questions: [_ | _]}}), do: true
-  def resting?(%{rest: %{spin_off: [_ | _]}}), do: true
+  def resting?(%{rest: %{waits_on: [_ | _]}}), do: true
   def resting?(_card), do: false
 
   @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
@@ -1892,7 +1894,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   def now?(%{awaiting_merge: true}), do: false
   def now?(%{awaiting_release: true}), do: false
   def now?(%{rest: %{questions: [_ | _]}}), do: false
-  def now?(%{rest: %{spin_off: [_ | _]}}), do: false
+  def now?(%{rest: %{waits_on: [_ | _]}}), do: false
   def now?(%{view: "ready", task_waits: [_ | _]}), do: false
   def now?(%{view: "ready", slot_wait: %{}}), do: false
   def now?(%{view: view}), do: view in ["ready", "active"]
@@ -1914,11 +1916,11 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       Enum.join(open, " and ") <>
         " is answered or withdrawn, or something else arrives for it (sunna#225)"
 
-  # Its task's wait on its own spin-off (sunna/queue#11): until it clears.
-  defp until(%{view: view, rest: %{spin_off: [_ | _] = on}}) when view in ["ready", "active"],
+  # Its task's waits on other tasks (sunna/queue#55): until the last clears.
+  defp until(%{view: view, rest: %{waits_on: [_ | _] = on}}) when view in ["ready", "active"],
     do:
       Enum.map_join(on, " and ", &"task ##{&1}") <>
-        " is done, its spin-off, or something else arrives for it (sunna/queue#11)"
+        " is done, or something else arrives for it (sunna/queue#55)"
 
   defp until(%{view: "waiting", task: n, layer: l}), do: "task ##{n}'s layer #{l + 1} opens"
   defp until(%{awaiting_merge: true}), do: "its pull request merges"

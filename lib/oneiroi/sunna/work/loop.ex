@@ -971,9 +971,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # regardless of batch").
         h
         |> Queue.activities(%{who: her(resident_id), views: ["ready", "active"]})
-        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion))
         # A task waiting on another is promoted by nothing (sunna/queue#56).
-        |> Enum.filter(&(&1.task_waits == []))
+        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion and &1.task_waits == []))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
         |> Queue.queue_order()
         |> Map.fetch!(:scheduled)
@@ -1660,13 +1659,17 @@ defmodule Oneiroi.Sunna.Work.Loop do
         :ok
 
       _other ->
-        case Queue.take(card.household, card.task, card.act, her, line: true) do
-          {:error, %{details: details}} = refused ->
-            if Keyword.get(details, :waits) == true, do: :waits, else: refused
+        line_take(card, her)
+    end
+  end
 
-          other ->
-            other
-        end
+  defp line_take(card, her) do
+    case Queue.take(card.household, card.task, card.act, her, line: true) do
+      {:error, %{details: details}} = refused ->
+        if Keyword.get(details, :waits) == true, do: :waits, else: refused
+
+      other ->
+        other
     end
   end
 

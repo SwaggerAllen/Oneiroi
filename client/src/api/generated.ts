@@ -1377,7 +1377,7 @@ export interface QueueCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; waits_on?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -1486,7 +1486,7 @@ export interface QueueLaterCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; waits_on?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;

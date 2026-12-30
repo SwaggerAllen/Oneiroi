@@ -543,10 +543,10 @@ defmodule OneiroiWeb.QueueJSON do
                 properties: %{citation: %Schema{type: :string}, answerer: %Schema{type: :string}}
               }
             },
-            spin_off: %Schema{
+            waits_on: %Schema{
               type: :array,
               description:
-                "The spin-offs its task waits on (sunna/queue#11), when it rests on those.",
+                "The tasks its task waits on, of either kind (sunna/queue#55), when it rests on those.",
               items: %Schema{type: :integer}
             }
           }

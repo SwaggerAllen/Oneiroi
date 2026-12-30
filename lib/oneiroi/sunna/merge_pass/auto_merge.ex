@@ -102,16 +102,13 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
         :ok
 
       ns ->
-        spun = spin_offs(household_id, number)
-
-        words =
-          Enum.map_join(ns, ", ", fn n ->
-            if n in spun, do: "its spin-off ##{n}", else: "##{n}"
-          end)
-
-        {:held, "spin_off", "waits on #{words} (sunna/queue#55)"}
+        {:held, "spin_off",
+         "waits on #{wait_words(ns, spin_offs(household_id, number))} (sunna/queue#55)"}
     end
   end
+
+  defp wait_words(ns, spun),
+    do: Enum.map_join(ns, ", ", &if(&1 in spun, do: "its spin-off ##{&1}", else: "##{&1}"))
 
   defp unwaited(household_id, number), do: waits_line(household_id, number)
 

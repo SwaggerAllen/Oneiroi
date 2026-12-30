@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { QueueCard, QueueOverview, QueueTask, QueueWaitBanner } from '../../api/types';
 import { Backlog } from './Backlog';
-import { WaitBanner } from './WaitBanner';
+import { mayStopWaiting, WaitBanner } from './WaitBanner';
 
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
@@ -53,6 +53,19 @@ describe('WaitBanner (client#90)', () => {
     const b = screen.getByRole('status', { name: 'Task #1 is blocked' });
     expect(b.textContent).not.toContain('Stuck');
     expect(screen.getByLabelText('1.1 is stuck').textContent).toBe('Stuck: no key (1.1)');
+  });
+
+  it('links Stop waiting… to the task page for whoever may remove the wait, and for no one else', () => {
+    const t = task(1, banner());
+    expect(mayStopWaiting(t, 'resident:l')).toBe(true);
+    expect(mayStopWaiting(t, 'witness:w')).toBe(true);
+    expect(mayStopWaiting(t, 'resident:other')).toBe(false);
+    expect(mayStopWaiting({ ...t, status: 'complete' } as QueueTask, 'witness:w')).toBe(false);
+    render(<WaitBanner task={t} stopWaiting />);
+    expect(screen.getByRole('link', { name: 'Stop waiting…' }).getAttribute('href')).toContain('task/1');
+    cleanup();
+    render(<WaitBanner task={t} />);
+    expect(screen.queryByRole('link', { name: 'Stop waiting…' })).toBeNull();
   });
 
   it('never offers cancel', () => {

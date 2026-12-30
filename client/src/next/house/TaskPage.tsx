@@ -16,7 +16,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
-import { WaitBanner } from './WaitBanner';
+import { mayStopWaiting, WaitBanner } from './WaitBanner';
 import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -360,8 +360,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {glyph(a.type)} {a.type}
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
-      {/* The task's waits, the same banner as its page and its card (client#90). */}
-      <WaitBanner task={task} />
+      {/* The task's waits, the same banner as its page and its card (client#90), Stop waiting on the task's page. */}
+      <WaitBanner task={task} stopWaiting={mayStopWaiting(task, overview.me)} />
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {a.view === 'ready' && mine ? 'Ready for you' : `${a.view[0].toUpperCase()}${a.view.slice(1)}`}

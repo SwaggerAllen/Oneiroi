@@ -704,8 +704,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   for its owner or a witness **Wait on it** (a task and a reason) and
   **Stop waiting** (with a note); while it waits its steps not yet
   started are offered to no line and read "waits on task #n", and anyone
-  may still move them. *Proposed by task #200's decision transfer, not built (client#90,
-  client#91, sunna/queue#55 to #61):* every wait holds the same, a
+  may still move them. Built on PR #509 (client#90, client#91,
+  sunna/queue#55 to #61): every wait holds the same, a
   spin-off's or any other, and the same whenever it was set: its steps
   are offered to no line and no platform step, a close that would
   complete the task or open its release is recorded and reads that it
@@ -716,8 +716,10 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   Unstarted steps wait.", "… keeps going; what follows it waits until #n
   clears. Nothing was cancelled.", a close held, a fact settled from
   outside, a release held, a completion held), a stuck step's block
-  beside it and styled apart, linking **Stop waiting…** and never
-  offering cancel.
+  beside it and styled apart, each waited task linked, and for its owner
+  or a witness **Stop waiting…**, leading to this page, never offering
+  cancel. On this page the banner sits above Waits on; on an activity's
+  page, under its title.
   The tasks waiting on this one, with their reasons;
   its
   history (open while one of its activities runs, and ending then with a

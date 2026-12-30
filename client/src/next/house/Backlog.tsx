@@ -10,7 +10,7 @@ import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, 
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
-import { WaitBanner } from './WaitBanner';
+import { mayStopWaiting, WaitBanner } from './WaitBanner';
 import * as w from './work.css';
 import { backlogArrangementKey, settleArrangement, useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath, workHref } from './workRoutes';
@@ -169,6 +169,7 @@ export function Backlog({
         cards={cards}
         reviews={reviews}
         names={names}
+        me={q.me}
         arranger={arranger}
         locked={narrowed}
         whole={stepFiltered ? whole : null}
@@ -211,6 +212,7 @@ function Rows({
   cards,
   reviews,
   names,
+  me,
   arranger,
   locked,
   whole,
@@ -228,6 +230,7 @@ function Rows({
   cards: QueueCard[];
   reviews: Map<number, ReviewEntry[]>;
   names: Names;
+  me: string;
   arranger: boolean;
   locked: boolean;
   whole: Map<number, number> | null;
@@ -307,7 +310,7 @@ function Rows({
           </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
           {/* What its waits on other tasks are doing, whatever its step's state (client#90). */}
-          {t && <WaitBanner task={t} />}
+          {t && <WaitBanner task={t} stopWaiting={mayStopWaiting(t, me)} />}
           <span className={w.meta}>
             #{n} · {t?.project ?? ''}
           </span>
