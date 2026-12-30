@@ -211,3 +211,7 @@ The presence pass leaves the night chain because it is now a step of a task its 
 ## #11
 
 The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
+
+## #12
+
+sunna/queue#47 says a finished step of a task a schedule opened reopens as any reopen does, and the build did not: the reopened step's next start read the run that had finished it and finished it again from that run, so a Reopen or a review's return was accepted and undone at once, nothing ran, and later steps lost their places. In a task a schedule opened the Reopen was refused outright, saying only a failed or blocked step could be retried. A run that takes no turn wakes nobody, so a new run after it keeps #5's promise that no step is run twice under one turn, and the thread step's opening, carried from the run it follows and idempotent by its path, makes the second run's result the first's room. The fence is unchanged for a run under a turn.

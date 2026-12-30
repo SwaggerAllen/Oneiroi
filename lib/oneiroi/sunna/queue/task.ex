@@ -232,19 +232,28 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   # A task a schedule opened (sunna/checkins#5): a step whose plugin's
   # close is the platform's (sunna/queue#43) is moved by the schedule
-  # alone, apart from the queue's ordinary skip, block and drop and
-  # triage's hold on it; a retry
-  # is a reopen, which goes through the schedule. Every other step moves
-  # by the queue's ordinary rules.
+  # alone, apart from the queue's ordinary skip, block and drop, a
+  # finished step's reopen (sunna/queue#47, sunna/checkins#12) and
+  # triage's hold on it; a failed or blocked one's retry is a reopen,
+  # which goes through the schedule. Every other step moves by the
+  # queue's ordinary rules.
   defp scheduled_move(s, c) do
     with %{scheduled: true} <- s.tasks[Map.get(c, :task)],
          %{} = act <- s.acts[Map.get(c, :act)],
          %{close: :platform} <- Rules.plugins_resolve(act) do
-      platform_move(c)
+      platform_move(c, act)
     else
       _ -> :ok
     end
   end
+
+  # A finished step reopens as any reopen does, by the queue's ordinary
+  # rules and the one check (sunna/queue#47); its next run is claimed as
+  # its layer starts again (sunna/checkins#12).
+  defp platform_move(%C.ReopenActivity{}, %{status: status}) when status in ~w(done skipped),
+    do: :ok
+
+  defp platform_move(c, _act), do: platform_move(c)
 
   defp platform_move(%{actor: %{kind: :job, id: "schedule"}}), do: :ok
   # A step started by its holder (sunna/work#9), its run's moves.

@@ -543,6 +543,140 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     refute Enum.any?(all_enqueued(), &Map.has_key?(&1.args, "house_wake"))
   end
 
+  # sunna/queue#47 and sunna/checkins#12: a finished thread step put back
+  # to waiting, by its Reopen or a review's return, runs again under a new
+  # run, never finished again from the run that finished it; the new run
+  # opens the same day's thread, which already stands.
+  test "checkins#12: a done thread step's Reopen claims a new run that opens the same thread, and the evening still happens",
+       c do
+    b = house(c, :agreed)
+    house_at(c, ~U[2026-12-10 19:00:00.000000Z])
+    [t] = tasks(c)
+    :ok = perform(c.h)
+    assert %{number: 1, state: "done"} = run(c.h)
+    [[thread], replies] = page(c, t.number).layers
+    assert Enum.all?(replies, &(&1.status == "active"))
+
+    assert :ok = Sunna.queue_reopen(c.h, t.number, thread.act_id, "Open the room again", c.a)
+    assert %{number: 2, state: "claimed", data: %{"day" => "2026-12-10"}} = run(c.h)
+    assert [[%{status: "active"}], replies] = page(c, t.number).layers
+    assert Enum.all?(replies, &(&1.status == "pending"))
+
+    :ok = perform(c.h)
+    assert %{number: 2, state: "done", reason: "threads/checkin-2026-12-10-evening"} = run(c.h)
+    for id <- [c.id, b], do: :ok = perform(id)
+    assert page(c, t.number).task.status == "complete"
+    assert [%{status: "happened"}] = Sunna.checkin_occurrences(:house, c.h)
+  end
+
+  test "checkins#12: a thread step skipped while its run was claimed, then reopened, claims a new run and opens the room",
+       c do
+    b = house(c, :agreed)
+    house_at(c, ~U[2026-12-10 19:00:00.000000Z])
+    [t] = tasks(c)
+    thread = run(c.h)
+    assert thread.state == "claimed"
+    assert :ok = Sunna.queue_skip(c.h, t.number, thread.act, "Not yet", c.a)
+    assert %{number: 1, state: "skipped"} = run(c.h)
+    replies = List.last(page(c, t.number).layers)
+    refute Enum.any?(replies, &(&1.status in ~w(done skipped)))
+
+    assert :ok = Sunna.queue_reopen(c.h, t.number, thread.act, "Open it after all", c.a)
+    assert %{number: 2, state: "claimed"} = run(c.h)
+    assert [[%{status: "active"}], _] = page(c, t.number).layers
+
+    :ok = perform(c.h)
+    assert %{number: 2, state: "done", reason: "threads/checkin-2026-12-10-evening"} = run(c.h)
+    for id <- [c.id, b], do: :ok = perform(id)
+    p = page(c, t.number)
+    assert p.task.status == "complete"
+    refute Enum.any?(p.history, &(&1.what == "skipped" && (&1.note || "") =~ "no room"))
+  end
+
+  test "checkins#12: in a house check-in opened by hand, a done thread step's Reopen claims a new run, never finished again from its old one",
+       c do
+    _b = resident(c)
+    {:ok, n} = by_hand(c, c.a)
+    :ok = StepRuns.advance(c.h, n)
+    :ok = perform(c.h)
+    assert %{number: 1, state: "done"} = run(c.h)
+    [[thread], _replies] = page(c, n).layers
+
+    assert :ok = Sunna.queue_reopen(c.h, n, thread.act_id, "Open the room again", c.a)
+    assert %{number: 2, state: "claimed"} = run(c.h)
+    assert [[%{status: "active"}], replies] = page(c, n).layers
+    assert Enum.all?(replies, &(&1.status == "pending"))
+    :ok = perform(c.h)
+    assert %{number: 2, state: "done", reason: "threads/checkin-2026-12-10-byhand"} = run(c.h)
+    assert [[%{status: "done"}], _replies] = page(c, n).layers
+  end
+
+  test "checkins#12: a reply whose run failed, sent back to waiting by the thread's reopen, starts again under a new run, never failed again from the old one",
+       c do
+    b = house(c, :agreed)
+    house_at(c, ~U[2026-12-10 19:00:00.000000Z])
+    [t] = tasks(c)
+    :ok = perform(c.h)
+    failed = fail(c.id)
+    mine = List.last(page(c, t.number).layers) |> Enum.find(&(&1.act_id == failed.act))
+    assert mine.status == "failed"
+
+    [[thread], _] = page(c, t.number).layers
+    assert :ok = Sunna.queue_reopen(c.h, t.number, thread.act_id, "Open the room again", c.a)
+    :ok = perform(c.h)
+
+    assert %{number: 2, state: "claimed"} = run(c.id)
+    mine = List.last(page(c, t.number).layers) |> Enum.find(&(&1.act_id == failed.act))
+    assert mine.status == "active"
+    for id <- [c.id, b], do: :ok = perform(id)
+    assert page(c, t.number).task.status == "complete"
+  end
+
+  test "checkins#12: a review's return to a done thread step claims a new run at the next tick, never finishing it again from the old one",
+       c do
+    template(c, "room-read", [
+      [%{name: "Open the room", type: "checkin-thread"}],
+      [%{name: "Read it", type: "review", assignee: "witness:" <> c.h, artifact: "thread"}]
+    ])
+
+    {:ok, n} =
+      Oneiroi.Fixtures.queue_open_task(
+        c.h,
+        %{
+          project: "check-ins",
+          slug: "room-read",
+          title: "Room, then read",
+          outcome: "read",
+          template: "room-read",
+          settings: %{"1.1" => %{"name" => "room", "label" => "Room"}}
+        },
+        c.a
+      )
+
+    :ok = StepRuns.advance(c.h, n)
+    :ok = perform(c.h)
+    assert %{number: 1, state: "done"} = run(c.h)
+    [[thread], [review]] = page(c, n).layers
+    assert thread.status == "done"
+
+    assert :ok =
+             Sunna.queue_decide(
+               c.h,
+               n,
+               review.act_id,
+               %{outcome: "changes", note: "Open it again", return_to: thread.act_id},
+               c.a
+             )
+
+    assert [[%{status: "pending"}], [%{status: "pending"}]] = page(c, n).layers
+    :ok = Sunna.tick(c.id)
+    assert %{number: 2, state: "claimed"} = run(c.h)
+    assert [[%{status: "active"}], [%{status: "pending"}]] = page(c, n).layers
+    :ok = perform(c.h)
+    assert %{number: 2, state: "done", reason: "threads/checkin-2026-12-10-room"} = run(c.h)
+    assert [[%{status: "done"}], [_]] = page(c, n).layers
+  end
+
   test "A84: each schedule is converted once, a claim made before is opened as it was, and a run already live goes on",
        c do
     # Recorded before the release: a check-in with no template, and today's

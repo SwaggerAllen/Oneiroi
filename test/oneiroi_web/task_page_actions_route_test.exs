@@ -26,6 +26,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Rules.Plugins
+  alias Oneiroi.Sunna.Work.StepRuns
 
   @plan "human/andrew/plan.md"
 
@@ -427,7 +428,11 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
 
   # sunna/queue#47 over every step kind a task opened by hand can hold: the
   # task page's Reopen of a finished step and a review's return to it
-  # agree, both offered or both held in the step's one refusal.
+  # agree, both offered or both held in the step's one refusal; and where
+  # Reopen is offered, pressing it is accepted and the step is never
+  # finished again from the run that finished it (sunna/checkins#12),
+  # through the press and the tick after it. A step the platform runs is
+  # also finished by its own run.
   test "property: for every step kind, Reopen and the review's return agree", ctx do
     id = ctx.andrew.id
     doc = "house/#{ctx.house}:doc/#{@plan}"
@@ -436,7 +441,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     seen =
       for verb <- Enum.uniq(verbs),
           holder <- ["resident:#{ctx.lily.id}", "witness:#{id}", "unknown"],
-          ending <- [:skip, :finish],
+          ending <- [:skip, :finish, :run],
           reduce: [] do
         acc ->
           step = %{name: "Work", type: verb, assignee: holder, artifact: doc}
@@ -450,7 +455,8 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
                 slug: "k-#{System.unique_integer([:positive])}",
                 title: verb,
                 outcome: "agreed",
-                layers: [[step], [review]]
+                layers: [[step], [review]],
+                settings: settings_for(verb)
               },
               ctx.andrew
             )
@@ -472,6 +478,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
                 flunk("#{verb} (#{ending}) disagrees: #{inspect(other)}")
             end
 
+            if reopen == :offered, do: press_reopen(ctx, n, "#{n}.1", {verb, ending})
             [{verb, ending, if(reopen == :offered, do: :offered, else: :held)} | acc]
           else
             _unopened -> acc
@@ -483,6 +490,41 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
     assert MapSet.size(missing) == 0, inspect({missing, kinds})
     assert Enum.any?(seen, &match?({_, _, :held}, &1))
     assert Enum.any?(seen, &match?({_, _, :offered}, &1))
+    # The thread step finished by its own run is among the steps reopened.
+    assert {"checkin-thread", :run, :offered} in seen, inspect(seen)
+  end
+
+  # The thread step's own settings (sunna/checkins#8), so its run opens a
+  # room; every other kind is opened with none.
+  defp settings_for("checkin-thread"), do: %{"1.1" => %{"name" => "prop", "label" => "Prop"}}
+  defp settings_for(_verb), do: %{}
+
+  # Reopen pressed where it is offered: accepted, and then neither the
+  # press nor the tick after it finishes the step again from the run that
+  # finished it.
+  defp press_reopen(ctx, n, act, seen) do
+    before = last_run(ctx, act)
+
+    assert ctx.conn
+           |> post("/v1/household/queue/tasks/#{n}/activities/#{act}/reopen", %{note: "again"})
+           |> json_response(200),
+           inspect(seen)
+
+    :ok = StepRuns.advance(ctx.h, n)
+    after_run = last_run(ctx, act)
+    %{status: status} = step(ctx, n, act)
+
+    refute status in ~w(done skipped) and not is_nil(before) and after_run == before,
+           "#{inspect(seen)} was finished again from #{before && before.run_id}"
+  end
+
+  # A step's last run the scheduled steps keep, on the household's stream
+  # or a resident's.
+  defp last_run(ctx, act) do
+    Enum.find_value([ctx.h, ctx.lily.id], fn id ->
+      s = Steps.work(id)
+      s.checkin_runs[s.checkin_steps[{ctx.h, act}]]
+    end)
   end
 
   defp step(ctx, n, act),
@@ -490,6 +532,19 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
 
   defp finish_first(ctx, n, _holder, :skip),
     do: Sunna.queue_skip(ctx.h, n, "#{n}.1", "skip", ctx.andrew)
+
+  # The platform's own run, as the tick starts it, then its job.
+  defp finish_first(ctx, n, _holder, :run) do
+    :ok = StepRuns.advance(ctx.h, n)
+
+    case last_run(ctx, "#{n}.1") do
+      %{id: id, run_id: run_id, state: "claimed"} when id == ctx.h ->
+        Steps.perform(%{"checkin_step" => id, "run_id" => run_id})
+
+      _not_the_platforms ->
+        :not_run
+    end
+  end
 
   defp finish_first(ctx, n, "resident:" <> rid, :finish) do
     her = Actor.new(:resident, rid)

@@ -187,9 +187,28 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp reconcile(_, _, %{state: "running"}), do: :ok
   defp reconcile(t, a, %{state: "cut"} = r), do: claim(t, a, r, @job, "Retry after #{r.run_id}")
-  defp reconcile(_, %{status: status}, %{state: status}), do: :ok
 
-  defp reconcile(t, a, r) do
+  # A step put back to waiting after its run ended (a reopen, a review's
+  # return, or an earlier step's reopen, sunna/queue#47) starts again
+  # under a new run, never moved again by the run that ended
+  # (sunna/checkins#12): one that failed or was blocked, or the
+  # platform's, which takes no turn, done or skipped.
+  defp reconcile(t, %{view: "ready"} = a, %{state: state} = r)
+       when state in ["failed", "blocked"],
+       do: claim(t, a, r, @job, "Again after #{r.run_id}")
+
+  defp reconcile(t, %{view: "ready"} = a, %{state: state, turn: nil} = r)
+       when state in ["done", "thread", "skipped"] do
+    if platform?(a),
+      do: claim(t, a, r, @job, "Again after #{r.run_id}"),
+      else: moved_by_run(t, a, r)
+  end
+
+  defp reconcile(_, %{status: status}, %{state: status}), do: :ok
+  defp reconcile(t, a, r), do: moved_by_run(t, a, r)
+
+  # The step moved as its live run ended.
+  defp moved_by_run(t, a, r) do
     note = "#{Work.checkin_run_describe(r)} #{r.reason}"
 
     case r.state do
