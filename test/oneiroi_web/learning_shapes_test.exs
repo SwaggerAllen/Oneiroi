@@ -187,6 +187,7 @@ defmodule OneiroiWeb.LearningShapesTest do
     on_exit(fn -> Fake.clear(for: c.id) end)
     :ok = Kumbukumbu.pin_bookmark(c.id, 1, c.brain)
     {:ok, 1} = Oneiroi.Ethos.make_commitment(c.id, "witness", "I will water the garden.", c.brain)
+    :ok = AgathosDaimon.set_state_line(c.id, "where", "the garden", c.brain)
     {:ok, %{slug: slug}} = AgathosDaimon.fetch(c.id)
 
     Fake.script(
@@ -204,6 +205,7 @@ defmodule OneiroiWeb.LearningShapesTest do
     assert %{"reading" => "list", "present" => present, "refused" => [%{"name" => "99"}]} = body
     assert %{"records" => [1]} = Enum.find(present, &(&1["section"] == "pins"))
     assert %{"records" => [1]} = Enum.find(present, &(&1["section"] == "promised"))
+    assert %{"records" => ["where"]} = Enum.find(present, &(&1["section"] == "state"))
     assert [%{"kind" => "reply", "ref" => ^ref} | _] = body["outputs"]
     shaped(body, "TurnLearning")
   end
