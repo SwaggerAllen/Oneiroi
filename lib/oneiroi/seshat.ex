@@ -355,6 +355,24 @@ defmodule Oneiroi.Seshat do
       )
   )
 
+  @doc "Whether her documents could reach her house (seshat/household#8): for up to 50 of her paths, each one's current committed version and its reach, `open`, `promotable` or `held`, by her promotion's own checks; nothing is written, and `held` never says why."
+  @spec household_reach(String.t(), term()) :: {:ok, [map()]} | {:error, term()}
+  defexport(household_reach(resident_id, paths), do: Household.reach(resident_id, paths))
+
+  @doc "Whether her file at a commit may reach an audience, the check her promotion makes before it acts (kumbukumbu#83, seshat/household#8): `:ok`, `{:withheld, error}`, or `:no_file` when there is no such file to decide."
+  @spec promotion_file_check(String.t(), String.t(), String.t() | nil, map()) ::
+          :ok | :no_file | {:withheld, term()}
+  defexport(promotion_file_check(resident_id, path, commit, audience),
+    do: Household.promotion_file_check(resident_id, path, commit, audience)
+  )
+
+  @doc "Whether a record- or code-sourced copy widens to an audience within its sources (kumbukumbu#215, seshat/household#8): `:ok` or `{:refused, refusal}`, the refusal as data for the caller to say."
+  @spec promotion_widening(String.t(), String.t(), String.t() | nil, map()) ::
+          :ok | {:refused, term()}
+  defexport(promotion_widening(resident_id, path, commit, audience),
+    do: Household.promotion_widening(resident_id, path, commit, audience)
+  )
+
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
@@ -875,6 +893,9 @@ defmodule Oneiroi.Seshat do
 
   # ---- documents ----
 
+  @doc "One operation on her work/ files for the platform's runs (seshat/kinds#2, sunna/queue#39, #40)."
+  defexport(work_files(resident_id, op, args), do: Library.work_files(resident_id, op, args))
+
   @doc "Writes a file through the flow: the path says the kind, the file lands in the repository, the index runs. A resident's write on a path the witness holds a lease on waits, or takes the lease once idle (seshat#55): `written: false` with `waiting`, or `took`."
   @spec write(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
@@ -892,7 +913,7 @@ defmodule Oneiroi.Seshat do
         path,
         content,
         actor,
-        Keyword.take(opts, [:note, :provenance, :source])
+        Keyword.take(opts, [:note, :provenance, :source, :base, :plugin_run])
       )
   )
 

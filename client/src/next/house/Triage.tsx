@@ -8,7 +8,8 @@ import { parsePlace } from '../state/routes';
 import { useAction, type Said as SaidValue } from '../state/useAction';
 import { Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
-import { nameOf, type Names } from './queueText';
+import { PriorityOptions } from './Classification';
+import { nameOf, priorityWords, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import { acceptWarning, decidedLine, earlierWorkSteps, filedLine, foldMoves, holdsLine, requirementsLine, sourceLine, sourceOf, waitsLine } from './triageText';
 import * as w from './work.css';
@@ -224,6 +225,7 @@ function TriageCard({
       {waits && <span className={css.note}>{waits}</span>}
       {sourceWords && <span className={css.note}>{sourceWords}</span>}
       <span className={w.meta}>{requirementsLine(e)}</span>
+      {e.priority ? <span className={w.meta}>Priority {priorityWords(e.priority)}</span> : null}
       {e.mark && <span className={w.blocked}>marked questionable{e.mark.question ? `: ${e.mark.question}` : ''}</span>}
       <div className={css.row} role="group" aria-label={`Decide #${e.number}`}>
         {e.actions.accept === null && (
@@ -245,11 +247,14 @@ function TriageCard({
 }
 
 /**
- * Accept (sunna/backlog#3): one batch, the labels (each prefilled from
- * the filer's proposals, at least one), and for one task its source's
- * wait as a box only the source's owner or a witness changes, a clear
- * needing its note; before the decision, what the batch does with it.
- * Several selected are accepted together, each refusal on its own task.
+ * Accept (sunna/backlog#12, client#60): one batch, the labels (each
+ * prefilled from the filer's proposals, at least one), the priority
+ * where the server offers it to the reader (prefilled from the task's
+ * own; for several, left as each one's own unless one is picked), and for
+ * one task its source's wait as a box only the source's owner or a
+ * witness changes, a clear needing its note; before the decision, what
+ * the batch does with it. Several selected are accepted together, each
+ * refusal on its own task.
  */
 function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entries: TriageEntry[]; overview: QueueOverview; tasks: Map<number, QueueTask>; batches: Batch[]; onResults: (r: TriageAcceptResults) => void }) {
   const { key: QUEUE } = useQueueSpace();
@@ -261,6 +266,11 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
   const [labels, setLabels] = useState<string[]>(proposed);
   const source = one ? sourceOf(one, tasks.get(one.number)?.source_task) : null;
   const [waits, setWaits] = useState(one?.source_waits ?? false);
+  // Offered only where the server says the reader may set each one's priority (sunna/queue#46).
+  const priorityOffered = entries.every((x) => x.actions.priority === null);
+  const ownPriority = one?.priority ? String(one.priority) : 'none';
+  const [priority, setPriority] = useState(one ? ownPriority : '');
+  const priorityGiven = priorityOffered && (one ? priority !== ownPriority : priority !== '');
   const [note, setNote] = useState('');
   const [template, setTemplate] = useState('');
   const pickedTemplate = q.templates.find((t) => t.name === template) ?? null;
@@ -279,6 +289,7 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
         tasks: entries.map((x) => x.number),
         batch: chosen ? chosen.number : null,
         labels,
+        ...(priorityGiven ? { priority } : {}),
         ...(pickedTemplate ? { template: pickedTemplate.name } : {}),
         ...(one && source !== null && mayChange ? { source_waits: waits, ...(clearing ? { note: note.trim() } : {}) } : {}),
       });
@@ -305,6 +316,12 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
           </label>
         ))}
       </div>
+      {priorityOffered && (
+        <Select label="Priority" value={priority} onChange={setPriority}>
+          {!one && <option value="">Keep each one's own</option>}
+          <PriorityOptions />
+        </Select>
+      )}
       {one && <span className={w.meta}>Layers: {one.template ? `template ${one.template}` : 'written by hand'}, confirmed by accepting.</span>}
       <Select label="Layers" value={template} onChange={setTemplate}>
         <option value="">Keep its layers</option>
@@ -322,7 +339,7 @@ function AcceptForm({ entries, overview: q, tasks, batches, onResults }: { entri
           {!mayChange ? ` (only #${source}'s owner or a witness changes this)` : ''}
         </label>
       )}
-      {clearing && <TextArea label={`Why #${source} no longer waits on it (required)`} value={note} onChange={(x) => setNote(x.target.value)} />}
+      {clearing && <TextArea cite label={`Why #${source} no longer waits on it (required)`} value={note} onChange={(x) => setNote(x.target.value)} />}
       <p className={w.warnNote}>{acceptWarning(chosen, !one, one?.number ?? null, source, waits)}</p>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || labels.length === 0 || (clearing && note.trim() === '')} onClick={send}>
@@ -387,7 +404,7 @@ function FoldForm({ entry: e, names }: { entry: TriageEntry; names: Names }) {
           ))}
         </ul>
       )}
-      <TextArea label="Note (optional)" value={note} onChange={(x) => setNote(x.target.value)} />
+      <TextArea cite label="Note (optional)" value={note} onChange={(x) => setNote(x.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || noStep || needsPick} onClick={send}>
           Fold back into #{source}
@@ -411,7 +428,7 @@ function DropForm({ entry: e, source }: { entry: TriageEntry; source: number | n
   return (
     <div className={w.backlogMenu} role="group" aria-label={`Drop #${e.number}`}>
       {e.source_waits && source !== null && <p className={w.warnNote}>#{source} waits on it: dropping it lets #{source} go on.</p>}
-      <TextArea label="Why it is dropped (required)" value={note} onChange={(x) => setNote(x.target.value)} />
+      <TextArea cite label="Why it is dropped (required)" value={note} onChange={(x) => setNote(x.target.value)} />
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={act.busy || note.trim() === ''} onClick={send}>
           Drop #{e.number}

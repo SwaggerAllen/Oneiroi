@@ -9,6 +9,8 @@ paths:
   - lib/oneiroi_web/controllers/threads_controller.ex
   - lib/oneiroi_web/controllers/threads_json.ex
   - lib/oneiroi_web/controllers/household_work_json.ex
+  - lib/oneiroi_web/controllers/reach_controller.ex
+  - lib/oneiroi_web/controllers/reach_json.ex
   - test/oneiroi/seshat/document_posts_test.exs
   - test/oneiroi/seshat/house_reacts_test.exs
   - test/oneiroi/seshat/house_retrieval_test.exs
@@ -20,6 +22,7 @@ paths:
   - test/oneiroi/seshat/own_threads_test.exs
   - test/oneiroi/seshat/coder_reply_author_test.exs
   - test/oneiroi/seshat/promotion_test.exs
+  - test/oneiroi/seshat/household_reach_test.exs
   - test/oneiroi/seshat/queue_index_test.exs
   - test/oneiroi/seshat/retired_witness_reads_test.exs
   - test/oneiroi/seshat/review_thread_test.exs
@@ -28,6 +31,7 @@ paths:
   - test/oneiroi/seshat/witness_reads_whole_test.exs
   - test/oneiroi/household_communication_test.exs
   - test/oneiroi_web/household_files_routes_test.exs
+  - test/oneiroi_web/household_reach_routes_test.exs
   - test/oneiroi_web/household_suspension_routes_test.exs
   - test/oneiroi_web/work_threads_routes_test.exs
   - test/oneiroi_web/task_rounds_route_test.exs
@@ -191,9 +195,18 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - A work document thread is read by the same people as its task's thread: the house, under Work's Chat, and never in the house's Chat (seshat#128).
   - *As built.* The link line was already written for every author; a post written from a coder turn is the worker's. Tested by `test/oneiroi/seshat/task_round_threads_test.exs`.
   - *Acceptance.* (25) The witness posts in the work document thread on a task's promoted proposal and each resident's task session answers there: the task's thread gets one link line for each of those posts and no round. (27) A resident posts there from her task session: a link line appears in the task's thread and no round starts in either.
+- **#8 Her witness asks whether her documents could reach the house: a read that runs a promotion's own checks and writes nothing.** Uses seshat#85, seshat#99, kumbukumbu#85 and kumbukumbu#215; read by client#50 and client#51.
+  - *The question.* For one resident and up to 50 of her document paths, it answers each path's current committed version and its reach, her household the audience: `open`, that commit already published to the house, so a housemate's follow of a citation pinned there resolves (seshat#147); `promotable`, not published, and her promotion of it at that commit would pass every check a promotion makes; `held`, her promotion would be refused, or the path has no committed version.
+  - *The checks are the promotion's own.* Who may publish the path (seshat#85: never `human/`, never `books/`), its file's domain against the house (kumbukumbu#85), and, for a copy, its sources (kumbukumbu#215). The read runs the same check her promotion runs, never a second statement of the rules, so the two cannot drift apart.
+  - *It says nothing more.* `held` never names the check, the domain or the reason, and a path she has no document at is `held` as a refused one is.
+  - *Only her own witness.* A witness of hers asks. Anyone else, a housemate or another member's witness included, gets the answer an unknown resident gives.
+  - *It writes nothing.* No publish, no copy, no event, nothing in her record or ledger and no trace she or anyone reads.
+  - *Advice, not permission.* Her promotion is checked again when she makes it, and an answer may be stale by then. Its route's name and shape are the build's.
+  - *As built.* `POST /v1/residents/:id/household/reach` with `paths` (1 to 50; otherwise refused by name), answering `HouseholdReach` in the order asked; `held` carries no commit. Who may ask is the witnessed plug's, so anyone else gets its unknown-resident answer before anything is read. The checks have one form both callers run: `Household.PromotionChecks` (the file's domain against the house, and a copy's sources), `Library.published_check/4` (who may publish the path and which draft, run by the publish itself) and `Workspace.participate/2` with `may_post/2`; her promotion's tool calls the first two through the Seshat facade instead of its own copies, and the read counts a path with no file `held` where the tool leaves that refusal to the promotion. `open` is her latest draft being the one she published. Tested by `test/oneiroi/seshat/household_reach_test.exs` (promotable, held by domain and unclassified, open once promoted and promotable again at a later draft, the read agreeing with her promotion's tool both ways, no document, `books/` and `human/`, leaving the house, a malformed ask, and nothing written by `Oneiroi.Seal`) and `test/oneiroi_web/household_reach_routes_test.exs` (the shape, example 35's unknown-resident answer with nothing written, a malformed ask).
+  - *Acceptance.* A private document whose promotion would pass reads `promotable` and one in a domain the house may not hear `held`, unnamed; once she promotes a commit it reads `open`, and her later draft `promotable` again; a member who is not her witness asking for her is answered as for an unknown resident, and nothing is recorded (screen:next-shell, the picker's examples 30, 32 and 35).
 
 ## Depends on
 
-Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/turns, seshat/words, seshat/workspace.
+Boundary deps, as `lib/oneiroi/seshat/household.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sima-qian, sunna, seshat, seshat/annotations, seshat/citations, seshat/kinds, seshat/library, seshat/provenance, seshat/turns, seshat/words, seshat/workspace.
 
 A nested boundary inside `lib/oneiroi/seshat.ex`'s (plan 3.7); `seshat` is that parent, for what every subsystem shares and no one owns: the events, the commands and the store's schemas. Each `seshat/<name>` named here is called through its facade. `seshat/citations` is called here at its writes and reads, and this part implements citations' `HouseholdPort` for what citations reads of it.

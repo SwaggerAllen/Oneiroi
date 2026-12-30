@@ -15,39 +15,48 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   alias Oneiroi.Sunna.Rules
 
   @doc """
-  The gated activities a review authorizes (§6.1): in the layer after
-  it, of its artifact, destination and action, still standing.
+  The gated activities a review authorizes (§6.1): after it, whose guard
+  it is (`Rules.gates_guarded_after/3`), still standing.
   """
   @spec authorized(map(), map(), map()) :: [String.t()]
   def authorized(s, task, review) do
     i = Rules.graph_layer_of(task, review.id)
 
-    for id <- Enum.at(task.layers, i + 1) || [],
-        a = s.acts[id],
-        a.type in Rules.graph_guarded_types(),
+    for {a, _k, _j} <- Rules.gates_guarded_after(spec_layers(s, task), i, review),
         a.status not in ~w(done skipped),
-        guards?(review, a),
-        do: id
+        do: a.id
   end
 
-  @doc "Whether a review guards a gated activity: its artifact, destination and action."
+  @doc "A task's layers as its activities, for the guard rules over layers of specs."
+  @spec spec_layers(map(), map()) :: [[map()]]
+  def spec_layers(s, task),
+    do: Enum.map(task.layers, fn layer -> for id <- layer, a = s.acts[id], do: a end)
+
+  @doc """
+  Whether a review guards an activity (sunna/queue#28): its artifact,
+  its destination and the activity's declared action
+  (`Rules.gates_guards?/2`).
+  """
   @spec guards?(map(), map()) :: boolean()
-  def guards?(review, gated),
-    do:
-      review.artifact == gated.artifact and review.destination == gated.destination and
-        review.action == gated.type
+  def guards?(review, act), do: Rules.gates_guards?(review, act)
 
-  # The approving review in front of a gated activity, or nil.
-  defp review_of(s, task, act) do
-    case Rules.graph_layer_of(task, act.id) do
-      i when is_integer(i) and i > 0 ->
-        task.layers
-        |> Enum.at(i - 1)
-        |> Enum.map(&s.acts[&1])
-        |> Enum.find(&(&1.type == "review" and guards?(&1, act)))
+  @doc "The standing drop naming an activity (sunna/queue#30), or nil."
+  @spec drop_of(map(), String.t()) :: map() | nil
+  def drop_of(task, act_id), do: Rules.gates_standing(Map.get(task, :drops), act_id)
 
-      _first ->
-        nil
+  @doc """
+  The review guarding a gated activity, or nil: in the layer its guard
+  sits in (`Rules.gates_guard_layer/3`).
+  """
+  @spec review_of(map(), map(), map()) :: map() | nil
+  def review_of(s, task, act) do
+    layers = spec_layers(s, task)
+
+    with i when is_integer(i) <- Rules.graph_layer_of(task, act.id),
+         j when is_integer(j) <- Rules.gates_guard_layer(layers, i, act) do
+      layers |> Enum.at(j) |> Enum.find(&guards?(&1, act))
+    else
+      _none -> nil
     end
   end
 
@@ -57,7 +66,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   """
   @spec lapsed(map(), map(), map(), term(), map()) :: struct() | nil
   def lapsed(s, task, act, head, c) do
-    with true <- act.type in Rules.graph_guarded_types(),
+    with true <- Rules.plugins_guarded?(act),
          %{approved_pin: approved} = review when is_binary(approved) <- review_of(s, task, act),
          true <- is_binary(head) and not same_pin?(head, approved) do
       %E.ApprovalLapsed{
@@ -83,16 +92,23 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
   def unless_lapsed(nil, move), do: move.()
   def unless_lapsed(lapse, _move), do: lapse
 
-  @doc "A gated activity is done on the revision its review approved, named."
+  @doc """
+  A gated activity is done on the revision its review approved, named;
+  under a recorded drop naming it, on the pin it names, which the drop's
+  record keeps (sunna/queue#30).
+  """
   @spec pin_ok(map(), map(), map(), term()) :: :ok | {:error, Error.t()}
   def pin_ok(s, task, act, pin) do
     cond do
-      act.type in Rules.graph_gated_types() ->
-        approved_pin_ok(review_of(s, task, act), pin)
+      Rules.plugins_close(act) == :approved_pin or Rules.plugins_gated?(act) ->
+        case {review_of(s, task, act), drop_of(task, act.id)} do
+          {nil, %{} = _drop} -> dropped_pin_ok(act, pin)
+          {review, _drop} -> approved_pin_ok(review, pin)
+        end
 
       # A promotion with a review in front of it is done on the revision
       # that review approved; with none, or none approving, on any (sunna#105).
-      act.type in Rules.graph_guarded_types() ->
+      Rules.plugins_guarded?(act) ->
         case review_of(s, task, act) do
           %{approved_pin: approved} = review when is_binary(approved) ->
             approved_pin_ok(review, pin)
@@ -114,6 +130,17 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
 
   defp approved_pin_ok(_unapproved, _pin),
     do: {:error, Error.new(:sunna_queue_review_required, :sunna_queue_finish_unreviewed)}
+
+  defp dropped_pin_ok(act, pin) do
+    if is_binary(pin) and String.trim(pin) != "",
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_pin_required, :sunna_queue_finish_drop_pin,
+           named:
+             "#{act.id} runs under a recorded drop, so its finish names the pin it ran on, which the drop's record keeps"
+         )}
+  end
 
   @doc "A short sha and the full one are one revision."
   @spec same_pin?(String.t(), String.t()) :: boolean()
@@ -145,7 +172,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Guards do
     review.action == "merge" and is_binary(review.artifact) and
       not Enum.any?(
         Enum.at(task.layers, i + 1) || [],
-        &(s.acts[&1].type == "merge" and guards?(review, s.acts[&1]))
+        &(Rules.plugins_key(s.acts[&1]) == "queue.merge" and guards?(review, s.acts[&1]))
       )
   end
 

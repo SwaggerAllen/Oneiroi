@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -144,15 +145,17 @@ function HousePrompt({
             );
           }}
         >
-          <textarea
-            className={css.text}
-            rows={3}
-            maxLength={4000}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            aria-label={`What ${name} reports`}
-            placeholder={`What ${name} reports: her part of the work, in your words`}
-          />
+          <WithCite value={text} onChange={setText}>
+            <textarea
+              className={css.text}
+              rows={3}
+              maxLength={4000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              aria-label={`What ${name} reports`}
+              placeholder={`What ${name} reports: her part of the work, in your words`}
+            />
+          </WithCite>
           <fieldset className={css.fieldset}>
             <legend className={css.meta}>PARTS, READ FOR {name.toUpperCase()} WHEN IT FIRES</legend>
             {catalog.map((p) => (
@@ -273,15 +276,17 @@ function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | nu
             <input className={css.time} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} aria-label="Label" />
             <input type="time" className={css.time} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
           </div>
-          <textarea
-            className={css.text}
-            rows={3}
-            maxLength={4000}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={`Anything you want ${name} to start from at this check-in`}
-            aria-label="Your words"
-          />
+          <WithCite value={prompt} onChange={setPrompt}>
+            <textarea
+              className={css.text}
+              rows={3}
+              maxLength={4000}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder={`Anything you want ${name} to start from at this check-in`}
+              aria-label="Your words"
+            />
+          </WithCite>
           <fieldset className={css.fieldset}>
             <legend className={css.meta}>PARTS, READ WHEN IT FIRES</legend>
             {catalog.map((p) => (

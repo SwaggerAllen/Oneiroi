@@ -153,6 +153,7 @@ Elixir.Oneiroi.Gaia.Events.HouseCheckinFired Oneiroi.Gaia.Events.HouseCheckinFir
 Elixir.Oneiroi.Gaia.Events.HouseCheckinRemoved Oneiroi.Gaia.Events.HouseCheckinRemoved
 Elixir.Oneiroi.Gaia.Events.HouseCheckinScheduled Oneiroi.Gaia.Events.HouseCheckinScheduled
 Elixir.Oneiroi.Gaia.Events.HouseCheckinSet Oneiroi.Gaia.Events.HouseCheckinSet
+Elixir.Oneiroi.Gaia.Events.HouseCheckinsConverted Oneiroi.Gaia.Events.HouseCheckinsConverted
 Elixir.Oneiroi.Gaia.Events.HouseCheckinsCutOver Oneiroi.Gaia.Events.HouseCheckinsCutOver
 Elixir.Oneiroi.Gaia.Events.HouseholdBallotClosed Oneiroi.Gaia.Events.HouseholdBallotClosed
 Elixir.Oneiroi.Gaia.Events.HouseholdBallotOpened Oneiroi.Gaia.Events.HouseholdBallotOpened
@@ -496,6 +497,7 @@ Elixir.Oneiroi.Sunna.Events.CheckinFired Oneiroi.Sunna.Events.CheckinFired
 Elixir.Oneiroi.Sunna.Events.CheckinMissed Oneiroi.Sunna.Events.CheckinMissed
 Elixir.Oneiroi.Sunna.Events.CheckinRunChanged Oneiroi.Sunna.Events.CheckinRunChanged
 Elixir.Oneiroi.Sunna.Events.CheckinSet Oneiroi.Sunna.Events.CheckinSet
+Elixir.Oneiroi.Sunna.Events.CheckinsConverted Oneiroi.Sunna.Events.CheckinsConverted
 Elixir.Oneiroi.Sunna.Events.CheckinsCutOver Oneiroi.Sunna.Events.CheckinsCutOver
 Elixir.Oneiroi.Sunna.Events.ClaudeCodeCapsSet Oneiroi.Sunna.Events.ClaudeCodeCapsSet
 Elixir.Oneiroi.Sunna.Events.CoderNoticed Oneiroi.Sunna.Events.CoderNoticed
@@ -522,6 +524,8 @@ Elixir.Oneiroi.Sunna.Events.Queue.ActivityFailed Oneiroi.Sunna.Events.Queue.Acti
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityHandedOff Oneiroi.Sunna.Events.Queue.ActivityHandedOff
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityLayerMoved Oneiroi.Sunna.Events.Queue.ActivityLayerMoved
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityListening Oneiroi.Sunna.Events.Queue.ActivityListening
+Elixir.Oneiroi.Sunna.Events.Queue.ActivityPluginDisabled Oneiroi.Sunna.Events.Queue.ActivityPluginDisabled
+Elixir.Oneiroi.Sunna.Events.Queue.ActivityPluginEnabled Oneiroi.Sunna.Events.Queue.ActivityPluginEnabled
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityReopened Oneiroi.Sunna.Events.Queue.ActivityReopened
 Elixir.Oneiroi.Sunna.Events.Queue.ActivitySkipped Oneiroi.Sunna.Events.Queue.ActivitySkipped
 Elixir.Oneiroi.Sunna.Events.Queue.ActivityTaken Oneiroi.Sunna.Events.Queue.ActivityTaken
@@ -551,7 +555,11 @@ Elixir.Oneiroi.Sunna.Events.Queue.CutBack Oneiroi.Sunna.Events.Queue.CutBack
 Elixir.Oneiroi.Sunna.Events.Queue.CutOver Oneiroi.Sunna.Events.Queue.CutOver
 Elixir.Oneiroi.Sunna.Events.Queue.DocumentAttached Oneiroi.Sunna.Events.Queue.DocumentAttached
 Elixir.Oneiroi.Sunna.Events.Queue.DocumentDetached Oneiroi.Sunna.Events.Queue.DocumentDetached
+Elixir.Oneiroi.Sunna.Events.Queue.DropFinishRecorded Oneiroi.Sunna.Events.Queue.DropFinishRecorded
+Elixir.Oneiroi.Sunna.Events.Queue.DropsCarried Oneiroi.Sunna.Events.Queue.DropsCarried
 Elixir.Oneiroi.Sunna.Events.Queue.FilingUnattached Oneiroi.Sunna.Events.Queue.FilingUnattached
+Elixir.Oneiroi.Sunna.Events.Queue.GateAdded Oneiroi.Sunna.Events.Queue.GateAdded
+Elixir.Oneiroi.Sunna.Events.Queue.GateDropped Oneiroi.Sunna.Events.Queue.GateDropped
 Elixir.Oneiroi.Sunna.Events.Queue.HeldCloseEnded Oneiroi.Sunna.Events.Queue.HeldCloseEnded
 Elixir.Oneiroi.Sunna.Events.Queue.HouseholdRunsSet Oneiroi.Sunna.Events.Queue.HouseholdRunsSet
 Elixir.Oneiroi.Sunna.Events.Queue.LabelDefined Oneiroi.Sunna.Events.Queue.LabelDefined
@@ -625,6 +633,7 @@ Elixir.Oneiroi.Sunna.Events.RoundFailed Oneiroi.Sunna.Events.RoundFailed
 Elixir.Oneiroi.Sunna.Events.RoundRan Oneiroi.Sunna.Events.RoundRan
 Elixir.Oneiroi.Sunna.Events.RoundStarted Oneiroi.Sunna.Events.RoundStarted
 Elixir.Oneiroi.Sunna.Events.RoundsSet Oneiroi.Sunna.Events.RoundsSet
+Elixir.Oneiroi.Sunna.Events.StepRunChanged Oneiroi.Sunna.Events.StepRunChanged
 Elixir.Oneiroi.Sunna.Events.WakeDeferred Oneiroi.Sunna.Events.WakeDeferred
 Elixir.Oneiroi.Sunna.Events.WakeFailed Oneiroi.Sunna.Events.WakeFailed
 Elixir.Oneiroi.Sunna.Events.WakeManifested Oneiroi.Sunna.Events.WakeManifested
@@ -657,13 +666,21 @@ Elixir.Oneiroi.Xenia.Events.CorrespondenceMarked Oneiroi.Xenia.Events.Correspond
 Elixir.Oneiroi.Xenia.Events.CorrespondenceReceived Oneiroi.Xenia.Events.CorrespondenceReceived
 Elixir.Oneiroi.Xenia.Events.CorrespondentBlocked Oneiroi.Xenia.Events.CorrespondentBlocked
 Elixir.Oneiroi.Xenia.Events.CorrespondentUnblocked Oneiroi.Xenia.Events.CorrespondentUnblocked
+Elixir.Oneiroi.Xenia.Events.DayClosed Oneiroi.Xenia.Events.DayClosed
+Elixir.Oneiroi.Xenia.Events.DaySettled Oneiroi.Xenia.Events.DaySettled
 Elixir.Oneiroi.Xenia.Events.FollowsRecorded Oneiroi.Xenia.Events.FollowsRecorded
+Elixir.Oneiroi.Xenia.Events.InteractionClaimed Oneiroi.Xenia.Events.InteractionClaimed
 Elixir.Oneiroi.Xenia.Events.InteractionDecided Oneiroi.Xenia.Events.InteractionDecided
 Elixir.Oneiroi.Xenia.Events.InteractionFailed Oneiroi.Xenia.Events.InteractionFailed
+Elixir.Oneiroi.Xenia.Events.InteractionRetried Oneiroi.Xenia.Events.InteractionRetried
 Elixir.Oneiroi.Xenia.Events.InteractionSent Oneiroi.Xenia.Events.InteractionSent
 Elixir.Oneiroi.Xenia.Events.InteractionStaged Oneiroi.Xenia.Events.InteractionStaged
+Elixir.Oneiroi.Xenia.Events.InteractionUncertain Oneiroi.Xenia.Events.InteractionUncertain
+Elixir.Oneiroi.Xenia.Events.InteractionsPassed Oneiroi.Xenia.Events.InteractionsPassed
 Elixir.Oneiroi.Xenia.Events.ItemRead Oneiroi.Xenia.Events.ItemRead
 Elixir.Oneiroi.Xenia.Events.PassDrawn Oneiroi.Xenia.Events.PassDrawn
+Elixir.Oneiroi.Xenia.Events.PassStepDone Oneiroi.Xenia.Events.PassStepDone
+Elixir.Oneiroi.Xenia.Events.PresenceAttested Oneiroi.Xenia.Events.PresenceAttested
 Elixir.Oneiroi.Xenia.Events.PresenceSet Oneiroi.Xenia.Events.PresenceSet
 Elixir.Oneiroi.Xenia.Events.ProfileRestored Oneiroi.Xenia.Events.ProfileRestored
 Elixir.Oneiroi.Xenia.Events.ProfileRevoked Oneiroi.Xenia.Events.ProfileRevoked
@@ -679,3 +696,4 @@ Elixir.Oneiroi.Xenia.Events.RouteChanged Oneiroi.Xenia.Events.RouteChanged
 Elixir.Oneiroi.Xenia.Events.RouteDefined Oneiroi.Xenia.Events.RouteDefined
 Elixir.Oneiroi.Xenia.Events.RouteFailed Oneiroi.Xenia.Events.RouteFailed
 Elixir.Oneiroi.Xenia.Events.RouteLanded Oneiroi.Xenia.Events.RouteLanded
+Elixir.Oneiroi.Xenia.Events.StepOpened Oneiroi.Xenia.Events.StepOpened

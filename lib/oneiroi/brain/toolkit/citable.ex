@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"document", "move"} => [name: ~w(from to)],
     {"document", "publish"} => [name: ~w(commit path), note: ~w(note)],
     {"document", "remove"} => [name: ~w(path)],
-    {"document", "write"} => [citable: ~w(content), source: ~w(from), name: ~w(path)],
+    {"document", "write"} => [citable: ~w(content), source: ~w(from), name: ~w(base path)],
     {"habit", "cite"} => [statement: ~w(intention resume stance), name: ~w(turn)],
     {"habit", "define"} => [name: ~w(name), note: ~w(note), choice: ~w(stance)],
     {"habit", "revise"} => [name: ~w(name), choice: ~w(stance)],
@@ -227,6 +227,11 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     ],
     {"queue", "drop"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "fill_slot"} => [name: ~w(artifact resident slot), choice: ~w(space)],
+    {"queue", "gate"} => [
+      name: ~w(guards resident review template),
+      choice: ~w(change space),
+      decision: ~w(note)
+    ],
     {"queue", "move"} => [
       name: ~w(act artifact assignee resident session_key),
       choice: ~w(move space),
@@ -254,7 +259,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"queue", "triage_accept"} => [
       decision: ~w(note),
       name: ~w(resident template),
-      choice: ~w(space)
+      choice: ~w(space priority)
     ],
     {"queue", "triage_drop"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "triage_fold"} => [

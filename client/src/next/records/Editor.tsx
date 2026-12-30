@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft, useDrafts } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -74,6 +75,8 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
   };
 
   const changed = loaded && text !== read.data.content;
+  // Before the file loads and once the lease is taken the text can't be typed in, so it takes no citation either.
+  const locked = !loaded || taken !== null;
 
   return (
     <ScrollArea label={`Editing ${path}`}>
@@ -92,18 +95,24 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
                 ? 'You hold this file while you write; it renews as you type.'
                 : 'Taking the lease…'}
         </div>
-        <textarea
-          id="editor-text"
-          className={css.editor}
-          value={text}
-          disabled={!loaded || taken !== null}
-          onChange={(e) => {
-            setText(e.target.value);
-            draft.current = e.target.value;
+        <WithCite disabled={locked} value={text} onChange={(t: string) => {
+            setText(t);
+            draft.current = t;
             typed.current = Date.now();
-          }}
-          aria-label={`${path}, as it will be`}
-        />
+          }}>
+          <textarea
+            id="editor-text"
+            className={css.editor}
+            value={text}
+            disabled={locked}
+            onChange={(e) => {
+              setText(e.target.value);
+              draft.current = e.target.value;
+              typed.current = Date.now();
+            }}
+            aria-label={`${path}, as it will be`}
+          />
+        </WithCite>
         <input id="editor-note" className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note on this change (optional)" aria-label="A note on this change" />
         <div className={css.restore}>
           <button type="button" className={css.action} disabled={!changed || saving || taken !== null} onClick={save}>

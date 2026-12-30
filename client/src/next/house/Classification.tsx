@@ -3,12 +3,17 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { holdersOf, nameOf, REORDER_REASON, type Names } from './queueText';
+import { holdersOf, nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 
-/** A priority's level, by its number and name (sunna/queue#16, client#45). */
-const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
-const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
+
+/** The levels as a priority control's options, after its first, No priority. */
+export function PriorityOptions() {
+  return <>
+    <option value="none">No priority</option>
+    {[1,2,3,4,5].map(p => <option key={p} value={p}>{priorityWords(p)}</option>)}
+  </>;
+}
 
 export function Classification({ task, labels, names, page = false }: { task: QueueTask; labels: QueueOverview['labels']; names: Names; page?: boolean }) {
   const m = task.mark;
@@ -60,9 +65,8 @@ export function TaskClassification({ page, overview: q, names }: { page: QueueTa
   const restore = () => void act.run(async () => { setRestored(await api.queueAction<Restored>({action: 'restore', task: t.number})); });
   return <div className={css.column}>
     <Classification task={t} labels={q.labels} names={names} page/>
-    {house && witness && t.status === 'open' && <select aria-label="Priority" value={t.priority ?? 'none'} disabled={act.busy} onChange={e => run('task_priority',{priority: e.target.value})}>
-      <option value="none">No priority</option>
-      {[1,2,3,4,5].map(p => <option key={p} value={p}>{priorityWords(p)}</option>)}
+    {house && page.priority?.offered && <select aria-label="Priority" value={t.priority ?? 'none'} disabled={act.busy} onChange={e => run('task_priority',{priority: e.target.value})}>
+      <PriorityOptions/>
     </select>}
     {house && t.status === 'dropped' && page.restore && (page.restore.offered
       ? <div className={css.column}>

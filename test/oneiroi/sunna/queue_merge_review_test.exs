@@ -223,7 +223,10 @@ defmodule Oneiroi.Sunna.QueueMergeReviewTest do
                [%{name: "Check", type: "draft", assignee: "unknown"}]
              ])
 
-    assert {:error, %{site: :sunna_questionable}} = edit.([[%{id: "12.6"}]])
+    # Taking out the pending review would complete it; no edit changes the
+    # set of reviews any more (sunna/queue#31), so the gate rule refuses it
+    # first.
+    assert {:error, %{kind: :sunna_queue_gate_act_required}} = edit.([[%{id: "12.6"}]])
   end
 
   test "18, 44–46: a corrected PR waits, its one recorded merge forbids change and settles on proceed" do

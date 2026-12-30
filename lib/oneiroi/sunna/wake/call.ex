@@ -64,17 +64,21 @@ defmodule Oneiroi.Sunna.Wake.Call do
   # every other part is read by the brain through the wake port, which
   # can see the journal, the letters and the library this system cannot.
   # A part with nothing to say says so in a line rather than vanishing.
+  @no_time "<no time>"
   def checkin_note(resident_id, checkin) do
     now = Schedules.local_now(resident_id)
     next = resident_id |> Schedules.checkins() |> Clock.next_checkin(now)
     parts = checkin.parts || ["dates"]
 
+    # A task with no timing leaves the time out (sunna/checkins#7).
     frame =
       Nisaba.render_prompt!("checkin", %{
         label: checkin.label,
-        time: checkin.time,
+        time: checkin.time || @no_time,
         next: if(next, do: "#{next.label} at #{next.time}", else: "none set")
       })
+      |> String.replace(", at " <> @no_time, "")
+      |> String.replace(@no_time, "")
 
     words =
       if checkin.prompt,

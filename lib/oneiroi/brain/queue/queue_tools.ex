@@ -347,6 +347,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         holds: :house
       ),
       spec(
+        "activity_plugin_list",
+        "The house's activity plugins (sunna/queue#43, #34): each one's key and version, its manifest (the verbs it serves, its artifact, who may hold it, its settings and who sets each, its close rule, its external action, its guidance), and whether it is enabled here, or conditional and what it still needs. Enabling and disabling one is the witness's act on the app, never a tool's.",
+        %{},
+        [],
+        kind: :read,
+        holds: :house
+      ),
+      spec(
         "queue_template_define",
         "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's coder (coder:<id>, sunna#217) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's coder building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
         %{
@@ -424,12 +432,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_triage_accept",
-        "Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
+        "Accept tasks from triage into the backlog (sunna/backlog#12): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels and priority match a rule batch; labels, at least one; priority, 1 (Now) to 5 (Maybe never) or none to clear it, set with the accept as a task's own priority set would set it, a refusal refusing the accept (left out, each keeps its own); template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
         %{
           task: %{type: "integer"},
           tasks: %{type: "array", items: %{type: "integer"}},
           batch: %{type: "integer"},
           labels: %{type: "array", items: %{type: "string"}},
+          priority: %{type: "string"},
           template: %{type: "string"},
           source_waits: %{type: "boolean"},
           note: %{type: "string"}
@@ -468,13 +477,32 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_task_edit",
-        "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
+        "Edit an open task's layers (sunna/queue#31): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
         %{
           task: %{type: "integer"},
           layers: %{type: "array", items: %{type: "array", items: %{type: "object"}}},
           note: %{type: "string"}
         },
         [:task, :layers, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
+      ),
+      spec(
+        "queue_gate",
+        "Add or drop a gate on a task (sunna/queue#29): the one way a task's reviews change. change: add or drop; note (required) says why. Drop: review, the review's id (\"12.3\"); dropping is the witness's alone, so a resident's drop is refused: ask him with queue_question on your step instead. A decided review is refused (reopen it to change it), and so is one in front of a gated step that already ran; a waived or skipped one is out of force already. The drop is recorded on the task, and the gated step it stood in front of runs on the pin its finish names. Add (yours when you own the task, or a witness's): guards, the gated step it goes in front of (its artifact, destination and action are copied), or position, the 1-based layer the review makes, with spec's artifact, destination and action; spec's name and assignee name the review. An add in front of a gated step that already ran is refused; one in front of a step a drop names ends the drop. Shown in the task's history and thread and on the bell of whoever's step it changes. On a template instead of a task: template, its name, and review, guards and position by position (\"2.1\", layer 2's first step); any member who may write it adds, the witness alone drops; the change applies to tasks opened after, an open task keeping its gates.",
+        %{
+          task: %{type: "integer"},
+          template: %{type: "string"},
+          change: %{type: "string", enum: ["add", "drop"]},
+          review: %{type: "string"},
+          guards: %{type: "string"},
+          position: %{type: "integer"},
+          spec: %{type: "object"},
+          note: %{type: "string"}
+        },
+        [:change, :note],
         kind: :write,
         holds: :house,
         audience: :house,
@@ -839,6 +867,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     "Templates in the house:\n#{templates}\n\nStarters the platform ships:\n#{starters}\n\nMembers: #{members}. A resident's coder is coder:<her id> (sunna#217; claude-code:<her id> is read as it until #{Sunna.coder_alias_until()}); an implement is held only by the coder of a resident whose primary coder is attached, and she hands it to it in a turn of her own when it opens (sunna#117)."
   end
 
+  defp run("activity_plugin_list", _args, h, _actor, _me) do
+    case Sunna.queue_plugins(h) do
+      [] -> "No activity plugins are known."
+      plugins -> Enum.map_join(plugins, "\n\n", &plugin_text/1)
+    end
+  end
+
   defp run("queue_template_define", args, h, actor, _me) do
     attrs = %{
       from: trimmed(args["from"]),
@@ -882,8 +917,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
-  defp run("queue_triage", args, h, _actor, _me) do
-    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
+  defp run("queue_triage", args, h, actor, _me) do
+    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true, actor: actor))
   end
 
   defp run("queue_triage_" <> action, args, h, actor, _me)
@@ -999,6 +1034,23 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
+  defp run("queue_gate", %{"template" => name} = args, h, actor, _me)
+       when is_binary(name) and name != "" do
+    with :ok <- Sunna.queue_template_gate(h, String.trim(name), gate_attrs(args), actor) do
+      verb = if args["change"] == "drop", do: "dropped", else: "added"
+      "Template #{String.trim(name)}: gate #{verb}; tasks opened from it after carry the change."
+    end
+  end
+
+  defp run("queue_gate", args, h, actor, _me) do
+    task = numbered(args["task"])
+
+    with :ok <- Sunna.queue_change_gate(h, task, gate_attrs(args), actor) do
+      verb = if args["change"] == "drop", do: "dropped", else: "added"
+      "Task ##{task}: gate #{verb}.\n\n" <> page_text(h, task)
+    end
+  end
+
   defp run("queue_archive", args, h, actor, _me) do
     with :ok <-
            Sunna.queue_archive(h, numbered(args["task"]), to_string(args["note"] || ""), actor),
@@ -1084,6 +1136,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     do: %{
       batch: numbered(args["batch"]),
       labels: args["labels"],
+      priority: args["priority"],
       template: trimmed(args["template"]),
       source_waits: args["source_waits"],
       owing: trimmed(args["owing"]),
@@ -1613,5 +1666,40 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       nil -> a
       hers -> "#{hers}'s coder"
     end
+  end
+
+  # One activity plugin as her tools read it (brain/queue#3).
+  defp plugin_text(p) do
+    m = p.manifest
+
+    "#{p.key}@#{p.version} (#{p.plugin}): #{plugin_state(p)}. Verbs #{Enum.join(m.verbs, ", ")}; artifact #{m.artifact}; held by #{Enum.join(m.holders, ", ")}; close #{m.close}; external action #{action_words(m.external_action)}; settings #{settings_words(m.settings)}."
+  end
+
+  defp plugin_state(%{builtin: true}), do: "enabled (built in)"
+  defp plugin_state(%{enabled: true}), do: "enabled"
+
+  defp plugin_state(%{conditional: [_ | _] = needs}),
+    do: "conditional: still needs #{Enum.join(needs, "; ")}"
+
+  defp plugin_state(_p), do: "not enabled"
+
+  defp settings_words([]), do: "none"
+
+  defp settings_words(ss),
+    do: Enum.map_join(ss, ", ", &"#{&1.name} (set by #{Enum.join(&1.set_by, ", ")})")
+
+  defp action_words(%{action: a, destination: nil}), do: a
+  defp action_words(%{action: a, destination: d}), do: "#{a} to #{d}"
+  defp action_words(_none), do: "none"
+
+  defp gate_attrs(args) do
+    %{
+      change: args["change"],
+      review: trimmed(args["review"]),
+      guards: trimmed(args["guards"]),
+      position: args["position"],
+      spec: args["spec"],
+      note: to_string(args["note"] || "")
+    }
   end
 end

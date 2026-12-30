@@ -25,6 +25,8 @@ so it needs a new approval. The promotion keeps its own audience check
 because a person approving a document is not the policy approving its
 audience. An import carries no approval because nobody gave one.
 
+Text until PR #490.
+
 ## sunna#83
 Templates are how the house says what its work looks like; as data they
 can be reviewed and changed like anything else. Claude Code acts outside
@@ -49,6 +51,8 @@ Work changes shape as it goes: a review asks for a fact-check, a step
 turns out unneeded. Keeping started work where it was is what keeps the
 history true; the shape and routing rules hold after an edit for the
 same reason they hold at the start.
+
+Text until PR #490.
 
 ## sunna#87
 A page that polls spends the server on reads that find nothing, and is
@@ -100,6 +104,8 @@ A promotion is one call with nothing to decide: the document, the revision its r
 ## sunna#105
 Sharing a document into the house is not an act on the world the way a send, a spend or a merge is: the house is the household's own room, a promoted copy is read-only and says where it came from, and the author can unpromote it. A required review in front of every promotion made a witness's approval the gate on a resident sharing her own work with her own house. Where a household wants the review, its template still puts one there, and that review still governs the revision that goes.
 
+Text until PR #490.
+
 ## sunna#107
 A step with no judgement in it has no reason to queue behind the one resident whose name it carries: her line, her free time and the backlog's open entries all order the work that needs her, and a promotion needs only the platform. Handing a failed one to her run turned a library refusal into an agent's afternoon; a block says what failed where it can be fixed.
 
@@ -127,6 +133,8 @@ The witness can take, finish, block and reassign any activity; refusing him the 
 
 ## sunna#116
 Finish sits one tap from Assign, and a slip had no way back: the step stayed done under the wrong hands. Rewinding past work that has already moved would leave that work standing on a step that no longer holds, so the reopen stops where the next layer starts moving, and a refusal remains the way to send work back.
+
+Text until PR #490.
 
 ## sunna#120
 A drop says the work was considered and let go, and it stays in what finished as part of the house's history; a task opened by mistake was never work, and keeping it in sight keeps a false entry in every list the house reads. Archiving hides it without erasing it: the events, the page by number and the index document still say what happened, so the mistake stays accountable. Dropping first keeps the one rule for what waits on a task that will not run.
@@ -188,6 +196,8 @@ At 1,574 lines, with 20 `execute` clauses over 19 commands and 25 `apply` clause
 
 ## sunna#142
 The throwback is the template's answer to "back to where", and a review without one still has an answer the reviewer knows; asking for it by name, and naming the choices when it is missing, turns a refusal that recited the rule into one that says what to send. A screen that sends a refusal it knows will be refused teaches the reviewer that refusing is broken, so the screen never sends one.
+
+Text until PR #490.
 
 ## sunna#144
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (sunna#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
@@ -295,6 +305,9 @@ Task, activity and question ids are written into notes, results and letters cons
 ## #16
 About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
 
+## #46
+The witness asked, on 2026-12-29, for priority in triage as well. The screen must offer the control exactly to those the set accepts it from; asking the set's own check, rather than writing the rule again for the read, keeps the two from drifting apart, as the restore's offer does (sunna/queue#19). The triage read carries the priority because it is what the card and the accept start from.
+
 ## #17
 Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
 
@@ -333,7 +346,7 @@ The witness asked to reach a review assigned to him from the backlog in one tap 
 A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
 
 ## #6
-Nothing an agent files is work until someone else has looked at it. Covering every agent filing, not only spin-offs, is the witness's scope: a filing's origin says nothing about whether it was looked at. A witness's complete filing skips triage because his filing is already that look; an incomplete one would land unscheduled, so it goes through. Check-ins and delegated sessions are opened by the platform to a fixed contract, so there is nothing to decide. A task in triage is kept out of the backlog entirely, so no batch, rule or arrangement can start work nobody accepted. Every check is made at submit because a page is always older than the send.
+Nothing an agent files is work until someone else has looked at it. Covering every agent filing, not only spin-offs, is the witness's scope: a filing's origin says nothing about whether it was looked at. A witness's complete filing skips triage because his filing is already that look; an incomplete one would land unscheduled, so it goes through. A schedule's tasks and delegated sessions' are opened by the platform, from the template the schedule names or to a fixed contract, so there is nothing to decide. A task in triage is kept out of the backlog entirely, so no batch, rule or arrangement can start work nobody accepted. Every check is made at submit because a page is always older than the send.
 
 ## #7
 A question already holds a step's close while it is open; a find filed from a step is the same kind of open matter, so the step cannot close past it and triage never crosses a step boundary. The step keeps working because the find usually does not stop the work. Running the other guards first, and holding only what they accept, means the hold can delay a close but never launder one through a guard. Recording the close and letting it take effect later avoids waking a run only to submit the same close again. A filing from anywhere but an open step holds nothing because there is no step whose close it could rightly wait on. A held approval is checked against the head on every path that takes it up, because a path that skipped the check would let an approval stand for a revision nobody approved; plain reviews have no later pin check to catch it. An unreadable head returns the approval rather than keeping it held, since a kept one needs something to retry it and a returned one only asks its reviewer to decide again. A short pin is compared as the revision it names, as every other pin check does, or an unmoved approval would be returned and the history would say the head moved. A filing can be a source itself, so its own drop or fold in triage unattaches its filings as any source's close does; otherwise they would keep holding a step of a closed task. Taking up freed closes until a pass frees no more keeps a chain of spin-off waits from stalling until the next move or restart.
@@ -363,6 +376,76 @@ Triage must start from a backlog where everything was looked at, or the old spin
 
 ## #15
 The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.
+
+## #43
+
+The rules for each kind of activity were scattered across the graph, the guidance, the templates, the projector and the merge pass, and the first activity that is not a queue verb, influencer mode, lived outside the queue entirely with gates of its own. One unit per behavior, declared in one manifest, puts each kind's rules in one place and lets a new kind join without new branches. Keeping activities blind to how their task was opened is what lets the same activity serve a hand-opened task and a scheduled one. Leaving the manifest no field that touches a gate makes the side effect the ruling forbids impossible to express rather than merely forbidden. The memory-slot plugins already own the word plugin and a contract ledger, so these are named apart.
+
+## #27
+
+A verb says where a step sits, not what it does: send is a gated queue verb, and influencer's delivery and correspondence's send are other things. Dispatching by key keeps one verb from carrying two behaviors. The fixed table keeps every recorded activity working exactly as it did, and matching nothing by pattern keeps an unnamed type from acquiring someone else's rules. The list of what each built-in keeps is written out because parity is the whole promise of the change, and a behavior missed there would be a silent regression.
+
+## #28
+
+The shape rule is unchanged in force: a review still stands in front of every irreversible act unless the user has recorded, by his own act, that it should not. What makes an act irreversible is the external action it declares, so the rule reads that, and every existing review keeps matching because each built-in declares its own verb. The rest of sunna#82 and sunna#105 is restated whole so the one live text carries the rule. A plugin may name the one review that guards its activity because some reviews carry decisions no other review can stand in for: matching by artifact, destination and action alone let any added review take the guard's place, approvable by hand while those decisions were still open. Such a guard is found past reviews standing between it and its activity, so adding a review there neither breaks the shape nor takes the guard's place.
+
+## #29
+
+The ruling is that gates are the user's to add or drop, code included, and the narrower commitment beside it is that changing one is always its own visible act. One act with an actor and a note, shown where the people it affects look, is what makes the change visible; refusing every other path that would change a review is what makes it the only way. Dropping is the witness's because the gates are his; adding is open to the owner too because adding a review can only make work safer. The sheet's offers come from the same check the act refuses by, so what is shown is what will be allowed.
+
+## #30
+
+A drop has to leave evidence where an approval would have: the pin the activity actually ran on, beside the id of the act that let it run unreviewed. Freezing a head at the drop would be a review in all but name. Naming the activity rather than a run keeps a rerun under the same decision, and making the add the only way back keeps the history as two acts rather than one rewritten.
+
+Dropping the review that is the merge silently stops the platform's merge, and with it the release behind it, until a person merges by hand; the sheet says so because nothing else on the task would. A merge without a review would be a new rule, so the drop stays allowed and the cost is shown instead.
+
+## #31
+
+Restated so that the edit, the oldest door through which a review could leave a task unrecorded, routes to the gate act; the rest of sunna#85 is unchanged.
+
+## #32
+
+A done pass cannot draw again and a done reply cannot run again, so a return that would put either back to waiting promises work that can never happen. Refusing it, and letting the reviewer block with her reason, puts the decision with the people who can make it instead of with a reopen that does nothing. The rest of sunna#142 is unchanged.
+
+## #33
+
+The check-in's refusal of a reopen was the one rule a single kind of step held alone; stated as a plugin's return rule it serves any step whose work cannot be done twice. The rest of sunna#116 is unchanged.
+
+## #34
+
+Enabling makes something possible and does nothing else, so a household can turn a plugin on without its gates, templates or schedules moving under it. Preconditions are shown rather than hidden so the witness sees what is missing. Disabling refuses while anything depends on the plugin because a task or a schedule left pointing at a disabled plugin would have no rules at all.
+
+## #35
+
+A day with nothing to send should end without anyone approving nothing. The plugin knows whether it has work; the queue needs only the answer. Skipping the gated step before its review keeps the rule that a review in front of a live gated step is never skipped, and recording a skip rather than an approval keeps the record from claiming a decision nobody made.
+
+## #36
+
+A schedule needs a template it can open with nobody there to choose, so roles must be fillable by the schedule and a step can belong to every resident at once, as a house check-in's does. Timing and settings are the only things a task hands down because anything more would let an activity learn how its task was opened. Settings carry no decision or gate so that filling one can never change who may act.
+
+## #37
+
+A drop withdraws questions and ends listens already; what it could not do was leave an outside ledger settled. Settling first, safely repeatable, means no drop ever hides an interaction approved and never sent.
+
+## #42
+
+A drop settled the day and closed its pass before it learnt the person dropping could not drop it, and a scheduled step's skip ended its run before the skip was refused, so a refusal left the task open over a ledger and runs that had already acted as if it closed. Deciding the refusal first, by the move's own check rather than a copy, means whatever can refuse it, now or later, refuses before anything moves.
+
+## #38
+
+A prompt that discovers its inputs at run time cannot be checked before it ships or rebuilt after it ran. A closed list of sources, each read as the holder and recorded by pin, keeps templating from widening what a holder sees and lets anyone reconstruct what a run was told. Marking data as data keeps a state file or a result from speaking as the platform.
+
+## #39
+
+Plugins need memory between runs, and the resident's repository is where her memory already lives, portable and diffable. Keeping state out of every decision a ledger guards stops a note from becoming permission, and writing over a named base stops two runs from silently overwriting each other.
+
+## #40
+
+A run that writes many documents needs one thing to cite. A folder at a commit is that thing, and taking the pin in the same command that closes the run to writes means a later step reads exactly what was finished, never what changed afterwards.
+
+## #41
+
+The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms rather than a paraphrase of them.
 
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.

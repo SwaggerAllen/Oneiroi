@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -148,7 +149,9 @@ function WriteLetter({ name }: { name: string }) {
             </option>
           ))}
         </select>
-        <textarea id="letter-text" className={css.area} value={text} onChange={(e) => setText(e.target.value)} aria-label="Letter" />
+        <WithCite value={text} onChange={setText}>
+          <textarea id="letter-text" className={css.area} value={text} onChange={(e) => setText(e.target.value)} aria-label="Letter" />
+        </WithCite>
         <div className={css.row}>
           <button
             type="button"

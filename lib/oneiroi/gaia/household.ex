@@ -66,6 +66,8 @@ defmodule Oneiroi.Gaia.Household do
     slug: nil,
     checkins: %{},
     checkin_cutover: nil,
+    # Whether its check-ins were made schedules (sunna/checkins#9).
+    checkins_converted: false,
     checkin_claims: %{},
     fired: MapSet.new(),
     # Whether its witnesses' reads were widened from the retired `own`

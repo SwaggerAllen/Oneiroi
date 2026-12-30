@@ -138,6 +138,10 @@ describe('judging', () => {
 describe('a C0 citation opens where the app opens it', () => {
   it('a document in Records, a root file too', () => {
     expect(placeOf('lily:design/x.md', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/design/x.md' } });
+    // One naming this server opens as its short form (client#46); another server's never does.
+    expect(placeOf('lily@oneiroi.example:design/x.md', 'lily', 'oneiroi.example')).toEqual({ to: { tab: 'records', path: 'doc/design/x.md' } });
+    expect('reason' in placeOf('lily@other.example:design/x.md', 'lily', 'oneiroi.example')).toBe(true);
+    expect('reason' in placeOf('lily@oneiroi.example:design/x.md', 'lily')).toBe(true);
     expect(placeOf('lily:SOUL.md', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/SOUL.md' } });
     expect(placeOf('lily:etymologies/oneiric', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/etymologies/oneiric.md' } });
   });

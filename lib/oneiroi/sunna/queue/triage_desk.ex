@@ -24,6 +24,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue.Moves, as: TaskMoves
+  alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Space
   alias Oneiroi.Sunna.Queue.Task.Triage
@@ -47,7 +48,7 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   and surface it came from and whether its source waits on it.
   """
   def filing(h, attrs, %Actor{} = actor, source) do
-    # A succession workspace's own queue, a check-in's task and a
+    # A succession workspace's own queue, a schedule's task and a
     # delegated session's fire are not triage's (sunna/queue#6).
     if Space.workspace?(h) or is_map(attrs[:checkin]) or is_map(attrs[:session]),
       do: nil,
@@ -222,10 +223,12 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   # ---- decisions ----
 
   @doc """
-  Accepts a task from triage (sunna/backlog#3): `attrs` batch, labels,
-  source_waits (true, false, or nil to leave the source's wait as it is)
-  and note. Its parts land in one transition: labels, its place at the
-  end of its batch, the source's wait, the decision, the hold's release.
+  Accepts a task from triage (sunna/backlog#12): `attrs` batch, labels,
+  priority (1 to 5, `"none"` to clear it, or nil to leave the task's
+  own), source_waits (true, false, or nil to leave the source's wait as
+  it is) and note. Its parts land in one transition: labels, priority,
+  its place at the end of its batch, the source's wait, the decision,
+  the hold's release.
   """
   def accept(h, n, attrs, %Actor{} = actor, ctx) do
     TaskMoves.locked(h, fn ->
@@ -236,12 +239,14 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
            :ok <- not_folding(h, page),
            :ok <- decider(page, actor, ctx),
            :ok <- unmarked(page, "accepted"),
+           {:ok, priority} <- given_priority(h, page, attrs, actor),
            {:ok, labels} <- labels(h, page, attrs),
-           {:ok, batch} <- batch(h, page, attrs, labels),
-           :ok <- ResidentTriage.accept_guard(h, n, batch, labels, actor),
+           {:ok, batch} <- batch(h, page, attrs, labels, priority),
+           :ok <- ResidentTriage.accept_guard(h, n, batch, labels, actor, priority),
            {:ok, change} <- source_wait(h, page, attrs, actor, ctx),
            :ok <- picked_template(h, page, attrs[:template], actor),
            {:ok, waits} <- change_wait(h, change, actor),
+           :ok <- set_priority(h, n, priority, actor),
            :ok <- set_labels(h, page, labels, actor),
            :ok <- place(h, n, batch, actor),
            {:ok, _} <-
@@ -392,7 +397,8 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
             version: version,
             documents: [],
             reason: "picked at its accept from triage",
-            builders: Reads.builders(h)
+            builders: Reads.builders(h),
+            bound: QueuePlugins.bound(h)
           })
         )
     end
@@ -920,9 +926,50 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     end
   end
 
+  # A priority given with the accept (sunna/backlog#12): checked by the
+  # household's own decision on it before anything is written, so a
+  # refused one refuses the accept whole; none given keeps the task's own.
+  defp given_priority(h, page, attrs, actor) do
+    case priority_arg(attrs[:priority]) do
+      :keep ->
+        {:ok, :keep}
+
+      value ->
+        n = page.task.number
+
+        with :ok <-
+               ResidentTriage.priority_check(h, n, value, actor, %{house: true, coder: false}),
+             do: {:ok, value}
+    end
+  end
+
+  defp priority_arg(nil), do: :keep
+  defp priority_arg("none"), do: nil
+  defp priority_arg(n) when is_integer(n), do: n
+
+  defp priority_arg(v) when is_binary(v) do
+    case Integer.parse(String.trim(v)) do
+      {n, ""} -> n
+      _ -> v
+    end
+  end
+
+  defp priority_arg(v), do: v
+
+  defp set_priority(_h, _n, :keep, _actor), do: :ok
+
+  defp set_priority(h, n, value, actor) do
+    args = %{"task" => n, "priority" => value || "none"}
+
+    case ResidentTriage.priority(h, args, actor, %{house: true, coder: false}) do
+      {:ok, _} -> :ok
+      error -> error
+    end
+  end
+
   # A batch: the one given, else the one proposed, else a rule batch the
-  # labels match (sunna/backlog#3).
-  defp batch(h, page, attrs, labels) do
+  # labels and the priority match (sunna/backlog#12).
+  defp batch(h, page, attrs, labels, priority) do
     board = Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
     hands = for %{batch_kind: "hand", number: n} <- board.rows, do: n
     wanted = attrs[:batch] || (page.task.filing || %{})["batch"]
@@ -938,12 +985,15 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
          )}
 
       true ->
-        by_rule(board, page, labels)
+        by_rule(board, page, labels, priority)
     end
   end
 
-  defp by_rule(board, page, labels) do
-    case Backlog.board_claim_on(board, Map.put(page.task, :labels, labels)) do
+  defp by_rule(board, page, labels, priority) do
+    task = Map.put(page.task, :labels, labels)
+    task = if priority == :keep, do: task, else: Map.put(task, :priority, priority)
+
+    case Backlog.board_claim_on(board, task) do
       {n, rule} when is_integer(n) and is_binary(rule) ->
         {:ok, nil}
 
@@ -1276,9 +1326,10 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
       |> Enum.sort_by(& &1.triage_decided_at, {:desc, DateTime})
 
     {attached, loose} = Enum.split_with(open, &match?(%{"attached" => %{}}, &1.filing || %{}))
+    offers = priority_offers(h, open, opts)
 
     %{
-      open: Enum.map(attached ++ loose, &entry(h, &1)),
+      open: Enum.map(attached ++ loose, &entry(h, &1, offers)),
       decided: Enum.map(decided, &decided_entry/1),
       count: length(open),
       holding: length(attached)
@@ -1308,7 +1359,19 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
     )
   end
 
-  defp entry(h, t) do
+  # Whether the reader may set each one's priority (sunna/queue#46), read
+  # when the list names its reader.
+  defp priority_offers(h, open, opts) do
+    case opts[:actor] do
+      %Actor{} = actor ->
+        ResidentTriage.priority_offers(h, Enum.map(open, & &1.number), actor, opts) || %{}
+
+      _none ->
+        nil
+    end
+  end
+
+  defp entry(h, t, offers) do
     filing = t.filing || %{}
     attached = filing["attached"]
     folding = attached && folding_into(h, t.number)
@@ -1342,10 +1405,26 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
         if(folding,
           do: Map.new([:accept, :fold, :drop], &{&1, "folding into ##{folding}"}),
           else: %{accept: accept_closed(t), fold: fold_closed(h, attached, t), drop: nil}
-        ),
+        )
+        |> with_priority_offer(offers, t.number),
+      # Its priority as it stands (sunna/queue#16), which an accept keeps
+      # unless it gives another (sunna/backlog#12).
+      priority: t.priority,
       template: t.template,
       mark: t.mark
     }
+  end
+
+  # The priority control is no decision: a filing folding into its source
+  # still takes a priority, as any task in triage does (sunna/queue#20).
+  defp with_priority_offer(actions, nil, _n), do: actions
+
+  defp with_priority_offer(actions, offers, n) do
+    case Map.get(offers, n) do
+      %{offered: true} -> Map.put(actions, :priority, nil)
+      %{reason: why} -> Map.put(actions, :priority, why)
+      nil -> actions
+    end
   end
 
   defp requirements(t, filing),
