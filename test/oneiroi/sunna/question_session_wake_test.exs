@@ -115,6 +115,11 @@ defmodule Oneiroi.Sunna.QuestionSessionWakeTest do
     assert note =~ q
     assert note =~ "Which name ships?"
     refute_received {:woken, ^lily, _other_key, _note, _purpose}
+
+    # Work's Chat lists it beside the holders' sessions, so her witness
+    # finds it (client#43).
+    assert {:ok, %{residents: listed}} = Work.task_sessions(ctx.h, ctx.n, ctx.h)
+    assert %{session_key: ^key} = Enum.find(listed, &(&1.resident_id == lily))
   end
 
   test "a second question on the same task reuses her task session", ctx do
