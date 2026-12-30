@@ -145,7 +145,7 @@ The witness asked, on 2026-12-29, that a task waiting for questions or triage be
 The witness can't type citations from memory the way residents can, and a string assembled by hand is the likeliest to be wrong; a control on everything citeable gives him the string the grammar itself produces. It is built from the thing's own parts because the canonical form keeps a short form as written, and a short form names the reader's house, not the task's. The pin is the commit on the screen because a pinned citation is meant to name what its writer was looking at.
 
 ## #71
-The confirmation shows the whole string so the viewer sees what he got, for five seconds because a full citation takes longer to read than the one word the existing copy button shows for two. A refused clipboard still hands the string over, since losing it is the one outcome worse than not copying. Hover keeps desktop lists quiet; touch has no hover.
+The confirmation shows the whole string so the viewer sees what he got, for five seconds because a full citation takes longer to read than the one word the existing copy button shows for two. A refused clipboard still hands the string over, since losing it is the one outcome worse than not copying; the field outlives its timer while it has focus and comes back on a second press, so nobody is left without it. Hover keeps desktop lists quiet; touch has no hover.
 
 ## #72
 A citation that can't be formed must not become a guessed one: a short form means something else in another house, an unpinned string names a version nobody saw, and a string the server's write rule would refuse fails when pasted. A failed account read is told apart from an unset name because their remedies differ.

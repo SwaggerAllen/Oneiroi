@@ -208,6 +208,7 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *The house's lists.* The house's thread list and Work's thread list each name the house commit they were read at, one commit for the answer. In a succession's workspace the same reads name the workspace's commit.
   - *Her own threads.* A read of a resident's own thread names the commit of her repository it was read at, and each of its posts its reply number, as a house thread's replies already carry theirs.
   - *What a pin from one means.* The thread as it stood at that commit: a reply posted after it is not in it.
+  - *Acceptance.* screen:next-shell's Copy citation examples 23 to 25, each run on the server.
 
 ## Depends on
 
