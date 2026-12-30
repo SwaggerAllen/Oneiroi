@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.MergePass.Pass
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
@@ -583,8 +584,8 @@ defmodule Oneiroi.Brain.MergePassTest do
         :any_version,
         [
           %EventStore.EventData{
-            event_type: Atom.to_string(Oneiroi.Sunna.Events.Queue.PrReturned),
-            data: %Oneiroi.Sunna.Events.Queue.PrReturned{
+            event_type: Atom.to_string(E.PrReturned),
+            data: %E.PrReturned{
               actor: MergePass.actor(),
               at: Oneiroi.Apsu.Clock.now(),
               id: ctx.h,

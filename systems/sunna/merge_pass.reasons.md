@@ -27,7 +27,7 @@ An approved pull request waited on a merge with no step set up to fix it when a 
 ## sunna#199
 Merging by hand, or by a gate checked one pull request at a time, left the second of two overlapping pull requests conflicted without anything saying so. A pass that walks every eligible pull request in the house's order, merges what can merge now, and returns what a merge ahead broke, keeps that visible; its durable flag and marker mean no merge, by hand or by the pass, is ever missed. It uses GitHub's ordinary merge so the feature needs no plan feature of a customer's repository. With no merge queue, nothing tests the state a merge will become, so a pull request must already contain staging's tip and be green on that exact head; being behind is not the builder's fault, so its return counts no bounce. Eligibility leaves out mergeability, checks and staging's tip on purpose: a pull request failing or behind must still be walked, or its return could never be made.
 
-Its *Merge now* and *Fixing is the builder's* text until PR #NNN; sunna/merge_pass#5 says why a head behind staging no longer stops a merge.
+Its *Merge now* and *Fixing is the builder's* text until PR #538; sunna/merge_pass#5 says why a head behind staging no longer stops a merge.
 
 ## sunna#200
 A resolved conflict makes a new head nobody approved, and nothing stopped an approval of the old head being read as approval of the new one. Approvals are proven by the queue's identity fields, never by timestamps; checking the head before the merge, and naming that head in the merge so GitHub refuses any other, keeps the proof up to the merge itself, so the after-merge comparison is only an audit. A clean merge of staging, green on the new head, changes nothing that was reviewed, so the approval carries as sunna#196 already lets it; anything else, a conflict resolved in code included, is an edit and goes back to review.
@@ -35,12 +35,12 @@ A resolved conflict makes a new head nobody approved, and nothing stopped an app
 ## sunna#201
 Not every refusal to merge is a conflict: protection, checks still running and mergeability not yet computed would each send work back for nothing if read as one, and a refusal that set the dirty flag would spin the pass against itself. Returning only on the two positive reports, and retrying everything else by its kind, keeps the builder's work for real conflicts and real failures.
 
-Its *Behind staging* and *No loop* text until PR #NNN.
+Its *Behind staging* and *No loop* text until PR #538.
 
 ## sunna#202
 By the time a pull request is returned its reviews have been decided, so the reopen (sunna#132) is refused; the return needs a move of its own that the platform alone makes, and that leaves the reopen as it is. The reviewers judge the whole new head, with the range-diff as narrow evidence of what the resolution changed.
 
-Its *The move* and *Behind staging* text until PR #NNN.
+Its *The move* and *Behind staging* text until PR #538.
 
 ## sunna#203
 A pull request that keeps conflicting is a sign of something a retry will not fix, and an unbounded loop of returns spends the builder's and the reviewers' time. The third return goes to the witness, whose answer alone releases it.
