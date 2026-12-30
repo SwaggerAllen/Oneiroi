@@ -3,6 +3,7 @@ paths:
   - lib/oneiroi/sunna/backlog.ex
   - lib/oneiroi/sunna/backlog/**
   - test/oneiroi/sunna/backlog_test.exs
+  - test/oneiroi/sunna/backlog_move_test.exs
   - test/oneiroi/sunna/batch_sort_test.exs
   - test/oneiroi/sunna/dependency_sort_test.exs
   - test/oneiroi/sunna/queue_order_test.exs
