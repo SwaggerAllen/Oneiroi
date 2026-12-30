@@ -10,7 +10,7 @@ defmodule OneiroiWeb.MCPController do
   This controller is the transport alone: the JSON-RPC envelope, the
   bearer token, the request's id as the call's identity (brain#225) and
   the run's `x-oneiroi-turn` header (brain#172). Which turn a call lands
-  on (kumbukumbu#41), the safe word's brake, the turn check and the run
+  on (kumbukumbu/conversations#2), the safe word's brake, the turn check and the run
   are the brain's, one export each for a call and a listing
   (`Oneiroi.Brain.mcp_call/5`, `Oneiroi.Brain.mcp_list/3`). Responses
   are plain JSON rather than an event stream, which the streamable-HTTP

@@ -1228,33 +1228,59 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   end
 
   @doc """
-  The turn a tool call of `adapter` belongs to (kumbukumbu#41), and the
-  rule that chose it. The runtime's model is told each turn's ref and
-  passes it back as `turn`: a named ref that is an open turn of this
-  adapter's, for this resident, is that turn (`:named`). Anything else,
-  no ref, a captured turn's, another adapter's or a made-up one, falls
-  back to the newest open turn of the adapter (`:newest`), which is the
-  only rule there was before two conversations could be open at once;
-  with no open turn at all, none (`:none`). `open` is how many turns of
-  the adapter's were open, so a caller can tell a fallback that had one
-  answer from one that chose among several. Each attribution is a
-  `[:oneiroi, :kumbukumbu, :turn_attributed]` event with its rule.
+  The turn a tool call of `adapter` belongs to (kumbukumbu/conversations#2),
+  and the rule that chose it. The runtime's model is told each turn's ref
+  and passes it back as `turn`: a named ref that is an open turn of this
+  adapter's, for this resident, is that turn (`:named`). A named ref that
+  is a closed turn of one of this adapter's conversations stays in that
+  conversation: its open turn when it has one (`:conversation`), else
+  nowhere (`:closed`, the ref kept as `named` for the refusal), never
+  another conversation's turn. Anything else, no ref, another adapter's
+  or a made-up one, falls back to the newest open turn of the adapter
+  (`:newest`); with no open turn at all, none (`:none`). `open` is how
+  many turns of the adapter's were open, so a caller can tell a fallback
+  that had one answer from one that chose among several. Each
+  attribution is a `[:oneiroi, :kumbukumbu, :turn_attributed]` event
+  with its rule.
   """
   @spec attribute(String.t(), String.t(), String.t() | nil) :: %{
           session_key: String.t() | nil,
           turn_ref: String.t() | nil,
           label: String.t() | nil,
-          rule: :named | :newest | :none,
+          rule: :named | :conversation | :closed | :newest | :none,
           open: non_neg_integer()
         }
   def attribute(resident_id, adapter, named) do
-    open = Scope.resident(resident_id, fn -> ConversationStore.open_turns(adapter) end)
+    {open, held} =
+      Scope.resident(resident_id, fn ->
+        open = ConversationStore.open_turns(adapter)
+        named_open = Enum.find(open, &(is_binary(named) and &1.open_turn_ref == named))
+        {open, named_open || closed_turn_session(adapter, named)}
+      end)
 
     attribution =
-      case {Enum.find(open, &(is_binary(named) and &1.open_turn_ref == named)), open} do
-        {%{} = s, _open} -> attributed(s, :named, length(open))
-        {nil, [newest | _]} -> attributed(newest, :newest, length(open))
-        {nil, []} -> %{session_key: nil, turn_ref: nil, label: nil, rule: :none, open: 0}
+      case {held, open} do
+        {%{open_turn_ref: ^named} = s, _open} when is_binary(named) ->
+          attributed(s, :named, length(open))
+
+        {%{open_turn_ref: ref} = s, _open} when is_binary(ref) ->
+          attributed(s, :conversation, length(open))
+
+        {%{} = s, _open} ->
+          %{
+            session_key: nil,
+            turn_ref: nil,
+            label: s.label,
+            rule: :closed,
+            named: named,
+            open: length(open)
+          }
+
+        {nil, [newest | _]} ->
+          attributed(newest, :newest, length(open))
+
+        {nil, []} ->
+          %{session_key: nil, turn_ref: nil, label: nil, rule: :none, open: 0}
       end
 
     :telemetry.execute([:oneiroi, :kumbukumbu, :turn_attributed], %{count: 1}, %{
@@ -1264,6 +1290,20 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
 
     attribution
   end
+
+  # The adapter's conversation holding a named turn that is not open,
+  # read fresh (the open list has its open turn, if any); nil for a ref
+  # no conversation of this adapter's holds.
+  defp closed_turn_session(adapter, named) when is_binary(named) do
+    with key when is_binary(key) <- ConversationStore.context_session(named),
+         %{adapter: ^adapter} = s <- ConversationStore.session(key) do
+      s
+    else
+      _ -> nil
+    end
+  end
+
+  defp closed_turn_session(_adapter, _named), do: nil
 
   defp attributed(s, rule, open),
     do: %{

@@ -1133,12 +1133,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec open_turn(String.t(), String.t()) :: {String.t(), String.t()} | nil
   defexport(open_turn(resident_id, adapter), do: Conversations.open_turn(resident_id, adapter))
 
-  @doc "The turn an adapter's tool call belongs to and the rule that chose it: the named open turn, else the newest (kumbukumbu#41)."
+  @doc "The turn an adapter's tool call belongs to and the rule that chose it: the named open turn; for a named closed turn its conversation's open turn, else none; else the newest (kumbukumbu/conversations#2)."
   @spec attribute(String.t(), String.t(), String.t() | nil) :: %{
           session_key: String.t() | nil,
           turn_ref: String.t() | nil,
           label: String.t() | nil,
-          rule: :named | :newest | :none,
+          rule: :named | :conversation | :closed | :newest | :none,
           open: non_neg_integer()
         }
   defexport(attribute(resident_id, adapter, turn_ref),

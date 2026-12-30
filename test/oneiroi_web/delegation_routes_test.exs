@@ -168,6 +168,127 @@ defmodule OneiroiWeb.DelegationRoutesTest do
              ctx.primary |> bearer() |> post(path, body) |> json_response(201)
   end
 
+  test "a take naming its conversation's closed turn is refused by name, never bound to another conversation's stale turn",
+       ctx do
+    me = Actor.new(:resident, ctx.lily.id)
+    h = ctx.account.id
+    Fixtures.agreed!(ctx.lily.id, h)
+    a = key(ctx)
+
+    {:ok, n} =
+      Oneiroi.Fixtures.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t3",
+          title: "T3",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{ctx.lily.id}"}]]
+        },
+        me
+      )
+
+    act = "#{n}.1"
+    at = Clock.now()
+    Clock.Fake.advance(1)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.lily.id,
+        a,
+        ctx.turn,
+        at,
+        [%{role: :assistant, content: "done", sent_at: at, actor: me}],
+        me
+      )
+
+    # A second conversation of hers starts a turn and never ends it: the
+    # only turn open, which the old fallback would have bound the step to.
+    Clock.Fake.advance(1)
+
+    {:ok, b} =
+      Kumbukumbu.open_adapter(ctx.lily.id, "coder-claude-code", [h], me,
+        label: "elsewhere",
+        runtime: "claude-code"
+      )
+
+    {:ok, _} = Kumbukumbu.start_turn(ctx.lily.id, b, Kumbukumbu.turn_ref(), me, %{})
+
+    assert %{"result" => %{"isError" => true, "content" => [%{"text" => text}]}} =
+             ctx.primary
+             |> bearer()
+             |> post("/mcp", %{
+               jsonrpc: "2.0",
+               id: 1,
+               method: "tools/call",
+               params: %{
+                 name: "queue",
+                 arguments: %{action: "move", move: "take", task: n, act: act, turn: ctx.turn}
+               }
+             })
+             |> json_response(200)
+
+    assert text ==
+             "Not done: the turn this call names (#{ctx.turn}) has closed, and its conversation has no turn open now. The call ran on no other turn."
+
+    assert Sunna.binding(h, n, act) == nil
+  end
+
+  test "a take naming its conversation's closed turn binds the step to that conversation's open turn",
+       ctx do
+    me = Actor.new(:resident, ctx.lily.id)
+    h = ctx.account.id
+    Fixtures.agreed!(ctx.lily.id, h)
+    a = key(ctx)
+
+    {:ok, n} =
+      Oneiroi.Fixtures.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t4",
+          title: "T4",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{ctx.lily.id}"}]]
+        },
+        me
+      )
+
+    act = "#{n}.1"
+    at = Clock.now()
+    Clock.Fake.advance(1)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.lily.id,
+        a,
+        ctx.turn,
+        at,
+        [%{role: :assistant, content: "done", sent_at: at, actor: me}],
+        me
+      )
+
+    next = Kumbukumbu.turn_ref()
+    {:ok, _} = Kumbukumbu.start_turn(ctx.lily.id, a, next, me, %{})
+
+    assert %{"result" => %{"isError" => false, "_meta" => %{"oneiroi/turn" => meta}}} =
+             ctx.primary
+             |> bearer()
+             |> post("/mcp", %{
+               jsonrpc: "2.0",
+               id: 1,
+               method: "tools/call",
+               params: %{
+                 name: "queue",
+                 arguments: %{action: "move", move: "take", task: n, act: act, turn: ctx.turn}
+               }
+             })
+             |> json_response(200)
+
+    assert meta == %{"ref" => next, "rule" => "conversation"}
+    assert %{state: :live, session_key: ^a} = Sunna.binding(h, n, act)
+  end
+
   defp key(ctx) do
     [%{session_key: key}] = Kumbukumbu.open_coder_conversations(ctx.lily.id, "claude-code")
     key
