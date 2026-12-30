@@ -422,7 +422,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   Triage). A ready review, or a step working on with a question open,
   says nothing of it. Her coder's caps beneath N name the steps waiting
   on input that the count leaves out (`code: 3 of 4 (120.8, 123.8,
-  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5).
+  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5). The
+  header's count is every open task waiting, so under Status waiting on
+  input the Backlog lists apart, under **Outside the backlog**, those it
+  has no entry for (a task in triage, one a schedule opened), each
+  saying why; an empty list says `No open task is waiting on input`.
   *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
   the viewer's on it, ready, active, pending behind a layer, blocked, waived or
   waiting on its merge: **Review →** for one, **Review (n) ▾** for
