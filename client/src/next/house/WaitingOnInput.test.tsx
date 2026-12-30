@@ -54,6 +54,22 @@ describe('Waiting on input (client#61)', () => {
     expect((screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement).value).toBe('input');
   });
 
+  it('the filter the count sets is removable by Status any and by Clear filters', async () => {
+    mount('#/work');
+    fireEvent.click(await screen.findByRole('link', { name: '3 waiting on input' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work?status=input'));
+    const status = screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement;
+    expect(status.value).toBe('input');
+    fireEvent.change(status, { target: { value: '' } });
+    await waitFor(() => expect(window.location.hash).toBe('#/work'));
+    expect((screen.getByRole('combobox', { name: 'Status' }) as HTMLSelectElement).value).toBe('');
+    fireEvent.click(screen.getByRole('link', { name: '3 waiting on input' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work?status=input'));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work'));
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
   it('each card says what it waits on and on whom, linking where it is answered', async () => {
     mount('#/work');
     const one = await screen.findByRole('status', { name: 'Task #1 is waiting on input' });
