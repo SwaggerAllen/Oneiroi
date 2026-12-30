@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Queue.MergePass do
   (gaia#24), and the pull request merged into staging, returned, re-run
   or left to wait. One pull request's result never stops the pass.
 
-  Merge now, in order (sunna#200, #201):
+  Merge now, in order (sunna#200, #201, sunna/merge_pass#5):
 
   1. Its head against the approvals' pins: a pin the head reaches by
      clean merges of staging alone carries (`Pulls.clean_merges_only?/4`);
@@ -14,17 +14,19 @@ defmodule Oneiroi.Brain.Queue.MergePass do
      reviews opened again on the new head.
   2. Mergeability not yet computed: a delayed retry of that pull request
      alone, with backoff, then `mergeability_unresolved`.
-  3. Not mergeable with a dirty merge state: a conflict return.
-  4. Its head not containing staging's tip, read by the platform's own
-     comparison: a behind-staging return.
-  5. Checks running, or none yet: held, `checks_not_green`; the checks
+  3. Not mergeable with a dirty merge state: a conflict return. A head
+     that does not contain staging's tip is no return of its own
+     (sunna/merge_pass#5): GitHub reporting no conflict, it goes on to
+     its checks and merges as it is. Staging's tip is read only as the
+     base the facts name.
+  4. Checks running, or none yet: held, `checks_not_green`; the checks
      finishing is a trigger.
-  6. Checks failed: the head's one re-run of its Actions runs' failed
+  5. Checks failed: the head's one re-run of its Actions runs' failed
      jobs, recorded on the task; none to re-run counts the allowance
      spent (Lily, PR #236); failed again with it spent, a failing-checks
      return.
-  7. GitHub blocking it for another reason: held, `blocked`.
-  8. Otherwise merged with a merge commit at its approved head: a 409 is
+  6. GitHub blocking it for another reason: held, `blocked`.
+  7. Otherwise merged with a merge commit at its approved head: a 409 is
      the head moving under it, a head mismatch; a 405 reads the
      mergeability again and classifies by that, once; any other refusal
      is held, `blocked`, by name.
@@ -94,7 +96,6 @@ defmodule Oneiroi.Brain.Queue.MergePass do
          :ok <- computed(c, pr, opts),
          {:ok, tip} <- tip(c, pr, token),
          :ok <- not_conflicting(c, pr, tip, opts),
-         :ok <- contains_tip(c, pr, tip, opts),
          :ok <- checks(c, pr, tip, token, opts),
          :ok <- not_blocked(c, pr) do
       merge(c, pr, tip, token, opts, again?)
@@ -242,9 +243,11 @@ defmodule Oneiroi.Brain.Queue.MergePass do
 
   defp computed(_c, _pr, _opts), do: :ok
 
+  # Staging's tip, the base a return or the merge's words name; whether
+  # the head contains it decides nothing (sunna/merge_pass#5).
   defp tip(c, pr, token) do
-    case Pulls.contains_tip("staging", pr.head, token) do
-      {:ok, %{} = t} -> {:ok, t}
+    case Pulls.tip("staging", token) do
+      {:ok, sha} -> {:ok, %{tip: sha}}
       {:error, e} -> hold(c, "blocked", pr.head, nil, refused("comparing it with staging", e))
     end
   end
@@ -255,9 +258,6 @@ defmodule Oneiroi.Brain.Queue.MergePass do
     do: return(c, "conflict", pr.head, tip.tip, opts)
 
   defp not_conflicting(_c, _pr, _tip, _opts), do: :ok
-
-  defp contains_tip(_c, _pr, %{contains: true}, _opts), do: :ok
-  defp contains_tip(c, pr, tip, opts), do: return(c, "behind_staging", pr.head, tip.tip, opts)
 
   defp checks(c, %{checks: []} = pr, tip, _token, _opts),
     do:

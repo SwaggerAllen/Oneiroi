@@ -1098,7 +1098,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   @doc """
   Returns a task's pull request to its resolve-conflicts step (sunna#202):
-  `attrs` its `reason` (conflict, failing_checks, behind_staging), `head`,
+  `attrs` its `reason` (conflict or failing_checks, sunna/merge_pass#5), `head`,
   `failed_base` and `ahead`; the third counted return escalates to the
   household's first witness instead (sunna#203).
   """
