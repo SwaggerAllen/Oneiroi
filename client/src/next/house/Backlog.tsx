@@ -6,7 +6,7 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { saidOf } from '../settings/logic';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, SAVING, shownCount, standingOf, stepStatus, unpinned, UNSENT_WORDS, type Names, type ShownEntry } from './queueText';
+import { actName, BACKLOG_NOTE, backlogFor, hasLabels, holdersOf, outsideBacklog, outsideWords, isPrCitation, mergeGate, mergeWait, nameOf, noteWords, REORDER_REASON, REORDER_WORDS, reviewTarget, reviewWords, SAVING, shownCount, standingOf, stepStatus, unpinned, UNSENT_WORDS, type Names, type ShownEntry } from './queueText';
 import { DependencySort } from './DependencySort';
 import { BatchControls, Classification } from './Classification';
 import { AttachPr } from './AttachPr';
@@ -73,7 +73,9 @@ export function Backlog({
   // What Label and Status narrow from: the same Whose and Project.
   const base = backlogFor(all, byNumber, cards, whose, project);
   const person = whose === 'all' ? null : whose === q.me ? 'you' : nameOf(names, whose);
-  const words = noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n: shownCount(shown), m: shownCount(base) });
+  // What the count opens but the backlog does not hold (a task in triage, one a schedule opened), listed apart under waiting on input.
+  const outside = outsideBacklog(all, byNumber, whose, project, filter);
+  const words = noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n: shownCount(shown), m: shownCount(base), outside: outside.length });
   const ready = !!entries && !backlog.isPending && !backlog.isError;
 
   // One polite announcement for each filter change, never for a re-render.
@@ -177,6 +179,20 @@ export function Backlog({
         saving={saving}
         onSort={setSorting}
       />
+      {outside.length > 0 && (
+        <section aria-label="Outside the backlog" className={css.column} style={{ gap: 8, paddingTop: 12 }}>
+          <h2 className={w.section}>Outside the backlog</h2>
+          {outside.map((t) => (
+            <div key={t.number} className={css.column} style={{ gap: 4 }}>
+              <TaskLink n={t.number} title={t.title} />
+              <Classification task={t} labels={q.labels} names={names} />
+              <span className={w.meta}>
+                #{t.number} · {t.project} · {outsideWords(t)}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
       {sorting !== null && !narrowed && (
         <DependencySort batch={sorting} witness={arranger} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
       )}
