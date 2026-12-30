@@ -40,7 +40,7 @@ export function DependencySort({ batch, witness, tasks, names, last, onClose }: 
     mutationKey: backlogArrangementKey(key),
     scope: { id: JSON.stringify(backlogArrangementKey(key)) },
     mutationFn: ({ members, waits, leftovers }: QueueSortPreview) => api.queueApplySort(batch, { members, waits, leftovers }),
-    onSettled: () => settleArrangement(queries, key, [...key, 'backlog']),
+    onSettled: (data) => settleArrangement(queries, key, [...key, 'backlog'], data?.backlog),
   });
   const proposal = preview.data;
   const already = proposal?.proposed?.every((n, i) => n === proposal.members[i]);

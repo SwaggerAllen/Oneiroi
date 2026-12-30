@@ -163,6 +163,8 @@ recording the instant, not a switch, means the fence closes itself the
 next time free time begins. Quiet hours stay closed because they are
 rest at night, not a pass running long.
 
+Text until PR #521.
+
 ## sunna#77
 Quiet hours guard the witness's nights from wakes that want him. The
 queue wants nobody: it runs on her own line, under a daily cap that
@@ -337,3 +339,7 @@ One order for every run means setup, the opening and the prompt never depend on 
 ## #11
 
 A check-in's reply goes to her main chat, so it opens no session; but the platform had no rule for another step of hers in that task, a review added to a check-in being the case that came up, and left it a special case. Andrew ruled it is none: such a step opens a task session like any step of hers, only scheduled differently, by sunna/work#9. What opens no session is then decided by where a step's turns go, never by what the task is. The rest of the rule stands as sunna/work#3 gave it, restated here whole; sunna/work#3's reasons hold why it stands.
+
+## #12
+
+sunna#76's reasons hold. A backlog change asks fewer lines because a line whose own tasks the change did not move would start the same step it would have started anyway, and every one of those checks cost a full pass of the queue's reads (sunna/backlog#14).

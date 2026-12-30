@@ -13,7 +13,12 @@ defmodule Oneiroi.Apsu.Notices do
   - `ref` is the record the event names (its number, path, key or day),
     or nil;
   - `position` is the event's place in the store's global order, the
-    cursor a client keeps and resumes from.
+    cursor a client keeps and resumes from;
+  - `changed`, only where the fold names it, is which reads the change
+    reaches, from a closed list the client's table maps (apsu#98): a
+    notice without it reaches everything its stream shows;
+  - `revision`, only beside `changed`, is the version the change
+    wrote, so a client already holding it reads nothing again.
 
   `projected/3` is called by every projector after its transaction
   commits (`Oneiroi.Projection`), so a notice never runs ahead of the
@@ -51,19 +56,31 @@ defmodule Oneiroi.Apsu.Notices do
   @cap 500
 
   @type notice :: %{
-          kind: String.t(),
-          stream: String.t(),
-          ref: String.t() | nil,
-          position: non_neg_integer()
+          required(:kind) => String.t(),
+          required(:stream) => String.t(),
+          required(:ref) => String.t() | nil,
+          required(:position) => non_neg_integer(),
+          optional(:changed) => [String.t()],
+          optional(:revision) => String.t()
         }
 
-  @doc "Announces a folded event to its resident's subscribers; always :ok."
-  @spec projected(String.t(), struct(), map()) :: :ok
-  def projected(_projection, event, metadata) do
+  # What a fold may say a change reaches (apsu#98): `changes.notice`,
+  # its own step's answer, `%{changed: [...], revision: ...}`. Anything
+  # else in it is dropped, so a notice still never carries a record.
+  @named ~w(backlog tasks)
+
+  @doc """
+  Announces a folded event to its resident's subscribers; always :ok.
+  `changes` is the fold's committed steps: where one named `:notice`
+  says which reads the change reaches (apsu#98), the notice says so.
+  """
+  @spec projected(String.t(), struct(), map(), map()) :: :ok
+  def projected(_projection, event, metadata, changes \\ %{}) do
     with stream when is_binary(stream) <- Map.get(metadata, :stream_id),
          {:ok, resident_id, name} <- owner(stream),
          position when is_integer(position) <- Map.get(metadata, :event_number) do
-      PubSub.broadcast(:apsu, :notices, {resident_id, notice(event, name, position)})
+      notice = event |> notice(name, position) |> named(changes)
+      PubSub.broadcast(:apsu, :notices, {resident_id, notice})
     else
       _not_a_resident_stream -> :ok
     end
@@ -168,6 +185,28 @@ defmodule Oneiroi.Apsu.Notices do
   defp notice(event, stream, position) do
     %{kind: kind(event), stream: stream, ref: ref(event), position: position}
   end
+
+  # Which reads the change reaches, when its fold said (apsu#98): only
+  # names from the closed list, and its revision only beside them.
+  defp named(notice, %{notice: %{changed: [_ | _] = changed} = said}) do
+    case Enum.filter(changed, &(&1 in @named)) do
+      [] ->
+        notice
+
+      names ->
+        notice
+        |> Map.put(:changed, Enum.uniq(names))
+        |> then(
+          &if(is_binary(said[:revision]), do: Map.put(&1, :revision, said.revision), else: &1)
+        )
+    end
+  end
+
+  defp named(notice, _changes), do: notice
+
+  @doc "The names a notice's `changed` can carry (apsu#98), for the client's table."
+  @spec changed_names() :: [String.t()]
+  def changed_names, do: @named
 
   defp kind(%{__struct__: module}), do: module |> Module.split() |> List.last()
   defp kind(_data), do: nil

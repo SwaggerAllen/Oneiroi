@@ -1307,6 +1307,12 @@ export interface QueueActivity {
   waived_from: string | null;
 }
 
+/** An arrangement or a sort's Apply, answered with the backlog it wrote (sunna/backlog#14): its entries in the order and its revision, the one the next arrangement names. What finished is not in it: no arrangement changes it. */
+export interface QueueArranged {
+  backlog: { entries: BacklogEntry[]; revision: string; };
+  ok: true;
+}
+
 /** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
 export interface QueueBacklog {
   entries: BacklogEntry[];

@@ -433,12 +433,23 @@ defmodule Oneiroi.Sunna.Queue.Actions do
   end
 
   def arrangement(h) do
+    read = arrangement_read(h)
+    {read.revision, read.members}
+  end
+
+  @doc """
+  The backlog as it stands, live (sunna/backlog#14): its revision, its
+  entries as the backlog read gives them, and each rule batch's stored
+  members. Stored, never re-derived: a member moves only when an input
+  of the rules does, and its own write recomputes it then.
+  """
+  def arrangement_read(h) do
     board = Scope.platform(fn -> Backlog.board_load(Repo, h, :live) end)
 
     members =
       for %{batch_kind: "rule"} = row <- board.rows, into: %{}, do: {row.number, row.tasks}
 
-    {board.revision, members}
+    %{revision: board.revision, members: members, entries: Backlog.board_entries(board)}
   end
 
   defp refuse(check, msg), do: Backlog.board_decisions_refuse(check, msg)
