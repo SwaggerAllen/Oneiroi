@@ -16,7 +16,8 @@ defmodule Oneiroi.Sunna.Questions do
       Oneiroi.Sunna.Wake,
       Oneiroi.Sunna.Queue,
       Oneiroi.Sunna.Coder,
-      Oneiroi.Sunna.Wakes
+      Oneiroi.Sunna.Wakes,
+      Oneiroi.Sunna.Work
     ],
     exports: []
 
