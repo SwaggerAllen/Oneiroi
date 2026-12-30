@@ -76,6 +76,64 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
 
   def eligible?(_session, _runtime), do: false
 
+  @doc """
+  When a conversation was last heard from (kumbukumbu/coders#3): now while a
+  turn of it is in flight within `KUMBUKUMBU_IN_FLIGHT_HOURS`
+  (kumbukumbu#119), else when it last spoke or opened; nil for no
+  conversation.
+  """
+  @spec heard_at(String.t(), String.t() | nil) :: DateTime.t() | nil
+  def heard_at(resident_id, key) when is_binary(key) do
+    case session(resident_id, key) do
+      %Session{} = s -> heard(s, Clock.now())
+      nil -> nil
+    end
+  end
+
+  def heard_at(_resident_id, _key), do: nil
+
+  defp heard(%Session{open_turn_at: %DateTime{} = open} = s, now) do
+    flight = DateTime.add(now, -Oneiroi.Config.fetch!(:kumbukumbu, :in_flight_hours) * 3600)
+    if DateTime.compare(open, flight) == :lt, do: Session.last_at(s), else: now
+  end
+
+  defp heard(%Session{} = s, _now), do: Session.last_at(s)
+
+  @doc """
+  Whether a conversation has gone silent (kumbukumbu/coders#3): no
+  conversation, one that ended, or nothing heard from it within
+  `KUMBUKUMBU_CODER_SILENT_MINUTES`.
+  """
+  @spec silent?(String.t(), String.t() | nil) :: boolean()
+  def silent?(resident_id, key) when is_binary(key) do
+    case session(resident_id, key) do
+      %Session{ended_at: nil} = s -> quiet?(s, Clock.now())
+      _ended_or_none -> true
+    end
+  end
+
+  def silent?(_resident_id, _key), do: true
+
+  defp quiet?(s, now) do
+    bound = DateTime.add(now, -Oneiroi.Config.fetch!(:kumbukumbu, :coder_silent_minutes) * 60)
+    DateTime.compare(heard(s, now), bound) != :gt
+  end
+
+  @doc """
+  Whether a turn starting in `session` takes the slot back
+  (kumbukumbu/coders#3): it is a conversation of her primary's runtime that a
+  slot-taking displaced, and the slot's holder has gone silent.
+  """
+  @spec reclaimable?(String.t(), Session.t() | nil, String.t() | nil) :: boolean()
+  def reclaimable?(resident_id, %Session{kind: "adapter", runtime: runtime} = s, runtime)
+      when is_binary(runtime) do
+    AgathosDaimon.adapter_runtime(s.adapter) == runtime and
+      match?(%{session_key: _}, supersession(resident_id, s.key)) and
+      silent?(resident_id, key(resident_id, runtime))
+  end
+
+  def reclaimable?(_resident_id, _session, _runtime), do: false
+
   @doc "The current replacement for a bumped key, even if the replacement has since ended."
   @spec supersession(String.t(), String.t() | nil) :: map() | nil
   def supersession(resident_id, key) when is_binary(key) do

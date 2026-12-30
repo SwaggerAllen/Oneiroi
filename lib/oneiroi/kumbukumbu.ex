@@ -513,6 +513,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.coder_slots_supersession(resident_id, key)
   )
 
+  @doc """
+  When nothing has been heard from a coder's conversation within the
+  silence bound (kumbukumbu/coders#3), when it was last heard; nil while it is
+  heard from. An unknown or ended conversation is silent, heard never.
+  """
+  @spec coder_silence(String.t(), String.t() | nil) :: %{heard_at: DateTime.t() | nil} | nil
+  defexport(coder_silence(resident_id, key),
+    do:
+      if(Coders.coder_slots_silent?(resident_id, key),
+        do: %{heard_at: Coders.coder_slots_heard_at(resident_id, key)}
+      )
+  )
+
   @doc "Recovers a slot-taking for the exact lifecycle event. The caller holds the slot lock."
   @spec recover_coder_slot(String.t(), String.t(), String.t(), integer()) ::
           :ok | {:error, term()}

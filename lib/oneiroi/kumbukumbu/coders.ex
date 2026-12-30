@@ -50,6 +50,8 @@ defmodule Oneiroi.Kumbukumbu.Coders do
 
   defexport(coder_slots_superseded_wake?(arg1, arg2), do: CoderSlots.superseded_wake?(arg1, arg2))
   defexport(coder_slots_supersession(arg1, arg2), do: CoderSlots.supersession(arg1, arg2))
+  defexport(coder_slots_heard_at(arg1, arg2), do: CoderSlots.heard_at(arg1, arg2))
+  defexport(coder_slots_silent?(arg1, arg2), do: CoderSlots.silent?(arg1, arg2))
   defexport(coder_slots_take(arg1, arg2, arg3), do: CoderSlots.take(arg1, arg2, arg3))
   defexport(coder_slots_take(arg1, arg2, arg3, arg4), do: CoderSlots.take(arg1, arg2, arg3, arg4))
   defexport(coder_slots_unfinished(arg1), do: CoderSlots.unfinished(arg1))
@@ -151,7 +153,13 @@ defmodule Oneiroi.Kumbukumbu.Coders do
       {:coder_sweep_port, "KUMBUKUMBU_CODER_SWEEP_PORT",
        cast: &__MODULE__.cast_coder_sweep_port/1,
        default: "truss",
-       usage: "the integration that recovers coder slot sweeps (kumbukumbu#179)"}
+       usage: "the integration that recovers coder slot sweeps (kumbukumbu#179)"},
+      {:coder_silent_minutes, "KUMBUKUMBU_CODER_SILENT_MINUTES",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "how long nothing heard from a coder's conversation makes it silent (kumbukumbu/coders#3): a displaced conversation's turn takes the slot back from a holder this silent, and an unread hand-off to one says so; an hour, a guess, longer than a working session's pauses"}
     ]
   end
 

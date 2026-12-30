@@ -58,8 +58,26 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
   end
 
   defp start_locked(resident_id, key, turn_ref, actor, attrs) do
-    session = session(resident_id, key)
     runtime = AgathosDaimon.coders(resident_id).primary
+
+    with :ok <- reclaim(resident_id, key, runtime, actor) do
+      started(resident_id, key, turn_ref, actor, attrs, runtime)
+    end
+  end
+
+  # A displaced conversation that works while the slot's holder has gone
+  # silent takes the slot back by the deliberate resume's path
+  # (kumbukumbu/coders#3): its sweep moves the holder's bindings and unread
+  # letters here, so the conversation doing the work is the one they
+  # reach. Two conversations both working never trade it.
+  defp reclaim(resident_id, key, runtime, actor) do
+    if CoderSlots.reclaimable?(resident_id, session(resident_id, key), runtime),
+      do: resume_locked(resident_id, key, actor),
+      else: :ok
+  end
+
+  defp started(resident_id, key, turn_ref, actor, attrs, runtime) do
+    session = session(resident_id, key)
     slot = CoderSlots.latest(resident_id, runtime)
 
     if match?(%{session_key: ^key}, slot), do: CoderSlots.recover(resident_id)
@@ -348,7 +366,10 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
 
   @doc "Records an ended conversation resumed under its key; nothing when it never ended."
   @spec resume_session(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def resume_session(resident_id, key, %Actor{} = actor) do
+  def resume_session(resident_id, key, %Actor{} = actor),
+    do: CoderSlots.locked(resident_id, fn -> resume_locked(resident_id, key, actor) end)
+
+  defp resume_locked(resident_id, key, actor) do
     command = %Commands.ResumeSession{
       actor: actor,
       at: Clock.now(),
@@ -358,12 +379,10 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
       coder_slot: true
     }
 
-    CoderSlots.locked(resident_id, fn ->
-      with :ok <- recover_before_resume(resident_id, key),
-           {:ok, events} <- Conversation.dispatch_sited(command) do
-        claim_resumed_slot(resident_id, key, events)
-      end
-    end)
+    with :ok <- recover_before_resume(resident_id, key),
+         {:ok, events} <- Conversation.dispatch_sited(command) do
+      claim_resumed_slot(resident_id, key, events)
+    end
   end
 
   defp claim_resumed_slot(_resident_id, _key, []), do: :ok
@@ -852,12 +871,14 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
 
   @doc """
   A letter's delivery (kumbukumbu#169): its effective key, the turn whose
-  context named it, and that turn once it has a `TurnClosed` (read).
+  context named it, that turn once it has a `TurnClosed` (read), and
+  since when it has been at that key.
   """
   @spec letter_status(String.t(), pos_integer()) :: %{
           to_session: String.t() | nil,
           named_in: String.t() | nil,
-          read_in: String.t() | nil
+          read_in: String.t() | nil,
+          since: DateTime.t() | nil
         }
   def letter_status(resident_id, number) do
     Scope.resident(resident_id, fn ->
@@ -867,11 +888,17 @@ defmodule Oneiroi.Kumbukumbu.Coders.Service do
              )
            ) do
         nil ->
-          %{to_session: nil, named_in: nil, read_in: nil}
+          %{to_session: nil, named_in: nil, read_in: nil, since: nil}
 
         l ->
           named = named_in(resident_id, l)
-          %{to_session: l.to_session, named_in: named, read_in: read_in(resident_id, l, named)}
+
+          %{
+            to_session: l.to_session,
+            named_in: named,
+            read_in: read_in(resident_id, l, named),
+            since: l.routed_at || l.sent_at
+          }
       end
     end)
   end
