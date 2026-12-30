@@ -366,6 +366,16 @@ defmodule Oneiroi.Sunna.Queue do
     do: Service.arrange(household_id, entries, actor, expected_revision)
   )
 
+  @doc "See `Service.arrange_answered/4`."
+  defexport(arrange_answered(household_id, entries, actor, expected_revision),
+    do: Service.arrange_answered(household_id, entries, actor, expected_revision)
+  )
+
+  @doc "See `Service.apply_sort_answered/4`."
+  defexport(apply_sort_answered(id, batch, inputs, actor),
+    do: Service.apply_sort_answered(id, batch, inputs, actor)
+  )
+
   @doc "See `Service.assign/6`."
   defexport(assign(household_id, task, act, assignee, note, actor),
     do: Service.assign(household_id, task, act, assignee, note, actor)

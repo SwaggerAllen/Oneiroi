@@ -29,6 +29,7 @@ defmodule OneiroiWeb.QueueJSON do
       "BacklogEntry" => backlog_entry(),
       "BacklogFinished" => backlog_finished(),
       "QueueBacklog" => backlog(),
+      "QueueArranged" => arranged(),
       "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
@@ -1237,6 +1238,29 @@ defmodule OneiroiWeb.QueueJSON do
         revision: %Schema{type: :string},
         entries: %Schema{type: :array, items: ref("BacklogEntry")},
         finished: %Schema{type: :array, items: ref("BacklogFinished")}
+      }
+    }
+  end
+
+  defp arranged do
+    %Schema{
+      title: "QueueArranged",
+      description:
+        "An arrangement or a sort's Apply, answered with the backlog it wrote (sunna/backlog#14): its entries in the order and its revision, the one the next arrangement names. What finished is not in it: no arrangement changes it.",
+      type: :object,
+      additionalProperties: false,
+      required: [:ok, :backlog],
+      properties: %{
+        ok: %Schema{type: :boolean, enum: [true]},
+        backlog: %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: [:entries, :revision],
+          properties: %{
+            revision: %Schema{type: :string},
+            entries: %Schema{type: :array, items: ref("BacklogEntry")}
+          }
+        }
       }
     }
   end

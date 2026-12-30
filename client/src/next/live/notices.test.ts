@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STREAMS } from '../../api/streams';
-import { BELLS, BY_PREFIX, DOC_CONTEXT, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
+import { BELLS, BY_PREFIX, DOC_CONTEXT, fresh, houseKeys, isBell, keysFor, orderKeys, type Notice } from './notices';
 import { chatKey, sessionsKey } from '../chat/keys';
 import { settingsKey } from '../settings/keys';
 import { residentKey, unreadKey } from '../state/keys';
@@ -68,6 +68,19 @@ describe('notices', () => {
     expect(isBell(residentKey('r1', 'bell', 'hers'))).toBe(true);
     expect(isBell(['household', 'queue'])).toBe(false);
     expect(houseKeys(n('threads'))).toEqual([['household'], unreadKey()]);
+  });
+
+  // apsu#98: a queue notice whose fold named what it reaches reads only that.
+  it('reads the backlog and the order’s reads alone for a backlog notice, and the whole queue when the tasks are named too', () => {
+    const queue = ['household', 'queue'];
+    const backlog = { ...n('queue'), kind: 'BacklogArranged', changed: ['backlog'], revision: 'r2' };
+    expect(houseKeys(backlog)).toEqual(orderKeys(queue));
+    expect(houseKeys(backlog)).not.toContainEqual(queue);
+    expect(houseKeys(backlog)).not.toContainEqual(BELLS);
+    expect(houseKeys({ ...backlog, changed: ['backlog', 'tasks'] })).toEqual([queue, BELLS]);
+    // A name the table does not know reads everything: over-reading is safe, missing a change is not.
+    expect(houseKeys({ ...backlog, changed: ['something-new'] })).toEqual([queue, BELLS]);
+    expect(houseKeys({ ...backlog, changed: [] })).toEqual([queue, BELLS]);
   });
 
   // The witness, 2026-11-26: pages are pushed to, not polled.

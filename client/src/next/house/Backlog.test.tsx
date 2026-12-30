@@ -1,8 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../../api/types';
+import type { BacklogEntry, QueueArranged, QueueCard, QueueOverview, QueueSortPreview, QueueTask } from '../../api/types';
 import { Backlog } from './Backlog';
 import { BatchControls } from './Classification';
 import { queueApi } from './queueSpace';
@@ -161,9 +161,17 @@ describe('Sort by dependencies (sunna#244)', () => {
 
   it('keeps a refused preview until Recompute, then shows the record from the refreshed backlog', async () => {
     const read = vi.spyOn(api, 'queueSortPreview').mockResolvedValue(preview);
+    // Apply answers the backlog it wrote (sunna/backlog#14), its record of the sort with it.
+    const sorted = {
+      revision: 'new',
+      entries: [{
+        kind: 'batch' as const, name: 'Evaluation', number: 1, tasks: [2, 1], open: true, top: true,
+        last_sort: { batch: 1, before: [1, 2], after: [2, 1], at: '2026-12-19T12:00:00Z', actor: 'witness:a' },
+      }],
+    };
     const write = vi.spyOn(api, 'queueApplySort')
       .mockRejectedValueOnce(new Error('A wait changed by Lily at noon.'))
-      .mockResolvedValue({ ok: true });
+      .mockResolvedValue({ ok: true, backlog: sorted });
     show('witness:a', 'all');
     await open();
     fireEvent.click(await apply());
@@ -172,14 +180,6 @@ describe('Sort by dependencies (sunna#244)', () => {
     expect(screen.queryByText('Apply this order')).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Recompute'));
-    vi.mocked(api.queueBacklog).mockResolvedValue({
-      revision: 'new',
-      entries: [{
-        kind: 'batch', name: 'Evaluation', number: 1, tasks: [2, 1], open: true, top: true,
-        last_sort: { batch: 1, before: [1, 2], after: [2, 1], at: '2026-12-19T12:00:00Z', actor: 'witness:a' },
-      }],
-      finished: [],
-    });
     fireEvent.click(await apply());
     expect(await screen.findByText('Order applied.')).toBeTruthy();
     expect(read).toHaveBeenCalledTimes(2);
@@ -306,16 +306,16 @@ describe('a move while the backlog saves (screen:next-house)', () => {
     );
   const move = (word: string) => within(screen.getByRole('group', { name: 'Move Batch 1' })).getByRole('button', { name: word });
 
-  it('turns every arranging control off until the backlog is read back, then the next move names the revision it read', async () => {
+  it('turns every arranging control off until the move answers, then the next move names the revision it answered', async () => {
     const read = vi.spyOn(api, 'queueBacklog')
       .mockResolvedValueOnce({ revision: 'r1', entries: entries('batch-first'), finished: [] })
-      .mockResolvedValue({ revision: 'r2', entries: entries('task-first'), finished: [] });
+      .mockResolvedValue({ revision: 'r9', entries: entries('batch-first'), finished: [] });
     // Every other queue read is slow, as production's database was: the save waits only for the backlog's.
     vi.spyOn(api, 'queueReviewEntries').mockResolvedValueOnce({ entries: [] }).mockReturnValue(new Promise(() => {}));
-    let saved!: (v: { ok: true }) => void;
+    let saved!: (v: QueueArranged) => void;
     const arrange = vi.spyOn(api, 'queueArrange')
       .mockImplementationOnce(() => new Promise((resolve) => { saved = resolve; }))
-      .mockResolvedValue({ ok: true });
+      .mockResolvedValue({ ok: true, backlog: { revision: 'r3', entries: entries('batch-first') } });
     mount();
     await screen.findByRole('region', { name: 'Batch 1' });
     fireEvent.click(move('Down'));
@@ -328,9 +328,10 @@ describe('a move while the backlog saves (screen:next-house)', () => {
     }
     fireEvent.click(move('Up'));
     expect(arrange).toHaveBeenCalledTimes(1);
-    saved({ ok: true });
+    saved({ ok: true, backlog: { revision: 'r2', entries: entries('task-first') } });
     await waitFor(() => expect(screen.queryByText('Saving backlog…')).toBeNull());
-    expect(read).toHaveBeenCalledTimes(2);
+    // The answer is the backlog: it is never read again for the move (sunna/backlog#14).
+    expect(read).toHaveBeenCalledTimes(1);
     expect(move('Top').hasAttribute('disabled')).toBe(false);
     fireEvent.click(move('Top'));
     await waitFor(() => expect(arrange).toHaveBeenCalledTimes(2));
@@ -352,5 +353,84 @@ describe('a move while the backlog saves (screen:next-house)', () => {
     made({ number: 2 });
     expect(await screen.findByText(UNSENT_WORDS)).toBeTruthy();
     expect(arrange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what one move reads (sunna/backlog#14)', () => {
+  const entries: [Extract<BacklogEntry, { kind: 'batch' }>, BacklogEntry] = [
+    { kind: 'batch' as const, number: 1, name: 'Hand', open: true, top: true, tasks: [1, 2], rule: null, batch_kind: 'hand' },
+    { kind: 'task' as const, number: 3, open: false, top: false },
+  ];
+  // The Work page's other reads of the queue, mounted beside the backlog as the page mounts them.
+  function Read({ name, read }: { name: string; read: () => Promise<unknown> }) {
+    useQuery({ queryKey: name === 'overview' ? ['household', 'queue'] : ['household', 'queue', ...name.split('/')], queryFn: read });
+    return null;
+  }
+  function Beside({ reads }: { reads: Record<string, () => Promise<unknown>> }) {
+    return Object.entries(reads).map(([name, read]) => <Read key={name} name={name} read={read} />);
+  }
+  const reads = () => ({
+    overview: vi.fn(() => Promise.resolve(overview('witness:a'))),
+    'activities/anyone': vi.fn(() => Promise.resolve([])),
+    'triage/week': vi.fn(() => Promise.resolve({ entries: [] })),
+    plugins: vi.fn(() => Promise.resolve([])),
+  });
+  const mount = (beside: ReturnType<typeof reads>) =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Beside reads={beside} />
+        <Backlog overview={overview('witness:a')} names={{ 'witness:a': 'you', 'resident:l': 'Lily' }} cards={cards} />
+      </QueryClientProvider>,
+    );
+  const move = (word: string) => within(screen.getByRole('group', { name: 'Move Batch 1' })).getByRole('button', { name: word });
+  const settled = async (beside: ReturnType<typeof reads>) => {
+    await screen.findByRole('region', { name: 'Batch 1' });
+    await waitFor(() => Object.values(beside).forEach((read) => expect(read).toHaveBeenCalledTimes(1)));
+  };
+
+  it('a reorder writes once and reads only the order’s reads again: never the backlog, the overview, triage or the plugins', async () => {
+    const backlogRead = vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: 'r1', entries, finished: [] });
+    const reviews = vi.spyOn(api, 'queueReviewEntries').mockResolvedValue({ entries: [] });
+    const arrange = vi.spyOn(api, 'queueArrange').mockResolvedValue({ ok: true, backlog: { revision: 'r2', entries: [entries[1], entries[0]] } });
+    const beside = reads();
+    mount(beside);
+    await settled(beside);
+    fireEvent.click(move('Down'));
+    await waitFor(() => expect(arrange).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(beside['activities/anyone']).toHaveBeenCalledTimes(2));
+    expect(backlogRead).toHaveBeenCalledTimes(1);
+    expect(reviews).toHaveBeenCalledTimes(1);
+    expect(beside.overview).toHaveBeenCalledTimes(1);
+    expect(beside['triage/week']).toHaveBeenCalledTimes(1);
+    expect(beside.plugins).toHaveBeenCalledTimes(1);
+    // The move shows the order it answered, and the next names its revision.
+    await waitFor(() => expect(move('Top').hasAttribute('disabled')).toBe(false));
+    fireEvent.click(move('Top'));
+    await waitFor(() => expect(arrange).toHaveBeenLastCalledWith([{ batch: 1, tasks: [1, 2], open: true }, { task: 3, open: false }], 'r2'));
+  });
+
+  it('a move that changes a task’s batch reads the overview again too, never the backlog', async () => {
+    const backlogRead = vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: 'r1', entries, finished: [] });
+    vi.spyOn(api, 'queueReviewEntries').mockResolvedValue({ entries: [] });
+    // The server placed task 3 in the batch: its batch changed.
+    vi.spyOn(api, 'queueArrange').mockResolvedValue({ ok: true, backlog: { revision: 'r2', entries: [{ ...entries[0], tasks: [1, 2, 3] }] } });
+    const beside = reads();
+    mount(beside);
+    await settled(beside);
+    fireEvent.click(move('Down'));
+    await waitFor(() => expect(beside.overview).toHaveBeenCalledTimes(2));
+    expect(backlogRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused move reads the whole queue again, as before', async () => {
+    const backlogRead = vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: 'r1', entries, finished: [] });
+    vi.spyOn(api, 'queueReviewEntries').mockResolvedValue({ entries: [] });
+    vi.spyOn(api, 'queueArrange').mockRejectedValue(new Error('stale'));
+    const beside = reads();
+    mount(beside);
+    await settled(beside);
+    fireEvent.click(move('Down'));
+    await waitFor(() => expect(backlogRead).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(beside.overview).toHaveBeenCalledTimes(2));
   });
 });
