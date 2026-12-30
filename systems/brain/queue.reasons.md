@@ -101,3 +101,6 @@ Residents now label, prioritize, arrange and restore with their own tools, so th
 ## #3
 
 The gate act needs a tool so a task's owner can add a gate where she works; enabling and scheduling stay the witness's because tools are her memory functions, never his operations.
+
+## #10
+A resident works the house queue through her tools, so a change the page can make she must be able to make too, with the same refusals. Naming it `task_project` puts it beside the other task-field acts (`task_labels`) and away from `move`, which moves a step. Her task read is how she knows where a task's index is, so it must carry the unfinished move, or it would name a path the file has left.

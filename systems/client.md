@@ -199,6 +199,14 @@ Carried from spec §6.15; the reason for each is there.
   - *Acceptance.* screen:next-shell's examples 31 and 32.
   - *As built.* `client/src/next/shell/picker/ProposePromotion.tsx`: in the picker's preview it names the read's pin; `ProposeFromReach` in her peek (`chat/Peek.tsx`, the pin the chip cites) and her Records' document page (`records/Viewer.tsx`, whose address carries no pin, so the commit the reach read answers) shows it while the reach read says `promotable`. The letter goes by `api.sendLetter`. Tested by `client/src/next/shell/picker/picker.test.tsx` (examples 31 and 32, and the peek's shown and hidden cases).
 
+- **#170 A task's page offers Move… on its project to whoever the server says may move the task, with a picker of the projects it may go to and an optional note.** (Proposed by task #205's decision transfer, not built. Reads sunna/queue#100 and sunna/queue#101; screen:next-house.)
+  - *The control.* For a viewer the server says may move the task (its owner or a witness), the project in the task page's header is a **Move…** button, offered by the same check the move runs. Anyone else sees the project as plain text, and a succession workspace's task page offers no control.
+  - *The picker.* The projects the task may go to, from the server: open projects but the current one, `sessions` only for a task a fire opened. An optional note beside them.
+  - *After.* The page, the backlog card and the filters show the new project without a reload, from the queue's notice. The answer's batch left or joined, and the tasks it opened or closed, are said in its words; a refusal is shown in the server's words.
+- **#171 A task with an unfinished move says so on its page, in words, on every load, until the move completes.** (Proposed by task #205's decision transfer, not built. Reads sunna/queue#102 and sunna/queue#103; screen:next-house.)
+  - *What it says.* Both projects, both paths, the phase, since when and by whom, and, once recovery has stopped trying, that it has, with the last failure. Drawn from the server's read on every load by anyone who may read the task; after the completion event, nothing.
+  - *The index link.* The page's link to the index opens the file where it is in that phase, as the server's read names it (sunna/queue#103), never a path the file has left.
+
 ## #6 Initial vs target
 
 Initial: the skeleton (P0.3), then the shell with Chat, Memory and Ledger

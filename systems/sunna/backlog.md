@@ -152,6 +152,14 @@ The order and each task's rank in it; hand and rule batches, their rules and the
   - *What it changes.* sunna/work#12 asks every other change's check; apsu#98 names the notice; screen:next-house says how long the save waits.
   - *Build status.* Built in PR #521.
 
+- **#20 A project move is a backlog change as a label change is: a hand placement stays, a rule batch's membership is worked out again from the new project in the move's own step, and never unscheduling is checked on the whole result.** (Proposed by task #205's decision transfer, not built. Adds to sunna/backlog#5, sunna/backlog#6 and sunna/backlog#14; the move is sunna/queue#100.)
+  - *A hand batch.* A task placed in a hand batch keeps its batch and its place.
+  - *A rule batch, or none.* Its membership is worked out again from the new project, in the same step as the move, by the rules a label change follows (sunna/backlog#6, and #14's *Recomputed at once*, where the project is already an input). It joins a batch at the end, open if the batch is open. If it leaves a batch and joins none, it is loose and closed. If it was loose and stays loose, it keeps its place and its state. Its history says which batch it left or joined (#14).
+  - *Never unscheduling, on the result.* The tasks open before the whole move are compared with those open after it (#5's *Never unschedule*). A resident's move is refused only when a task that was open would be closed, the moved task or another, and the refusal names each; one such case is an empty closed rule batch ranked above the entry that is open only as the first with a live task, which claims the moved task and so closes that entry. This allows her a move from a closed entry into an open rule batch, which schedules the task, and a move from one open entry to another; the answer says what opened.
+  - *A witness's move* may close a task, and the answer names each task it closed.
+  - *Which lines check.* A move asks the lines #14's *Which lines check* names for a board change.
+  - *Unchanged.* Waits are by task number and do not change. A task a schedule opened has no backlog place after a move either, even where a rule batch matches its new project (sunna/checkins#20). A task in triage stays in triage, in no batch (sunna/queue#6).
+
 ## #2 Depends on
 
 Boundary deps, as `Oneiroi.Sunna.Backlog` declares them: sunna/error, sunna/events, sunna/rules, sunna/store.

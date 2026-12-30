@@ -343,3 +343,6 @@ A check-in's reply goes to her main chat, so it opens no session; but the platfo
 ## #12
 
 sunna#76's reasons hold. A backlog change asks fewer lines because a line whose own tasks the change did not move would start the same step it would have started anyway, and every one of those checks cost a full pass of the queue's reads (sunna/backlog#14).
+
+## #20
+Switching sessions off looked for sessions in the `sessions` project alone, so a moved session would keep running after its switch went off. A session is already recorded on its task, so going by that record reaches it wherever it is filed. A task moved out of `sessions` by mistake must be able to come back, or the mistake could not be undone; keeping every other task out keeps the project what it is for.

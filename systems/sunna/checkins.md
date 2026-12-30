@@ -182,6 +182,13 @@ Decided in the build:
 
 - **#11 An occurrence held past midnight belongs to the day it was due.** (Adds to sunna#13 and sunna/checkins#7.) An occurrence of any schedule on a resident's clock still held when her local day turns, by a quiet-hours hold whose quiet hours cross midnight or by the digest hold's wait (#6), is claimed once when its hold ends, for the day it was due: its snapshot names that day and its time on it, and the next day's occurrence of the same check-in is its own. It ends as a same-day hold does (sunna#13): at its end, or held again by quiet hours, or by the digest's wait. Quiet hours that cross midnight end on the next calendar day in her zone, a clock change between included. Each hold is under a day, so only the previous day's held occurrences are carried.
 
+- **#20 An occurrence's task is the task its claim was given, found by its number wherever it is filed; each new occurrence still opens in the project its schedule names.** (Proposed by task #205's decision transfer, not built. Supersedes #5's *Its owner and its project*, restated whole here; the rest of #5 stands. Adds to sunna#260 and #9; the move is sunna/queue#100.)
+  - *Its owner and its project.* The household's first witness owns every task a schedule opens, so its skips, drops and reopens are his and a holder holds only her step. It opens in the project its schedule names, which gives it no place on the backlog, and a move (sunna/queue#100) files it elsewhere without giving it one, even where a rule batch matches its new project.
+  - *Found by the occurrence.* The household's record ties the occurrence (its scope, key and day, sunna#260) to the task's number from the moment the number is given. Recovering a claim, retrying it, expiring it and reading what became of the occurrence all go by that; none of them looks in a project or by a slug.
+  - *Always its task.* An occurrence whose task has moved, finished, been dropped or been archived still has that task, and a retry never opens a second one.
+  - *The schedule unchanged.* Its next occurrence opens in the project the schedule names; moving one occurrence's task moves no other.
+  - *Tasks from before.* A task opened before this is found the same way, from the occurrence already recorded on it when it was numbered.
+
 ## #2 Depends on
 
 Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/clock, sunna/commands, sunna/error, sunna/events, sunna/free_time, sunna/queue, sunna/rules, sunna/schedules, sunna/store, sunna/wake, sunna/work.

@@ -211,3 +211,6 @@ The presence pass leaves the night chain because it is now a step of a task its 
 ## #11
 
 The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
+
+## #20
+A schedule found its occurrence's task by the project it names and a slug made from the occurrence, so once that task moved, recovering a claim would open a second task for an occurrence that already had one, and reading the occurrence would call it unclaimed. The task's number is its identity and the household already records the occurrence when it numbers the task, so going by that number keeps one task an occurrence wherever it is filed, for tasks from before as well. The schedule's own project stays where the next occurrence opens, since moving one task is not a change to the schedule.
