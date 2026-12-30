@@ -21,6 +21,8 @@ Code and docs are capped apart because a build and its suites load the machine f
 
 The read is part of her work line's because that is where her N already is: one call tells her Claude Code what it holds, and Work shows the same answer beneath N without a second read to drift from it. The caps are one decision because the witness sets them side by side on one screen, and two events would record one choice as two. Readiness is read rather than kept because a kept readiness would be the second record the count refuses, and the one order already places every step the same way on every read, so the place a ready step holds is the order's and needs nothing beside it.
 
+Text until PR #505.
+
 ## sunna#217
 The coder role was named for one runtime, and a second runtime is arriving now with more after it (OpenClaw, Hermes). A role that names the runtime would fork every assignee path the day a second one holds it, or be renamed in every path each time one is added; a role naming only the resident's coding agent keeps one kind and one path, and the runtime becomes a fact of the roles and the binding, which already change without touching the queue. The upcaster keeps every past record meaning what it meant, and a window that accepts the old spelling with a deprecation line keeps a caller written before the change working while it is updated, then refuses by name rather than accepting the old form for ever. A builder is anyone whose primary is attached because the primary is the only coder the queue ever reaches; a secondary alone would be handed work it can never be woken for.
 
@@ -58,3 +60,6 @@ A coding step handed to a fresh helper each time started cold, and its brief had
 ## #4
 
 A scheduled task has a time and expires at the next one, so its coder work goes ahead of the queue's open-ended work; it interrupts nothing in progress, since cutting a live run to make room would lose more than it saves.
+
+## #5
+The witness asked, on 2026-12-29, that tasks waiting for questions or triage not take coding slots, and approved this rule on 2026-12-30. A step resting on its own question has ended its run and is offered to no line until the answer comes (sunna#225), and a step whose finish waits for triage has done its work; neither loads the machine, yet each held a slot for as long as the answer took, which can be days, while ready work behind it waited. Only those two leave the count: a step with an open question whose work goes on is still working, and a step waiting on an accepted spin-off or under a questionable mark waits on work or on a decision about the task, not on an answer to its own step. The rule reads the same per-step test as the waiting-on-input read (sunna/queue#48), so the screen that says a step waits on input and the count that frees its slot can never disagree. Its return is not reserved: holding a slot apart for a step that may wait for days is the reservation the cap was built to avoid, so the overshoot on return is accepted as any race's is, and the class readies nothing until it is back under.

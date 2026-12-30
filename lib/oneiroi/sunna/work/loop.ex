@@ -380,6 +380,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
          cap: h.cap,
          count: h.count,
          counted: Enum.map(h.counted, name),
+         input: Enum.map(h.input, name),
          waiting: Enum.map(h.waiting, name)
        }}
     end

@@ -147,3 +147,6 @@ The page put what the viewer could do one page down, under the activity, and the
 ## #53
 
 The client's own rules about who may act had drifted from the server's, offering presses the server refused and hiding ones it allows. Showing the server's list, and nothing when there is none, makes the client a view of one rule; a fallback of its own would bring the second rule back exactly when the read failed. A disabled action stays reachable so a keyboard or screen-reader user hears why, and a required field is the one judgment left to the client because it is about what is typed, not about who may act.
+
+## #61
+The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.

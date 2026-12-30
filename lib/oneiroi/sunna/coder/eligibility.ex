@@ -12,7 +12,9 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
   The moves: a review decided, a waiver given or standing, a skip, a
   step done, a reopen, a task's wait released, steps returned, a task's
   layers edited or a step moved between them, a step assigned, blocked,
-  failed or cancelled, and a task reset or closed. A backlog entry
+  failed or cancelled, a task reset or closed, and a step coming to wait
+  on input or ceasing to (a rest or its lift, a finish held for triage or
+  its end, sunna/coder#5), each of which frees or takes a slot. A backlog entry
   opened (sunna#264) is asked where it is arranged, of every resident of
   the house at once (`Oneiroi.Sunna.Queue.Service.arrange/3`), the backlog's
   one move.
@@ -65,7 +67,13 @@ defmodule Oneiroi.Sunna.Coder.Eligibility do
     E.TaskWaitCleared,
     E.TaskCompleted,
     E.TaskDropped,
-    E.TaskArchived
+    E.TaskArchived,
+    # A step waiting on input leaves its class's count, and counts again
+    # once answered or released (sunna/coder#5): each frees or takes a slot.
+    E.StepRested,
+    E.RestLifted,
+    E.CloseHeld,
+    E.HeldCloseEnded
   ]
 
   @impl Commanded.Event.Handler

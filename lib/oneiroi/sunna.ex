@@ -1593,6 +1593,12 @@ defmodule Oneiroi.Sunna do
     do: Queue.closed_lines(household_id, tasks)
   )
 
+  @doc "What each open task of these numbers (every open one when nil) waits on from a person (sunna/queue#48), by number."
+  @spec queue_waiting_on_input(String.t(), [integer()] | nil) :: %{integer() => [map()]}
+  defexport(queue_waiting_on_input(household_id, numbers \\ nil),
+    do: Queue.waiting_on_input(household_id, numbers)
+  )
+
   @doc "A task's next action, or nil."
   @spec queue_next_action(String.t(), Oneiroi.Sunna.Store.Queue.Task.t()) :: map() | nil
   defexport(queue_next_action(household_id, task), do: Queue.next_action(household_id, task))

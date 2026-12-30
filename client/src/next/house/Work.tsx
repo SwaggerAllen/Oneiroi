@@ -12,7 +12,7 @@ import { BackfillPanel } from './BackfillPanel';
 import { TriageCount, TriageLink, TriageView } from './Triage';
 import { Backlog } from './Backlog';
 import { ActivityPlugins } from './Plugins';
-import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, templateRoles, type Names, type OpeningRole } from './queueText';
+import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, statusWords, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import { WorkChat } from './WorkChat';
@@ -22,7 +22,7 @@ import { WorkWaiting } from './WorkWaiting';
 import * as w from './work.css';
 import { backlogArrangementKey, queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
-import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
+import { parseWorkPath, useHouseLive, useWorkNav, withQuery, workHref, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
 import { capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
 import { useAction } from '../state/useAction';
@@ -154,6 +154,19 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
         <h1 className={w.pageTitle}>Work</h1>
         {/* Work's header counts what is in triage, and opens it (client#44). */}
         {space.kind === 'house' && <TriageCount overview={q} />}
+        {/* Beside it, what waits on someone's input, opening the Backlog filtered to it (client#61). */}
+        {q.waiting_on_input && (
+          <a
+            className={w.pill}
+            href={workHref(withQuery('', { status: 'input' }))}
+            onClick={(e) => {
+              e.preventDefault();
+              setStatus('input');
+            }}
+          >
+            {q.waiting_on_input.count} waiting on input
+          </a>
+        )}
         {q.templates.length > 0 && (
           <button type="button" className={css.primary} onClick={() => nav(workPath.newTask())}>
             New task
@@ -194,7 +207,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
           <option value="">Status: any</option>
           {STATUSES.map((v) => (
             <option key={v} value={v}>
-              {v}
+              {statusWords(v)}
             </option>
           ))}
         </select>

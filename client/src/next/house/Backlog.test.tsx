@@ -216,10 +216,76 @@ it('47: a stale save waits for an explicit fresh preview', async () => {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Save rule' }));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save rule' })).toBeNull());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make the batch' }).hasAttribute('disabled')).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Make the batch' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make the batch' }).hasAttribute('disabled')).toBe(true));
   expect(request).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-  expect(await screen.findByRole('button', { name: 'Save rule' })).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Make the batch' }).hasAttribute('disabled')).toBe(false));
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+describe('a new rule batch', () => {
+  const openRule = async () => {
+    show('witness:a', 'all');
+    await screen.findByRole('region', { name: 'Batch 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'New batch' }));
+    fireEvent.click(screen.getByLabelText('Build by rule'));
+  };
+  const make = () => screen.getByRole('button', { name: 'Make the batch' });
+  const write = (rule: string) => fireEvent.change(screen.getByLabelText('Rule'), { target: { value: rule } });
+
+  it('always shows Make the batch, off with its reason until the current rule is previewed', async () => {
+    const request = vi.spyOn(api, 'queueAction').mockResolvedValue({ preview: 'p1', add: [], remove: [], held: [] });
+    await openRule();
+    expect(make().hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Write a rule first')).toBeTruthy();
+    write('label = bug');
+    expect(make().hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Preview the rule first')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(make().hasAttribute('disabled')).toBe(false));
+    expect(screen.queryByText('Preview the rule first')).toBeNull();
+    // Editing the rule after the preview puts it off again.
+    write('label = bug AND project = p');
+    expect(make().hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Preview the rule first')).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends batch_make with the rule, preview, name, position and open', async () => {
+    const request = vi.spyOn(api, 'queueAction').mockResolvedValue({ preview: 'p1', add: [], remove: [], held: [] });
+    await openRule();
+    fireEvent.change(screen.getByLabelText('Name (optional)'), { target: { value: 'Bugs' } });
+    fireEvent.click(screen.getByLabelText('At the top (else at the bottom)'));
+    fireEvent.click(screen.getByLabelText('Open it now'));
+    write('label = bug');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(make().hasAttribute('disabled')).toBe(false));
+    expect(request).toHaveBeenLastCalledWith({ action: 'batch_preview', rule: 'label = bug', position: 'top' });
+    fireEvent.click(make());
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    expect(request).toHaveBeenLastCalledWith({ action: 'batch_make', rule: 'label = bug', preview: 'p1', position: 'top', open: true, name: 'Bugs' });
+  });
+
+  it('a preview read for one position does not serve the other', async () => {
+    vi.spyOn(api, 'queueAction').mockResolvedValue({ preview: 'p1', add: [], remove: [], held: [] });
+    await openRule();
+    write('label = bug');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await waitFor(() => expect(make().hasAttribute('disabled')).toBe(false));
+    fireEvent.click(screen.getByLabelText('At the top (else at the bottom)'));
+    expect(make().hasAttribute('disabled')).toBe(true);
+    expect((screen.getByLabelText('Rule') as HTMLInputElement).value).toBe('label = bug');
+  });
+
+  it('an existing rule batch still says Save rule under Manage batch', async () => {
+    vi.spyOn(api, 'queueAction').mockResolvedValue({ preview: 'p1', add: [], remove: [], held: [] });
+    show('witness:a', 'all', '', [1, 2], 'label = bug');
+    await screen.findByRole('region', { name: 'Batch 1' });
+    fireEvent.click(screen.getByText('Manage batch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByRole('button', { name: 'Save rule' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make the batch' })).toBeNull();
+  });
 });

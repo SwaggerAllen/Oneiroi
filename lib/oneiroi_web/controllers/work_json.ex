@@ -147,7 +147,7 @@ defmodule OneiroiWeb.WorkJSON do
   defp caps_schema do
     class =
       object(
-        ~w(cap count counted waiting)a,
+        ~w(cap count counted input waiting)a,
         %{
           cap: %Schema{
             type: :integer,
@@ -163,6 +163,12 @@ defmodule OneiroiWeb.WorkJSON do
             items: string(),
             description:
               "The steps counted, each its act id (a queue other than her household's before it)."
+          },
+          input: %Schema{
+            type: :array,
+            items: string(),
+            description:
+              "The steps handed off and in progress that are not counted, waiting on input (sunna/coder#5): resting on an open question of their own, or their finish held by triage."
           },
           waiting: %Schema{
             type: :array,
@@ -180,7 +186,7 @@ defmodule OneiroiWeb.WorkJSON do
         words: %Schema{
           type: :string,
           description:
-            "The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`."
+            "The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8), not counting 127.8 (waiting on input); docs: 1 of 4 (126.5); waiting for code: 125.8`."
         }
       },
       title: "ClaudeCodeCaps",

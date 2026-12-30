@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Rules do
   alias Oneiroi.Sunna.Rules.Errors
   alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph
+  alias Oneiroi.Sunna.Rules.Input
   alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.Plugins.Checks, as: PluginChecks
   alias Oneiroi.Sunna.Rules.Plugins.Render, as: PluginRender
@@ -237,6 +238,15 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `QueueRules.words?/2`."
   defexport(words?(text, max), span: false, do: QueueRules.words?(text, max))
+
+  @doc "See `Input.step/1`."
+  defexport(input_step(step), span: false, do: Input.step(step))
+
+  @doc "See `Input.task/3`."
+  defexport(input_task(steps, mark, spin_offs),
+    span: false,
+    do: Input.task(steps, mark, spin_offs)
+  )
 
   @doc "See `Slots.allocate/3`."
   defexport(slots_allocate(held, candidates, caps),
