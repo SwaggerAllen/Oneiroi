@@ -3,8 +3,9 @@ import type { QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
-import { holdersOf, nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
+import { holdersOf, inputWords, nameOf, priorityWords, REORDER_REASON, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
+import { workHref, workPath } from './workRoutes';
 
 
 /** The levels as a priority control's options, after its first, No priority. */
@@ -24,6 +25,7 @@ export function Classification({ task, labels, names, page = false }: { task: Qu
     {!!task.labels?.length && <span className={css.meta}>{task.labels.map(l => labels?.[l]?.retired ? l + ' (retired)' : l).join(' · ')}</span>}
     {space.kind === 'house' && !page && priority && <span className={css.meta}>{priority}</span>}
     {task.batch_rule && <span className={css.note}>Matches {task.batch_rule}</span>}
+    <WaitingOnInput task={task} names={names}/>
     {m && <aside style={{ borderInlineStart: '4px solid #d79a23', padding: '8px 12px', background: '#d79a231c' }}>
       <strong>Questionable · {nameOf(names,m.marker)} asks {nameOf(names,m.answerer)}</strong>
       <p>{m.question}</p>
@@ -32,6 +34,25 @@ export function Classification({ task, labels, names, page = false }: { task: Qu
       {m.merges.map(f => <p key={f.pr}>{f.pr} merged at {f.sha} into {f.base ?? 'main'} while questionable</p>)}
     </aside>}
   </>;
+}
+
+/**
+ * Waiting on input (client#61): the server's entries for the task
+ * (sunna/queue#48), each naming who it waits on and linking where it is
+ * answered: a question to its page, triage to Triage, a mark to the task.
+ * Nothing when it waits on no one.
+ */
+export function WaitingOnInput({ task, names }: { task: QueueTask; names: Names }) {
+  const entries = task.input ?? [];
+  if (entries.length === 0) return null;
+  const href = (e: (typeof entries)[number]) =>
+    e.kind === 'question' && e.question ? workHref(workPath.questions({ task: task.number, state: 'open' }))
+      : e.kind === 'triage' || e.kind === 'spin_off' ? workHref(workPath.triage())
+      : workHref(workPath.task(task.number));
+  return <span className={css.meta} role="status" aria-label={`Task #${task.number} is waiting on input`}>
+    <strong>Waiting on input</strong>
+    {entries.map((e, i) => <span key={i}> · <a href={href(e)}>{inputWords(e, names)}</a></span>)}
+  </span>;
 }
 
 export function TaskClassification({ page, overview: q, names }: { page: QueueTaskPage; overview: QueueOverview; names: Names }) {

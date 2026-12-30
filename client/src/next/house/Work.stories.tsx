@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
+import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns, waitingOverview } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -14,6 +14,8 @@ const at = (pagePath: string, api = queueApi, width?: 'narrow') => env({ subject
 
 export const TaskList: Story = { parameters: at('') };
 export const ATask: Story = { parameters: at('task/1') };
+/** Work's header counts what waits on input beside triage, and the cards say on whom (client#61). */
+export const WaitingOnInput: Story = { parameters: at('', { ...queueApi, queue: waitingOverview }) };
 export const AnActivity: Story = { parameters: at('task/1/act/1.2') };
 export const NewActivity: Story = { parameters: at('task/1/new') };
 export const NewTask: Story = { parameters: at('new') };

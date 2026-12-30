@@ -1211,6 +1211,90 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     )
   end
 
+  @doc """
+  Waiting on input (sunna/queue#48): for each open task of these numbers
+  (every open task when nil) that waits on someone's input, its entries
+  (`Oneiroi.Sunna.Rules.Input`): its steps resting on their own open
+  questions, each question with its answerer; its steps whose finish is
+  recorded and held by a filing in triage; its questionable mark, with its
+  answerer; and its own spin-offs it waits on while they are in triage.
+  A task waiting on none is left out. The one read every surface takes:
+  the overview's tasks (the Backlog's cards and Work's count), the task
+  page, and through the same `Input.step/1` her coder's slot count.
+  """
+  def waiting_on_input(household_id, numbers \\ nil) do
+    Scope.platform(fn ->
+      tasks =
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^household_id and t.status == "open",
+            select: {t.number, t.mark}
+          )
+          |> input_numbers(numbers)
+        )
+
+      open = Enum.map(tasks, &elem(&1, 0))
+
+      rows =
+        if open == [],
+          do: [],
+          else:
+            Repo.all(
+              from(a in S.Activity,
+                where:
+                  a.household_id == ^household_id and a.task in ^open and
+                    a.view in ["ready", "active"] and
+                    (not is_nil(a.rested_at) or not is_nil(a.held_close)),
+                order_by: [a.task, a.layer, a.position]
+              )
+            )
+
+      rests = rests(household_id, Enum.map(rows, &{&1, nil}))
+
+      steps =
+        Enum.group_by(
+          rows,
+          & &1.task,
+          &%{
+            act: &1.act_id,
+            view: &1.view,
+            rest: rests[&1.act_id],
+            held_close: &1.held_close,
+            held_by: &1.held_by
+          }
+        )
+
+      spun = spin_offs_in_triage(household_id, open)
+
+      for {n, mark} <- tasks,
+          entries = Rules.input_task(Map.get(steps, n, []), mark, Map.get(spun, n, [])),
+          entries != [],
+          into: %{},
+          do: {n, entries}
+    end)
+  end
+
+  defp input_numbers(query, nil), do: query
+  defp input_numbers(query, numbers), do: from(t in query, where: t.number in ^numbers)
+
+  # Each task's own spin-offs it waits on (sunna/queue#11) that are still
+  # in triage (sunna/queue#6).
+  defp spin_offs_in_triage(_household_id, []), do: %{}
+
+  defp spin_offs_in_triage(household_id, tasks) do
+    Repo.all(
+      from(w in S.TaskWait,
+        join: t in S.Task,
+        on: t.household_id == w.household_id and t.number == w.waits_on,
+        where:
+          w.household_id == ^household_id and w.task in ^tasks and w.spin_off == true and
+            t.triage == "open",
+        select: {w.task, w.waits_on}
+      )
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
   # When each answered question was answered (client#34): its latest
   # finish, the answer (sunna#157). Nil for any other card.
   defp answered_at(household_id, rows) do
@@ -1231,8 +1315,9 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   # Each resting step's rest (sunna#225): since when, and the open
-  # questions it waits on, by citation in asking order. A step whose
-  # questions have all closed does not rest, whatever its row says.
+  # questions it waits on, by citation in asking order, and with each its
+  # answerer (`asked`, sunna/queue#48). A step whose questions have all
+  # closed does not rest, whatever its row says.
   defp rests(household_id, rows) do
     resting = for {%{rested_at: %DateTime{} = at} = a, _t} <- rows, into: %{}, do: {a.act_id, at}
 
@@ -1246,11 +1331,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           from(q in S.Question,
             where: q.household_id == ^household_id and q.asks in ^acts and q.status == "open",
             order_by: [q.asks, q.n],
-            select: {q.asks, q.citation}
+            select: {q.asks, %{citation: q.citation, answerer: q.answerer}}
           )
         )
         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-        |> Map.new(fn {act, open} -> {act, %{since: resting[act], questions: open}} end)
+        |> Map.new(fn {act, open} ->
+          {act, %{since: resting[act], questions: Enum.map(open, & &1.citation), asked: open}}
+        end)
 
       Map.merge(spun_rests(household_id, rows, resting), asked)
     end
@@ -1765,6 +1852,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       # Its close held for triage or a spin-off (sunna/queue#7, #11), and
       # its task's triage (sunna/queue#6): both hold it from every line.
       held_close: a.held_close,
+      held_by: a.held_by,
       triage: t.triage,
       asks: a.asks,
       decision: a.decision,
