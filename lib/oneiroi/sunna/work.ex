@@ -359,6 +359,16 @@ defmodule Oneiroi.Sunna.Work do
     do: TaskTurns.open_for(household_id, task, resident_id)
   )
 
+  @doc "See `TaskTurns.queue_session/3`."
+  defexport(task_queue_session(household_id, task, resident_id),
+    do: TaskTurns.queue_session(household_id, task, resident_id)
+  )
+
+  @doc "See `TaskTurns.queue_turn/6`."
+  defexport(task_queue_turn(household_id, task, resident_id, key, note, recall),
+    do: TaskTurns.queue_turn(household_id, task, resident_id, key, note, recall)
+  )
+
   @doc "See `TaskTurns.direct_notice/2`."
   defexport(task_direct_notice(resident_id, key), do: TaskTurns.direct_notice(resident_id, key))
 

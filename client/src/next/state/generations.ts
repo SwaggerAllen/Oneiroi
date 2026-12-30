@@ -13,17 +13,29 @@ export interface Stream {
   turnRef: string;
 }
 
+/** The step the turn under way is on, for a session whose resident's presence is not its own (a task session's working line). */
+export interface Step {
+  state: 'thinking' | 'tool';
+  detail?: string;
+  since: number;
+}
+
 export interface Generation {
   key: string | null;
   stream: Stream | null;
   outbox: Outgoing[];
+  step?: Step | null;
 }
 
 const EMPTY: Generation = { key: null, stream: null, outbox: [] };
 
 interface GenerationsState {
   by: Record<string, Generation>;
-  /** Changes one resident's generation from what it is now. */
+  /**
+   * Changes one generation from what it is now: a resident's main chat is
+   * held under her id, any other session the chat draws under a slot of
+   * its own (`sessionSlot`).
+   */
   patch: (residentId: string, change: (g: Generation) => Partial<Generation>) => void;
 }
 
@@ -35,6 +47,9 @@ export const useGenerations = create<GenerationsState>((set) => ({
       return { by: { ...s.by, [residentId]: { ...g, ...change(g) } } };
     }),
 }));
+
+/** The store's slot for a session other than her main chat: never a resident's id. */
+export const sessionSlot = (residentId: string, place: string) => `${residentId}/${place}`;
 
 /** One resident's generation, as a hook. */
 export const useGeneration = (residentId: string): Generation => useGenerations((s) => s.by[residentId] ?? EMPTY);
