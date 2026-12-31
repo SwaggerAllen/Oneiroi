@@ -261,8 +261,24 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
       ],
       conflict_target: [:resident_id, :key, :day]
     )
-    |> set_checkin(e.id, e.key, last_day: e.day, last_outcome: outcome, last_at: e.at)
+    |> set_checkin(e.id, e.key,
+      last_day: e.day,
+      last_outcome: outcome,
+      last_at: e.at,
+      last_note: unfit(e)
+    )
   end
+
+  # Why a miss's template could not be opened, as its snapshot says
+  # (sunna/checkins#3, #22); nil for every other outcome.
+  defp unfit(%Events.CheckinMissed{snapshot: s}) when is_binary(s) do
+    case Jason.decode(s) do
+      {:ok, %{"unfit" => why}} when is_binary(why) -> why
+      _ -> nil
+    end
+  end
+
+  defp unfit(_e), do: nil
 
   # A schedule's own fields where the event names them; a change that
   # names none (version 2) keeps them.

@@ -166,7 +166,7 @@ defmodule Oneiroi.Brain.Runner.Routing do
     end
   end
 
-  defp start(%{opened: {%{dropped_call: _}, []}} = s, reply) do
+  defp start(%{opened: {%{flush_stop: stop}, []}} = s, reply) do
     turn = ending_turn(s)
 
     answer(
@@ -175,7 +175,7 @@ defmodule Oneiroi.Brain.Runner.Routing do
        Error.new(:brain_runner_turn_stopped, :brain_runner_flush_stopped, turn_ref: turn.turn_ref)}
     )
 
-    s.endings.conclude.({{:stopped, :safe_word, ""}, turn}, turn)
+    s.endings.conclude.({{:stopped, :safe_word, stop.text}, turn}, turn)
   end
 
   defp start(s, reply) do
@@ -249,7 +249,7 @@ defmodule Oneiroi.Brain.Runner.Routing do
       Board.put_surface(
         turn.resident_id,
         turn.turn_ref,
-        Map.take(turn, [:surface, :started_at, :dropped_call, :wake_refs])
+        Map.take(turn, [:surface, :started_at, :flush_stop, :wake_refs])
       )
 
     %{s | opened: {turn, messages}}

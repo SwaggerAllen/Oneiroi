@@ -431,6 +431,18 @@ Decoded arguments let a safe word at the start of a new line stop the call even 
 
 The flush is part of the turn's opening. Ending the whole turn respects the stop before any reply is made. Keeping the session due for compaction records the actual result and lets the next turn try again.
 
+Text until PR #523.
+
 ## brain#209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+Text until PR #523.
+
+## #2
+
+The flush is part of the turn's opening, and she speaks there in words as well as calls; a brake should hold wherever she can speak. Reading the words before the round's calls matches the turn loop, where the word in the text ends the stream before the round's calls run. Ending the whole turn respects the stop before any reply is made, and keeping the session due records what happened and lets the next turn try again. Keeping clean words beside a dropped call replaces a placeholder that claimed she had said nothing. Only the stopping round's words are kept because the turn loop keeps only the stopping round's text; keeping every round would make the flush the one place that works differently. The prompt paragraph is there because the flush is the one place she is not told the convention, and a quoted earlier stop line could otherwise set the brake off turn after turn over the same messages. The summary is left unchecked because its words are the machinery's, written about her, not by her.
+
+## #3
+
+A stop in words has no call to name, and a refusal or line that says "inside a call" there would describe something that did not happen. One renderer keeps every path saying the same thing.

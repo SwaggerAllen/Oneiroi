@@ -14,13 +14,14 @@ defmodule Oneiroi.Brain.Queue.QueueDocs do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Queue.QueueHeads
   alias Oneiroi.Gaia
+  alias Oneiroi.Ref
 
   @doc "`:ok`, or the refusal naming what was meant when it can tell."
   @spec check(String.t(), String.t() | nil) :: :ok | {:error, Oneiroi.Error.t()}
   def check(_household_id, nil), do: :ok
 
   def check(household_id, citation) when is_binary(citation) do
-    cite = citation |> String.split("@", parts: 2) |> hd() |> String.trim()
+    cite = citation |> Ref.unpinned() |> String.trim()
 
     case QueueHeads.place(household_id, cite) do
       :other ->

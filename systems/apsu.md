@@ -3,6 +3,11 @@ paths:
   - tests/staging/**
   - .github/workflows/staging-journeys.yml
   - .github/workflows/staging-performance.yml
+  - .github/workflows/release-changelog.yml
+  - .github/scripts/release-changelog.mjs
+  - .github/scripts/release-changelog.test.mjs
+  - test/oneiroi_web/ops_pull_tasks_routes_test.exs
+  - test/oneiroi/sunna/queue_tasks_holding_test.exs
   - lib/oneiroi_web/routes/apsu.ex
   - lib/oneiroi/apsu/**
   - lib/oneiroi/apsu.ex
@@ -372,6 +377,17 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
   - *What a page reads.* The client's table maps each name to the reads that carry it; a notice naming a name the table does not know, or naming none, reads everything on its stream as before. A notice whose revision equals the one the page already holds reads nothing, and one landing while the page's own write of that stream is still unanswered waits for the answer before deciding.
   - *The house queue's.* An arrangement, a move, a sort's Apply, and a batch made, renamed, opened or closed name the backlog; one that changed a task's batch names its tasks too. Every other queue notice names nothing (sunna/backlog#14).
   - *Build status.* Built in PR #521.
+- **#100 The release pull request carries what is merging, task by task, from an ops read of which house task holds each pull request.** Extends apsu#30 and brain#170, whose rules stand as they are.
+  - *The read.* An ops read, the operator's alone (an ops token reads it, apsu#30): given up to 300 pull request citations in any spelling, it answers each in the order asked with its full form (sunna#212) and the house tasks holding it on any step (a filled PR slot, sunna#153; a merge review it was attached to, sunna#141; a release step), each its number and title and nothing more, none when no task holds it. A step's artifact is matched in whatever spelling it was stored, the repository's name without its case. A succession workspace's tasks are never named. A citation that names no pull request, none at all, or more than 300 is refused by name.
+  - *The section.* On each push to staging, and when the release pull request opens, a workflow lists every first-parent commit staging has that main lacks: a merge of a pull request is that pull request, with GitHub's title; anything else is a direct commit. Pull requests are grouped under each task holding them, tasks in task order, each one's pull requests newest first (one two tasks hold is under both); those no task holds are unticketed fixes, never guessed from a branch name; direct commits are listed apart. The section is written between its two markers in the one open release pull request (staging into main), replaced whole, and the rest of its body is never changed; with no markers it is appended. No other pull request is written, and with none open nothing is.
+  - *When the read fails.* With no ops token stored for the workflow, or the platform not answering, the section still lists every pull request, ungrouped, with a note saying why. The workflow gates nothing: its write may fail without failing its run, and no check waits on it.
+  - *Build status.* Built in PR #543.
+- **#101 A stored citation's pin is what follows its last `@`, when that is a commit; anything else has no pin.** Extends apsu#63, whose extraction stands as it is.
+  - *The rule.* Where a value stored as a citation is read for its pin (a queue activity's artifact, a document context's citation, a promoted copy's source, a house unit's citation), the pin is the text after the value's last `@` when that text is a commit, 7 to 40 lowercase hex characters, with an anchor (`#<anchor>`) and trailing whitespace allowed after it. The value without its pin is the text before that `@`, the anchor kept. Any value takes the rule, whether or not the grammar reads it as a citation: an artifact may be an address.
+  - *No pin.* A value whose last `@` is followed by anything else (a server's name, an address's path, a branch, a malformed pin, nothing) has no pin, and is its own unpinned form: an `@` in a server's name (`house/strut@<server>:doc/a.md`) or in an address's path (`https://example.com/notes/@lily/today`) is never read as a pin, and a malformed pin is never read as unpinned (apsu#63).
+  - *By its characters alone.* An address whose last segment after an `@` is a commit's shape (`https://medium.com/@deadbee`) is read as pinned; the rule never asks whether the commit exists.
+  - *One rule on both sides.* The server and the client read a stored value's pin by the same rule, held to one shared table of cases (`test/fixtures/ref/pins.json`) that both run.
+  - *As built.* `Oneiroi.Ref.split_pin/1` (`pin_of/1`, `unpinned/1`), read by the document context route, the queue's reviews, heads, documents check, records, gates, work brief, task wakes and repointing, a review's thread, and the household's search, retrieval and units; the client's `splitPin` in `client/src/next/shell/citation.ts`, read through `pinOf` and `unpinned` in `client/src/next/house/queueText.ts`. A promoted copy's claimed source (`Brain.Queue.HouseCopy`) still takes whatever follows its `@` as the claim, since a doubtful claim is the comparison's to refuse; a grammar target (`<kind>/<ref>`, whose ref holds no `@`) is read as before. Tested in `test/oneiroi/kernel/ref_pin_test.exs` and `client/src/next/shell/pin.test.ts` (the table and properties over generated values), and `test/oneiroi_web/review_button_routes_test.exs` (an address with an `@` in its path answers its pin, and none without one).
 
 ## #10 Initial vs target
 

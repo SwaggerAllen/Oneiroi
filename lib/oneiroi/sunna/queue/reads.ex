@@ -288,6 +288,54 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   @doc """
+  The house tasks holding any of these pull requests on a step (apsu#100,
+  the release pull request's changelog): `pulls` full citations
+  (sunna#212), each matched against every step's artifact in whatever
+  spelling it was stored (full, address or the legacy `github:pr/<n>`
+  naming `pulls_repo`), and answered with the task's number and title,
+  nothing more. A succession workspace's tasks are left out, and a task
+  holding one on several steps is named once.
+  """
+  def tasks_holding(pulls, pulls_repo) when is_list(pulls) do
+    # A repository's name is matched without its case, as GitHub does.
+    wanted = Map.new(pulls, &{String.downcase(&1), &1})
+
+    rows =
+      if pulls == [],
+        do: [],
+        else:
+          Scope.platform(fn ->
+            Repo.all(
+              from(a in S.Activity,
+                join: t in S.Task,
+                on: t.household_id == a.household_id and t.number == a.task,
+                where: like(a.artifact, "%pr/%") or like(a.artifact, "%/pull/%"),
+                select: %{
+                  key: a.household_id,
+                  artifact: a.artifact,
+                  task: t.number,
+                  title: t.title
+                }
+              )
+            )
+          end)
+
+    held =
+      for r <- rows,
+          {:ok, %{full: full}} <- [Oneiroi.Ref.pull_request(r.artifact, pulls_repo)],
+          {:ok, pr} <- [Map.fetch(wanted, String.downcase(full))],
+          do: %{key: r.key, pr: pr, task: r.task, title: r.title}
+
+    houses =
+      for key <- held |> Enum.map(& &1.key) |> Enum.uniq(),
+          not Space.workspace?(key),
+          into: MapSet.new(),
+          do: key
+
+    for(r <- held, MapSet.member?(houses, r.key), do: Map.delete(r, :key)) |> Enum.uniq()
+  end
+
+  @doc """
   Every release step waiting on main (sunna#161), in every household, for
   the platform's watch (brain#164): household, task, act, the pull
   request's citation and the branch it is released into.
