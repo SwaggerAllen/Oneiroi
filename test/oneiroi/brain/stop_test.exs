@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.StopTest do
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Turn.Compaction
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -294,7 +295,7 @@ defmodule Oneiroi.Brain.StopTest do
       assert {:ok, %{summary: nil}, count} = Kumbukumbu.uncompacted(ctx.id, ctx.key)
       assert count >= 1
 
-      assert Oneiroi.Brain.Turn.Compaction.due?(%{
+      assert Compaction.due?(%{
                resident_id: ctx.id,
                session_key: ctx.key
              })
