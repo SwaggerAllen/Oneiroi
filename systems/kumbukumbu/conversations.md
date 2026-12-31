@@ -20,6 +20,7 @@ paths:
   - priv/repo/migrations/20261224220000_kumbukumbu_tool_calls.exs
   - priv/repo/migrations/20261225010000_kumbukumbu_capture_failure_sealed.exs
   - priv/repo/migrations/20261230200000_kumbukumbu_capture_failure_sealed_parties.exs
+  - priv/repo/migrations/20261231180000_kumbukumbu_retrieval_use_session_index.exs
   - lib/oneiroi_web/controllers/conversation_controller.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/tool_call_controller.ex

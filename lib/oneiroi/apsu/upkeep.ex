@@ -64,7 +64,7 @@ defmodule Oneiroi.Apsu.Upkeep do
     %{
       name: "oban_jobs",
       reason:
-        "every job is updated through each of its states and archived after (apsu#74): the most churned table there is"
+        "every job is updated through each of its states and archived after (apsu#103): the most churned table there is"
     },
     %{
       name: "eventstore.events",
