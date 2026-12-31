@@ -157,7 +157,7 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
     };
     const onKey = (e: KeyboardEvent) => {
       const l = latest.current;
-      if (!l.open || e.isComposing || composing.current) return;
+      if (!l.open || e.isComposing || composing.current || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();

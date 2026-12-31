@@ -152,6 +152,19 @@ describe('in a house thread', () => {
     expect(box.value).toBe('@lily ');
   });
 
+  it("Safari's committing Enter stays with the input method after compositionend", async () => {
+    const { box } = mount({ kind: 'house' });
+    fireEvent.compositionStart(box);
+    fireEvent.input(box, { inputType: 'insertCompositionText', isComposing: true, target: { value: '@l' } });
+    await waitFor(() => expect(texts()).toEqual(['@lily']));
+    fireEvent.compositionEnd(box, { data: '@l' });
+    expect(fireEvent.keyDown(box, { key: 'Enter', isComposing: false, keyCode: 229 })).toBe(true);
+    expect(box.value).toBe('@l');
+    expect(texts()).toEqual(['@lily']);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(box.value).toBe('@lily ');
+  });
+
   it('a tap without compositionend leaves the next mention usable', async () => {
     const { box } = mount({ kind: 'house' });
     fireEvent.compositionStart(box);
