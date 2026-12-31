@@ -16,4 +16,11 @@ defmodule Oneiroi.Nisaba.SubscriptionRouter do
       Error.caught(:nisaba_dispatch_failed, :nisaba_subscription_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:nisaba_recorded_late, :nisaba_subscription_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

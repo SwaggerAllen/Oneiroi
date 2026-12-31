@@ -26,14 +26,17 @@ defmodule Oneiroi.Awaited do
     handler has handled the command's last event on its stream.
 
   A dispatch that writes no event waits on nothing. Past the timeout,
-  Commanded's own default for a strong dispatch, the answer is
+  Commanded's own for a strong dispatch, the answer is
   `{:error, :consistency_timeout}`, as a strong dispatch's would be: the
-  command has landed, the read it was for may not.
+  command has landed, the read it was for may not, and the router's
+  `dispatch_sited/1` answers it as recorded late (`Oneiroi.Router`).
   """
 
   alias Oneiroi.Apsu.PubSub
 
-  # Commanded's default consistency timeout for a strong dispatch.
+  # Commanded's default consistency timeout for a strong dispatch. The
+  # wait reads the setting Commanded reads for it, so one setting bounds
+  # both waits (`Commanded.Subscriptions`); a test sets it to 0.
   @timeout 5_000
 
   @doc """
@@ -149,7 +152,10 @@ defmodule Oneiroi.Awaited do
     Task.await(task, :infinity)
   end
 
-  defp deadline, do: System.monotonic_time(:millisecond) + @timeout
+  defp deadline,
+    do:
+      System.monotonic_time(:millisecond) +
+        Application.get_env(:commanded, :dispatch_consistency_timeout, @timeout)
 
   defp heard([], _stream, _version, _deadline), do: :ok
 

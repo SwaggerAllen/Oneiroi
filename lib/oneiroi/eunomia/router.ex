@@ -16,4 +16,11 @@ defmodule Oneiroi.Eunomia.Router do
       Error.caught(:eunomia_dispatch_failed, :eunomia_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:eunomia_recorded_late, :eunomia_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

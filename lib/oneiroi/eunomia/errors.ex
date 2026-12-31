@@ -78,8 +78,11 @@ defmodule Oneiroi.Eunomia.Errors do
        "a regression run was still running when its job had already ended or gone, as when the node stops mid-run, so the sweep recorded it failed",
        remedy: "start the run again; the cards it recorded are kept and can still be graded"},
       {:eunomia_dispatch_failed,
-       "a judgement or regression command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
+       "the command bus failed on a judgement or regression command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again; a repeat is a fault to report"},
+      {:eunomia_recorded_late,
+       "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

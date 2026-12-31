@@ -7,6 +7,8 @@ paths:
   - lib/oneiroi/apsu/**
   - lib/oneiroi/apsu.ex
   - lib/oneiroi/kernel/**
+  - test/oneiroi/router_late_test.exs
+  - test/oneiroi/router_callers_late_test.exs
   - lib/oneiroi/system.ex
   - lib/oneiroi/subsystem.ex
   - lib/oneiroi/subsystem/**
@@ -372,6 +374,8 @@ Its tables besides those: `apsu_span` and `apsu_span_policy` (#26), `apsu_health
   - *What a page reads.* The client's table maps each name to the reads that carry it; a notice naming a name the table does not know, or naming none, reads everything on its stream as before. A notice whose revision equals the one the page already holds reads nothing, and one landing while the page's own write of that stream is still unanswered waits for the answer before deciding.
   - *The house queue's.* An arrangement, a move, a sort's Apply, and a batch made, renamed, opened or closed name the backlog; one that changed a task's batch names its tasks too. Every other queue notice names nothing (sunna/backlog#14).
   - *Build status.* Built in PR #521.
+- **#99 A command that was recorded is never answered as if it never arrived.** Every router builds its own error for a failed dispatch and for one recorded with its read copy late, and a router that lacks either does not compile. A consistency timeout, Commanded's strong wait or a named wait (apsu#41), is the command recorded and its read copy behind: it answers `<system>_recorded_late`, an error of its own kind with the timeout kept as its cause, saying in the same words in every system that the command was recorded, not to send it again, and to read it in a moment. It stays an error, never a success without events, so a caller that needs a number from the events stops and says the command was recorded. What else reaches a router's catch-all, the middleware's refusal or a dispatch whose outcome is unknown (an execution timeout leaves the aggregate running the command), says the command bus failed on it and that, unless the cause is a refusal, it may have been recorded, with the remedy to read before sending it again; a router that names the middleware's refusal in words of its own keeps them. A caller that would repeat a command or abandon work half done on late treats late as recorded, and each system's decisions name its own. A tool's answer for a late kind begins "Recorded:", and the client says it as recorded. Plain dispatch, past the router, is called only by the household membership handler and the ledger's model-call record, each handling the timeout itself.
+  - *Build status.* Built in task #256's pull request; tested by `test/oneiroi/router_late_test.exs` (every router in the tree, from the tree) and `test/oneiroi/router_callers_late_test.exs`.
 
 ## #10 Initial vs target
 

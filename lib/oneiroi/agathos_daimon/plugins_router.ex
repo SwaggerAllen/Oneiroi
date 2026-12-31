@@ -19,4 +19,14 @@ defmodule Oneiroi.AgathosDaimon.PluginsRouter do
         reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(
+        :agathos_daimon_recorded_late,
+        :agathos_daimon_plugins_router_late,
+        :consistency_timeout,
+        command: command.__struct__
+      )
 end
