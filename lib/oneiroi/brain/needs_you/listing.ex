@@ -59,7 +59,10 @@ defmodule Oneiroi.Brain.NeedsYou.Listing do
     # #219): the queue's source.
     Oneiroi.Brain.NeedsYou.Coder,
     # Truss daemon status and failed starts.
-    Oneiroi.Brain.NeedsYou.Truss
+    Oneiroi.Brain.NeedsYou.Truss,
+    # A check-in recorded missed, hers or the house's (sunna/checkins#22):
+    # pushed, never counted.
+    Oneiroi.Brain.NeedsYou.MissedCheckins
   ]
 
   # Past this an entry is marked as having waited long. A mark only.

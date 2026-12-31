@@ -211,3 +211,7 @@ The presence pass leaves the night chain because it is now a step of a task its 
 ## #11
 
 The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
+
+## #22
+
+A miss was recorded with its reason and shown only in the occurrence history, so a check-in whose template had gone unfit failed silently day after day: nobody reads that history until something seems wrong. The bell is where the witness looks for what needs him. Only a recorded miss rings, since every skip by design already records something else or nothing, and an entry keyed on the occurrence rings once whatever the ticks do. It is a notice rather than a count because the occurrence is gone (#5: no catch-up), so there is nothing to clear; what he may fix is the schedule or its template, and the next claim shows that he did.

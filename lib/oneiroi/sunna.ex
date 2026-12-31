@@ -242,6 +242,10 @@ defmodule Oneiroi.Sunna do
   @spec checkin_for_turn(String.t(), String.t()) :: map() | nil
   defexport(checkin_for_turn(id, turn), do: Checkins.history_action(id, turn))
 
+  @doc "The check-ins recorded missed that ring the witness's bell for this resident, hers and her household's (sunna/checkins#22)."
+  @spec missed_checkins(String.t()) :: [map()]
+  defexport(missed_checkins(resident_id), do: Checkins.missed(resident_id))
+
   @doc "Run the house schedule on its own clock."
   @spec house_checkin_tick(String.t(), DateTime.t(), list()) :: term()
   defexport(house_checkin_tick(h, local, checkins),
