@@ -6,6 +6,7 @@ paths:
   - priv/prompts/free_time_continue.md
   - priv/prompts/round.md
   - test/oneiroi/sunna/free_time_continue_test.exs
+  - test/oneiroi/sunna/free_time_late_test.exs
   - test/oneiroi/sunna/free_time_slot_once_test.exs
   - test/oneiroi/sunna/free_time_wake_test.exs
   - test/oneiroi/sunna/free_time_yours_test.exs
