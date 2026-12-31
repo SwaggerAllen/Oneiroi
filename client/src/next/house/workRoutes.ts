@@ -51,27 +51,62 @@ export function withQuery(path: string, params: Record<string, string | number |
   return query ? `${path}?${query}` : path;
 }
 
+/**
+ * A value a Work path carries after its page's name (a citation, a thread,
+ * an activity, a member): written so the address keeps it whole
+ * (client#181). The router folds `//` to `/`, resolves a `.` or `..`
+ * segment and drops a trailing `/`, and the path's first `?` starts its
+ * query, so a pull request's or a page's address (`https://…`, a query, a
+ * fragment) reached the screen changed. Its `%`, `?` and `#`, each `/`
+ * that would leave a segment empty and each `.` or `..` segment are
+ * escaped; every other `/` stays, so a document's path still reads as one.
+ */
+export function routeText(value: string): string {
+  return value
+    .replace(/[%?#]/g, (c) => encodeURIComponent(c))
+    .replace(/^\/|\/(?=\/|$)/g, '%2F')
+    .split('/')
+    .map((seg) => (seg === '.' || seg === '..' ? seg.replace(/\./g, '%2E') : seg))
+    .join('/');
+}
+
+/** A value `routeText` wrote, read back; an older address's unescaped value as it is. */
+export function fromRouteText(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** A value kept to one segment (a template's name, its activity): every `/` escaped too. */
+const one = (value: string) => routeText(value).replace(/\//g, '%2F');
+
+/** A thread in Chat's path: a first segment `session` escaped, so a thread is never read as a task's session. */
+const threadText = (thread: string) => routeText(thread).replace(/^session(?=\/|$)/, '%73ession');
+
 export const workPath = {
   task: (n: number) => `task/${n}`,
-  activity: (n: number, act: string) => `task/${n}/act/${act}`,
+  activity: (n: number, act: string) => `task/${n}/act/${routeText(act)}`,
   newActivity: (n: number) => `task/${n}/new`,
-  newTask: (citation?: string) => (citation ? `new/${citation}` : 'new'),
-  template: (name: string) => `template/${name}`,
-  templateActivity: (name: string, at: string) => `template/${name}/act/${at}`,
+  newTask: (citation?: string) => (citation ? `new/${routeText(citation)}` : 'new'),
+  template: (name: string) => `template/${one(name)}`,
+  templateActivity: (name: string, at: string) => `template/${one(name)}/act/${one(at)}`,
   /** The document screen; with `review` (client#41) bound to that one review activity. */
-  doc: (citation: string, review?: string | null) => withQuery(`doc/${citation}`, { review }),
+  doc: (citation: string, review?: string | null) => withQuery(`doc/${routeText(citation)}`, { review }),
   /**
-   * Where a review of hers is taken from its activity's page (Review it):
-   * the document screen at the activity's artifact, bound to no activity,
-   * which reads the review open for her there and its revision (a pin, a
-   * document's head or a pull request's). The backlog card's button goes
-   * here too for a review read only on its own page (client#58).
+   * Where a review of hers is taken from its activity's page (Review it,
+   * client#182): the document screen at the activity's artifact, bound to
+   * that activity, so the screen reads that review alone and its revision
+   * (a pin, a document's head or a pull request's), never another review
+   * of the same artifact. The backlog card's button goes here too for a
+   * review read only on its own page.
    */
-  reviewIt: (artifact: string): string => workPath.doc(artifact),
+  reviewIt: (artifact: string, act: string): string => workPath.doc(artifact, act),
   /** Work's Chat, a thread open in it, filtered (client#34). */
-  chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
+  chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${threadText(thread)}` : 'chat', filters),
   /** A task's session in Work's Chat (client#43): a resident's by her id, or `worker`. */
-  session: (task: number, who: string) => `chat/session/${task}/${who}`,
+  session: (task: number, who: string) => `chat/session/${task}/${routeText(who)}`,
   /** Work's Questions, filtered to a task and a status (client#34, sunna#197): open, answered, withdrawn or superseded. */
   questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
   /** Work's Records, filtered to a task (client#35, #36). */
@@ -117,22 +152,24 @@ export function parseWorkPath(full: string): WorkRoute {
   const query = new URLSearchParams(q < 0 ? '' : full.slice(q + 1));
   const parts = path.split('/');
   const n = Number(parts[1]);
+  // The values after a page's name, as routeText wrote them (client#181).
+  const from = (i: number) => fromRouteText(parts.slice(i).join('/'));
   if (parts[0] === 'task' && Number.isInteger(n) && n > 0) {
-    if (parts[2] === 'act' && parts[3]) return { page: 'activity', number: n, act: parts.slice(3).join('/') };
+    if (parts[2] === 'act' && parts[3]) return { page: 'activity', number: n, act: from(3) };
     if (parts[2] === 'new') return { page: 'new-activity', number: n };
     return { page: 'task', number: n };
   }
-  if (parts[0] === 'new') return { page: 'new-task', citation: parts.length > 1 ? parts.slice(1).join('/') : null };
+  if (parts[0] === 'new') return { page: 'new-task', citation: parts.length > 1 ? from(1) : null };
   if (parts[0] === 'template' && parts[1]) {
-    if (parts[2] === 'act' && parts[3]) return { page: 'template-activity', name: parts[1], at: parts[3] };
-    return { page: 'template', name: parts[1] };
+    if (parts[2] === 'act' && parts[3]) return { page: 'template-activity', name: fromRouteText(parts[1]), at: fromRouteText(parts[3]) };
+    return { page: 'template', name: fromRouteText(parts[1]) };
   }
   if (parts[0] === 'doc' && parts.length > 1) {
     const review = query.get('review');
-    return { page: 'doc', citation: parts.slice(1).join('/'), ...(review ? { review } : {}) };
+    return { page: 'doc', citation: from(1), ...(review ? { review } : {}) };
   }
-  if (parts[0] === 'chat' && parts[1] === 'session' && Number(parts[2]) > 0 && parts[3]) return { page: 'chat', thread: null, session: { task: Number(parts[2]), who: parts.slice(3).join('/') } };
-  if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? parts.slice(1).join('/') : null };
+  if (parts[0] === 'chat' && parts[1] === 'session' && Number(parts[2]) > 0 && parts[3]) return { page: 'chat', thread: null, session: { task: Number(parts[2]), who: from(3) } };
+  if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? from(1) : null };
   if (parts[0] === 'questions') return { page: 'questions' };
   if (parts[0] === 'records') return { page: 'records' };
   if (parts[0] === 'triage') return { page: 'triage' };

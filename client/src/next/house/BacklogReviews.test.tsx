@@ -13,7 +13,7 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#58 (sunna/queue#51): a backlog card carries at most one Review
+// client#182 (sunna/queue#52): a backlog card carries at most one Review
 // button, shown only when a review of the viewer's on it is hers to
 // submit now by the server's flag, and it opens the document screen at
 // that review's revision, bound to that activity: never a menu.
@@ -53,6 +53,7 @@ const entry = (act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
   revision: A,
   readable: true,
   unreadable: null,
+  own_page: false,
   authorizes: null,
   state: null,
   controls: null,
@@ -86,7 +87,7 @@ const noButton = () => {
   expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
 };
 
-describe("client#58: a backlog card's one Review button, only for a review hers to submit now", () => {
+describe("client#182: a backlog card's one Review button, only for a review hers to submit now", () => {
   it('no entry: no Review button on the card', async () => {
     const read = show([]);
     await screen.findByText('Spec');
@@ -144,27 +145,27 @@ describe("client#58: a backlog card's one Review button, only for a review hers 
     expect(links.map((l) => l.getAttribute('href'))).toEqual([docHref('1.4', B)]);
   });
 
-  it('a pull request review hers to submit: one button, to the very page its activity page\'s Review it opens', async () => {
+  it('a pull request review hers to submit: one button, to the very page its activity page\'s Review it opens, bound to that activity (client#182)', async () => {
     const pr = 'github/o/r:pr/321';
-    show([entry('2.4', { artifact: pr, slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
+    show([entry('2.4', { artifact: pr, slot: 'pr', revision: B, readable: false, own_page: true, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
     const links = await screen.findAllByRole('link', { name: /^Review / });
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('href')).toBe(workHref(workPath.reviewIt(pr)));
-    // The activity page's target: the document screen at its artifact, bound to no activity.
-    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(pr)));
-    expect(links[0].getAttribute('href')).not.toContain('review=');
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.reviewIt(pr, '2.4')));
+    // The activity page's target: the document screen at its artifact, bound to that activity.
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(pr, '2.4')));
+    expect(links[0].getAttribute('href')).toContain('review=2.4');
     expect(links[0].getAttribute('href')).not.toContain('github.com');
     fireEvent.click(links[0]);
-    await waitFor(() => expect(window.location.hash).toBe(workHref(workPath.doc(pr))));
+    await waitFor(() => expect(window.location.hash).toBe(workHref(workPath.doc(pr, '2.4'))));
   });
 
   it('an external page review hers to submit: one button, to its activity page\'s target at its own pin', async () => {
     const page = 'https://example.com/essay@abc1234';
-    show([entry('2.4', { artifact: page, slot: null, revision: 'abc1234', readable: false, opens: { kind: 'activity', url: null } })]);
+    show([entry('2.4', { artifact: page, slot: null, revision: 'abc1234', readable: false, own_page: true, opens: { kind: 'activity', url: null } })]);
     const links = await screen.findAllByRole('link', { name: /^Review / });
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([workHref(workPath.reviewIt(page))]);
-    // The activity page's target as it reads: the artifact as cited, its pin kept, bound to no activity.
-    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(page)));
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([workHref(workPath.reviewIt(page, '2.4'))]);
+    // The activity page's target as it reads: the artifact as cited, its pin kept, bound to that activity.
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(page, '2.4')));
   });
 
   it("the card's button and the activity page's Review it land on the same page for a pull request review", async () => {

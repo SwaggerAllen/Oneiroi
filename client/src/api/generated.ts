@@ -1054,10 +1054,10 @@ export interface NeedsYouEntry {
   about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; new_title?: string; note?: string | null; old_titles?: string[]; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; steps?: string[]; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed' | 'checkin_missed';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell' | 'schedule';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -2082,6 +2082,8 @@ export interface ReviewBinding {
   authorizes: ReviewAuthorizes | null;
   controls: ReviewControls | null;
   hold: ReviewHold | null;
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
   /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
@@ -2100,7 +2102,7 @@ export interface ReviewControls {
   waive: ReviewHold | null;
 }
 
-/** One review of the viewer's a task's card carries (sunna/queue#51), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now */
+/** One review of the viewer's a task's card carries (sunna/queue#52), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now */
 export interface ReviewEntry {
   act: string;
   artifact: string | null;
@@ -2110,6 +2112,8 @@ export interface ReviewEntry {
   layer: number;
   name: string | null;
   opens: { kind: 'document' | 'pull_request' | 'activity'; url: string | null; };
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   position: number;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
@@ -2117,7 +2121,7 @@ export interface ReviewEntry {
   revision: string | null;
   slot: string | null;
   state: ReviewHold | null;
-  /** hers to submit now (sunna/queue#51): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry */
+  /** hers to submit now (sunna/queue#52): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (own_page) and submitted on the screen bound to it at its revision; the card's one Review button goes to the first such entry */
   submittable: boolean;
   task: number;
   /** why not, when not */

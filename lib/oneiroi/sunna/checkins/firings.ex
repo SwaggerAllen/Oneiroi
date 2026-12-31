@@ -41,6 +41,21 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
     end
   end
 
+  @doc """
+  A check-in's step for a resident who is paused (sunna/checkins#22):
+  pauses are not respected, so an occurrence whose window closed while
+  she was paused is recorded missed here, at the tick, and rings. Nothing
+  else is done: no claim, hold or deferral, since she is not woken.
+  """
+  def miss_step(resident_id, checkin, day, local, outcome, %Actor{} = actor) do
+    late = Config.fetch!(:sunna, :late_minutes) * 60
+
+    case Oneiroi.Sunna.Clock.due(checkin, local, nil, outcome, late) do
+      :miss -> Claims.resident(resident_id, checkin, day, actor, :miss)
+      _other -> :wait
+    end
+  end
+
   defp fire_after_digest(resident_id, checkin, day, local, outcome, actor)
        when is_nil(outcome) or elem(outcome, 0) == :quiet do
     if digest?(checkin) and asked_and_pending?(resident_id) do

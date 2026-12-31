@@ -6,6 +6,7 @@ paths:
   - priv/prompts/letters_wake_undelivered.md
   - test/oneiroi/sunna/letter_wait_sender_test.exs
   - test/oneiroi/sunna/letter_wake_retry_test.exs
+  - test/oneiroi/sunna/post_session_wake_test.exs
   - test/oneiroi/sunna/task_wakes_test.exs
   - test/oneiroi/sunna/task_rounds_test.exs
 scope: Where a wake goes: letters, platform answers, sheet turns and task posts waking her chat or free time, and the letter wake's batching.
@@ -74,6 +75,13 @@ The routing of every wake that is not a scheduled firing: letter wakes and their
   - A conversation turn does not carry on with a step's work: the step has its own run.
   - *As built.* The line already claims one step a run, each with its own memory lookup; example (24) is tested in `test/oneiroi/sunna/task_session_turns_test.exs`. A round's or a mention's turn is one job a turn, never folded into a step's run.
   - *Acceptance.* (24) A reviewer has two reviews ready on one task: she gets two wakes, each naming one review and each with its own memory lookup.
+- **#7 A post in a task's threads reaches a resident whose only part in the task is an open question of it in her task session on that task, never her main chat; her main chat is reached only by a deliberate act.** Amends sunna/wakes#5's wake of an answerer of an open question and seshat/turns#3's reach of a mention naming a single session; read with sunna/questions#6.
+  - *A post's turn.* A post that wakes her as an answerer of the task's open question (sunna/wakes#5's *Any other post*), where she holds no step her line runs there, is a turn of her task session on that task of its own kind, a post's, not a question's: her open session, or one opened for it now, whether or not she holds a step. It names the post's thread and reply and that the open question is hers to answer, and a reply in the thread is not that answer (sunna#197).
+  - *A mention naming her.* `@T<n>-<resident>` or her plain name in task n's threads, written by a person or by a session, reaches her session there as it reaches a resident on the task (seshat/turns#3): one mention's turn, opened for it if she has none, counted toward the chain limit as any session's mention is. A post that both wakes her and names her reaches her once, by the mention. A round still takes only the residents on the task (seshat/turns#2): named in a post that starts one, she has her mention's turn beside it and no turn in it.
+  - *When.* Held as a mention's turn is (sunna/work#5): the witness's stop, her quiet hours, her free time and her work line spent keep it waiting, nothing lost; a turn running or waiting in that session is waited for (sunna#193). It claims no run, moves no step and counts against no step's runs.
+  - *What stays.* A task no longer open, and a resident not active or not open to the house, are as sunna/questions#6 has them: a post's wake for her there goes to her main chat as before. Her main chat is reached from a task only by a deliberate act: a letter to her, or a mention in a house thread (seshat/turns#3). A platform line, an arrival or an answer's delivery reaching her with no step of hers to take it is unchanged.
+  - *As built.* `TaskWakes.deliver/1` enqueues the post's turn (`TaskTurns`'s `"post"` kind) instead of the chat letter; a single-session mention reaches the answerers of the task's open questions besides the residents on it; `TaskTurns.run/1` lets a mention's or a post's turn reach an answerer and opens her session for it. A task is dropped with its open questions withdrawn, so a post's wake delivered after the drop finds no answerer and reaches nobody. Tested by `test/oneiroi/sunna/post_session_wake_test.exs`.
+  - *Acceptance.* The drafter posts from her task session, outside a round, on a task whose only other resident answers its open question: the answerer's task session, opened for it, gets one turn naming the post, and her main chat gets nothing. The witness writes `@T<n>-<answerer>`, or her plain name, in the task's thread: her task session gets one turn, and the writer is not told she is off the task. A turn is running in that session: the post's turn waits for it, then runs.
 
 ## #2 Depends on
 

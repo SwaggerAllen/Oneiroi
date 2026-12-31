@@ -217,9 +217,9 @@ defmodule Oneiroi.Brain do
     do: Runner.heartbeat(resident_id, adapter, beat)
   )
 
-  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
+  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, refused by name when her witness stopped it (brain#157); else its newest held that is not stopped; nil when it holds none."
   @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t() | nil} | nil
   defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
     do: Runner.turn_for(resident_id, adapter, named, pinned, label)
   )
@@ -466,7 +466,7 @@ defmodule Oneiroi.Brain do
     do: Queue.review_binding(household_id, me, task, act, key, readers)
   )
 
-  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#51), each with where a tap opens it and its hold."
+  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#52), each with where a tap opens it and its hold."
   @spec queue_review_entries(String.t(), String.t(), [String.t()]) :: [map()]
   defexport(queue_review_entries(household_id, me, readers),
     do: Queue.review_entries(household_id, me, readers)

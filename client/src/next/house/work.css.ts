@@ -336,7 +336,7 @@ export const sortOrders = style({
 });
 export const sortList = style({ margin: 0, paddingLeft: 24, overflowWrap: 'anywhere', font: `14px/22px ${font.ui}` });
 
-// A backlog card's one Review button (client#58): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
+// A backlog card's one Review button (client#182): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
 export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 export const reviewEntries = style({
   display: 'flex',
