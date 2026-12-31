@@ -4,8 +4,8 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
   xenia#33): the reader's side of task 288's tests, each named by its
   number in the design (house/strut:doc/shared/lily/design/reader-answer-retries.md@d84dfc1,
   section 4). Tests 1 to 11 and 28 to 35 run for a digest, a research
-  question and a route run; the server's side (5, 6, 12, 38, 41) is
-  `OneiroiWeb.ReaderKitTest`'s. Oneiroi's answers are the curl shim's,
+  question and a route run; the server's side (5, 6, 12, 37, 38) is
+  `Oneiroi.Seshat.LandedTest`'s, and 41's `OneiroiWeb.PiecesRoutesTest`'s. Oneiroi's answers are the curl shim's,
   queued per path; the model's are the claude shim's.
   """
   use ExUnit.Case, async: true
@@ -806,6 +806,119 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
       publish(ctx)
       assert model_count(ctx) == 1
       assert count(ctx, @drafted) == 1
+    end
+  end
+
+  # 288.4 round 2: an answer whose request cannot be built, and one bad
+  # entry beside good ones.
+
+  @unbuildable %{
+    "digest" => %{summary: "A quiet week.", items: ["a title"]},
+    "research" => %{summary: "Herons nest early.", sources: ["https://example.org/herons"]}
+  }
+
+  for kind <- ~w(digest research) do
+    describe "a #{kind} whose answer makes no request" do
+      @describetag kind: kind
+
+      test "round 2 (a): a run writing a string among its entries is an empty run: two runs, one failure",
+           %{kind: kind} = ctx do
+        open(ctx, kind, [1])
+        model_writes(ctx, kind, @unbuildable[kind])
+
+        out = waits(ctx, kind, 3)
+        assert model_count(ctx) == 2
+        assert count(ctx, full(kind, :answer, 1)) == 0
+        assert count(ctx, full(kind, :failed, 1)) == 1
+        assert out =~ "said failed"
+
+        refute File.exists?(
+                 work(ctx, if(kind == "digest", do: "digested.json", else: "found.json"))
+               )
+      end
+
+      test "round 2 (b): left in work/ by a killed run, it does not stop the job",
+           %{kind: kind} = ctx do
+        left(ctx, kind, 1, @unbuildable[kind])
+        model_writes(ctx, kind, @kinds[kind].written)
+
+        if kind == "research" do
+          # Another open question is still answered.
+          open(ctx, kind, [1, 2])
+          job(ctx, kind)
+          assert count(ctx, full(kind, :answer, 1)) == 1
+          assert count(ctx, full(kind, :answer, 2)) == 1
+          assert model_count(ctx) == 2
+        else
+          open(ctx, kind, [1])
+          job(ctx, kind)
+          assert count(ctx, full(kind, :answer, 1)) == 1
+          assert model_count(ctx) == 1
+        end
+      end
+    end
+  end
+
+  test "round 2: both saved answers cut short: the reason never says none was written", ctx do
+    open(ctx, "digest", [1])
+    model_writes(ctx, "digest", @kinds["digest"].written)
+    respond(ctx, path("digest", :answer, 1), ["500"])
+
+    for _ <- 1..2 do
+      job(ctx, "digest")
+      File.write!(saved(ctx, "digest", 1), ~s({"summ))
+    end
+
+    job(ctx, "digest")
+    assert model_count(ctx) == 2
+    [failure] = raw(ctx, "digest", :failed, 1)
+    reason = JSON.decode!(failure)["reason"]
+    refute reason =~ "wrote no"
+    assert reason =~ "cut short"
+  end
+
+  describe "round 2: a bad entry beside a good one" do
+    test "sent.json: the valid reply is recorded and reported, with one model run", ctx do
+      replies(ctx, [1])
+      model_writes(ctx, "send", ["oops", %{number: 1, url: "https://substack.com/c/1"}])
+      respond(ctx, "replies/1/sent", ["500", "200"])
+      send(ctx)
+      assert File.exists?(Path.join([ctx.state, "sent", "reply-1.json"]))
+      send(ctx)
+      send(ctx)
+      assert model_count(ctx) == 1
+      assert count(ctx, sent(1)) == 2
+      assert [{_, _, %{"url" => "https://substack.com/c/1"}} | _] = bodies(ctx)
+    end
+
+    test "drafted.json: the valid draft is recorded and reported, with one model run", ctx do
+      publication(ctx)
+      to_draft(ctx, "2026-12-30T10:00:00Z")
+
+      model_writes(ctx, "drafted", [
+        "oops",
+        %{path: @piece, url: "https://pub.example/publish/post/1"}
+      ])
+
+      respond(ctx, "reader/pieces/drafted", ["500", "200"])
+      publish(ctx)
+      publish(ctx)
+      publish(ctx)
+      assert model_count(ctx) == 1
+      assert count(ctx, @drafted) == 2
+      assert [%{"url" => "https://pub.example/publish/post/1"} | _] = drafted_bodies(ctx)
+    end
+
+    test "published.json: the valid address is kept and reported, with one model run", ctx do
+      publication(ctx)
+      watch = [%{path: @piece, draft_url: "https://pub.example/publish/post/1"}]
+      to_draft(ctx, nil, watch)
+      model_writes(ctx, "published", [7, %{path: @piece, url: "https://pub.example/p/herons"}])
+      respond(ctx, "reader/pieces/published", ["500", "200"])
+      publish(ctx)
+      publish(ctx)
+      assert model_count(ctx) == 1
+      assert count(ctx, @published) == 2
     end
   end
 end

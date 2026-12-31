@@ -332,12 +332,18 @@ work_answer() { case "$1" in digest) echo "$WORK/digested.json" ;; research) ech
 work_input() { case "$1" in digest) echo "$WORK/digest.json" ;; research) echo "$WORK/research.json" ;; route) echo "$WORK/route.json" ;; esac; }
 
 # Whether a run's answer is usable, and the request made of it.
+# Usable is an answer of the right shape whose request can be built: an
+# entry that is no object makes no request, so the answer counts as an
+# empty run rather than a save that failed, and a leftover of it never
+# holds a job. A route's request takes two fields of an object, which
+# any object gives, so its shape check is enough.
 usable() {
   case "$1" in
     digest) jq -e '(.summary | type == "string") and (.items | type == "array")' "$2" > /dev/null 2>&1 ;;
     research) jq -e '(.summary | type == "string") and (.sources | type == "array")' "$2" > /dev/null 2>&1 ;;
     route) jq -e '(.text | type == "string") and (.text != "")' "$2" > /dev/null 2>&1 ;;
-  esac
+  esac || return 1
+  request_of "$1" "$2" > /dev/null 2>&1
 }
 request_of() {
   case "$1" in
@@ -369,10 +375,12 @@ save_answer() {
   fi
   rm -f "$OUT.request"
   echo "$n" >> "$(tries_file "$kind")"
+  # A run that wrote an answer, so a later reason never says none was.
+  : > "$ANSWERS/$kind-$n.wrote" 2>/dev/null
   rm -f "$(work_answer "$kind")"
 }
 
-forget() { rm -f "$ANSWERS/$1-$2.json" "$ANSWERS/$1-$2.sends" "$ANSWERS/$1-$2.route" "$ANSWERS/$1-$2.failed" "$ANSWERS/$1-$2.posted"; }
+forget() { rm -f "$ANSWERS/$1-$2.json" "$ANSWERS/$1-$2.sends" "$ANSWERS/$1-$2.route" "$ANSWERS/$1-$2.failed" "$ANSWERS/$1-$2.posted" "$ANSWERS/$1-$2.wrote"; }
 
 # A failure is owed while its reason is saved, or while the number is on
 # the given-up list (an entry from before reasons were kept) and its
@@ -498,7 +506,7 @@ recover() {
 # names: settled, so they go. Only after a 200 for that list.
 settle_kind() {
   local kind="$1" open="$2" f n
-  for f in "$ANSWERS/$kind"-*.json "$ANSWERS/$kind"-*.failed "$ANSWERS/$kind"-*.posted; do
+  for f in "$ANSWERS/$kind"-*.json "$ANSWERS/$kind"-*.failed "$ANSWERS/$kind"-*.posted "$ANSWERS/$kind"-*.wrote; do
     [ -e "$f" ] || continue
     n="${f##*/$kind-}"
     n="${n%.*}"
@@ -506,14 +514,15 @@ settle_kind() {
   done
 }
 
-# A run for a number: the model run, after the check that state/ takes
-# its answer; its answer saved and sent, or a try counted. 0 when the job
-# goes on, 1 when it stops for this wait.
+# Whether a number may have a model run: given up after its second
+# counted run, or the run refused when state/ takes no answer. 0 when it
+# was given up on and the job goes on, 1 when the job stops for this
+# wait, 2 when the model is to run.
 compile() {
   local kind="$1" n="$2" tries
   tries="$(tries_of "$n" "$(tries_file "$kind")")"
   if [ "$tries" -ge 2 ]; then
-    give_up "$kind" "$n" "$(empty_reason "$kind")"
+    give_up "$kind" "$n" "$(spent_reason "$kind" "$n")"
     return 0
   fi
   writable "$ANSWERS" ||
@@ -536,8 +545,18 @@ compiled() {
   echo "$n" >> "$(tries_file "$kind")"
   tries="$(tries_of "$n" "$(tries_file "$kind")")"
   say "$(label "$kind" "$n") $( [ "$kind" = route ] && echo "wrote nothing" || echo "not $(answered_word "$kind")") (try $tries of 2)"
-  [ "$tries" -ge 2 ] && give_up "$kind" "$n" "$(empty_reason "$kind")"
+  [ "$tries" -ge 2 ] && give_up "$kind" "$n" "$(spent_reason "$kind" "$n")"
   return 0
+}
+
+# The reason two runs are spent: none wrote an answer, or one did and
+# what was saved of it was found cut short on disk.
+spent_reason() {
+  if [ -e "$ANSWERS/$1-$2.wrote" ]; then
+    echo "the reader compiled it, but the answer it saved was found cut short on disk, and its two runs are spent$(folder "$1")"
+  else
+    empty_reason "$1"
+  fi
 }
 
 # A new run's input, written whole after the old answer is gone, so an
@@ -889,13 +908,13 @@ recorded_replies() {
 
 # Every reply in work/sent.json that work/outbox.json gave the run,
 # recorded whole with its address and its report owed, all before any
-# report. Fails at the first it cannot write, leaving work/ as it is.
+# report; an entry that is no object is passed over, never the list. Fails at the first it cannot write, leaving work/ as it is.
 record_sent() {
   local number url
   for number in $(jq -r '.[].number' "$WORK/outbox.json" 2>/dev/null); do
-    jq -e --argjson n "$number" 'any(.[]?; .number == $n)' "$WORK/sent.json" > /dev/null 2>&1 || continue
+    jq -e --argjson n "$number" 'any(.[]? | objects; .number == $n)' "$WORK/sent.json" > /dev/null 2>&1 || continue
     [ -e "$SENT/reply-$number.json" ] && continue
-    url="$(jq -r --argjson n "$number" '[.[]? | select(.number == $n)][0].url // empty' "$WORK/sent.json" 2>/dev/null)"
+    url="$(jq -r --argjson n "$number" '[.[]? | objects | select(.number == $n)][0].url // empty' "$WORK/sent.json" 2>/dev/null)"
     jq -n --arg url "$url" 'if $url == "" then {} else {url: $url} end' > "$OUT.record"
     : > "$OUT.owed"
     keep "$SENT/reply-$number.owed" "$OUT.owed" && keep "$SENT/reply-$number.json" "$OUT.record" ||
@@ -1088,11 +1107,11 @@ published_list() {
 # address is drafted all the same, at the publication's posts page.
 record_drafted() {
   local pub="$1" item path decided url name
-  jq -c '.[]? | select(.path | type == "string")' "$WORK/drafted.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
+  jq -c '.[]? | objects | select(.path | type == "string")' "$WORK/drafted.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
   while read -r item; do
     path="$(jq -r .path <<<"$item")"
-    jq -e --arg p "$path" 'any(.to_draft[]?; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
-    decided="$(jq -r --arg p "$path" '[.to_draft[] | select(.path == $p)][0].decided_at // ""' "$WORK/pieces.json")"
+    jq -e --arg p "$path" 'any(.to_draft[]? | objects; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
+    decided="$(jq -r --arg p "$path" '[.to_draft[]? | objects | select(.path == $p)][0].decided_at // ""' "$WORK/pieces.json")"
     url="$(jq -r 'if (.url | type == "string") and (.url | test("^https?://")) then .url else "" end' <<<"$item")"
     if [ -z "$url" ]; then
       url="$pub/publish/posts"
@@ -1112,11 +1131,11 @@ record_drafted() {
 # address.
 record_published() {
   local item path draft name
-  jq -c '.[]? | select((.path | type == "string") and (.url | type == "string"))' "$WORK/published.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
+  jq -c '.[]? | objects | select((.path | type == "string") and (.url | type == "string"))' "$WORK/published.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
   while read -r item; do
     path="$(jq -r .path <<<"$item")"
-    draft="$(jq -r --arg p "$path" '[.to_watch[]? | select(.path == $p)][0].draft_url // empty' "$WORK/pieces.json" 2>/dev/null)"
-    jq -e --arg p "$path" 'any(.to_watch[]?; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
+    draft="$(jq -r --arg p "$path" '[.to_watch[]? | objects | select(.path == $p)][0].draft_url // empty' "$WORK/pieces.json" 2>/dev/null)"
+    jq -e --arg p "$path" 'any(.to_watch[]? | objects; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
     name="$(record_name "$path" "$draft")"
     jq -n --arg path "$path" --arg url "$(jq -r .url <<<"$item")" --arg d "$draft" '{path: $path, url: $url, draft_url: $d}' > "$OUT.record"
     keep "$PUBLISHED/$name.json" "$OUT.record" || { rm -f "$OUT.record" "$OUT.items"; return 1; }
