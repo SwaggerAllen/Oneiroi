@@ -7,9 +7,9 @@ defmodule Oneiroi.SimaQian.Backup do
   through the repositories' port (sima-qian#57), class by class as
   David's backup does (the soul alone, machine state together), each
   class only what changed; what a run's export no longer writes is
-  removed. Only the days with something new are staged, each change
-  carries the blob it replaces, and a class goes in commits capped by
-  size (sima-qian#82). The library's files are not the backup's: each was committed
+  removed. Only the days with something new are staged, a day at a
+  time and each recorded as it lands, each change carries the blob it
+  replaces, and a class goes in commits capped by size (sima-qian#102). The library's files are not the backup's: each was committed
   when it was written.
 
   Honcho's memory of the resident was written under `honcho/` before
@@ -180,6 +180,15 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   # The staging directory is this run's own under the temp dir.
+  #
+  # A run behind by several days writes them one at a time, oldest first
+  # (sima-qian#102): each day staged alone, committed, pushed and its
+  # watermark recorded before the next is staged, so a run's disk and its
+  # commits are a day's, never the backlog's, and a run stopped part-way
+  # keeps the days it finished. The run's own files (the identity files,
+  # the state, the root-level copies, the household's copy) ride with the
+  # first day, and the removal of what the run no longer writes with the
+  # last; a run with one day or none is one step, as before.
   # sobelow_skip ["Traversal.FileModule"]
   def run(resident_id, %Actor{} = actor) do
     row = Scope.resident(resident_id, fn -> AgathosDaimon.resident_row(resident_id) end)
@@ -197,34 +206,100 @@ defmodule Oneiroi.SimaQian.Backup do
            # Only the days with something new (sima-qian#82): the
            # repository's paths tell the export which days it already has.
            {:ok, export} <-
-             Export.write(resident_id, staging,
+             Export.prepare(resident_id,
                present: MapSet.new(Map.keys(head)),
                context_blobs: head
              ),
-           {:ok, _} <- record_export(resident_id, export, actor),
+           run = %{id: resident_id, repo: repo, row: row, staging: staging, actor: actor},
+           {:ok, done} <- steps(run, export, head),
            # The letters the export carried for the first time get their
-           # receipt (agathos-daimon#28): the words left the house.
-           :ok <- Oneiroi.AgathosDaimon.letters_exported(resident_id, Export.cutoff(), actor),
-           :ok <- Household.travel(resident_id, staging),
-           {changes, over} = capped(changes(head, staging, owned(), export.kept)),
-           {:ok, root} <- root(resident_id, head, changes),
-           {:ok, commits} <- commit_changes(resident_id, repo, changes, export.through, root),
-           :ok <- push(repo, row),
-           :ok <- whole(resident_id, over, commits),
-           {:ok, _} <- record_backup(resident_id, export, root, commits, actor) do
-        :telemetry.execute([:oneiroi, :sima_qian, :backup], %{through: export.through}, %{
+           # receipt (agathos-daimon#28), once every day has landed: the
+           # words left the house.
+           :ok <- Oneiroi.AgathosDaimon.letters_exported(resident_id, Export.cut(export), actor) do
+        :telemetry.execute([:oneiroi, :sima_qian, :backup], %{through: done.through}, %{
           resident_id: resident_id
         })
 
         Logger.info(
-          "backup: resident #{resident_id} landed through #{export.through} in #{length(commits)} commits"
+          "backup: resident #{resident_id} landed through #{done.through} in #{length(done.commits)} commits"
         )
 
-        {:ok, %{through: export.through, root: root, commits: commits}}
+        {:ok, %{through: done.through, root: done.root, commits: done.commits}}
       end
     after
       File.rm_rf(staging)
     end
+  end
+
+  # The run's steps, a day each, oldest first (sima-qian#102), every one
+  # landed and recorded before the next is staged; the first failure
+  # stops the run with the days before it recorded.
+  defp steps(run, export, head) do
+    days = Export.days(export)
+    plan = if days == [], do: [nil], else: days
+    last = length(plan)
+
+    acc = %{head: head, done: [], written: MapSet.new(), travelled?: false, commits: []}
+
+    plan
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, acc}, fn {day, i}, {:ok, acc} ->
+      case step(run, export, day, {i == 1, i == last}, acc) do
+        {:ok, acc} -> {:cont, {:ok, acc}}
+        failed -> {:halt, failed}
+      end
+    end)
+  end
+
+  # One day staged alone, committed, pushed and recorded: the watermark
+  # its export reaches once the days before it and this one have landed.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp step(run, export, day, {first?, last?}, acc) do
+    staging = run.staging
+    File.rm_rf!(staging)
+    File.mkdir_p!(staging)
+    done = if day, do: acc.done ++ [day], else: acc.done
+    mark = Export.mark(export, done)
+
+    with {:ok, files} <- Export.write_step(export, staging, day, first?: first?, last?: last?),
+         {:ok, _} <- record_export(run.id, mark.through, files, run.actor),
+         :ok <- if(first?, do: Household.travel(run.id, staging), else: :ok),
+         travelled? = acc.travelled? or File.dir?(Path.join(staging, "household")),
+         staged = staged(staging),
+         written = MapSet.union(acc.written, MapSet.new(Map.keys(staged))),
+         removals = if(last?, do: {written, Export.kept(export), owned(travelled?)}),
+         {changes, over} = capped(changes(acc.head, staged, removals)),
+         {:ok, root} <- root(run.id, acc.head, changes),
+         {:ok, commits} <- commit_changes(run.id, run.repo, changes, mark.through, root),
+         :ok <- push(run.repo, run.row),
+         :ok <- whole(run.id, over, acc.commits ++ commits),
+         {:ok, _} <- record_backup(run.id, mark, root, commits, run.actor) do
+      if day,
+        do:
+          Logger.info(
+            "backup: resident #{run.id} landed #{day} in #{length(commits)} commits, through line #{mark.lines}"
+          )
+
+      {:ok,
+       %{
+         acc
+         | head: landed(acc.head, changes),
+           done: done,
+           written: written,
+           travelled?: travelled?,
+           commits: acc.commits ++ commits
+       }
+       |> Map.merge(%{through: mark.through, root: root})}
+    end
+  end
+
+  # The repository's paths once a step's changes landed, without asking it
+  # again: each put's staged blob, each removal gone.
+  defp landed(head, changes) do
+    Enum.reduce(changes, head, fn
+      {:put, path, {:staged, _full, _size, sha}, _base}, head -> Map.put(head, path, sha)
+      {:delete, path, _base}, head -> Map.delete(head, path)
+    end)
   end
 
   # The export is built in a directory of its own for the run alone
@@ -257,11 +332,15 @@ defmodule Oneiroi.SimaQian.Backup do
   # The per-record files (sima-qian#78) are under `records/` but no run
   # writes them: they are rendered on each record's write, so a run
   # leaves them be.
-  defp owned,
-    do: [
+  # The household's copy is owned when it travelled this run.
+  defp owned(travelled?) do
+    owned = [
       ~r{\Arecords/(?!(transcripts|bookmarks|house-letters|self-letters)/)},
       ~r{\A(SOUL|IDENTITY|USER|GOALS|LINKS|STATE)\.md\z}
     ]
+
+    if travelled?, do: [~r{\Ahousehold/} | owned], else: owned
+  end
 
   def attest(resident_id, %Actor{} = actor) do
     row = Scope.resident(resident_id, fn -> AgathosDaimon.resident_row(resident_id) end)
@@ -393,13 +472,13 @@ defmodule Oneiroi.SimaQian.Backup do
     with :ok <- Git.ensure_repo(dir), do: {:ok, dir}
   end
 
-  defp record_export(resident_id, export, actor) do
+  defp record_export(resident_id, through, files, actor) do
     AgathosDaimon.dispatch_sited(%Commands.RecordExport{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
-      through: export.through,
-      files: export.files
+      through: through,
+      files: files
     })
   end
 
@@ -443,32 +522,31 @@ defmodule Oneiroi.SimaQian.Backup do
   # The staged export as changes to the repository (sima-qian#57, #82):
   # a file whose blob is the repository's already is no change, and each
   # put carries the blob it replaces, read off the snapshot, so the write
-  # never asks the repository for it (nil where the path is new). An
-  # owned file the run no longer wrote is removed, unless the export kept
-  # it as it stands (a day it did not write). The household's copy is
-  # owned when it travelled this run. A put names its staged file, not its
-  # bytes (sima-qian#94): they are read when its commit is sent.
-  defp changes(head, staging, owned, kept) do
-    staged = staged(staging)
-    kept = MapSet.new(kept)
-
-    owned =
-      if File.dir?(Path.join(staging, "household")), do: [~r{\Ahousehold/} | owned], else: owned
-
+  # never asks the repository for it (nil where the path is new). On the
+  # run's last step (sima-qian#102) an owned file no step of the run wrote
+  # is removed, unless the export kept it as it stands (a day it did not
+  # write); an earlier step removes nothing. A put names its staged file,
+  # not its bytes (sima-qian#94): they are read when its commit is sent.
+  defp changes(head, staged, removals) do
     puts =
       Enum.flat_map(staged, fn {path, {:staged, _full, _size, sha} = file} ->
         base = Map.get(head, path)
         if base == sha, do: [], else: [{:put, path, file, base}]
       end)
 
-    deletes =
-      for path <- Map.keys(head),
-          not Map.has_key?(staged, path),
-          not MapSet.member?(kept, path),
-          Enum.any?(owned, &Regex.match?(&1, path)),
-          do: {:delete, path, Map.fetch!(head, path)}
+    puts ++ removals(head, removals)
+  end
 
-    puts ++ deletes
+  defp removals(_head, nil), do: []
+
+  defp removals(head, {written, kept, owned}) do
+    kept = MapSet.new(kept)
+
+    for path <- Map.keys(head),
+        not MapSet.member?(written, path),
+        not MapSet.member?(kept, path),
+        Enum.any?(owned, &Regex.match?(&1, path)),
+        do: {:delete, path, Map.fetch!(head, path)}
   end
 
   # The Merkle root over `records/` as the repository will hold it once
@@ -672,23 +750,24 @@ defmodule Oneiroi.SimaQian.Backup do
     end
   end
 
-  defp record_backup(_resident_id, _export, _root, [], _actor), do: {:ok, []}
+  defp record_backup(_resident_id, _mark, _root, [], _actor), do: {:ok, []}
 
-  # The last commit is the run's, and the export's watermark rides with
-  # it (sima-qian#82): recorded only once every commit landed, so a run
-  # that failed part-way is never a watermark.
-  defp record_backup(resident_id, export, root, commits, actor) do
+  # A step's last commit is its own, and the watermark its export reached
+  # rides with it (sima-qian#82, #102): recorded only once every commit of
+  # the step landed, so a step that failed part-way is never a watermark,
+  # and a run stopped part-way keeps the steps before it.
+  defp record_backup(resident_id, mark, root, commits, actor) do
     {_class, sha} = List.last(commits)
 
     AgathosDaimon.dispatch_sited(%Commands.RecordBackup{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
-      sequence: export.through,
+      sequence: mark.through,
       root: root,
       commit: sha,
-      lines: export.lines,
-      digest: export.digest
+      lines: mark.lines,
+      digest: mark.digest
     })
   end
 end
