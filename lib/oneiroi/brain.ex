@@ -150,6 +150,10 @@ defmodule Oneiroi.Brain do
     do: Bookmarks.free_time_history(resident_id, limit, &Tools.receipt_action/2)
   )
 
+  @doc "The missed free-time slots of the last seven local days, latest due first (sunna/free_time#3), in a run's shape."
+  @spec free_time_missed(String.t()) :: [map()]
+  defexport(free_time_missed(resident_id), do: Bookmarks.free_time_missed(resident_id))
+
   @doc "Rounds remembered (sunna#39): the latest, newest first, with the conversation each ran in, its turns, and the receipts of what left it."
   @spec round_history(String.t(), pos_integer()) :: [map()]
   defexport(round_history(resident_id, limit),
@@ -217,9 +221,9 @@ defmodule Oneiroi.Brain do
     do: Runner.heartbeat(resident_id, adapter, beat)
   )
 
-  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
+  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, refused by name when her witness stopped it (brain#157); else its newest held that is not stopped; nil when it holds none."
   @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t() | nil} | nil
   defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
     do: Runner.turn_for(resident_id, adapter, named, pinned, label)
   )
@@ -466,7 +470,7 @@ defmodule Oneiroi.Brain do
     do: Queue.review_binding(household_id, me, task, act, key, readers)
   )
 
-  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#4), each with where a tap opens it and its hold."
+  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#52), each with where a tap opens it and its hold."
   @spec queue_review_entries(String.t(), String.t(), [String.t()]) :: [map()]
   defexport(queue_review_entries(household_id, me, readers),
     do: Queue.review_entries(household_id, me, readers)

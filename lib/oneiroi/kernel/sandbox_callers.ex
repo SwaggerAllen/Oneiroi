@@ -189,10 +189,27 @@ defmodule Oneiroi.SandboxCallers do
   defp ownership_error?(error),
     do: error.__struct__ == Module.concat([DBConnection, OwnershipError])
 
+  # The connection's error, or Postgres cancelling the statement in flight
+  # when the owner checked its connection in (57014, `query_canceled`).
   defp connection_error?(error),
-    do: error.__struct__ == Module.concat([DBConnection, ConnectionError])
+    do:
+      error.__struct__ == Module.concat([DBConnection, ConnectionError]) or
+        query_canceled?(error)
 
-  defp ended?(pids), do: not Enum.any?(pids, &Process.alive?/1)
+  defp query_canceled?(%{__struct__: struct, postgres: %{code: :query_canceled}}),
+    do: struct == Module.concat([Postgrex, Error])
+
+  defp query_canceled?(_error), do: false
+
+  # The test is over once the process the callers start from has exited:
+  # the last of them, the test's own (`callers/0` is the dispatcher and
+  # then its `$callers`, nearest first). The processes nearer the dispatch
+  # may live on: an application process that dispatched for the test
+  # (a scheduler, a notice's receiver) outlives it, so waiting for every
+  # one of them to exit passed over nothing, and the handler crashed on
+  # the closed connection until the Commanded app went down (CI
+  # 52925051308, `seshat_house_renders`, three times on 2026-12-31).
+  defp ended?(pids), do: not Process.alive?(List.last(pids))
 
   defp scope_rolled_back?(%RuntimeError{message: "scoped transaction failed: :rollback"}),
     do: true
@@ -232,12 +249,12 @@ defmodule Oneiroi.SandboxCallers do
       # either way not this subscription's to crash on, and a crash loop
       # here takes the Commanded app down. So too the owner's exit
       # raised mid-fold as the connection's error (Oban's insert, its
-      # retry off under the suite, `Oneiroi.Apsu.Jobs`), once every pid
-      # of the test has exited; while the test lives it is the fold's.
+      # retry off under the suite, `Oneiroi.Apsu.Jobs`), once the test
+      # has ended; while the test lives it is the fold's.
       # So too `Oneiroi.Scope.run/3`'s raise on a transaction the
       # owner's exit rolled back (a coder's letter wake reading the
-      # conversation of a letter its test sent, truss#5), once every pid
-      # of the test has exited.
+      # conversation of a letter its test sent, truss#5), once the test
+      # has ended (`ended?/1`).
       error ->
         if ownership_error?(error) or
              ((connection_error?(error) or scope_rolled_back?(error)) and ended?(pids)),
@@ -251,7 +268,7 @@ defmodule Oneiroi.SandboxCallers do
       # So too the pool's own exits once the owner is gone: the holder
       # already stopped (`:noproc` out of `DBConnection.Holder.checkout`)
       # or the owner's exit as a shutdown string. Passed over only once
-      # every pid of the test has exited; while it lives it is the
+      # the test has ended; while it lives it is the
       # fold's to crash on.
       :exit, reason ->
         if passed_over_exit?(reason, pids), do: :ok, else: exit(reason)
@@ -264,10 +281,10 @@ defmodule Oneiroi.SandboxCallers do
   # The same, as a returned error: a library that wraps the query in its
   # own transaction answers the owner's exit as `{:error, :rollback}`
   # (Oban's insert, 2026-12-03, which stopped `sima_qian_record_files`).
-  # Passed over only once every pid of the test has exited; while the
+  # Passed over only once the test has ended; while the
   # test lives, the error is the handler's, as in production.
   defp ended({:error, _} = error, pids),
-    do: if(Enum.any?(pids, &Process.alive?/1), do: error, else: :ok)
+    do: if(ended?(pids), do: :ok, else: error)
 
   defp ended(result, _pids), do: result
 

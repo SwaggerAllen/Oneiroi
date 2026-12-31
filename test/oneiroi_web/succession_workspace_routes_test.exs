@@ -59,6 +59,7 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
      lily: lily,
      iris: iris,
      andrew: login(account),
+     witness: andrew,
      judge: login(judge),
      space: {:succession, id}}
   end
@@ -79,6 +80,32 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
         Jason.encode!(args),
         %{resident_id: r.id, session_key: r.chat, turn_ref: "t-#{r.slug}", resident: r.actor}
       )
+
+  test "the witness route and succession search quote the same Unicode reply", ctx do
+    run = String.duplicate("é", 200)
+    reply = %{"content" => run <> "laundry" <> run}
+
+    for {actor, opts} <- [{ctx.witness, []}, {ctx.lily.actor, [space: ctx.space]}] do
+      {:ok, %{path: path}} =
+        Seshat.household_post(
+          actor,
+          %{"title" => "Plans", "content" => "This week"},
+          opts
+        )
+
+      {:ok, _} = Seshat.household_reply(actor, path, reply, opts)
+    end
+
+    assert %{"results" => [%{"snippet" => piece}]} =
+             ctx.andrew
+             |> get("/v1/household/search", %{q: "laundry", scope: "threads"})
+             |> json_response(200)
+
+    assert piece =~ "laundry"
+
+    assert {:ok, %{results: [%{snippet: ^piece}]}} =
+             Seshat.household_search(ctx.lily.actor, "laundry", "threads", space: ctx.space)
+  end
 
   test "her tools: post, reply, read, list and search with space succession; a judge names whose",
        ctx do

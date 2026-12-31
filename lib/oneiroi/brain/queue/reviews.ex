@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
 
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueHeads
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -52,10 +53,10 @@ defmodule Oneiroi.Brain.Queue.Reviews do
   end
 
   @doc """
-  The entries a task's card carries for `me` (sunna/queue#4), each
+  The entries a task's card carries for `me` (sunna/queue#52), each
   read as `binding/6` reads one: its activity, target and revision,
-  whether that revision is readable here, where a tap opens it, and its
-  hold in words.
+  whether that revision is readable here, where its content is read, its
+  hold in words, and whether it is hers to submit now.
   """
   @spec entries(String.t(), String.t(), [String.t()]) :: [map()]
   def entries(household_id, me, readers) do
@@ -67,7 +68,8 @@ defmodule Oneiroi.Brain.Queue.Reviews do
         layer: read.act.layer,
         position: read.act.position,
         hold: entry_hold(read, v),
-        opens: opens(household_id, read.artifact, v.readable)
+        opens: opens(household_id, read.artifact, v.readable),
+        submittable: submittable?(v)
       })
     end
   end
@@ -85,11 +87,44 @@ defmodule Oneiroi.Brain.Queue.Reviews do
       revision: revision,
       readable: readable,
       unreadable: why,
+      own_page: own_page?(household_id, read.artifact),
       authorizes: Sunna.queue_review_authorizes(read),
       state: controls.state,
       controls: Map.delete(controls, :state)
     }
   end
+
+  # Hers to submit now (sunna/queue#52): her approval held by nothing,
+  # by the read's own holds of the decide route (sunna/queue#3), where it
+  # is submitted: the document screen bound to it when that screen can
+  # display the revision, else, for one read only on its own page, the
+  # screen bound to it too, which submits it at its revision without
+  # displaying it. A held, waiting or waived review, one
+  # waiting on a question or its merge, and a document the screen cannot
+  # display at its revision are not.
+  defp submittable?(v),
+    do: is_nil(v.controls.approve) and (v.readable == true or v.own_page)
+
+  # Read only on its own page (sunna/queue#52): a citation the document
+  # screen never displays as a document, such as another repository's pull
+  # request or an external page. A house or member document that cannot
+  # be displayed at its revision is not: its words are what is approved.
+  defp own_page?(household_id, artifact) when is_binary(artifact) do
+    bare = Ref.unpinned(artifact)
+
+    case QueueHeads.place(household_id, bare) do
+      :other -> not String.starts_with?(bare, "slot:")
+      :house -> not house_doc?(bare)
+      :resident -> false
+    end
+  end
+
+  defp own_page?(_household_id, _artifact), do: false
+
+  defp house_doc?("house/" <> _ = bare),
+    do: match?({:ok, %{kind: "doc"}}, Seshat.house_citation(bare))
+
+  defp house_doc?(_bare), do: false
 
   # The one hold a card's entry says: its state's, else what holds its
   # approval; under her standing waiver ahead, that it will be waived.
@@ -108,7 +143,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     end
   end
 
-  # Where a tap goes (sunna/queue#4, client#40): the document screen when
+  # Where its content is read (sunna/queue#52): the document screen when
   # it can display the revision; a pull request's own page; else the
   # activity's page.
   defp opens(_household_id, _artifact, true), do: %{kind: "document", url: nil}
@@ -131,15 +166,8 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     cond do
       a.awaiting_merge == true and is_binary(a.approved_pin) -> a.approved_pin
       not is_binary(artifact) or String.starts_with?(artifact, "slot:") -> nil
-      pin = pin(artifact) -> pin
+      pin = Ref.pin_of(artifact) -> pin
       true -> QueueHeads.head(household_id, artifact)
-    end
-  end
-
-  defp pin(citation) do
-    case String.split(citation, "@", parts: 2) do
-      [_bare, pin] when pin != "" -> pin
-      _unpinned -> nil
     end
   end
 
@@ -156,7 +184,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     do: {false, "no revision the platform can read"}
 
   def readable(household_id, artifact, revision, readers) do
-    bare = artifact |> String.split("@", parts: 2) |> hd()
+    bare = Ref.unpinned(artifact)
 
     case QueueHeads.place(household_id, bare) do
       :house -> house(household_id, bare, revision)

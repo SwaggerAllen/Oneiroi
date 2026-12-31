@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
+import { canonical, exactRef, parse, ROOT_KINDS, splitPin, STORED, withExtension } from '../shell/citation';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueInput, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -434,6 +434,32 @@ export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask
   });
 }
 
+/**
+ * The open tasks waiting on input that the Backlog's entries do not hold:
+ * one in triage, until it is accepted (sunna/queue#6), and one a schedule
+ * opened, with no backlog place (sunna/checkins#3). The header's count is
+ * the server's and counts them (sunna/queue#48), so the filter the count
+ * opens lists them apart, after Whose, Project and Label; only under
+ * Status waiting on input, the one view the count opens (client#61).
+ */
+export function outsideBacklog(entries: BacklogEntry[], tasks: Map<number, QueueTask>, whose: string, project: string, filter: StepFilter): QueueTask[] {
+  if (filter.status !== 'input') return [];
+  const held = new Set(entries.flatMap((e) => (e.kind === 'batch' ? e.tasks : [e.number])));
+  const holders = whose === 'all' ? null : holdersOf(whose);
+  return [...tasks.values()].filter(
+    (t) =>
+      t.status === 'open' &&
+      !held.has(t.number) &&
+      (!project || t.project === project) &&
+      (holders === null || holders.includes(t.owner)) &&
+      hasLabels(t, filter.labels, filter.known) &&
+      matchesStatus(t, [], 'input', holders),
+  );
+}
+
+/** Why a task waiting on input is not in the Backlog, in words. */
+export const outsideWords = (t: QueueTask) => (t.triage === 'open' ? 'in triage, not yet in the backlog' : t.schedule ? 'opened by a schedule, which has no backlog place' : 'in no backlog entry');
+
 /** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, the task's open mark, and waiting on input (client#61). */
 export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable', 'input'] as const;
 
@@ -506,14 +532,11 @@ export function blockedLine(c: QueueCard): string {
 // (apsu#63, client#38) with any kind word a document's, never by
 // patterns of their own.
 
-/** A citation's pin, if it has one: `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2. A malformed pin is none. */
-export const pinOf = (citation: string) => parse(citation, STORED)?.pin ?? null;
+/** A stored citation's pin, if it has one (apsu#101): `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2, an address too. A malformed pin is none. */
+export const pinOf = (citation: string) => splitPin(citation).pin;
 
-/** A citation as written without its pin; anything the grammar doesn't read, as it is. */
-export const unpinned = (citation: string) => {
-  const o = parse(citation, STORED);
-  return o && !o.malformed ? o.bare : citation;
-};
+/** A stored citation as written without its pin; one with no pin, as it is. */
+export const unpinned = (citation: string) => splitPin(citation).unpinned;
 
 /** Where a citation's words are read: the house's repository, or a resident's library by her slug; `server` when it names one. */
 export type Place = { house: true; slug: string; path: string; server?: string } | { house: false; slug: string; path: string; server?: string };
@@ -1130,23 +1153,25 @@ export const UNSENT_WORDS = 'That change was not sent: the backlog was still sav
  * sentence naming the filters; under Whose or Project alone the narrowed
  * order; otherwise the whole backlog's words.
  */
-export function noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n, m }: { narrowed: boolean; stepFiltered: boolean; arranger: boolean; person: string | null; project: string; labels: string[]; status: string | null; n: number; m: number }): string {
+export function noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n, m, outside = 0 }: { narrowed: boolean; stepFiltered: boolean; arranger: boolean; person: string | null; project: string; labels: string[]; status: string | null; n: number; m: number; outside?: number }): string {
   if (stepFiltered) {
-    if (n > 0) return `${n} of ${m} open tasks shown`;
+    // Waiting on input also lists what the backlog does not hold, apart below (outsideBacklog).
+    const apart = outside > 0 ? `${outside} outside the backlog listed below` : '';
+    if (n > 0) return `${n} of ${m} open tasks shown${apart ? `; ${apart}` : ''}`;
     const whose = person === null ? '' : person === 'you' ? ' of yours' : ` of ${person}'s`;
-    const what = [...(labels.length ? [`labelled ${labels.join(' and ')}`] : []), ...(status !== null ? [status] : [])];
-    return `No open task${whose}${project ? ` in ${project}` : ''} is ${what.join(' and ')}.`;
+    const what = [...(labels.length ? [`labelled ${labels.join(' and ')}`] : []), ...(status !== null ? [statusWords(status)] : [])];
+    return `No open task${outside > 0 ? ' in the backlog' : ''}${whose}${project ? ` in ${project}` : ''} is ${what.join(' and ')}${apart ? `; ${apart}` : ''}.`;
   }
   if (narrowed) return `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's.`;
   return `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${arranger ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`;
 }
 
-// ---- Task #197: a review bound to its activity (client#40, #41) ----
+// ---- Task #197: a review bound to its activity (client#41, #58) ----
 
 /** Two spellings of one commit: one a prefix of the other, neither empty. */
 export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
 
-/** What an entry opens, in words (client#40): its pull request, the document, or nothing attached. */
+/** What an entry opens, in words (client#182): its pull request, the document, or nothing attached. */
 export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
   const pr = e.artifact?.match(/:pr\/(\d+)/);
   if (pr) return `PR #${pr[1]}`;
@@ -1154,7 +1179,7 @@ export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string 
   return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
 }
 
-/** An entry's line and its accessible name (client#40): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+/** An entry's line and its accessible name (client#182): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
 export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
   const target = reviewTarget(e);
   const sha = e.revision ? e.revision.slice(0, 7) : null;

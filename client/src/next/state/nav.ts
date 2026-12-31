@@ -209,7 +209,7 @@ export interface Nav {
 /** The navigations, in the subject's workspace (client#30). */
 export function useNav(): Nav {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const subject = useSubject();
   const kind = subject.kind;
   const slug = subject.slug;
@@ -219,8 +219,11 @@ export function useNav(): Nav {
     const mem = () => useNavMemory.getState();
     const active = (): Tab => (isTabPlace(place) ? place.tab : base && (mem().lastTab[basePath(base)] as Tab | undefined)) || 'chat';
     const url = (tab: Tab, path: string) => (base ? tabPath(base, tab, path) : null);
+    // Skipped only for the address open now, its query and fragment included (client#181):
+    // `doc/X?review=1.2` to `doc/X` is a navigation.
+    const here = `${pathname}${search}${hash}`;
     const open = (target: string | null, opts?: { replace?: boolean }) => {
-      if (target && target !== pathname) void navigate(target, opts);
+      if (target && target !== here) void navigate(target, opts);
     };
     // Back as the browser's own back where the entry before is where Back goes; else a navigation there.
     const stepTo = (target: string | null) => {
@@ -258,7 +261,7 @@ export function useNav(): Nav {
         open(placePath({ at: 'settings', section, path }));
       },
     };
-  }, [navigate, pathname, kind, slug]);
+  }, [navigate, pathname, search, hash, kind, slug]);
 }
 
 /** A link to a tab's place in the subject's workspace (`#/r/<slug>/<tab>/<path>`, or the house's). */

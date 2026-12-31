@@ -105,13 +105,15 @@ defmodule OneiroiWeb.PiecesRoutesTest do
              |> get("/v1/residents/#{ctx.id}/waiting")
              |> json_response(200)
 
-    assert %{"to_draft" => [%{"title" => "On Weng", "body" => body}]} =
+    # The approval's time names the draft with its path (seshat/library#10).
+    assert %{"to_draft" => [%{"title" => "On Weng", "body" => body, "decided_at" => decided_at}]} =
              ctx.reader
              |> as()
              |> get("/v1/residents/#{ctx.id}/reader/pieces")
              |> json_response(200)
 
     refute body =~ "status:"
+    assert {:ok, _, _} = DateTime.from_iso8601(decided_at)
 
     # Published before drafted is refused.
     assert ctx.reader
@@ -126,7 +128,8 @@ defmodule OneiroiWeb.PiecesRoutesTest do
            |> as()
            |> post("/v1/residents/#{ctx.id}/reader/pieces/drafted", %{
              path: path,
-             url: "https://lily.substack.com/publish/post/9"
+             url: "https://lily.substack.com/publish/post/9",
+             decided_at: decided_at
            })
            |> response(204)
 

@@ -19,6 +19,7 @@ paths:
   - priv/repo/migrations/20261219000300_kumbukumbu_turn_presentations.exs
   - priv/repo/migrations/20261224220000_kumbukumbu_tool_calls.exs
   - priv/repo/migrations/20261225010000_kumbukumbu_capture_failure_sealed.exs
+  - priv/repo/migrations/20261230200000_kumbukumbu_capture_failure_sealed_parties.exs
   - lib/oneiroi_web/controllers/conversation_controller.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/tool_call_controller.ex
@@ -26,6 +27,7 @@ paths:
   - test/oneiroi_web/tool_call_routes_test.exs
   - test/oneiroi_web/conversations_apart_test.exs
   - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi_web/adapter_open_late_test.exs
   - test/oneiroi/kumbukumbu/context_sited_test.exs
   - test/oneiroi_web/retry_test.exs
   - test/oneiroi/kumbukumbu/conversation_load_test.exs
@@ -144,6 +146,10 @@ Its tables, whose schemas and queries kumbukumbu/conversation-store holds with t
   - *Older turns.* A turn from before the record opens with what exists: the received arguments and the result from the stored line, and the schema where the turn has a digest; the emitted side says it was not recorded before this was built. A stored line that cannot be split with certainty is shown whole and unsplit, never guessed at. Where a turn had two tool lists and a call's round is unknown, both are offered, saying so.
   - *Where.* The read takes any turn its reader may read; the Chat screen alone opens it (screen:next-chat), and work runs and coder conversations have no screen for it yet.
 
+- **#3 A failed turn's row keeps its seal's parties as well as its mark, and two different seals on one turn leave her alone on it, for good.** Extends kumbukumbu#258, whose rule stands as it is.
+  - *The parties.* The capture failure's row keeps the parties of the seal its failure carries, sorted and each once, so two lists of the same parties are equal; none when the failure is not sealed or was recorded before they were kept. The mark and every read of it are unchanged, no response to the client carries the parties, and a rebuild from the events fills them.
+  - *Later failures of the same turn.* One without a seal keeps the row's parties; one with parties fills a row that had none; one with the same parties keeps them. One with different parties is a fault, since a turn's seal is set when it is queued and both records of a failed turn copy it: the row keeps her alone, neither list replacing the other nor the two joined, and stays so whatever comes later, with one warning naming the turn and no parties.
+
 ### Raw tool-call view acceptance examples
 
 Each is a named test, and its reviews check against it: call records and their reads in `test/oneiroi/kumbukumbu/tool_call_view_test.exs` (V), the capture in `test/oneiroi/brain/call_record_test.exs` (B), and the Chat screen in `client/src/next/chat/ToolCall.test.tsx` (C).
@@ -166,6 +172,9 @@ Each is a named test, and its reviews check against it: call records and their r
 17. (V) Two tool lists: in a turn that ended with a feedback-only request, each call shows the list its own request carried.
 18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
+
+- **#5 A conversation whose open is recorded late is opened.** When opening a conversation is recorded and its read copy has not caught up within the dispatch's wait, the open waits, up to `KUMBUKUMBU_LATE_SESSION_WAIT_MS` (15 seconds, a bound), for the conversation to be readable, then gives its key as any open does. Still unreadable after that, the caller is told the open was recorded late, with the key, never that it failed. Every caller of the open is covered: free time, rounds, the scene and night passes, the work loop and its step runs, the backfill, the API, and the succession's judging, packet and encounter threads.
+- **#6 An adapter's open that was recorded answers its key, and the Claude Code kit opens again only after a pause.** Adds to kumbukumbu#40, read with kumbukumbu#121. An adapter's open whose dispatch timed out waiting for its read copy was recorded: it answers with its key, as an open on time does, without waiting for the row. The slot is taken at the open when its row can be read, and otherwise by the opening's own reaction (kumbukumbu#178); a slot taking that fails or times out after the open was recorded is that reaction's to finish and never fails the open. Each call still opens a new conversation (kumbukumbu#40). The Claude Code kit, whose session has no key until an open answers one, opens again after a failed open only once a pause has passed: a minute after the first failure, doubling with each failure after it, up to thirty minutes, the count and the instant kept in that session's state and cleared by an open that answers. A turn in a pause carries no context and says the platform did not answer, as one the platform did not answer does, and its words wait in the spool.
 
 ## Depends on
 

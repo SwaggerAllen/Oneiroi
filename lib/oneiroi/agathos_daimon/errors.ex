@@ -199,9 +199,12 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        remedy:
          "the cause names the store's failure; run the rebuild again, which starts over from her first event"},
       {:agathos_daimon_dispatch_failed,
-       "the command was not recorded: the command bus refused it or failed before the resident decided",
+       "the command bus failed on a resident's command; unless the cause is a refusal, it may have been recorded",
        remedy:
-         "the cause names the class: refused is a command without its actor, instant or note, or with a field past its bound (`text_too_long` and its kin name the field; a state line is at most 2,000 characters), a bug in the caller or an over-long value; anything else is the event store's, and the site names the call"}
+         "read before sending it again. The cause names the class: refused is a command without its actor, instant or note, or with a field past its bound (`text_too_long` and its kin name the field; a state line is at most 2,000 characters), a bug in the caller or an over-long value, and nothing was recorded; anything else is the event store's, and the site names the call"},
+      {:agathos_daimon_recorded_late,
+       "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

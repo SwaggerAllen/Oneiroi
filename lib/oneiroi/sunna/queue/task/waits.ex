@@ -194,9 +194,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Waits do
   end
 
   defp reason_ok(text) do
-    if Rules.words?(text, 500),
-      do: :ok,
-      else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_wait_reason_invalid)}
+    case Rules.words_fault(text, 500) do
+      nil ->
+        :ok
+
+      :blank ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_wait_reason_invalid)}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_queue_wait_reason_long,
+           named: Rules.too_long_words("the wait's reason", n, 500)
+         )}
+    end
   end
 
   defp waiting_on(task, on) do

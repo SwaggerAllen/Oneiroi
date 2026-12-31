@@ -33,7 +33,12 @@ defmodule Oneiroi.Sunna.Work.Line do
   # day, so a check resting every minute records one notice, not one a tick).
   # `step_runs` and `step_latest`: every step run on this stream by its
   # id, and the latest of each step, `{household, act}` (sunna/work#9, #10).
+  # `last_runs`: each step's latest run, `{household, act}` to its run id,
+  # its last started turn, how it ended and when (nil while live), and the
+  # run before it the same way (`before`), kept after it ends so a stale
+  # turn's queue write is refused naming both (sunna/work#13).
   defstruct checkin_runs: %{},
+            last_runs: %{},
             checkin_steps: %{},
             step_runs: %{},
             step_latest: %{},
@@ -141,64 +146,95 @@ defmodule Oneiroi.Sunna.Work.Line do
   # caller holds none, by its activity (and queue); a second end of an
   # ended run is nothing. A stop's end pauses every other running run of
   # hers (sunna#165): the stopped run alone ends.
+  # A cut names the last started turn the check saw (sunna/work#13): one
+  # started since is a turn the judgment never saw, so the cut ends
+  # nothing and the next check looks again.
   def execute(%__MODULE__{} = s, %Commands.EndActivityRun{} = c) do
     case live(s, c) do
       nil ->
         []
 
       {run_id, run} ->
-        ended = %Events.ActivityRunEnded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          run_id: run_id,
-          act: run.act,
-          stopped: c.stopped == true,
-          cut: c.cut == true,
-          moved: c.moved == true,
-          stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by)),
-          touched: c.touched != false,
-          failure: c.failure,
-          session_key: run.key,
-          household: run.household,
-          task: run.task
-        }
-
-        # A run's end by any path closes its hold first, whatever held it
-        # (sunna#176, #186).
-        closed(run, c) ++
-          if c.stopped == true, do: [ended | pauses(s, run_id, c)], else: [ended]
+        if c.cut == true and not seen?(c.seen_turn, Map.get(run, :turn)),
+          do: [],
+          else: end_run(s, c, run_id, run)
     end
   end
 
-  # A live, running run's turn begun (sunna#163, brain#119).
-  def execute(%__MODULE__{runs: runs}, %Commands.TurnActivityRun{run_id: id} = c) do
+  # A run's turn starting (sunna#163, sunna/work#13), the one command the session
+  # sends as the turn begins: recorded only while the run is live and
+  # running and this turn comes after the last one started; otherwise
+  # refused by name, the run ended (or cut, or followed by a later run),
+  # paused, or this turn already started, so a leftover job starts nothing.
+  def execute(%__MODULE__{runs: runs} = s, %Commands.TurnActivityRun{run_id: id} = c) do
     case runs do
-      %{^id => %{state: :running}} ->
-        %Events.ActivityRunTurned{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
+      %{^id => run} ->
+        cond do
+          not after?(c.turn, Map.get(run, :turn)) ->
+            {:error, Error.new(:sunna_work_turn_started, :sunna_work_turn_started, turn: c.turn)}
 
-      _not_running ->
-        []
+          run.state != :running ->
+            {:error, Error.new(:sunna_work_turn_paused, :sunna_work_turn_paused, turn: c.turn)}
+
+          true ->
+            %Events.ActivityRunTurned{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              run_id: id,
+              turn: c.turn,
+              turn_ref: c.turn_ref
+            }
+        end
+
+      _ended ->
+        {:error,
+         Error.new(:sunna_work_run_ended, :sunna_work_turn_run_ended, named: ended_words(s, id))}
     end
   end
 
   # A live run's turn ended, and why (sunna#210): running or paused, since
-  # a stop pauses a run while its turn is in flight.
+  # a stop pauses a run while its turn is in flight. Only a turn that has
+  # started and whose end is not yet recorded (sunna/work#13): a wait that
+  # gave up before its turn began is refused as not started, and a second
+  # end of one turn as ended already, so each turn is carried on once,
+  # whichever job gets there. Nothing once the run has ended.
   def execute(%__MODULE__{runs: runs}, %Commands.EndActivityRunTurn{run_id: id} = c) do
     case runs do
-      %{^id => %{}} ->
-        %Events.ActivityRunTurnEnded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          run_id: id,
-          turn: c.turn,
-          cause: c.cause
-        }
+      %{^id => run} ->
+        cond do
+          not after?(c.turn, Map.get(run, :turn_ended)) ->
+            {:error,
+             Error.new(:sunna_work_turn_ended_already, :sunna_work_turn_ended_already,
+               turn: c.turn
+             )}
+
+          after?(c.turn, Map.get(run, :turn)) ->
+            {:error,
+             Error.new(:sunna_work_turn_not_started, :sunna_work_turn_not_started, turn: c.turn)}
+
+          true ->
+            %Events.ActivityRunTurnEnded{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              run_id: id,
+              turn: c.turn,
+              cause: c.cause
+            }
+        end
 
       _gone ->
         []
     end
+  end
+
+  # Whether a queue write from a run's turn goes through (sunna/work#13): a
+  # live run's, or one ended by her own move or decision with no later
+  # run of the step, does; one whose run was cut or stopped, or whose step
+  # a later run has, is refused naming the run. Records nothing.
+  def execute(%__MODULE__{runs: runs} = s, %Commands.CheckActivityRunTurn{run_id: id} = c) do
+    if Map.has_key?(runs, id), do: [], else: stale_check(s, id, c.act)
   end
 
   # A step's pause check is its hold (sunna#165), and its answer decides:
@@ -207,13 +243,23 @@ defmodule Oneiroi.Sunna.Work.Line do
   # it has ended, and nothing does. Her stream takes one command at a
   # time, so the hold and the resume are ordered and each step has one
   # carrier, whichever lands first.
+  #
+  # A hold is recorded only for a turn that has not started (sunna/work#13):
+  # a paused run's leftover job of a turn already begun is refused by
+  # name, so it never overwrites the hold of the turn that is really next.
   def execute(%__MODULE__{runs: runs}, %Commands.HoldActivityRun{run_id: id} = c) do
     case runs do
-      %{^id => %{state: :paused}} ->
-        %Events.ActivityRunHeld{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
+      %{^id => run} ->
+        cond do
+          run.state == :paused and not after?(c.turn, Map.get(run, :turn)) ->
+            {:error, Error.new(:sunna_work_turn_started, :sunna_work_hold_turn_started)}
 
-      %{^id => _running} ->
-        []
+          run.state == :paused ->
+            %Events.ActivityRunHeld{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
+
+          true ->
+            []
+        end
 
       _ended ->
         {:error, Error.new(:sunna_work_run_ended, :sunna_work_hold_run_ended)}
@@ -452,8 +498,12 @@ defmodule Oneiroi.Sunna.Work.Line do
       held_since: nil,
       held_until: nil,
       holds: [],
-      held: nil
+      held: nil,
+      turn: nil,
+      turn_ended: nil
     }
+
+    s = last_started(s, e)
 
     %{
       s
@@ -466,8 +516,11 @@ defmodule Oneiroi.Sunna.Work.Line do
   end
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunEnded{} = e) do
+    id = ended_id(s, e)
+    s = if id, do: last_update(s, id, how: how(e), at: e.at), else: s
+
     runs =
-      case ended_id(s, e) do
+      case id do
         nil -> s.runs
         id -> Map.delete(s.runs, id)
       end
@@ -491,12 +544,17 @@ defmodule Oneiroi.Sunna.Work.Line do
   def apply(%__MODULE__{} = s, %Events.ActivityRunResumed{run_id: id} = e),
     do: s |> state(id, :running) |> rebase(id, e.at) |> held(id, nil)
 
-  def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
+  # A run's last started turn (sunna/work#13), folded from every
+  # `ActivityRunTurned` already on the stream as well as the new start's.
+  def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{run_id: id, turn: turn}),
+    do: s |> run_put(id, :turn, turn) |> last_update(id, turn: turn)
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{run_id: id, turn: turn}),
     do: held(s, id, turn)
 
-  def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{}), do: s
+  def apply(%__MODULE__{} = s, %Events.ActivityRunTurnEnded{run_id: id, turn: turn}),
+    do: run_put(s, id, :turn_ended, turn)
+
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
   def apply(%__MODULE__{} = s, %Events.WorkReadsAgreed{}), do: %{s | agreed: true}
   # Read from the projection, never the aggregate (sunna#215).
@@ -543,6 +601,154 @@ defmodule Oneiroi.Sunna.Work.Line do
   def apply(%__MODULE__{} = s, %Events.ActivityRunsRenewed{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
+
+  defp end_run(s, c, run_id, run) do
+    ended = %Events.ActivityRunEnded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      run_id: run_id,
+      act: run.act,
+      stopped: c.stopped == true,
+      cut: c.cut == true,
+      moved: c.moved == true,
+      stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by)),
+      touched: c.touched != false,
+      failure: c.failure,
+      session_key: run.key,
+      household: run.household,
+      task: run.task
+    }
+
+    # A run's end by any path closes its hold first, whatever held it
+    # (sunna#176, #186).
+    closed(run, c) ++
+      if c.stopped == true, do: [ended | pauses(s, run_id, c)], else: [ended]
+  end
+
+  # ---- turns (sunna/work#13) ----
+
+  # Turns in order: 1, 2, ... then `wrap`, the closing turn, last; none
+  # started is before every turn. A turn recorded as text before turn
+  # numbers were kept as numbers reads as its number.
+  defp rank(nil), do: 0
+  defp rank("wrap"), do: :infinity
+  defp rank(n) when is_integer(n), do: n
+
+  defp rank(text) when is_binary(text) do
+    case Integer.parse(text) do
+      {n, ""} -> n
+      _other -> 0
+    end
+  end
+
+  defp after?(turn, last) do
+    case {rank(turn), rank(last)} do
+      {:infinity, :infinity} -> false
+      {:infinity, _n} -> true
+      {_n, :infinity} -> false
+      {a, b} -> a > b
+    end
+  end
+
+  # The turn a cut judged is still the last started: the same turn, read
+  # off the projection as text or off the stream as it was recorded.
+  defp seen?(seen, last), do: rank(seen) == rank(last)
+
+  # Each step's latest run (sunna/work#13), and the one before it: claimed,
+  # its turns started, and how and when it ended.
+  defp last_started(s, e) do
+    prev = Map.get(s.last_runs, {e.household, e.act})
+
+    entry = %{
+      run_id: e.run_id || e.session_key,
+      turn: nil,
+      how: nil,
+      at: nil,
+      before: prev && Map.delete(prev, :before)
+    }
+
+    %{s | last_runs: Map.put(s.last_runs, {e.household, e.act}, entry)}
+  end
+
+  defp last_update(s, run_id, set) do
+    case s.runs do
+      %{^run_id => %{household: h, act: act}} ->
+        case s.last_runs do
+          %{{^h, ^act} => %{run_id: ^run_id} = entry} ->
+            %{s | last_runs: Map.put(s.last_runs, {h, act}, Map.merge(entry, Map.new(set)))}
+
+          _other ->
+            s
+        end
+
+      _gone ->
+        s
+    end
+  end
+
+  defp how(%{stopped: true}), do: "stopped"
+  defp how(%{cut: true}), do: "cut"
+  defp how(%{moved: true}), do: "moved"
+  defp how(_ended), do: "ended"
+
+  # A write from a run no longer live (sunna/work#13): through when the step's
+  # latest run is this one and it ended by her own move or decision;
+  # refused, named, when it was cut or stopped, or a later run has the
+  # step, or nothing says how it ended.
+  defp stale_check(s, id, act) do
+    case step_of(s, id) do
+      {_step, %{run_id: ^id, how: how}} when how in ["moved", "ended"] ->
+        []
+
+      found ->
+        {:error,
+         Error.new(:sunna_work_turn_stale, :sunna_work_turn_stale,
+           named: stale_words(found, id, act)
+         )}
+    end
+  end
+
+  # The step whose latest run, or the run before it, is this run.
+  defp step_of(s, id) do
+    Enum.find(s.last_runs, fn {_step, entry} ->
+      entry.run_id == id or match?(%{run_id: ^id}, entry.before)
+    end)
+  end
+
+  defp stale_words(found, id, act) do
+    {mine, later} =
+      case found do
+        {_step, %{run_id: ^id} = mine} -> {mine, nil}
+        {_step, %{before: mine} = later} -> {mine, later}
+        nil -> {nil, nil}
+      end
+
+    "this turn belongs to run #{short(id)} of #{act}, " <>
+      ended_how(mine) <>
+      if(later, do: " Run #{short(later.run_id)} has the step now.", else: "") <>
+      " Nothing was recorded."
+  end
+
+  defp ended_how(%{how: "cut", at: at}), do: "which the platform cut at #{clock(at)}."
+  defp ended_how(%{how: "stopped", at: at}), do: "which a stop ended at #{clock(at)}."
+  defp ended_how(%{how: how, at: at}) when is_binary(how), do: "which ended at #{clock(at)}."
+  defp ended_how(_unknown), do: "which is no longer live."
+
+  # The refusal of a start whose run is gone (sunna/work#13), in words.
+  defp ended_words(s, id) do
+    case step_of(s, id) do
+      {{_h, act}, %{run_id: ^id} = entry} -> "run #{short(id)} of #{act} " <> ended_how(entry)
+      {{_h, act}, %{before: entry}} -> "run #{short(id)} of #{act} " <> ended_how(entry)
+      nil -> "run #{short(id)} is no longer live."
+    end
+  end
+
+  defp short(id) when is_binary(id), do: String.slice(id, 0, 4) <> "…"
+  defp short(_none), do: "(unknown)"
+
+  defp clock(%DateTime{} = at), do: Calendar.strftime(at, "%H:%M UTC")
+  defp clock(_none), do: "an unknown time"
 
   # Her places (sunna#265): her N, never above the ceiling in force, her
   # house's runs at once or the platform's default (sunna#179).
@@ -658,6 +864,13 @@ defmodule Oneiroi.Sunna.Work.Line do
 
   # Runs in the order they were claimed.
   defp oldest(runs), do: Enum.sort_by(runs, fn {_id, r} -> r.n end)
+
+  defp run_put(%__MODULE__{runs: runs} = s, id, key, value) do
+    case runs do
+      %{^id => run} -> %{s | runs: Map.put(runs, id, Map.put(run, key, value))}
+      _gone -> s
+    end
+  end
 
   # A run's held step (sunna#165): set by its hold, spent by its resume.
   defp held(%__MODULE__{runs: runs} = s, id, turn) do

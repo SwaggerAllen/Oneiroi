@@ -42,6 +42,14 @@ defmodule Oneiroi.Seshat.Journal.Aggregate do
            registers: Oneiroi.Register.all()
          )}
 
+      repeated = repeat(days, c) ->
+        {:error,
+         Error.new(:seshat_entry_exists, :seshat_add_entry_exists,
+           day: c.day,
+           number: repeated,
+           kind: c.kind
+         )}
+
       true ->
         %{count: count} = Map.get(days, c.day, %{count: 0, todos: %{}})
 
@@ -82,11 +90,45 @@ defmodule Oneiroi.Seshat.Journal.Aggregate do
   def apply(%__MODULE__{} = j, %Events.JournalEntryAdded{} = e) do
     day = Map.get(j.days, e.day, %{count: 0, todos: %{}})
     todos = if e.kind == "todo", do: Map.put(day.todos, e.number, false), else: day.todos
-    %{j | id: e.id, days: Map.put(j.days, e.day, %{count: e.number, todos: todos})}
+    # The latest row of each words, for a repeat (seshat/journal#2): a todo
+    # done and added again is answered by its new row, never the done one;
+    # replayed from every row recorded, so rows from before it count too.
+    seen =
+      day
+      |> Map.get(:seen, %{})
+      |> Map.put(words(e.kind, e.text, e.register, e.summary), e.number)
+
+    %{j | id: e.id, days: Map.put(j.days, e.day, %{count: e.number, todos: todos, seen: seen})}
   end
 
   def apply(%__MODULE__{} = j, %Events.JournalTodoDone{} = e),
     do: %{j | days: put_in(j.days, [e.day, :todos, e.number], true)}
+
+  @doc """
+  The number of a day's latest row with the same words (kind, text,
+  register and summary, each trimmed), or nil (seshat/journal#2): a
+  repeat records nothing and answers that row, unless it is a todo
+  already done, which may be added again.
+  """
+  @spec repeat(map(), struct()) :: pos_integer() | nil
+  def repeat(days, c) do
+    day = Map.get(days, c.day, %{})
+
+    case Map.get(day, :seen, %{})[words(c.kind, c.text, c.register, c.summary)] do
+      nil -> nil
+      n -> if c.kind == "todo" and get_in(day, [:todos, n]) == true, do: nil, else: n
+    end
+  end
+
+  defp words(kind, text, register, summary) do
+    trim = fn
+      nil -> nil
+      t when is_binary(t) -> String.trim(t)
+      other -> other
+    end
+
+    :crypto.hash(:sha256, :erlang.term_to_binary({kind, trim.(text), register, trim.(summary)}))
+  end
 
   defp day_ok?(day), do: is_binary(day) and match?({:ok, _}, Date.from_iso8601(day))
 

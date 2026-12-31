@@ -210,9 +210,15 @@ defmodule Oneiroi.Gaia do
     do: Accounts.enroll_second_factor(account_id, actor)
   )
 
-  @doc "Issues an API token for scripts; the raw token is returned once."
+  @doc """
+  Issues an API token for scripts; the raw token is returned once. Recorded
+  with the read copy late, it is returned all the same, marked
+  `:not_ready_yet`: it works once the copy catches up (conventions §8).
+  """
   @spec issue_token(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
-          {:ok, String.t(), String.t()} | {:error, term()}
+          {:ok, String.t(), String.t()}
+          | {:ok, String.t(), String.t(), :not_ready_yet}
+          | {:error, term()}
   defexport(issue_token(account_id, label, actor, opts \\ []),
     do: Accounts.issue_token(account_id, label, actor, opts)
   )

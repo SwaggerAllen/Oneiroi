@@ -37,8 +37,9 @@ defmodule Oneiroi.Gaia.AccountsTest do
 
   # The steward's login answered 401 invalid credentials during a
   # deploy's overlap: the session's dispatch had timed out on a projector.
-  # A zero consistency timeout is that timeout, made on purpose.
-  test "credentials that verify and a session the store cannot open answer unavailable, and count nothing" do
+  # A zero consistency timeout is that timeout, made on purpose: the
+  # session is recorded, the read copy lacks it, so it is not ready (gaia#92).
+  test "credentials that verify and a session recorded late answer not ready, and count nothing" do
     %{email: email} = Fixtures.account!()
 
     assert {:error,
@@ -51,8 +52,7 @@ defmodule Oneiroi.Gaia.AccountsTest do
     on_exit(restore)
     Application.put_env(:commanded, :dispatch_consistency_timeout, 0)
 
-    assert {:error,
-            %Gaia.Error{kind: :gaia_session_unavailable, site: :gaia_login_session_not_opened}} =
+    assert {:error, %Gaia.Error{kind: :gaia_session_not_ready, site: :gaia_login_session_late}} =
              Gaia.login(email, Fixtures.password(), nil)
 
     restore.()
