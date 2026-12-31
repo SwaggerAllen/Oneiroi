@@ -86,6 +86,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how many events one read of the export decodes, and one batch of a day's lines holds at once (sima-qian#94): a day held whole, read, encoded and decoded again, was hundreds of megabytes on a long session's day, and the backup was killed for memory every night from 2026-12-15"},
+      {:export_read_bytes, "SIMA_QIAN_EXPORT_READ_BYTES",
+       cast: :integer,
+       default: "2000000",
+       tag: :bound,
+       usage:
+         "the most bytes of stored events one read of the export receives, its index's and a day's alike, a larger event read alone (sima-qian#101): a read's decoding peaks at some forty times its bytes, and bounded by its count alone a read of twenty-five 1.9 MB traversal runs took the node up by 1.7 to 2 GB in under two seconds, so the nightly backup killed the instance twice a day and landed nothing after 2026-12-12"},
       {:export_memory_bytes, "SIMA_QIAN_EXPORT_MEMORY_BYTES",
        cast: :integer,
        default: "1400000000",

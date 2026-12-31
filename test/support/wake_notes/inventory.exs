@@ -1178,6 +1178,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       whole_file("lib/oneiroi/brain/queue/queue_tools.ex"),
       whole_file("lib/oneiroi/brain/succession/succession_tools.ex"),
       whole_file("lib/oneiroi/brain/tools/runtime.ex"),
+      whole_file("lib/oneiroi/brain/tools/writing_room.ex"),
       whole_file("lib/oneiroi/brain/toolkit/action.ex"),
       whole_file("lib/oneiroi/brain/bookmarks/bookmarks.ex"),
       whole_file("lib/oneiroi/brain/toolkit/citable.ex"),

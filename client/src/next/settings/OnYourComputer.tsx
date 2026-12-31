@@ -26,7 +26,8 @@ const SETUPS = [
     role: 'brain',
     title: 'Writing room',
     button: 'the writing room',
-    words: (n: string) => `Claude Code with ${n}'s memory, for writing and research as she goes. Nothing in it can answer people, post or change who she is.`,
+    words: (n: string) =>
+      `Claude Code with ${n}'s memory, for writing and research as she goes. It can't post, answer the public or the household's threads, or edit her identity files or her agreement. It can still write letters to housemates and her coder, and keep notes in her own records.`,
   },
   {
     kind: 'reader' as const,

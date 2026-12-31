@@ -170,6 +170,30 @@ A citation of a private but promotable document is closed to the others until th
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
 
+## #62
+Mentions are typed from memory today, and a misspelt one wakes nobody without the writer noticing; a list completes them. It only types because what a sent mention means is fixed by seshat/turns#3, and a stored id or a pill would make a completed mention different from a typed one. The inputs follow a rule rather than a list because a list of composers goes stale as composers are added; every thread composer is in because a mention means the same in every thread.
+
+## #63
+A completed name in a task's thread changes who hears the post (naming one session narrows a round to her), so offering only what would reach someone keeps the list from suggesting a mention the server would answer with "nobody was woken". `@all` is left out of a task's threads because there it reaches only witnesses and `@T<n>` is what people mean. `@T` with no number in a house thread offers a line rather than the newest tasks, since the newest are noise when the task wanted is not new.
+
+## #64
+In a task's thread a name is a choice about who hears the post, so each row says what it will do there, not only who it is. Combinations are left to the server's rule, because describing every combination would make rows harder to read than the rule they describe.
+
+## #65
+The list must never get in the way of writing: it opens only where the server could read a mention, Enter keeps its usual meaning unless a row is active, and closing leaves the text as typed. Pasted and tool-inserted text opens nothing because the writer did not type it, and a mention there still counts as typed. Phone keyboards can compose even ordinary Latin letters. Hiding matches until composition ends would leave the writer without a row to tap, while taking the keys could interrupt the input method’s own choices.
+
+## #66
+A handle that names someone else as well would reach both, which the writer did not choose, so the client checks each candidate by the same grammar the server reads. The slug comes first because it survives a rename. A shared plain name is offered with the other named, because hiding it would hide a real way to reach them; an `@T` form is left out because it reaches only the first match.
+
+## #67
+An empty list has to mean no match, or the writer cannot tell a missing member from a failed read. Staleness only costs suggestions because the server reads the sent words, never the list.
+
+## #68
+Without the note, a mention in a house thread that reached nobody looks exactly like one that worked; the server already says why, and only Work's Chat showed it.
+
+## #69
+The list belongs to the box, so focus stays there as in a native completion and the screen reader hears each row. Above the caret on a phone, because a list under the keyboard cannot be seen. The citation picker inserts a different thing by an explicit act, so the two stay apart and neither changes the other's keys.
+
 ## #70
 The witness can't type citations from memory the way residents can, and a string assembled by hand is the likeliest to be wrong; a control on everything citeable gives him the string the grammar itself produces. It is built from the thing's own parts because the canonical form keeps a short form as written, and a short form names the reader's house, not the task's. The pin is the commit on the screen because a pinned citation is meant to name what its writer was looking at. Her own whole thread would give the reader a dead citation (T337).
 

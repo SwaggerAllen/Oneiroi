@@ -49,9 +49,9 @@ export function WhoseFilter({ overview: q, value, onChange }: { overview: QueueO
  * at `#/work/chat/<its path>` in the house's thread view, with the house's
  * composer replying in it; its unread marks are Work's own. In a task's
  * thread a person's post starts or joins its round and `@T` mentions reach
- * the task's sessions (seshat/turns#2, #3); the composer still points to
- * the step's question form for a decision, and shows the server's note
- * when a mention woke nobody.
+ * the task's sessions (seshat/turns#2, #3); the composer offers the
+ * mention list (client#62), still points to the step's question form for
+ * a decision, and shows the server's note when a mention woke nobody.
  */
 export function WorkChat({ overview: q, thread, session = null }: { overview: QueueOverview; thread: string | null; session?: { task: number; who: string } | null }) {
   const [params, setParams] = useSearchParams();
@@ -177,6 +177,7 @@ function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: Que
           send={(words) => api.householdReply(path, words).then((r) => r.note)}
           keys={[[...HOUSE]]}
           draft={draftKey('work', 'thread', path)}
+          mentions={at.task ? { kind: 'task', task: at.task } : undefined}
           aside={at.kind === 'task' && at.task ? <AskWithQuestion task={at.task} /> : undefined}
         />
       </div>
@@ -220,8 +221,8 @@ export function RoundLine({ task, thread }: { task: number; thread: string }) {
 }
 
 /**
- * In a task's thread (seshat#133): no mention, which would wake nobody;
- * "Ask with a queue question" instead, linking to the question form on
+ * In a task's thread, beside its mentions (seshat/turns#3): a decision is
+ * asked with "Ask with a queue question", linking to the question form on
  * the task's step in its open layer (its page), else the task's page.
  */
 export function AskWithQuestion({ task }: { task: number }) {
