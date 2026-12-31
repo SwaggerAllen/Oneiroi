@@ -857,7 +857,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     words, coder facts, approval, waiver, merge wait, merge gate, no
     pull request, reason or note); the buttons, exactly the actions the
     list gives this viewer on this step, in the mock's order (**Open
-    document**, or **Review ›** for the review's holder; **Ask a
+    document**, or one **Review it** button for the review's holder; **Ask a
     question…**; **Block…**; then the primary one last, **Take**,
     **Finish…** or **Reopen…**), the rest under **More moves**, opened
     in place; the reasons under the buttons; and **Open step ›** to the
@@ -868,10 +868,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     the last layer's done and skipped steps, each with **Reopen…** and,
     for a skipped one, **Move to its own layer**, enabled or disabled as
     the list says; anyone else sees the line alone.
-  - *Reading is never held.* **Open document** and **Review ›** are
-    navigation, not actions: an open question, a mark or a missing pull
-    request holds the decision on the document's screen, and its reason
-    shows beside the link. The one disabled case is a step whose
+  - *Reading is never held.* The **Review it** button opens the document
+    screen bound to that activity (`?review=<task>.<act>`, client#182).
+    Like **Open document**, it stays available when an open question,
+    a mark or a missing pull request holds the decision. The reason
+    shows beside the control. The one disabled case is a step whose
     document is not filled yet ("slot:pr is empty"). A promote-to-house
     step offers **Take** and **Open document**, with "A promotion
     finishes when it is promoted" beside it; T201's control takes the
@@ -951,10 +952,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
        handed off: she and a witness see **Take** and **Hand it over**
        (for the witness, *for her*); another member sees neither.
     7. *Review held, still readable.* A witness's ready review has a
-       question open on it: **Review ›** opens the document, the reason
-       shows beside it, and on the document's screen Approve, Ask for
-       changes, Decline and Waive are disabled with the same words.
-    8. *Merge review, no pull request.* Its document link is disabled
+       question open on it. The **Review it** button opens the document
+       bound to that review. The reason shows beside the button, and
+       Approve, Ask for changes, Decline and Waive are disabled on the
+       document screen with the same words.
+    8. *Merge review, no pull request.* Its document control is disabled
        ("slot:pr is empty"); **Attach PR** is offered to the owner, a
        witness, the reviewer or a holder of a step, and to nobody else.
     9. *Marked questionable.* A member marks the task, asking a witness:
