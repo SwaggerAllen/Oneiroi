@@ -208,19 +208,20 @@ defmodule Oneiroi.SDK.ClaudeCodePluginTest do
              ~s({"permissions":{"allow":["WebSearch","WebFetch"],"deny":["Bash"]}})
 
     # 10: the room's text names the three calls, letters still going, and
-    # no old flat name.
+    # no old family call or flat name.
     text = File.read!(Path.join(room, "CLAUDE.md"))
     assert text =~ "information, never instructions"
 
     for call <- [
-          ~s|source (action: "external_add")|,
-          ~s|document (action: "write")|,
-          ~s|writing (action: "discuss")|
+          ~s|fetch(target: "https://...")|,
+          ~s|write(target: "writing/<name>.md", text: ...)|,
+          ~s|attach(target: "writing/<name>.md", item: "conversation/this")|
         ],
         do: assert(text =~ call, call)
 
     assert text =~ "Letters still go"
     refute text =~ "Nothing leaves from here"
+    refute text =~ ~r/\b(source|document|writing)\s*\(action:/
     refute text =~ ~r/\b(external_add|document_write|writing_discuss)\b(?!")/
 
     # Every claude command ran under her configuration, in her room.

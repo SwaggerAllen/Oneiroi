@@ -450,24 +450,42 @@ defmodule OneiroiWeb.WritingRoomTest do
              rpc(build_conn(), ctx.other, "initialize", %{})
   end
 
-  # The room's own text against the code: each call its CLAUDE.md names
-  # resolves in the registry and is a write the room may run.
   describe "the room's CLAUDE.md" do
     setup do
       [_, text] =
         Regex.run(~r/cat > "\$folder\/CLAUDE.md" << 'EOF'\n(.*?)\nEOF/s, File.read!(@writer))
 
-      calls = for [_, f, a] <- Regex.scan(~r/(\w+) \(action: "(\w+)"\)/, text), do: {f, a}
-      {:ok, calls: calls}
-    end
-
-    test "names calls the registry has", %{calls: calls} do
+      calls = Regex.scan(~r/`(\w+\([^`]*\))`/, text, capture: :all_but_first)
       assert length(calls) == 3
-      for {f, a} <- calls, do: assert(Toolkit.action_resolve(f, a), "#{f} #{a}")
+
+      actions =
+        for [call] <- calls do
+          example =
+            call
+            |> String.replace("https://...", "https://example.com/a")
+            |> String.replace("<name>", "piece")
+            |> String.replace("text: ...", ~s|text: "A draft."|)
+
+          {verb, _, [args]} = Code.string_to_quoted!(example)
+          params = Map.new(args, fn {key, value} -> {Atom.to_string(key), value} end)
+          assert {:ok, entry, _} = Verbs.translate(Atom.to_string(verb), params)
+          entry.key
+        end
+
+      {:ok, actions: actions}
     end
 
-    test "names only writes the room may run", %{calls: calls} do
-      for {f, a} <- calls, do: assert({f, a} in WritingRoom.allowed(), "#{f} #{a}")
+    test "keeps a source, keeps a draft and takes it to her witness", %{actions: actions} do
+      assert actions == ~w(external_add document_write writing_discuss)
+    end
+
+    test "names only writes the room may run", %{actions: actions} do
+      allowed =
+        for {family, action} <- WritingRoom.allowed(), kind(family, action) == :write do
+          Toolkit.action_resolve(family, action).key
+        end
+
+      for action <- actions, do: assert(action in allowed)
     end
   end
 end
