@@ -67,7 +67,11 @@ defmodule Oneiroi.Seshat.Sources.Researches do
          provenance = row.ledger && %{ledger: row.ledger},
          {:ok, notes} <- write_notes(resident_id, dir, sources, actor, provenance),
          {:ok, _} <-
-           Library.documents_write(resident_id, dir <> "/task.md", task(row, found, notes), actor,
+           Library.documents_write_landed(
+             resident_id,
+             dir <> "/task.md",
+             task(row, found, notes),
+             actor,
              core: true,
              provenance: provenance
            ),
@@ -109,7 +113,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
         do:
           resident_id
           |> research(number)
-          |> then(&tell(resident_id, &1, "could not be done: #{reason}"))
+          |> then(&tell(resident_id, &1, "failed: #{reason}"))
 
       :ok
     end
@@ -133,7 +137,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       path = "#{dir}/#{i}-#{slug(title)}.md"
       content = "# #{title}\n\nSource: #{url}#{pinned_copy(resident_id, url)}\n\n#{notes}\n"
 
-      case Library.documents_write(resident_id, path, content, actor,
+      case Library.documents_write_landed(resident_id, path, content, actor,
              core: true,
              provenance: provenance
            ) do

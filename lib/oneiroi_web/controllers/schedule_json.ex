@@ -101,15 +101,22 @@ defmodule OneiroiWeb.ScheduleJSON do
 
   defp free_time_slot_schema do
     object(
-      [:time, :today],
+      [:time, :today, :due],
       %{
         time: string(),
+        due: %Schema{
+          type: :string,
+          format: :"date-time",
+          description:
+            "the instant the slot is due today, so a client compares instants and not clock strings (sunna/free_time#3)"
+        },
         surface_additions: %Schema{type: :array, items: string()},
         surface_additions_by: nullable_string(),
         today: %Schema{
           type: :string,
           nullable: true,
-          description: "\"ran\", \"failed: <kind>\", or null when it has not come yet"
+          description:
+            "\"ran\", \"rested: <reason>\", \"failed: <kind>\", \"missed\" or \"missed: <reason>\" (sunna/free_time#3), or null when nothing is recorded yet"
         }
       },
       title: "FreeTimeSlot",
@@ -119,7 +126,7 @@ defmodule OneiroiWeb.ScheduleJSON do
 
   defp free_time_run_schema do
     object(
-      ~w(day slot outcome session_key at turns did)a,
+      ~w(day slot outcome session_key at due noticed_at turns did)a,
       %{
         day: string(),
         slot: %Schema{
@@ -127,9 +134,27 @@ defmodule OneiroiWeb.ScheduleJSON do
           nullable: true,
           description: "HH:MM in the resident's zone, null when it ran off a slot"
         },
-        outcome: %Schema{type: :string, description: "\"ran\" or \"failed: <reason>\""},
+        outcome: %Schema{
+          type: :string,
+          description:
+            "\"ran\", \"rested: <reason>\", \"failed: <reason>\", \"missed\" or \"missed: <reason>\" (sunna/free_time#3)"
+        },
         session_key: nullable_string(),
         at: instant(),
+        due: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "a missed slot's due instant, equal to its `at`; null on every other row (sunna/free_time#3)"
+        },
+        noticed_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "when a missed slot was noticed; null on every other row (sunna/free_time#3)"
+        },
         turns: %Schema{type: :integer},
         did: %Schema{
           type: :array,
@@ -139,7 +164,7 @@ defmodule OneiroiWeb.ScheduleJSON do
       },
       title: "FreeTimeRun",
       description:
-        "One free-time run or round remembered (brain#53, sunna#25, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened."
+        "One free-time run or round remembered (brain#53, sunna/free_time#4, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened."
     )
   end
 

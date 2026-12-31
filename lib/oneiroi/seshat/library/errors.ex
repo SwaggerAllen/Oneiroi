@@ -165,6 +165,10 @@ defmodule Oneiroi.Seshat.Library.Errors do
        "the store refused a file's index rows; that file is left unindexed and the rest of the run is written (seshat/library#4)",
        remedy:
          "read the run's code in the log; the file stays changed and the next run tries it again"},
+      {:seshat_write_landed,
+       "a write failed after its file landed in her repository with exactly the words sent, so what it answers was recorded (seshat/sources#2, xenia#32); only the failure's class and stack are logged",
+       remedy:
+         "read the log line's class and stack for the late failure; the answer stands and nothing need be sent again"},
       {:seshat_search_timed_out,
        "the library's search by meaning ran past SESHAT_SEARCH_TIMEOUT_MS through the chunk index too: exactly and then approximately, or approximately as asked (seshat#198)",
        remedy:

@@ -1380,11 +1380,11 @@ defmodule Oneiroi.Seshat do
   @spec book_rights() :: [String.t()]
   defexport(book_rights(), do: Sources.books_rights())
 
-  @doc "A route's landing (xenia#19): the reader's reading written as the platform writes, into the kind the route names; the route checked the kind is one she writes."
+  @doc "A route's landing (xenia#19): the reader's reading written as the platform writes, into the kind the route names; the route checked the kind is one she writes. A write that failed after its file landed with exactly these words counts as done (xenia#32)."
   @spec land(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(land(resident_id, path, content, actor),
-    do: Library.documents_write(resident_id, path, content, actor, core: true)
+    do: Library.documents_write_landed(resident_id, path, content, actor, core: true)
   )
 
   @doc "Every folder the library keeps for the resident, her own kinds' among them (sima-qian#48, seshat#51)."

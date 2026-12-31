@@ -445,3 +445,6 @@ A retry after a timeout is the common case, and an insertion edit applied twice 
 ## #9
 The group's transaction ran past DBConnection's fifteen-second checkout default while a large file's chunk vectors were inserted, and the connection error escaped a rescue that caught only the store's own errors, so the run raised and failed the write that asked it. Most of those writes had landed. The bound gives a large group the time it needs, and a connection fault, like any store refusal, is one group's.
 
+## #10
+
+A draft made twice is a second post waiting on her publication, and a path alone is used again when a piece is rewritten and approved anew, so the approval's time is what tells one draft from the next. Reporting only while the same approval is listed keeps an old address off a new approval.

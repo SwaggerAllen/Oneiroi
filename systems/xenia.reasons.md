@@ -174,3 +174,11 @@ The pass finds its own day so that no caller, schedule or person, can tell it wh
 A day nobody finished must not send tomorrow what was approved for today, and the settlement is the platform's own so it never reads as his decision.
 
 No pre-plugin record is settled because the original influencer mode was never used, so there is none to carry or close.
+
+## #32
+
+Each wait compiled a digest again whenever Oneiroi did not take the last one, and a digest whose file had landed but whose request failed after it was compiled hundreds of times over days, each a model run on the witness's plan. Keeping the request as it was sent makes a resend cost nothing and write the same file, the bounds stop a server that never takes it from costing anything more, and a request that never left the machine reached nobody, so it cannot have been acted on. The open list decides what is finished because only Oneiroi knows whether an answer it answered with an error was recorded. A failure is posted until it lands, since one lost leaves the number open and the asker waiting.
+
+## #33
+
+A reply out under her name cannot be taken back, so sending it twice is worse than reporting it late. Recording it before any report means no answer from Oneiroi can make it look unsent; the report goes on until Oneiroi takes it, because until then the witness sees it approved and unsent.
