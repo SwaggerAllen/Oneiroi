@@ -253,7 +253,7 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   - Narrow screens, keyboard and focus as the rest of the page. Not
     decided: a sticky Add on long conversations (the build's).
 - **A message in the viewer** (proposed by task #202's decision
-  transfer, not built, for its review to settle; client#191): in a
+  transfer, not built, and accepted by its review; client#191): in a
   human-correspondence/ document, each message section's marker line is
   not shown, and its added line reads as plain small text without its
   `<sub>` tags; the file is unchanged.

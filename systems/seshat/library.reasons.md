@@ -434,6 +434,8 @@ One add, one message, because the record's whole use is to say who said what and
 
 A section has to carry text that may contain anything, a rule, a heading or something that looks like a marker, and still be found exactly. Declaring the body's length in the marker and jumping over it is the only reading that never looks inside the words, so no text can split a section or fake one. Placing before the first strictly later key gives one answer even when the file is out of order, keeps ties in the order they were added, and makes every add a single insertion, which is what lets the history show one message a version. A hand edit is placed at the end and said rather than refused, because refusing would lock him out of a conversation over markup he may never see, and saying it keeps the problem visible. Checking the stored bytes before writing catches any later step that changed the section's length, which would otherwise make the document unparseable from there on.
 
+The parser lets whitespace follow the last body, since editors and hand edits leave it there. An add at the end placed after that whitespace would leave the old last body ending at neither a separator nor the document's end, so a valid section would stop parsing and every later add would land as if the document were hand-edited. Inserting at the end of the body the parser found keeps the old body ending at the new separator and the new one at the document's end, and leaves the whitespace where it was, so the add is still one insertion. E is taken from the parser and not from where the trailing whitespace starts, because that run begins with the body's own last newline. Whitespace is a fixed set of four bytes so every reader decides the end the same way. A legacy body runs to the next boundary, so whitespace after it is its own and an add after it harms nothing.
+
 ## #12
 
 A section needs an identity that survives reordering, retries and moves, so that something can cite one message and no other. Computing it from the client's submission gives the same id on every attempt with nothing stored between requests: a busy answer writes nothing, so a random id from the server would come out different on the retry unless it were kept somewhere. Looking the id up before anything else is what makes a retry after a lost answer safe: it finds what landed and says so, instead of a duplicate prompt or a taken refusal for his own message.
@@ -464,4 +466,4 @@ The answers are named because the client acts differently on each one: it clears
 
 ## #19
 
-The examples are what the build is held to: each is a case the proposal's review asked to see covered, and stating them here lets the build's tests be read against them.
+The examples are what the build is held to: each is a case the proposal's review or the transfer's review asked to see covered, and stating them here lets the build's tests be read against them.
