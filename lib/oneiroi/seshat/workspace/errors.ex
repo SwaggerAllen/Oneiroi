@@ -40,6 +40,10 @@ defmodule Oneiroi.Seshat.Workspace.Errors do
       {:seshat_house_files_removed,
        "a removed succession workspace's files are recorded no more (seshat#162, sima-qian#77)",
        remedy: "a later succession opens its own workspace"},
+      {:seshat_house_revision_unknown,
+       "a file's history read past more commits that changed only its platform front matter than one read holds, so the commit that last changed its words is unknown (seshat/workspace#3): it is never guessed",
+       remedy:
+         "the unit stays unresolved and its import waits; importing the space from rows that hold the revision, or a later change to its words, settles it"},
       {:seshat_house_import_unread,
        "a space's one-time import into the house's read model could not read every file at the repository's head, so it recorded nothing (seshat#163)",
        remedy: "the import's job tries again; until it lands the space is read as before"}
