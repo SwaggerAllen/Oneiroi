@@ -194,7 +194,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   else its newest held, nil when it holds none.
   """
   @spec turn_for(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t() | nil} | nil
   def turn_for(resident_id, adapter, named, pinned, label),
     do: Board.held_turn(resident_id, adapter, named, pinned, label)
 

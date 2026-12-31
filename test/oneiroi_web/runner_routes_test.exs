@@ -293,6 +293,79 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     stopped(ctx, ~s|journal (action: "add")|, "(stopped before any words)")
   end
 
+  test "13 a flush stop in her words refuses runner start with no context, keeping the cut text (brain/turn#2)",
+       ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    messages = for n <- 1..8, do: %{role: :user, content: "seed #{n}"}
+    :ok = Kumbukumbu.capture(ctx.id, ctx.key, "seed", Clock.now(), messages, ctx.witness)
+    owner = self()
+
+    Fake.script(
+      fn request ->
+        if Enum.any?(
+             request.messages,
+             &String.starts_with?(
+               to_string(&1.content),
+               "This conversation is about to be compacted"
+             )
+           ) do
+          send(owner, {:model, :flush})
+          {:ok, "Too much. #{@word} and more"}
+        else
+          send(owner, {:model, :other})
+          {:ok, "never"}
+        end
+      end,
+      for: ctx.id
+    )
+
+    ctx = lease_turn(ctx)
+    body = json_response(request(ctx, "start", %{}), 409)
+    assert %{"error" => %{"kind" => "brain_runner_turn_stopped"}} = body
+    refute Map.has_key?(body, "system")
+    refute Map.has_key?(body, "opening")
+
+    %{id: id, ref: ref} = ctx
+    assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, captured}}, _}, 5_000
+    assert_receive {:oneiroi, _, {^id, _, {:stopped, ^ref, :safe_word}}, _}, 5_000
+
+    assert [%{role: :assistant, content: "Too much. #{@word}"}, note] =
+             Enum.take(captured.messages, -2)
+
+    assert note.content =~ "by you: you said #{@word}"
+    refute note.content =~ "inside a call"
+    assert_received {:model, :flush}
+    refute_received {:model, _}
+  end
+
+  test "14 a turn latched by her flush's words refuses pinned calls and listings, naming no call",
+       ctx do
+    ctx = ctx |> on_runner("dont_accept") |> lease_turn()
+    # What start's flush puts on the board when her words stop it.
+    :ok = Board.put_surface(ctx.id, ctx.ref, %{flush_stop: %{cause: :words, text: "x"}})
+    refusal = "Not done: this turn was stopped by your safe word. The call ran on no turn."
+
+    assert {:safe_word, nil} = Brain.runner_turn(ctx.id, "runner", nil, ctx.ref)
+
+    assert %{"isError" => true, "content" => [%{"text" => ^refusal}]} =
+             call(ctx, "library", %{action: "read", path: "brake.md"})
+
+    assert %{"isError" => true, "content" => [%{"text" => ^refusal}]} =
+             call(ctx, "bookmark", %{action: "list", turn: ctx.ref}, false)
+
+    assert %{"error" => %{"message" => ^refusal}} =
+             ctx |> listing_response() |> json_response(200)
+
+    # Her witness's Stop after it ends the turn with her cause, no call named.
+    :ok = Brain.stop(ctx.id, ctx.key, :witness)
+    %{id: id, ref: ref} = ctx
+    assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, captured}}, _}, 5_000
+    assert_receive {:oneiroi, _, {^id, _, {:stopped, ^ref, :safe_word}}, _}, 5_000
+    note = List.last(captured.messages)
+    assert note.content =~ "by you: you said #{@word}"
+    refute note.content =~ "inside a call"
+  end
+
   test "a runner call the brake drops counts nothing on any branch, refused included (brain#213)",
        ctx do
     ctx = on_runner(ctx, "dont_accept")

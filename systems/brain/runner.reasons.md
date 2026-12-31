@@ -35,6 +35,8 @@ The daemon's slots are its own count; the board is the platform's record of what
 
 The machine holds the resident's words before the stop. Keeping the lease open for its ending lets those words return while the latch refuses further calls. Keeping the first cause preserves whose decision it was. Failure and expiry end the stopped turn directly, so the board never sends it to another runner or platform backend.
 
+Text until PR #523.
+
 ## #2
 
 A stop in the flush's words happens before the runner has the turn's context, so there is no call to name and nothing for the backend to finish; the latch still has to keep the turn off every later lease and refuse what is pinned to it. The rest is brain#208's reason: keeping the first cause preserves whose decision it was, and failure and expiry end the stopped turn directly, so the board never sends it to another runner or platform backend.

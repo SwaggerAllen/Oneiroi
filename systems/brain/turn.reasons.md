@@ -431,9 +431,13 @@ Decoded arguments let a safe word at the start of a new line stop the call even 
 
 The flush is part of the turn's opening. Ending the whole turn respects the stop before any reply is made. Keeping the session due for compaction records the actual result and lets the next turn try again.
 
+Text until PR #523.
+
 ## brain#209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+Text until PR #523.
 
 ## #2
 
