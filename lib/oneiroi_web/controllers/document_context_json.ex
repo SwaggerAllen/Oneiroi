@@ -262,11 +262,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
     %Schema{
       title: "ReviewEntry",
       description:
-        "One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words",
+        "One review of the viewer's a task's card carries (sunna/queue#51), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now",
       type: :object,
       additionalProperties: false,
       required:
-        ~w(task act name layer position artifact slot revision readable unreadable authorizes state controls hold opens)a,
+        ~w(task act name layer position artifact slot revision readable unreadable authorizes state controls hold opens submittable)a,
       properties:
         binding_properties()
         |> Map.delete(:activity)
@@ -279,6 +279,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
           artifact: %Schema{type: :string, nullable: true},
           slot: %Schema{type: :string, nullable: true},
           hold: nullable_ref("ReviewHold"),
+          submittable: %Schema{
+            type: :boolean,
+            description:
+              "hers to submit now (sunna/queue#51): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry"
+          },
           opens: %Schema{
             type: :object,
             additionalProperties: false,

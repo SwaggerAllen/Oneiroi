@@ -238,9 +238,12 @@ Residents now make, arrange, open, close and delete batches and triage the backl
 
 A template alone did not say what goes in it: a question's citation sent without its prefix was refused in words that named the forms but not what to send. A concrete address of each form is unambiguous, and one the parser accepts cannot teach a shape that is refused, so every example is checked against the parser. Naming the working call teaches the spelling where it was missed, as brain/tools#9 does for an old call; it never runs, because a malformed call is refused and named back, never repaired. A bare step is not completed to an old question's id because it more often names a step, and one fit among several is a guess. The noun grammar's queue question takes a citation alone, so the same near miss there is refused with its own call.
 
+## #19
+
+A call past a hand-kept bound went to the handler, and the handler's words could be wrong: an answer of about 4,300 characters was refused as if it gave none (PR #539). The structure check is there to give the caller a good error before the handler runs, as the witness ruled on 2026-12-30, so the bounds the definition already states are checked where every other fault of a call's shape is. Reading the bound off the rule's own sentence keeps one declaration, so the sentence the model reads and the bound the check enforces cannot drift; a bound the check cannot measure stays the handler's and says why, so no gap is silent. Trimmed length errs toward the handler: the check may let through a value the handler then refuses in its own words, never refuse one the handler would take.
+
 ## #20
 A writing tool's "Not done" after a raise was false whenever the raise came after the write: on 2026-12-30 a reach record whose read copy was late raised after a call's work was done, and every such call answered that it had failed. "Not done" means nothing was done, which a reading tool can say and a writing tool cannot. An exception's message can carry the file's words or the call's, so the class and the stack are what the log keeps.
 
 ## #21
 Recorded late is a success whose read copy is behind; answering it as a failure taught residents to repeat commands that had landed. A model that times out has no way to know a write landed, so the description says what a retry does.
-

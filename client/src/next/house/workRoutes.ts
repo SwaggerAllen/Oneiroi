@@ -60,6 +60,14 @@ export const workPath = {
   templateActivity: (name: string, at: string) => `template/${name}/act/${at}`,
   /** The document screen; with `review` (client#41) bound to that one review activity. */
   doc: (citation: string, review?: string | null) => withQuery(`doc/${citation}`, { review }),
+  /**
+   * Where a review of hers is taken from its activity's page (Review it):
+   * the document screen at the activity's artifact, bound to no activity,
+   * which reads the review open for her there and its revision (a pin, a
+   * document's head or a pull request's). The backlog card's button goes
+   * here too for a review read only on its own page (client#58).
+   */
+  reviewIt: (artifact: string): string => workPath.doc(artifact),
   /** Work's Chat, a thread open in it, filtered (client#34). */
   chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
   /** A task's session in Work's Chat (client#43): a resident's by her id, or `worker`. */

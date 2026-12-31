@@ -1015,7 +1015,7 @@ export function queueRoutes(base: string) {
       return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
-    /** The viewer's reviews the backlog's cards carry (sunna/queue#4), in each task's layer order. The house's queue alone. */
+    /** The viewer's reviews the backlog's cards carry (sunna/queue#51), in each task's layer order. The house's queue alone. */
     queueReviewEntries: () => call<{ entries: ReviewEntry[] }>('GET', `${base}/reviews`),
     /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
     queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),

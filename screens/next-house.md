@@ -427,14 +427,19 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   input the Backlog lists apart, under **Outside the backlog**, those it
   has no entry for (a task in triage, one a schedule opened), each
   saying why; an empty list says `No open task is waiting on input`.
-  *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
-  the viewer's on it, ready, active, pending behind a layer, blocked, waived or
-  waiting on its merge: **Review →** for one, **Review (n) ▾** for
-  several, each naming its activity and the revision it opens, a held
-  one its hold in the server's words; a tap opens the document screen
-  at that revision bound to that activity, or the activity's page (or
-  the pull request) where the screen cannot display it. In every view,
-  held entries included.
+  *Built on PR #472, made one button (sunna/queue#51, client#58):* a card
+  carries one **Review →** button only while a review of the viewer's on
+  it is hers to submit now, by the server's flag: its approval held by
+  nothing, on a document the screen can display. It names that activity
+  and the revision it opens (`1.2 · the document @ 0123456`) and opens
+  the document screen at that revision bound to that activity, where the
+  review is submitted; a pull request's or an external page's opens the
+  page its activity page's **Review it** opens (the document screen at
+  its artifact, bound to no activity). A held review (an open question,
+  its layer still to open, blocked, waived, waiting on its merge, a pull
+  request with no revision the platform can read) gives no button. With two or
+  more hers to submit now, the first in the task's layer order (on the
+  story's #2, `2.2` before `2.5`); never a menu. In every view.
 - **Sort by dependencies** (sunna#244 to #247).
   On Everyone's Backlog in the house and in a succession workspace,
   each populated batch, hand or rule, carries **Sort by dependencies**
