@@ -216,6 +216,63 @@ defmodule OneiroiWeb.ConversationsApartTest do
            )
   end
 
+  test "a call naming a turn that has closed lands on its own conversation's open turn, never on another conversation's stale one",
+       ctx do
+    a = open(ctx, "/w/catapult")
+    Clock.Fake.advance(1)
+    b = open(ctx, "/w/Oneiroi")
+
+    # A's first turn ends; its second opens; then B starts a turn it
+    # never ends, the newest open turn of the adapter from then on.
+    %{"turn_ref" => a1} = start(ctx, a, "first in catapult")
+    capture(ctx, a, a1, "first in catapult")
+    Clock.Fake.advance(1)
+    %{"turn_ref" => a2} = start(ctx, a, "second in catapult")
+    Clock.Fake.advance(1)
+    %{"turn_ref" => stale} = start(ctx, b, "left open")
+
+    # A's model still names its first turn: the call stays in A.
+    assert %{"isError" => false, "content" => [%{"text" => text}], "_meta" => meta} =
+             call(ctx, "bookmark", %{action: "add", line: "still A", summary: "s", turn: a1})
+
+    assert %{"oneiroi/turn" => %{"ref" => ^a2, "rule" => "conversation"}} = meta
+    assert text =~ "Bookmarked as #1."
+
+    assert text =~
+             "(The turn named has closed, so this went to the turn open now in its own conversation. Name this turn as `turn`, as your context gives it, to keep it on this conversation.)"
+
+    assert [%{session_key: ^a, anchor_ref: ^a2}] = Kumbukumbu.bookmarks(ctx.id)
+
+    # A read lands there too, and says nothing of it.
+    assert %{"isError" => false, "_meta" => %{"oneiroi/turn" => %{"ref" => ^a2}}} =
+             listed = call(ctx, "bookmark", %{action: "list", turn: a1})
+
+    refute listed["content"] |> hd() |> Map.get("text") =~ "has closed"
+
+    # A ends too: B's stale turn is the only one open, and the call
+    # naming A's turn is refused by name, on the listing as on a call.
+    capture(ctx, a, a2, "second in catapult")
+
+    assert %{"isError" => true, "content" => [%{"text" => refused}]} =
+             call(ctx, "bookmark", %{action: "add", line: "nowhere", summary: "s", turn: a2})
+
+    assert refused =~ "the turn this call names (#{a2}) has closed"
+    assert [_one] = Kumbukumbu.bookmarks(ctx.id)
+    assert {^b, ^stale} = Kumbukumbu.open_turn(ctx.id, "laptop")
+
+    listing =
+      ctx
+      |> adapter()
+      |> post("/mcp", %{jsonrpc: "2.0", id: 2, method: "tools/list", params: %{turn: a2}})
+      |> json_response(200)
+
+    assert inspect(listing) =~ "the turn this call names (#{a2}) has closed"
+
+    # A ref no conversation holds still falls back, as before.
+    assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => ^stale, "rule" => "newest"}}} =
+             call(ctx, "bookmark", %{action: "add", line: "made up", summary: "s", turn: "t-none"})
+  end
+
   test "two sessions open at once keep their bookmarks apart: a call lands on the turn it names, and says where it went when it names none",
        ctx do
     a = open(ctx, "/w/catapult")
@@ -264,11 +321,17 @@ defmodule OneiroiWeb.ConversationsApartTest do
              %{number: 3, session_key: ^b, anchor_ref: ^b_ref}
            ] = ctx.id |> Kumbukumbu.bookmarks() |> Enum.sort_by(& &1.number)
 
-    # A turn already captured is not open: naming it falls back too.
+    # A turn already captured is not open, and its conversation has no
+    # other: naming it is refused by name, never sent to B's turn.
     capture(ctx, a, a_ref, "in catapult")
 
-    assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => ^b_ref, "rule" => "newest"}}} =
+    assert %{"isError" => true, "content" => [%{"text" => refused}]} =
              call(ctx, "bookmark", %{action: "add", line: "late", summary: "s", turn: a_ref})
+
+    assert refused ==
+             "Not done: the turn this call names (#{a_ref}) has closed, and its conversation has no turn open now. The call ran on no other turn."
+
+    assert length(Kumbukumbu.bookmarks(ctx.id)) == 3
 
     # The tools say they take it.
     %{"result" => %{"tools" => tools}} =

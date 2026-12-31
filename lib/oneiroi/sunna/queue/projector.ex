@@ -621,6 +621,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     on_activity(multi, e, fn multi ->
       multi
       |> act(e,
+        binding_state: "live",
         binding_session_key: e.session_key,
         binding_title: e.title,
         binding_since: e.at,

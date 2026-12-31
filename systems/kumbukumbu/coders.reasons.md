@@ -30,8 +30,13 @@ A hook that reports asynchronously can reach the platform after the only evaluat
 ## kumbukumbu#178
 The writing room reports the same runtime as a Claude Code coder, so a runtime alone cannot identify who can carry a queue step or delegate it. Old conversation records keep their adapter names after a rename. One recorded holder makes a new opening or deliberate resume the place to reach her coder even if moving the traffic takes several writes. Capturing the witness's prompts preserves the record if the displaced runtime is still running. Keep the two hand-off callers on the existing `open_coder_conversations/2` read. It can filter in the query or after it as long as both callers and lease eligibility use the same criterion.
 
+Text until PR #525.
+
 ## kumbukumbu#179
 A wake already issued to an old key can come back after its letter moved. Recording supersession preserves the meaning of an answer as a turn that took the wake and prevents the old nonce being used again after a resume. The fixed line corrects the delivery the old prompt promised. A prompt with no turn reference can still be spooled, so the refused platform prompt itself must be dropped.
+
+## #2
+kumbukumbu#178's reasons stand. A slot taken only by an opening or a deliberate resume left a working conversation no way back once any other conversation of her runtime opened after it: a one-off session in another folder took the slot, the sweep ended the working conversation, and every later hand-off and letter went to a conversation nobody was in while the one doing the work saw an empty inbox. Its watch kept asking and was told nothing waited. Taking the slot back at a turn start, only from a holder gone silent, sends the traffic to the conversation that is working without letting two working conversations trade it at every turn. Using the deliberate resume's path keeps one way to take the slot and one sweep. An in-flight turn counts as heard so a long turn is not displaced mid-work; a runtime killed mid-turn stops counting at kumbukumbu#119's bound. The hour is a guess, longer than a working session's pauses. A holder that has ended is the plainest silence, and the one a one-off run leaves: its end ended the bindings it held and kept its letters, so a take-back that superseded only open conversations moved nothing, and its ended key had to be superseded too. Two one-off runs in a row leave two: the second opened after the first ended, so it took nothing from it, and a take-back that reached only the last holder left the first one's letters and bindings where nobody was. Reaching back to the displacement, and no further, brings everything taken from the working conversation since then and nothing a stranger conversation held before it.
 
 ## kumbukumbu#202
 

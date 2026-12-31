@@ -114,6 +114,8 @@ by its rule. Only the open turns of this adapter's for this resident
 can be named, so a stale or invented ref, or another adapter's, never
 moves a write anywhere the old rule would not have.
 
+Text until PR #525.
+
 ## kumbukumbu#42
 "Open" cannot be read from the protocol: a runtime that quits says
 nothing. A turn in flight is certainly open; a turn or an opening
@@ -268,6 +270,9 @@ The transcript line keeps a call as `name(arguments) -> output`, which cannot al
 ## kumbukumbu#258
 
 The witness needs to see a call exactly to diagnose what went wrong with it: the arguments as emitted beside what the tool received, the schema that was offered, and the refusal. A view that cut or reformatted any of it would hide the faults it exists to show. The server decides every refusal, so the client never holds something it is asked to hide, and a sealed or private turn gives him no more through this view than through the transcript. The labels say what the platform can know and no more: emitted is the platform's edge, and a runner's schema is what the platform gave the runner. A wake answering a sealed letter has no message of its own, so when it fails nothing in its transcript carries the seal; its failure does, or a failed turn would open to him with the letter's words in its calls.
+
+## #2
+kumbukumbu#41's reasons stand but for its last sentence. A closed turn's ref, still in a model's context from an earlier turn, moved a call onto the adapter's newest open turn, which could be another conversation's turn left open by a runtime that quit; with that the only turn open, a take read the attribution as sure and bound the step there, and its hand-off went to a conversation that never asked for it. A closed turn names its conversation as surely as an open one does, since the turn's row says which conversation holds it. Refusing where that conversation has no turn open, rather than falling back, keeps a call off any conversation it did not name, and the refusal names the turn, as a runner's refusals do (brain#172), so the model can see what to fix. A ref no conversation holds names none, and keeps the old fallback.
 
 ## #6
 

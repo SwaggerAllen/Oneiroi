@@ -42,14 +42,20 @@ defmodule Oneiroi.Sunna.Coder.Sweeps do
     end
   end
 
+  # A superseded holder that had ended (a take-back, kumbukumbu/coders#2)
+  # may hold bindings its end already ended, or that the job ending them
+  # has yet to reach: both come to the new holder, live there.
   defp move_bindings(id, old, target) do
     assignee = Rules.assignee_print(Rules.assignee_coder(id))
+    states = if ended?(id, old), do: ["live", "ended"], else: ["live"]
 
     old
-    |> Bindings.bound_to(["live"])
+    |> Bindings.bound_to(states)
     |> Enum.filter(&(&1.assignee == assignee))
     |> each(&Bindings.move_binding(&1, old, target))
   end
+
+  defp ended?(id, key), do: match?(%{ended: true}, Kumbukumbu.conversation(id, key))
 
   defp end_conversation(id, old, replacement),
     do: Kumbukumbu.end_session(id, old, "superseded by #{replacement}", Actor.platform())

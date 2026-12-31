@@ -513,6 +513,19 @@ defmodule Oneiroi.Kumbukumbu do
     do: Coders.coder_slots_supersession(resident_id, key)
   )
 
+  @doc """
+  When nothing has been heard from a coder's conversation within the
+  silence bound (kumbukumbu/coders#2), when it was last heard; nil while it is
+  heard from. An unknown or ended conversation is silent, heard never.
+  """
+  @spec coder_silence(String.t(), String.t() | nil) :: %{heard_at: DateTime.t() | nil} | nil
+  defexport(coder_silence(resident_id, key),
+    do:
+      if(Coders.coder_slots_silent?(resident_id, key),
+        do: %{heard_at: Coders.coder_slots_heard_at(resident_id, key)}
+      )
+  )
+
   @doc "Recovers a slot-taking for the exact lifecycle event. The caller holds the slot lock."
   @spec recover_coder_slot(String.t(), String.t(), String.t(), integer()) ::
           :ok | {:error, term()}
@@ -1120,12 +1133,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec open_turn(String.t(), String.t()) :: {String.t(), String.t()} | nil
   defexport(open_turn(resident_id, adapter), do: Conversations.open_turn(resident_id, adapter))
 
-  @doc "The turn an adapter's tool call belongs to and the rule that chose it: the named open turn, else the newest (kumbukumbu#41)."
+  @doc "The turn an adapter's tool call belongs to and the rule that chose it: the named open turn; for a named closed turn its conversation's open turn, else none; else the newest (kumbukumbu/conversations#2)."
   @spec attribute(String.t(), String.t(), String.t() | nil) :: %{
           session_key: String.t() | nil,
           turn_ref: String.t() | nil,
           label: String.t() | nil,
-          rule: :named | :newest | :none,
+          rule: :named | :conversation | :closed | :newest | :none,
           open: non_neg_integer()
         }
   defexport(attribute(resident_id, adapter, turn_ref),

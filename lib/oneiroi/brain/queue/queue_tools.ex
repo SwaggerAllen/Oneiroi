@@ -1578,7 +1578,17 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     art = if a.artifact, do: " on #{a.artifact}#{pin(a.approved_pin || a.pin)}", else: ""
     named = if a.name, do: "#{a.name} (#{a.type})", else: a.type
 
-    "#{a.act_id} #{named}#{art}#{head_words(h, a.type, a.view, a.artifact)} · #{name_of(a.assignee, names)} · #{a.view}#{extra(a)}"
+    "#{a.act_id} #{named}#{art}#{head_words(h, a.type, a.view, a.artifact)} · #{name_of(a.assignee, names)} · #{a.view}#{bound_words(a)}#{extra(a)}"
+  end
+
+  # Where her coder's step stands with its conversation, in the step
+  # page's words (sunna#219, sunna/coder#14), so a hand-off nobody reads
+  # shows on her own read of the task.
+  defp bound_words(a) do
+    case Sunna.queue_binding_view(a) do
+      %{words: words} when is_binary(words) -> " · " <> words
+      _none -> ""
+    end
   end
 
   # The head a live review is checked against (brain#141): the commit

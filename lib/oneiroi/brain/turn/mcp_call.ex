@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Turn.MCPCall do
   @moduledoc """
   One MCP tool call from an adapter, and one tools/list, from the
-  request's params to the answer (spec §8; kumbukumbu#41, brain#155,
+  request's params to the answer (spec §8; kumbukumbu/conversations#2, brain#155,
   brain#172): the turn the call lands on, the safe word's brake, the
   turn check, the one execute path (brain#137) and, for a runner, the
   call kept for its turn's capture. The MCP server's controller keeps
@@ -9,9 +9,11 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
   the turn header.
 
   Every tool runs in a turn: the one the call names in `turn` when that
-  is an open turn of this adapter's, else the adapter's newest open turn
-  (kumbukumbu#41); for a runner adapter the turn its run's header pins
-  comes first (brain#172). Memory/use uses `turn` for the learning
+  is an open turn of this adapter's; when it names a closed turn of one
+  of the adapter's conversations, that conversation's open turn, or
+  none, the call refused naming the turn it named; else the adapter's
+  newest open turn (kumbukumbu/conversations#2); for a runner adapter the
+  turn its run's header pins comes first (brain#172). Memory/use uses `turn` for the learning
   subject and `source_turn` for attribution. A tool that needs a turn
   with none open answers in words, as the brain's own tools do on misuse.
   """
@@ -76,8 +78,10 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
   end
 
   defp tools_for(adapter, named, _pinned) do
-    attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named)
-    {:ok, Tools.mcp_listing(turn_of(adapter, attribution))}
+    case Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, named) do
+      %{rule: :closed} -> {:refused, closed_refused(named)}
+      attribution -> {:ok, Tools.mcp_listing(turn_of(adapter, attribution))}
+    end
   end
 
   # Her runner's turn (brain#155, #159, #172): the call lands on the
@@ -171,6 +175,27 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
        ) do
     {named, arguments} = tool_arguments(name, params)
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, ref(named))
+
+    if attribution.rule == :closed do
+      closed(adapter, name, arguments, ref(named))
+    else
+      landed(name, call_id, adapter, named, arguments, attribution)
+    end
+  end
+
+  # A call naming a closed turn whose conversation has none open
+  # (kumbukumbu/conversations#2) ran nowhere: refused by name, and her
+  # safe word in it is still a drop with nothing to stop.
+  defp closed(adapter, name, arguments, named) do
+    label = dropped_label(name, encode(arguments))
+    refused(%{resident_id: adapter.resident_id}, name, arguments, label)
+
+    if label,
+      do: stopped(label),
+      else: {:ok, %{content: [%{type: "text", text: closed_refused(named)}], isError: true}}
+  end
+
+  defp landed(name, call_id, adapter, named, arguments, attribution) do
     turn = turn_of(adapter, attribution)
 
     encoded = encode(arguments)
@@ -296,10 +321,12 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
   end
 
   # The conversation a coder's call surely came from, for a take to bind
-  # its step there (sunna#219): the one whose open turn the call named, or
+  # its step there (sunna#219): the one whose open turn the call named,
+  # the one whose closed turn it named (kumbukumbu/conversations#2), or
   # the only one with a turn open; nil when the newest of several was a
   # guess, or none is open.
   defp sure(%{rule: :named, session_key: key}), do: key
+  defp sure(%{rule: :conversation, session_key: key}), do: key
   defp sure(%{rule: :newest, open: 1, session_key: key}), do: key
   defp sure(_attribution), do: nil
 
@@ -325,6 +352,13 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
     do:
       "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not leased to this runner: its lease lapsed or another runner holds it. The call ran on no other turn."
 
+  # A call naming a closed turn of a conversation with none open
+  # (kumbukumbu/conversations#2): its own words name the turn, as a
+  # runner's refusals do (brain#172).
+  defp closed_refused(named),
+    do:
+      "Not done: the turn this call names (#{named}) has closed, and its conversation has no turn open now. The call ran on no other turn."
+
   defp arguments(%{} = arguments), do: arguments
   defp arguments(_other), do: %{}
 
@@ -346,6 +380,12 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
 
     "\n\n(#{why}, so this went to #{where}. Name this turn as `#{key}`, as your context gives it, to keep it on this conversation.)"
   end
+
+  # A write that named a closed turn and stayed in its conversation says
+  # so, whatever else was open (kumbukumbu/conversations#2).
+  defp fallback_note(:write, key, _named, %{rule: :conversation}),
+    do:
+      "\n\n(The turn named has closed, so this went to the turn open now in its own conversation. Name this turn as `#{key}`, as your context gives it, to keep it on this conversation.)"
 
   defp fallback_note(_kind, _key, _named, _attribution), do: ""
 end

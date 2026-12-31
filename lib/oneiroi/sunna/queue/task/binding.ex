@@ -10,7 +10,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Binding do
   the binding is still to that key; and a reopen clears it (any move
   that clears the handoff, `Acts.put_act/3`). A pending binding settles
   on the conversation that answered its wake. A slot-taking moves a
-  live binding directly from its superseded key to the holder.
+  live binding directly from its superseded key to the holder, and
+  a take-back from a holder that has ended moves its ended binding
+  there too, live (kumbukumbu/coders#2).
 
   And her primary's usage limit blocking a bound step once: idempotent on
   the step and the turn, a step no longer live recorded as refused, never
@@ -84,7 +86,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Binding do
 
   def execute(%{} = s, %C.MoveBinding{} = c) do
     case bound(s, c) do
-      %{state: "live", session_key: key} when key == c.from_key and key != c.session_key ->
+      %{state: state, session_key: key}
+      when state in ["live", "ended"] and key == c.from_key and key != c.session_key ->
         %E.BindingMoved{
           actor: c.actor,
           at: c.at,
@@ -197,7 +200,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Binding do
       )
 
   def apply(%{} = s, %E.BindingMoved{} = e),
-    do: rebind(s, e.act, session_key: e.session_key, title: e.title)
+    do: rebind(s, e.act, state: "live", session_key: e.session_key, title: e.title)
 
   def apply(%{} = s, %E.BindingEnded{} = e), do: rebind(s, e.act, state: "ended")
   def apply(%{} = s, %E.BindingResumed{} = e), do: rebind(s, e.act, state: "live")
