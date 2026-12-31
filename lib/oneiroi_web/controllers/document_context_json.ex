@@ -268,7 +268,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
     %Schema{
       title: "ReviewEntry",
       description:
-        "One review of the viewer's a task's card carries (sunna/queue#51), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now",
+        "One review of the viewer's a task's card carries (sunna/queue#52), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now",
       type: :object,
       additionalProperties: false,
       required:

@@ -1473,7 +1473,7 @@ defmodule Oneiroi.Sunna do
     do: Queue.review_read(household_id, task, act, me, key)
   )
 
-  @doc "The reviews of `me`'s the backlog's cards carry (sunna/queue#51), each read as `queue_review_read/5` reads one."
+  @doc "The reviews of `me`'s the backlog's cards carry (sunna/queue#52), each read as `queue_review_read/5` reads one."
   @spec queue_review_entries(String.t(), String.t()) :: [map()]
   defexport(queue_review_entries(household_id, me), do: Queue.review_entries(household_id, me))
 

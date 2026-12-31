@@ -4,7 +4,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   for one named review activity answers for it alone, with its revision,
   whether the document screen can display it, what approving authorizes
   and each decision's hold (sunna/queue#3); the viewer's review entries,
-  read the same way (sunna/queue#51); and the pinned reads the screen
+  read the same way (sunna/queue#52); and the pinned reads the screen
   reads at that revision, proved by content: a file changed after the
   pin still reads its old words there (seshat/household#6,
   seshat/library#3). Every acceptance example of those decisions is a
@@ -996,9 +996,9 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   defp to_hold(returns, to),
     do: Enum.find_value(returns["targets"], &(&1["act"] == to && &1["hold"]))
 
-  # ---- sunna/queue#51 ----
+  # ---- sunna/queue#52 ----
 
-  test "sunna/queue#51: the entries: none without a review of hers, one naming its target at its revision, two in order, a slot named, the screen's holds",
+  test "sunna/queue#52: the entries: none without a review of hers, one naming its target at its revision, two in order, a slot named, the screen's holds",
        ctx do
     lone = task!(ctx, [[draft(ctx, ctx.plan)]])
     one = task!(ctx, [[review(ctx, ctx.plan)]])
@@ -1032,7 +1032,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     end
   end
 
-  test "sunna/queue#51: blocked and task-wait holds read in their words on the entry", ctx do
+  test "sunna/queue#52: blocked and task-wait holds read in their words on the entry", ctx do
     n = task!(ctx, [[review(ctx, ctx.plan)]])
     :ok = Sunna.queue_block(ctx.h, n, "#{n}.1", "the house is moving", nil, ctx.andrew)
 
@@ -1138,7 +1138,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert Enum.filter(entries(ctx), &(&1["task"] in theirs)) == []
   end
 
-  # ---- sunna/queue#51 ----
+  # ---- sunna/queue#52 ----
 
   # The flag the card's one Review button reads: hers to submit now.
   defp flagged(ctx, n),
@@ -1147,7 +1147,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   defp approve(ctx, n, act, sha),
     do: move(ctx, n, act, "decide", %{outcome: "approved", note: "fine", pin: sha}).status
 
-  test "sunna/queue#51: only a review hers to submit now is flagged; held, waiting, question-held and waived ones are not, an external page or pull request at a pin is, and two ready ones are both, in layer order",
+  test "sunna/queue#52: only a review hers to submit now is flagged; held, waiting, question-held and waived ones are not, an external page or pull request at a pin is, and two ready ones are both, in layer order",
        ctx do
     sha = last(ctx, @plan)
     ready = task!(ctx, [[review(ctx, ctx.plan)]])
@@ -1233,7 +1233,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   # The class: over a seeded walk of moves, every entry the server flags
   # as hers to submit now is one the decide route approves, and every
   # readable one it leaves unflagged the route refuses.
-  test "sunna/queue#51: over a seeded walk, an entry is flagged hers to submit now exactly when the decide route takes its approval",
+  test "sunna/queue#52: over a seeded walk, an entry is flagged hers to submit now exactly when the decide route takes its approval",
        ctx do
     :rand.seed(:exsss, {44, 12, 29})
     sha = last(ctx, @plan)

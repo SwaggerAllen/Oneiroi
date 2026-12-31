@@ -13,7 +13,7 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#58 (sunna/queue#51): a backlog card carries at most one Review
+// client#182 (sunna/queue#52): a backlog card carries at most one Review
 // button, shown only when a review of the viewer's on it is hers to
 // submit now by the server's flag, and it opens the document screen at
 // that review's revision, bound to that activity: never a menu.
@@ -87,7 +87,7 @@ const noButton = () => {
   expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
 };
 
-describe("client#58: a backlog card's one Review button, only for a review hers to submit now", () => {
+describe("client#182: a backlog card's one Review button, only for a review hers to submit now", () => {
   it('no entry: no Review button on the card', async () => {
     const read = show([]);
     await screen.findByText('Spec');

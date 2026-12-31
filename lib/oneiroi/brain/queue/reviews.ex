@@ -53,7 +53,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
   end
 
   @doc """
-  The entries a task's card carries for `me` (sunna/queue#51), each
+  The entries a task's card carries for `me` (sunna/queue#52), each
   read as `binding/6` reads one: its activity, target and revision,
   whether that revision is readable here, where its content is read, its
   hold in words, and whether it is hers to submit now.
@@ -143,7 +143,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     end
   end
 
-  # Where its content is read (sunna/queue#51): the document screen when
+  # Where its content is read (sunna/queue#52): the document screen when
   # it can display the revision; a pull request's own page; else the
   # activity's page.
   defp opens(_household_id, _artifact, true), do: %{kind: "document", url: nil}

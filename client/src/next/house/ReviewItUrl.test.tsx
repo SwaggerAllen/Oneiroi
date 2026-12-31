@@ -11,7 +11,7 @@ import { HouseWork } from './Work';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#181 with client#58: a review whose artifact is stored as an
+// client#181 with client#182: a review whose artifact is stored as an
 // address (a pull request as https://github.com/…, an external page) is
 // taken where it is submitted. Its activity page's Review it and the
 // backlog card's Review button land on the document screen at the

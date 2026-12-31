@@ -54,7 +54,7 @@ export function Backlog({
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
-  // The viewer's reviews each card carries (client#58, sunna/queue#51): the house's queue alone has the route.
+  // The viewer's reviews each card carries (client#182, sunna/queue#52): the house's queue alone has the route.
   const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
   const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
@@ -433,9 +433,9 @@ function EntryLine({ e }: { e: ReviewEntry }) {
 }
 
 /**
- * A card's one Review button (client#58): shown only when one of the
+ * A card's one Review button (client#182): shown only when one of the
  * viewer's reviews on the task is hers to submit right now, by the
- * server's own check (sunna/queue#51), never a menu. With several, the
+ * server's own check (sunna/queue#52), never a menu. With several, the
  * first in the task's layer order, the order the server gives them. A
  * held, waiting or waived review shows nothing here.
  */

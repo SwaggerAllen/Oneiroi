@@ -434,7 +434,7 @@ export const boundDocContext: DocumentContext = { ...docContext, binding: review
 export const weekAt = (path: string, at?: string | null): HouseDoc =>
   at === OPENED ? { ...weekDoc, path, commit: OPENED, head: HEAD } : { ...weekDoc, path, content: '# The week\n\nMonday: the river essay, second draft.\n\nTuesday: review.', commit: HEAD, head: HEAD };
 
-/** The viewer's reviews on the backlog's cards (sunna/queue#51): one submittable on #1; on #2 two submittable, one held behind its layer, and its pull request's, waiting on its merge; on #3 a held one, then a pull request's hers to submit, read on its own page. */
+/** The viewer's reviews on the backlog's cards (sunna/queue#52): one submittable on #1; on #2 two submittable, one held behind its layer, and its pull request's, waiting on its merge; on #3 a held one, then a pull request's hers to submit, read on its own page. */
 export const reviewEntry = (task: number, act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
   task,
   act,
@@ -810,7 +810,7 @@ export const queueApi: ApiMocks = {
   queueQuestions: questionsRead(questions),
   queueQuestion: questionRead(questions),
   queueBacklog: backlog,
-  // The viewer's reviews on the cards (client#58).
+  // The viewer's reviews on the cards (client#182).
   queueReviewEntries: reviewEntries,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({
