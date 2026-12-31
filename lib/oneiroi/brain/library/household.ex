@@ -255,7 +255,7 @@ defmodule Oneiroi.Brain.Library.Household do
       ),
       spec(
         "household_promote",
-        "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
+        "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. A publication recorded whose line in PUBLISHED.md isn't written yet still makes the copy, and the answer says the line is pending. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
         %{
           domains: %{
             type: "array",
@@ -778,7 +778,7 @@ defmodule Oneiroi.Brain.Library.Household do
           do: " Activity #{act} is done.",
           else: " Activity #{act} is not finished: #{p.refused.meaning}"
 
-      "#{how} #{p.path} from #{p.source} (terms: #{p.terms}).#{finished}"
+      "#{how} #{p.path} from #{p.source} (terms: #{p.terms}).#{finished}" <> line_pending(p)
     else
       nil -> not_done() <> "you are in no household."
       other -> other
@@ -797,7 +797,7 @@ defmodule Oneiroi.Brain.Library.Household do
       {:ok, p} ->
         thread = if p[:thread], do: " Its document post is #{p.thread}.", else: ""
         how = if p.new, do: "Promoted", else: "Refreshed"
-        "#{how} #{p.path} from #{p.source} (terms: #{p.terms}).#{thread}"
+        "#{how} #{p.path} from #{p.source} (terms: #{p.terms}).#{thread}" <> line_pending(p)
 
       other ->
         other
@@ -1931,4 +1931,12 @@ defmodule Oneiroi.Brain.Library.Household do
       _by_hand -> attrs
     end
   end
+
+  # A publication recorded whose PUBLISHED.md line is not written yet
+  # (seshat/library#7): the copy is made, and the draft's citation waits.
+  defp line_pending(%{line_pending: true}),
+    do:
+      " Its publication is recorded, but its line in PUBLISHED.md isn't written yet, so your housemates can't read the draft by its citation until it is; the platform will keep trying. The house copy is made."
+
+  defp line_pending(_p), do: ""
 end

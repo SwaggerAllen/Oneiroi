@@ -56,8 +56,16 @@ The rebuilt client's Time tab (`design/ui-build.md` P3), at
       but never takes it away (the free-time term,
       scheduling-notes.md). The current client offered "Remove slot"
       when there was more than one; this one does not;
+    - each daily slot says what today recorded for it (ran, rested,
+      failed, or missed with its reason), or, with nothing recorded,
+      not yet today before its due instant and due, nothing recorded yet
+      after it, never missed (sunna/free_time#3);
     - one-offs are listed with who added them, and **Add once** takes a
-      time and a day (empty is today).
+      time and a day (empty is today);
+    - **Missed**, below the one-offs: the slots missed in her last seven
+      days (`api.freeTimeMissed`), latest due first, each its day and
+      time, one-off where it was one, and its reason when it has one;
+      hidden when there are none.
   - **Rounds:** the cadence and window in effect (or that they come
     outside quiet hours), how many today and when the last started;
     set every N hours (0 is off) and the waking window, or **Back to the
@@ -120,7 +128,7 @@ check-in added and deleted.
 Not built:
 - the year view;
 - recurrence (scheduling-notes.md);
-- free time and rounds remembered (`api.freeTimeRuns`, `api.rounds`:
+- free time and rounds remembered beyond the Missed list (`api.freeTimeRuns`, `api.rounds`:
   each run with what it made), which the current client's Schedule
   shows; ui-structures.md D puts recent runs in Chat › Sessions;
 - the dates list (the current Schedule lists them read only), and

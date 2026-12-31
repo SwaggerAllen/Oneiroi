@@ -124,8 +124,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
        "the command was refused before memory read it: an actor, an instant or a decision's note was missing",
        remedy: "a decision carries a note; the details name what was missing"},
       {:kumbukumbu_dispatch_failed,
-       "the command did not complete: the event store failed, or a projection did not catch up in time",
-       remedy: "the platform's; retry, and read the cause on the log line"}
+       "the command bus failed on a conversation or memory command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again; the cause is on the log line"},
+      {:kumbukumbu_recorded_late,
+       "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 

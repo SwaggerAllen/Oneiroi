@@ -20,6 +20,7 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.TaskThreads
@@ -98,7 +99,7 @@ defmodule Oneiroi.Seshat.Household.ReviewThreadWorker do
   end
 
   defp post_hers(w, citation, text) do
-    with [slug, rest] <- String.split(String.split(citation, "@") |> hd(), ":", parts: 2),
+    with [slug, rest] <- String.split(Ref.unpinned(citation), ":", parts: 2),
          id when is_binary(id) <- resident(w, slug) do
       path = if Path.extname(rest) == "", do: rest <> ".md", else: rest
       copy = Path.join(["shared", slug, path])

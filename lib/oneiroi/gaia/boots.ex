@@ -38,13 +38,20 @@ defmodule Oneiroi.Gaia.Boots do
       commit: commit
     }
 
-    case PlatformRouter.dispatch(command) do
+    case PlatformRouter.dispatch_sited(command) do
       {:ok, _events} ->
         :ok
 
-      {:error, reason} ->
-        e = Error.caught(:gaia_dispatch_failed, :gaia_boot_not_recorded, reason)
-        Logger.warning("gaia: the boot was not recorded", Oneiroi.Error.metadata(e))
+      # Recorded; the boots' list folds it when it catches up.
+      {:error, %Error{cause: :consistency_timeout}} ->
+        :ok
+
+      {:error, e} ->
+        Logger.warning(
+          "gaia: the boot's record failed and may not have been written",
+          Oneiroi.Error.metadata(e)
+        )
+
         {:error, e}
     end
   end

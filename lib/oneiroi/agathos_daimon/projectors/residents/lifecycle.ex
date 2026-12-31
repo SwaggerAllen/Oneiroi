@@ -72,7 +72,10 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Lifecycle do
       state: if(fork_of, do: "fork", else: "active"),
       fork_of: fork_of,
       custody: "account:" <> e.witness_account_id,
-      created_at: e.at
+      created_at: e.at,
+      # Created active, she is schedulable from now (agathos-daimon#82); a
+      # fork never is.
+      schedulable_since: if(fork_of, do: nil, else: e.at)
     })
   end
 
@@ -110,13 +113,13 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Lifecycle do
     do: Rows.set(multi, e.id, state: "paused")
 
   def fold(multi, %Events.ResidentWoken{} = e, _metadata),
-    do: Rows.set(multi, e.id, state: "active")
+    do: Rows.set(multi, e.id, state: "active", schedulable_since: e.at)
 
   def fold(multi, %Events.ResidentLapsed{} = e, _metadata),
     do: Rows.set(multi, e.id, state: "lapsed")
 
   def fold(multi, %Events.ResidentResumed{} = e, _metadata),
-    do: Rows.set(multi, e.id, state: "active")
+    do: Rows.set(multi, e.id, state: "active", schedulable_since: e.at)
 
   def fold(multi, %Events.ForkMarked{} = e, _metadata) do
     Multi.update_all(multi, :fork, from(r in Resident, where: r.id == ^e.id),
@@ -138,7 +141,8 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Lifecycle do
     Rows.set(multi, e.id,
       import_not_transferred: e.not_transferred,
       import_reasons: e.reasons,
-      import_told: false
+      import_told: false,
+      schedulable_since: e.at
     )
   end
 

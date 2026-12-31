@@ -339,22 +339,6 @@ defmodule Oneiroi.Brain.Queue.Pulls do
     end
   end
 
-  @doc """
-  Whether `head` contains `base`'s tip (sunna#201), read by the platform
-  itself: `{:ok, %{contains: boolean, tip: sha}}`, GitHub's comparison of
-  `base...head` behind by nothing.
-  """
-  @spec contains_tip(String.t(), String.t(), term()) :: {:ok, map()} | {:error, Error.t()}
-  def contains_tip(base, head, token) do
-    with {:ok, %{} = c} <- call(:compare, [repo(), base, head, token]) do
-      {:ok,
-       %{
-         contains: c["status"] in ["ahead", "identical"],
-         tip: get_in(c, ["base_commit", "sha"])
-       }}
-    end
-  end
-
   @doc "A branch's tip in the platform's own repository (sunna#199), read by comparing it with itself."
   @spec tip(String.t(), term()) :: {:ok, String.t() | nil} | {:error, Error.t()}
   def tip(branch, token) do

@@ -13,6 +13,7 @@ import { Threads } from './Threads';
 import { DocumentTasks } from './DocumentScreen';
 import { backlog, overview, queueApi, questions, questionsRead, records, shelf, taskPage, taskPageCounted, workThreads } from './storyData';
 import { replacedDocument } from './queueText';
+import type { QueueArranged } from '../../api/types';
 
 // Task #50's client (client#33 to #37): Work's four tabs as every Work
 // page's skeleton, its Chat, Questions and Records, and the task page's
@@ -61,10 +62,11 @@ describe("Work's four tabs (client#33)", () => {
     const entries = [{ kind: 'task' as const, number: 3, open: true, top: true }, batch];
     let saved = false;
     let finishSave!: () => void;
-    const arrange = vi.fn(() => new Promise<{ ok: true }>((resolve) => {
+    // The arrangement answers the backlog it wrote (sunna/backlog#14): its revision is what Resume names next.
+    const arrange = vi.fn(() => new Promise<QueueArranged>((resolve) => {
       finishSave = () => {
         saved = true;
-        resolve({ ok: true });
+        resolve({ ok: true, backlog: { revision: 'second', entries: [entries[0], { ...batch, open: false }] } });
       };
     }));
     const resume = vi.fn(() => ({ ok: true as const }));

@@ -295,6 +295,25 @@ A domain choice offers only the domains the agreement declares as his
 (another person's the server refuses him); a form's words stay until
 the act succeeds, then it clears and closes.
 
+**Events** (kumbukumbu/memory#12 to kumbukumbu/memory#24,
+seshat/memory_reports#5; built in PR #486). Event is a kind. An event's
+page carries an Event card above her current reading: whether it is
+one-off, recurring or irregular, its zone and whether its notice is
+quieted; its time or its pattern in plain words with each version and
+its validity (a version ended before its own start reads as never in
+force, ended before it took force, never as a range running backwards),
+a corrected, proposed or inferred one marked; and its occurrences,
+each with its derived time projected into the dyad's zone (the event's
+own beside it when they differ), its status (due, moved with the time
+it moved from, cancelled, not generated since, joined, retired) and its
+observations in before, during and after order, a placement marked
+apart from an explicit attachment and an observation about several
+occurrences marked as one of a set. A past occurrence reads as due
+unless an observation says more. A retired event is marked retired.
+The witness's view shows only the parts his reads reach, an occurrence
+he cannot reach being absent, and the card offers no control that
+writes an event.
+
 ## Tool-use counts
 
 Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While

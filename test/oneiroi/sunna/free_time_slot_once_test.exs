@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
 
   defmodule Outlasted do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     alias Oneiroi.Brain.Error
 
     # The wake port answering as the session does when the turn outlasts

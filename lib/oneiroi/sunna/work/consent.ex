@@ -154,8 +154,10 @@ defmodule Oneiroi.Sunna.Work.Consent do
 
       page ->
         open? = open?(page.task)
-        on = on_task(page)
         rows = Scope.platform(fn -> Store.task_work_sessions(household_id, task) end)
+        # Each resident with a session on the task is listed, one a
+        # question opened for her answerer included (sunna/questions#6).
+        on = Enum.uniq(on_task(page) ++ Enum.map(rows, & &1.resident_id))
         names = names(household_id)
 
         residents =

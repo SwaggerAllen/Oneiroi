@@ -23,12 +23,6 @@ defmodule Oneiroi.Sunna.Commands do
   @doc "See `QueueRouter.dispatch_sited/1`."
   defexport(queue_dispatch(command), do: QueueRouter.dispatch_sited(command))
 
-  @doc "See `ScheduleRouter.dispatch/1`."
-  defexport(schedule_dispatch(command), do: ScheduleRouter.dispatch(command))
-
-  @doc "See `ScheduleRouter.dispatch/2`."
-  defexport(schedule_dispatch(command, opts), do: ScheduleRouter.dispatch(command, opts))
-
   @doc "See `ScheduleRouter.dispatch_sited/1`."
   defexport(schedule_dispatch_sited(command), do: ScheduleRouter.dispatch_sited(command))
 

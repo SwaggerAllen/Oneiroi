@@ -8,6 +8,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
@@ -169,7 +170,7 @@ defmodule Oneiroi.Seshat.Household.Units do
     do: Map.new(targets, fn target -> {target, metadata_for(lookup[target], target)} end)
 
   defp keys(%{citation: nil} = row), do: [row.ledger_ref]
-  defp keys(row), do: [row.citation, hd(String.split(row.citation, "@"))]
+  defp keys(row), do: [row.citation, Ref.unpinned(row.citation)]
 
   defp metadata_for(nil, _), do: %{labels: []}
 

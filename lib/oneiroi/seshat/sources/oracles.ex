@@ -25,7 +25,7 @@ defmodule Oneiroi.Seshat.Sources.Oracles do
       questions: Enum.map(List.wrap(questions), &question/1)
     }
 
-    with {:ok, events} <- Library.router_dispatch_sited(command),
+    with {:ok, events} <- Library.router_dispatch_recorded(command),
          do: {:ok, Enum.map(events, & &1.number)}
   end
 
@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Sources.Oracles do
              provenance: Keyword.get(opts, :provenance)
            ),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.AnswerOracle{
+           Library.router_dispatch_recorded(%Commands.AnswerOracle{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.Sources.Oracles do
       reason: reason
     }
 
-    with {:ok, _events} <- Library.router_dispatch_sited(command), do: :ok
+    with {:ok, _events} <- Library.router_dispatch_recorded(command), do: :ok
   end
 
   @doc "The oracle's questions, newest first, narrowed by `source:`, `read:`, `used:`, `status:`, `asked_by:`, `q:`, `limit:`."

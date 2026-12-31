@@ -31,7 +31,11 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     external_keys: %{},
     digests: %{},
     # Books (seshat#98): slug => %{identifier, units}.
-    books: %{}
+    books: %{},
+    # The drafts published (seshat#85), newest first, each as its event
+    # has it: PUBLISHED.md's lines are written from these, so a line not
+    # written yet is still a publication (seshat/library#7).
+    publishes: []
   ]
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -72,7 +76,8 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
           composed_for: c.composed_for,
           lineage: lineage,
           registers: registers,
-          source: c.source
+          source: c.source,
+          edit: c.edit
         }
     end
   end
@@ -885,7 +890,10 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   def apply(%__MODULE__{} = l, %Events.PiecePublished{} = e),
     do: %{l | documents: Map.update!(l.documents, e.path, &%{&1 | url: e.url})}
 
-  def apply(%__MODULE__{} = l, %Events.DocumentPublished{}), do: l
+  def apply(%__MODULE__{} = l, %Events.DocumentPublished{} = e) do
+    publish = %{path: e.path, commit: e.commit, at: e.at, actor: e.actor, note: e.note}
+    %{l | publishes: [publish | l.publishes]}
+  end
 
   def apply(%__MODULE__{} = l, %Events.DiscussionOpened{} = e),
     do: %{l | discussions: MapSet.put(l.discussions, {e.path, e.session_key})}
@@ -897,11 +905,14 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     end
   end
 
+  # `edit` (seshat/library#8): the edit request the path's latest version
+  # came from, nil for a whole write or an adoption.
   defp register(l, e) do
     kind = Kinds.released(e.kind)
     doc = Map.get(l.documents, e.path, %{kind: kind, hash: nil, url: nil})
+    doc = Map.merge(doc, %{kind: kind, hash: e.hash, edit: Map.get(e, :edit)})
     l = lineage(l, e)
-    %{l | id: e.id, documents: Map.put(l.documents, e.path, %{doc | kind: kind, hash: e.hash})}
+    %{l | id: e.id, documents: Map.put(l.documents, e.path, doc)}
   end
 
   defp lineage(l, e) do

@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       session_key: session_key
     }
 
-    with {:ok, [event]} <- Library.router_dispatch_sited(command), do: {:ok, event.number}
+    with {:ok, [event]} <- Library.router_dispatch_recorded(command), do: {:ok, event.number}
   end
 
   # Nothing writes unclassified (kumbukumbu#134): a question the witness
@@ -67,12 +67,16 @@ defmodule Oneiroi.Seshat.Sources.Researches do
          provenance = row.ledger && %{ledger: row.ledger},
          {:ok, notes} <- write_notes(resident_id, dir, sources, actor, provenance),
          {:ok, _} <-
-           Library.documents_write(resident_id, dir <> "/task.md", task(row, found, notes), actor,
+           Library.documents_write_landed(
+             resident_id,
+             dir <> "/task.md",
+             task(row, found, notes),
+             actor,
              core: true,
              provenance: provenance
            ),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.AnswerResearch{
+           Library.router_dispatch_recorded(%Commands.AnswerResearch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -104,12 +108,12 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Library.router_dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_recorded(command) do
       if events != [],
         do:
           resident_id
           |> research(number)
-          |> then(&tell(resident_id, &1, "could not be done: #{reason}"))
+          |> then(&tell(resident_id, &1, "failed: #{reason}"))
 
       :ok
     end
@@ -133,7 +137,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       path = "#{dir}/#{i}-#{slug(title)}.md"
       content = "# #{title}\n\nSource: #{url}#{pinned_copy(resident_id, url)}\n\n#{notes}\n"
 
-      case Library.documents_write(resident_id, path, content, actor,
+      case Library.documents_write_landed(resident_id, path, content, actor,
              core: true,
              provenance: provenance
            ) do

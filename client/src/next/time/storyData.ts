@@ -1,5 +1,5 @@
 import type { CalendarDay } from '../../api/client';
-import type { ScheduleToday } from '../../api/types';
+import type { FreeTimeRun, ScheduleToday } from '../../api/types';
 import type { JournalEntry } from './Journal';
 
 // Mock data for the Time stories (.storybook/README.md).
@@ -15,7 +15,7 @@ export const today: ScheduleToday = {
   firings: [],
   last: { label: 'Morning', time: '09:00', at: '2026-11-30T09:00:00Z' },
   next: { label: 'Evening', time: '21:00', tomorrow: false },
-  free_times: [{ time: '15:00', today: null }],
+  free_times: [{ time: '15:00', due: '2026-11-30T15:00:00Z', today: null }],
   free_time_once: [{ day: '2026-12-02', time: '11:00', added_by: 'resident' }],
   free_time_last: { day: '2026-11-29', outcome: 'read' },
   quiet: { from: '23:00', to: '07:00' },
@@ -23,6 +23,35 @@ export const today: ScheduleToday = {
   rounds: { every_hours: 4, every_default: true, waking: '08:00-22:00', waking_default: true, waking_from_quiet: false, today: 2, last_at: '2026-11-30T10:00:00Z' },
   dates: [],
   checkin_parts: [{ key: 'dates', label: 'Dates', about: 'what comes up' }],
+};
+
+const miss = (day: string, slot: string, outcome: string): FreeTimeRun => ({
+  day,
+  slot,
+  outcome,
+  at: `${day}T${slot.replace('once ', '')}:00Z`,
+  due: `${day}T${slot.replace('once ', '')}:00Z`,
+  noticed_at: `${day}T23:59:00Z`,
+  session_key: null,
+  turns: 0,
+  did: [],
+});
+
+/** Missed slots of the last seven days, latest due first (sunna/free_time#3). */
+export const missed: FreeTimeRun[] = [
+  miss('2026-11-29', '22:30', 'missed: the night\'s passes began, and free time never followed'),
+  miss('2026-11-28', 'once 11:00', 'missed'),
+  miss('2026-11-27', '15:00', 'missed: it began, and no end was recorded'),
+];
+
+/** Today with its slot due and nothing recorded, and one missed. */
+export const dueToday: ScheduleToday = {
+  ...today,
+  free_times: [
+    { time: '09:00', due: '2026-11-30T09:00:00Z', today: 'missed' },
+    { time: '11:00', due: '2026-11-30T11:00:00Z', today: null },
+    { time: '15:00', due: '2026-11-30T15:00:00Z', today: null },
+  ],
 };
 
 export const emptyToday: ScheduleToday = { ...today, checkins: [], last: null, next: null, free_times: [], free_time_once: [], free_time_last: null, quiet: null };

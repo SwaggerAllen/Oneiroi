@@ -33,6 +33,10 @@ defmodule Oneiroi.Gaia.Invites do
   alias Oneiroi.Scope
 
   @alphabet ~c"23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+  # What a code shown once says when its record is in and the read copy
+  # behind it (conventions §8).
+  @not_ready_yet "recorded; it may take a moment before it works"
   @day 86_400
 
   @doc "The SKU a code is issued with when the operator names nothing else."
@@ -67,7 +71,11 @@ defmodule Oneiroi.Gaia.Invites do
         note: note
       }
 
-      with :ok <- dispatch(command), do: {:ok, %{id: id, code: code}}
+      case recorded(command) do
+        :ok -> {:ok, %{id: id, code: code}}
+        :late -> {:ok, %{id: id, code: code, note: @not_ready_yet}}
+        {:error, _} = failed -> failed
+      end
     end
   end
 
@@ -111,19 +119,21 @@ defmodule Oneiroi.Gaia.Invites do
   """
   def redeem(code, household_id, %Actor{} = actor) do
     with %Store.Invite{} = row <- find(code) || unknown(),
-         :ok <-
-           dispatch(%Commands.RedeemInvite{
+         used when used in [:ok, :late] <-
+           recorded(%Commands.RedeemInvite{
              actor: actor,
              at: Clock.now(),
              id: row.id,
              household_id: household_id
            }),
          :ok <-
-           Households.grant_terms(
-             household_id,
-             terms(row),
-             "an invite redeemed: #{row.note}",
-             Actor.platform()
+           granted(
+             Households.grant_terms(
+               household_id,
+               terms(row),
+               "an invite redeemed: #{row.note}",
+               Actor.platform()
+             )
            ) do
       {:ok, sku(row)}
     end
@@ -202,4 +212,18 @@ defmodule Oneiroi.Gaia.Invites do
 
   defp dispatch(command),
     do: with({:ok, _events} <- InviteRouter.dispatch_sited(command), do: :ok)
+
+  # A code shown once, and a redemption half done (conventions §8): recorded
+  # with the read copy late counts as recorded, so the code is handed over
+  # and the redemption goes on to grant the terms, never left half done.
+  defp recorded(command) do
+    case InviteRouter.dispatch_sited(command) do
+      {:ok, _events} -> :ok
+      {:error, %Error{cause: :consistency_timeout}} -> :late
+      {:error, _} = failed -> failed
+    end
+  end
+
+  defp granted({:error, %Error{cause: :consistency_timeout}}), do: :ok
+  defp granted(result), do: result
 end

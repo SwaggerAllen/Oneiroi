@@ -135,6 +135,11 @@ config :oneiroi, Oneiroi.Repo, pool: Ecto.Adapters.SQL.Sandbox
 # Oban in manual testing mode: no queues run; jobs assert via Oban.Testing.
 config :oneiroi, Oban, testing: :manual
 
+# A write's index run is made at its request under the suite
+# (seshat/library#5): the files written before the job assert on search
+# right after a write. A test of the queued run opts out per process.
+config :oneiroi, Oneiroi.Seshat.Library.IndexWorker, inline: true
+
 config :logger, level: :warning
 
 # An `{:error, _}` leaving an export without a site raises under the

@@ -215,6 +215,8 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
     |> case do
       {:ok, _events} -> :ok
       {:error, %Error{kind: kind}} when kind in @settled -> :ok
+      # Recorded, its read copy late: the import is done (seshat/workspace#2).
+      {:error, %Error{cause: :consistency_timeout}} -> :ok
       {:error, _} = refused -> refused
     end
   end
@@ -293,6 +295,8 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
     |> case do
       {:ok, _events} -> :ok
       {:error, %Error{kind: :seshat_house_files_removed}} -> :ok
+      # Recorded, its read copy late: the refold is done (seshat/workspace#2).
+      {:error, %Error{cause: :consistency_timeout}} -> :ok
       {:error, _} = refused -> refused
     end
   end

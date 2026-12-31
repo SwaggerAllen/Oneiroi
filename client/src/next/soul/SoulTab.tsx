@@ -11,6 +11,7 @@ import { Proposals, Revisions, Tags } from './Between';
 import { Commitments, Habits, Letters, Positions, Predictions, Seeds, SoulLines } from './Character';
 import { FileEdit } from './FileEdit';
 import { BookmarkPage, Memory } from './Memory';
+import { CutoverPage, TurnPage } from './Learning';
 import { NoteAction } from './NoteAction';
 import { Plugins } from './Plugins';
 import { IDENTITY, proposedTags, soulPage } from './soul';
@@ -65,6 +66,10 @@ export function SoulTab({ path }: { path: string }) {
       return <Memory onBack={back} />;
     case 'bookmark':
       return <BookmarkPage number={at.number} onBack={back} />;
+    case 'turn':
+      return <TurnPage turnRef={at.turnRef} onBack={back} />;
+    case 'cutover':
+      return <CutoverPage onBack={back} />;
   }
 }
 

@@ -19,6 +19,7 @@ paths:
   - test/oneiroi/seshat/household_read_pages_test.exs
   - test/oneiroi/seshat/household_shelf_model_test.exs
   - test/oneiroi/seshat/house_model_unread_search_test.exs
+  - test/oneiroi_web/house_search_excerpts_test.exs
   - test/oneiroi/seshat/own_threads_test.exs
   - test/oneiroi/seshat/coder_reply_author_test.exs
   - test/oneiroi/seshat/promotion_test.exs
@@ -209,6 +210,8 @@ The shelf and the `thread` kind; ballots, closed at their term by a job on the `
   - *Her own threads.* A read of a resident's own thread names the commit of her repository it was read at, and each of its posts its reply number, as a house thread's replies already carry theirs.
   - *What a pin from one means.* The thread as it stood at that commit: a reply posted after it is not in it.
   - *Acceptance.* screen:next-shell's Copy citation examples 23 to 25, each run on the server.
+- **#21 A house react recorded with its read copy late is recorded, and goes on.** (Adds to seshat#160 and seshat#161.) A react recorded late answers its number, read back as the command recorded it (apsu#99), and its thread's sidecar is rendered once the react's own row reads, waited for up to `SESHAT_LATE_ROW_WAIT_MS`; still unread, the sidecar is left to the next react on the thread, which renders it whole. Never a failure and never sent again. The marker that says which reacts she was told of, recorded late, counts as moved.
+- **#22 A promotion whose publication's line is pending makes its copy.** (Adds to seshat#99 and seshat/library#7.) A promotion whose publish is recorded with its line in `PUBLISHED.md` not written yet, newly or as a repeat, goes on and makes the house copy, and its answer says the line is pending and that housemates cannot read the draft by its citation until it is written.
 
 ## Depends on
 
