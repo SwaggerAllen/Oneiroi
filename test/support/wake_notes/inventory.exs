@@ -18,6 +18,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
   @plumbing "the wake or letter plumbing: carries a note its caller wrote, naming no tool itself"
   @carries "wakes her or writes her a letter with words a listed note, a template or her own record wrote; its own words name no tool"
   @tools "tool descriptions and tool answers, read after a call rather than on waking (#251)"
+  @consent_blockers "a consent refusal's blocking pieces and what clears each (seshat/memory_reports#9): answered to the consent call or shown on the filing's page, never in a wake note; what waits on her for an ask carries no blocker"
   @boundary "a delegated session's tool boundary: action keys, and refusals and record entries answered to a call or rendered on its task, never in a wake note"
 
   @doc "Every entry, as a map with file, unit, kind and reason."
@@ -706,6 +707,18 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/seshat/memory_reports/errors.ex
       note("lib/oneiroi/seshat/memory_reports/errors.ex", "all/0"),
+
+      # oneiroi/seshat/memory_reports/consent_owners.ex
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "hint/2", @consent_blockers),
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "remedy/1", @consent_blockers),
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "pieces/3", @consent_blockers),
+      other(
+        "lib/oneiroi/seshat/memory_reports/consent_owners.ex",
+        "filing_turn/2",
+        @consent_blockers
+      ),
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "labels/2", @consent_blockers),
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "noun/2", @consent_blockers),
 
       # oneiroi/seshat/sheet/errors.ex
       note("lib/oneiroi/seshat/sheet/errors.ex", "all/0"),

@@ -21,6 +21,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Bell: Story = { parameters: open('bell') };
 
+export const BellMemoryConsent: Story = {
+  parameters: open('bell', { api: {
+    needsYou: [{ kind: 'memory_consent', ref: 'consent:3:0', since: '2026-12-11T10:00:00Z', screen: 'records', long: false, counted: true, about: { filing: 3, kind: 'not_found' } }],
+    waitingOnHer: [{ kind: 'memory_consent', ref: 'consent:8:0', since: '2026-12-11T12:00:00Z', screen: 'records', long: false, title: 'Consent to show the private part of memory filing #8 (correction)', about: { filing: 8, kind: 'correction' } }],
+  } }),
+};
+
 export const BellEmpty: Story = { parameters: open('bell', { api: { needsYou: [], waitingOnHer: [] } }) };
 
 export const BellLoading: Story = { parameters: open('bell', { api: { needsYou: PENDING, waitingOnHer: PENDING } }) };

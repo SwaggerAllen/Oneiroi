@@ -833,6 +833,29 @@ defmodule Oneiroi.Seshat do
       )
   )
 
+  @doc "Preview or answer one filing’s consent (seshat/memory_reports#8)."
+  @spec memory_consent(String.t(), map(), Oneiroi.Actor.t(), map() | nil) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_consent(id, attrs, actor, turn),
+    do: MemoryReports.consent(id, attrs, actor, turn)
+  )
+
+  @doc "The dyad’s consent readback."
+  @spec memory_consent_state(map(), :resident | :witness) :: map()
+  defexport(memory_consent_state(filing, viewer), do: MemoryReports.consent_state(filing, viewer))
+
+  @doc "Unanswered asks for one party (brain/needs_you#2)."
+  @spec memory_consent_asks(String.t(), String.t()) :: [map()]
+  defexport(memory_consent_asks(id, party), do: MemoryReports.consent_asks(id, party))
+
+  @doc "Whether the triage list should mention a consented part."
+  @spec memory_consented?(String.t() | nil) :: boolean()
+  defexport(memory_consented?(key), do: MemoryReports.consented?(key))
+
+  @doc "The operator’s consent panel, filtered at read time (gaia#91)."
+  @spec memory_operator_consent(String.t() | nil) :: map() | nil
+  defexport(memory_operator_consent(key), do: MemoryReports.operator_consent(key))
+
   @spec memory_move(String.t(), map(), Oneiroi.Actor.t(), map()) ::
           {:ok, map()} | {:error, term()}
   defexport(memory_move(id, attrs, actor, turn), do: MemoryReports.move(id, attrs, actor, turn))
@@ -853,6 +876,13 @@ defmodule Oneiroi.Seshat do
   @doc "The memory notices for `witness` or `resident`, newest first; listing reads none (seshat#139)."
   @spec memory_notices(String.t(), String.t()) :: [map()]
   defexport(memory_notices(resident_id, to), do: MemoryReports.notices(resident_id, to))
+
+  @impl Oneiroi.SimaQian.Library
+  @spec memory_consent_history(String.t(), pos_integer()) :: %{
+          decisions: [map()],
+          periods: [String.t()]
+        }
+  defexport(memory_consent_history(id, number), do: MemoryReports.consent_history(id, number))
 
   @doc "Her filings, newest first (seshat#141)."
   @spec memory_filings(String.t()) :: [map()]

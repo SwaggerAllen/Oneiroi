@@ -87,6 +87,25 @@ describe('the bell', () => {
     expect(screen.getByText('Your witness wrote to essays/on-attention.md')).toBeTruthy();
   });
 
+  it('links each consent ask directly to the filing on the side that holds it', async () => {
+    const entry = { kind: 'memory_consent', since: '2026-12-11T10:00:00Z', screen: 'records', long: false } as const;
+    vi.spyOn(api, 'needsYou').mockResolvedValue([{ ...entry, ref: 'consent:3:1', counted: true, about: { filing: 3, kind: 'not_found' } }]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([{ ...entry, ref: 'consent:8:1', title: 'Consent to show the private part of memory filing #8 (correction)', about: { filing: 8, kind: 'correction' } }]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const ask = await screen.findByRole('link', { name: /She asks for your consent.*Memory report 3 · not found/ });
+    expect(ask.getAttribute('href')).toBe('#/r/mira/records/reports/3');
+    const waiting = await screen.findByRole('link', { name: /You asked for her consent.*memory filing #8/ });
+    expect(waiting.getAttribute('href')).toBe('#/r/mira/records/reports/8');
+  });
+
   // sunna#109 (the witness, 2026-11-26: a stopped line stalled with nothing to say so).
   it('says her line rests after a stop, links the failed task, and resumes it', async () => {
     const stopped: NeedsYouEntry = {

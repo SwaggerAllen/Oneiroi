@@ -73,6 +73,7 @@ defmodule Oneiroi.Kumbukumbu.Domains do
   defexport(decide_for(arg1, arg2, arg3), do: Decision.decide_for(arg1, arg2, arg3))
   defexport(rooms_attach(arg1, arg2), do: Rooms.attach(arg1, arg2))
   defexport(rooms_counterpart(arg1, arg2), span: false, do: Rooms.counterpart(arg1, arg2))
+  defexport(rooms_for_turn(id, key, ref), do: Rooms.for_turn(id, key, ref))
   defexport(rooms_current(arg1, arg2), do: Rooms.current(arg1, arg2))
   defexport(rooms_door(arg1, arg2, arg3), span: false, do: Rooms.door(arg1, arg2, arg3))
   defexport(rooms_in_domain?(arg1, arg2), span: false, do: Rooms.in_domain?(arg1, arg2))

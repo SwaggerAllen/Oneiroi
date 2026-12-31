@@ -7,6 +7,12 @@ defmodule Oneiroi.SimaQian.Library do
   as the schedule's wake and the library's figures are.
   """
 
+  @doc "A filing’s consent history for its reading copy, without any private text."
+  @callback memory_consent_history(String.t(), pos_integer()) :: %{
+              decisions: [map()],
+              periods: [String.t()]
+            }
+
   @doc "Registered files including those restored by event replay."
   @callback documents(String.t()) :: [map()]
 

@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYou.NeedsYouPushWorker
   alias Oneiroi.Brain.NeedsYou.WaitingOnHer
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
@@ -1213,6 +1214,37 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
           ref
         )
 
+    test "consent counts a literal bookmark inside a traversal and follows its anchor's new owner",
+         c do
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "t0", "resident:" <> c.id, "duet", c.lily)
+      say(c, c.key, "t0", "hidden seed words")
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "t1", nil, nil, c.witness)
+      say(c, c.key, "t1", "in the common room")
+
+      expression = "[#{c.slug}:bookmark/#{c.n}] | #{c.slug}:bookmark/*"
+      assert file(c, Map.put(miss(nil), :looked_cited, [expression]), "t1") =~ "Filed"
+      attrs = %{"number" => 1, "decision" => "give"}
+      assert {:error, _} = Seshat.memory_consent(c.id, attrs, c.witness, nil)
+      assert {:ok, p} = Seshat.memory_consent(c.id, attrs, c.lily, turn(c, "t1"))
+
+      assert {:ok, _} =
+               Seshat.memory_consent(
+                 c.id,
+                 Map.put(attrs, "confirm", p.confirm),
+                 c.lily,
+                 turn(c, "t1")
+               )
+
+      key = "#{c.id}:1"
+      assert %{body: body} = Seshat.memory_operator_consent(key)
+      assert body =~ expression
+      refute body =~ "hidden seed words"
+      refute body =~ "Assam"
+
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "t0", nil, "recovery", c.witness)
+      refute Map.has_key?(Seshat.memory_operator_consent(key), :body)
+    end
+
     test "a not-found citing a real traversal of hers is filed beside a search named by hand, the report carrying neither, her account going",
          ctx do
       traversal = "#{ctx.slug}:bookmark/#{ctx.n} | {memory=all, dir=both} #{ctx.slug}:bookmark/*"
@@ -1451,6 +1483,29 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         {:ok, rows} -> length(rows)
         {:error, :stream_not_found} -> 0
       end
+    end
+
+    test "consent follows a splat run's own turn, exposing only the written run", c do
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "s1", nil, "recovery", c.witness)
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "t1", nil, nil, c.witness)
+      say(c, c.key, "t1", "in the common room")
+      place = %{turn: c.turn, run: c.number, expression: c.expression}
+      assert file(c, splat_args(c, place), "t1") =~ "Filed"
+      attrs = %{"number" => 1, "decision" => "give"}
+      assert {:error, _} = Seshat.memory_consent(c.id, attrs, c.lily, turn(c, "t1"))
+      assert {:ok, p} = Seshat.memory_consent(c.id, attrs, c.witness, nil)
+
+      assert {:ok, _} =
+               Seshat.memory_consent(c.id, Map.put(attrs, "confirm", p.confirm), c.witness, nil)
+
+      key = "#{c.id}:1"
+      assert %{body: body} = Seshat.memory_operator_consent(key)
+      assert body =~ "#{c.turn}, run #{c.number}: #{c.expression}"
+      refute body =~ "the splat turn's words"
+      refute body =~ "Assam"
+
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "s1", "resident:" <> c.id, "duet", c.lily)
+      refute Map.has_key?(Seshat.memory_operator_consent(key), :body)
     end
 
     test "example 22: a not-found naming the turn's splat run resolves under her rights, runs nothing, lists with status; he reads the place, never its results",
@@ -1722,5 +1777,248 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       assert [%{kind: "memory_report"}] = reports(ctx)
       assert Kumbukumbu.letters(ctx.id) == []
     end
+  end
+
+  describe "per-filing consent (seshat/memory_reports#11)" do
+    defp his_consent(c) do
+      args = %{"number" => 1, "decision" => "give"}
+      assert {:ok, %{confirm: code}} = Seshat.memory_consent(c.id, args, c.witness, nil)
+
+      assert {:ok, _} =
+               Seshat.memory_consent(c.id, Map.put(args, "confirm", code), c.witness, nil)
+    end
+
+    defp consent_bell(c), do: Enum.filter(NeedsYou.list(c.id), &(&1.kind == "memory_consent"))
+
+    test "8a. one ask on his bell, held through quiet hours and pushed once across restart and a fresh ask",
+         c do
+      endpoint = "https://web.push.apple.com/#{c.id}"
+      :ok = Gaia.subscribe_push(c.account, endpoint, c.witness)
+      now = Clock.now()
+      hhmm = fn t -> t |> DateTime.to_time() |> Time.to_string() |> String.slice(0, 5) end
+
+      :ok =
+        Oneiroi.Sunna.set_quiet_hours(
+          c.id,
+          hhmm.(now),
+          hhmm.(DateTime.add(now, 2, :hour)),
+          c.witness
+        )
+
+      say(c, c.key, "old", "Private detail")
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "old", nil, "recovery", c.witness)
+      assert file(c, miss("transcript/#{c.key}#old"), "filing") =~ "memory report 1"
+
+      args = %{action: "report_consent", decision: "ask", number: 1}
+      first = move(c, args, "asking")
+      assert first =~ "First asked on"
+      assert [entry] = consent_bell(c)
+      assert entry.about == %{filing: 1, kind: "not_found"}
+      assert entry.screen == "records"
+      assert {:ok, []} = NeedsYouPushWorker.push(c.id, c.account)
+      Clock.Fake.advance(2 * 3600 + 60)
+
+      assert {:ok, [%{"kind" => "memory_consent", "ref" => ref}]} =
+               NeedsYouPushWorker.push(c.id, c.account)
+
+      assert ref == entry.ref
+      assert eventually(fn -> endpoint in Gaia.Push.Fake.sent() end)
+
+      :ok = Aggregate.shutdown(Oneiroi.Commanded, MemoryReportLedger, "memory-reports-" <> c.id)
+      assert move(c, args, "asking") == first
+      Clock.Fake.advance(86_400)
+      configure(%{{:brain, :tool_grammar} => :verbs})
+
+      assert {^first, _} =
+               Tools.execute(
+                 "consent_filing",
+                 ~s|{"target":"filing/1","decision":"ask"}|,
+                 turn(c, "tomorrow")
+               )
+
+      assert [%{ref: ^ref}] = consent_bell(c)
+      assert {:ok, []} = NeedsYouPushWorker.push(c.id, c.account)
+      assert Enum.count(Gaia.Push.Fake.sent(), &(&1 == endpoint)) == 1
+      his_consent(c)
+      assert consent_bell(c) == []
+    end
+
+    test "13. triage_list adds exactly one line and never any private text, citation or owner state",
+         c do
+      triage = Fixtures.resident!(Fixtures.account!())
+      configure(%{{:gaia, :triage_resident} => triage.slug})
+
+      reader = %{
+        resident_id: triage.id,
+        resident: Actor.new(:resident, triage.id),
+        session_key: "desk",
+        turn_ref: "read",
+        started_at: Clock.now()
+      }
+
+      list = fn -> Tools.run("triage_list", "{}", reader) end
+
+      say(c, c.key, "private", "Her words")
+      assert file(c, miss("transcript/#{c.key}#private"), "filing") =~ "memory report 1"
+      original = list.()
+      assert original =~ "I missed a detail."
+      refute original =~ "missing cup"
+      refute original =~ "tried notes"
+      refute original =~ c.key
+      his_consent(c)
+      assert list.() == original
+      args = %{action: "report_consent", decision: "give", number: 1}
+      preview = move(c, args, "preview")
+      assert preview =~ "cannot unread"
+      [_, code] = Regex.run(~r/confirm: "([^"]+)"/, preview)
+      assert move(c, Map.put(args, :confirm, code), "give") =~ "consented"
+      shown = original <> "\nA consented private part is on the operator's screen."
+      assert list.() == shown
+      assert {^shown, _} = Tools.execute("platform", ~s|{"action":"triage_list"}|, reader)
+      configure(%{{:gaia, :triage_resident} => triage.slug, {:brain, :tool_grammar} => :verbs})
+      assert {^shown, _} = Tools.execute("list_triage", "{}", reader)
+      configure(%{{:gaia, :triage_resident} => triage.slug, {:brain, :tool_grammar} => :nouns})
+      assert move(c, %{args | decision: "revoke"}, "stop") =~ "revoked"
+      assert list.() == original
+      assert Kumbukumbu.letters(triage.id) == []
+    end
+
+    test "a foreign label blocks both parties until reclassified, and retagging the filing turn closes the release",
+         c do
+      day = Oneiroi.Sunna.today(c.id).day
+      stranger = %{"person" => "resident:" <> Ecto.UUID.generate(), "domain" => "duet"}
+
+      {:ok, _} =
+        Seshat.journal_add(c.id, day, "note", "A private entry.", nil, nil, c.lily, %{
+          labels: [c.recovery, stranger]
+        })
+
+      say(c, c.key, "filing", "I could not find it")
+      assert file(c, miss("journal/#{day}#1"), "filing") =~ "memory report 1"
+      attrs = %{"number" => 1, "decision" => "give"}
+
+      for actor <- [c.lily, c.witness] do
+        assert {:error, e} = Seshat.memory_consent(c.id, attrs, actor, nil)
+        assert e.details[:named] =~ "outside this dyad"
+        assert e.details[:named] =~ "journal/#{day}#1"
+
+        assert e.details[:named] =~
+                 if(actor == c.lily, do: "record_classify", else: "Propose a domain")
+      end
+
+      assert hd(Seshat.memory_filings(c.id)).consents == []
+      class = {"account:" <> c.account, "recovery"}
+      :ok = Kumbukumbu.classify_record(c.id, "journal", "#{day}/1", class, "corrected", c.lily)
+      his_consent(c)
+      assert Seshat.memory_consented?("#{c.id}:1")
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "filing", "resident:" <> c.id, "duet", c.lily)
+      refute Seshat.memory_consented?("#{c.id}:1")
+    end
+
+    test "a blocked ask names the turn, file and journal remedies in the calling grammar", c do
+      path = "design/notes.md"
+      {:ok, _} = Seshat.write(c.id, path, "Private words.", c.lily)
+
+      {:ok, _} =
+        Seshat.journal_add(c.id, nil, "note", "My notes.", nil, nil, c.lily, %{
+          session_key: c.key,
+          turn_ref: "old",
+          labels: [c.recovery]
+        })
+
+      day = Oneiroi.Sunna.today(c.id).day
+      say(c, c.key, "filing", "Filed here")
+      :ok = Kumbukumbu.tag_domain(c.id, c.key, "filing", nil, "recovery", c.witness)
+
+      attrs = Map.put(miss(nil), :looked_cited, [path, "journal/#{day}#1"])
+      assert file(c, attrs, "filing") =~ "memory report 1"
+      Fixtures.declare_domains!(c.id, c.account, ~w(duet))
+
+      family = move(c, %{action: "report_consent", number: 1, decision: "ask"}, "ask")
+      assert family =~ ~s|memory (action: "domain_tag"|
+      assert family =~ ~s|document (action: "classify"|
+      assert family =~ ~s|memory (action: "record_classify", kind: "journal", id: "#{day}/1"|
+
+      configure(%{{:brain, :tool_grammar} => :verbs})
+
+      {verb, _} =
+        Tools.execute(
+          "consent_filing",
+          ~s|{"target":"filing/1","decision":"ask"}|,
+          turn(c, "ask")
+        )
+
+      assert verb =~ ~s|classify(target: "transcript/|
+      assert verb =~ ~s|classify(target: "journal/#{day}/1"|
+      assert length(String.split(verb, "classify(target:")) == 4
+      refute verb =~ "action:"
+      assert consent_bell(c) == []
+      assert hd(Seshat.memory_filings(c.id)).consents == []
+    end
+
+    defp his_filing(c) do
+      path = "human/andrew/note.md"
+
+      {:ok, _} =
+        Seshat.write(c.id, path, "The memory (action: \"report_answer\") example.", c.witness)
+
+      {:ok, version} = Seshat.memory_subject_version(c.id, path)
+
+      assert {:ok, %{filed: true}} =
+               his(c, %{
+                 "subject" => path,
+                 "version" => version,
+                 "old" => ~s|memory (action: "report_answer")|,
+                 "new" => "new example",
+                 "reason" => "name",
+                 "account" => "I mixed up a name."
+               })
+    end
+
+    for grammar <- [:nouns, :verbs] do
+      @grammar grammar
+      test "#{grammar} consent answers an ask without moving an effect and previews stored words unchanged",
+           c do
+        his_filing(c)
+        ask = %{"decision" => "ask", "number" => 1}
+        assert {:ok, _} = Seshat.memory_consent(c.id, ask, c.witness, nil)
+        assert [%{about: %{filing: 1}}] = consent_waiting(c)
+        assert {notice, through} = WaitingOnHer.untold(c.id, nil)
+        assert notice =~ "report_consent"
+        assert Tools.respell(notice) =~ "consent_filing"
+        assert WaitingOnHer.untold(c.id, through) == nil
+
+        configure(%{{:brain, :tool_grammar} => @grammar})
+
+        call = fn decision, extra ->
+          {name, args} =
+            case @grammar do
+              :nouns -> {"memory", %{action: "report_consent", number: 1}}
+              :verbs -> {"consent_filing", %{target: "filing/1"}}
+            end
+
+          args = args |> Map.put(:decision, decision) |> Map.merge(extra)
+          {answer, _} = Tools.execute(name, Jason.encode!(args), turn(c, decision))
+          answer
+        end
+
+        assert call.("decline", %{confirm: "bad"}) =~ "confirm"
+        assert call.("withdrawal", %{}) =~ "decision"
+        assert call.("give", %{extra: "bad"}) =~ "extra"
+        assert call.("decline", %{}) =~ "said no"
+        assert consent_waiting(c) == []
+        assert run(c, "memory_report_list", %{number: 1}, "list") =~ "said no"
+        preview = call.("give", %{})
+        assert preview =~ ~s|memory (action: "report_answer")|
+        [_, code] = Regex.run(~r/confirm: "([^"]+)"/, preview)
+        assert call.("give", %{confirm: code}) =~ "consented"
+        assert call.("withdraw", %{}) =~ "decision"
+        assert call.("revoke", %{}) =~ "revoked"
+        assert events(c) == []
+      end
+    end
+
+    defp consent_waiting(c),
+      do: Enum.filter(WaitingOnHer.list(c.id), &(&1.kind == "memory_consent"))
   end
 end

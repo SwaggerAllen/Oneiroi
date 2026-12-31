@@ -145,7 +145,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
           reason: reason.reason,
           other: reason.other,
           account: account,
-          effect: effect,
+          effect: filing_turn(effect, id, turn),
           report: report
         }
 
@@ -255,7 +255,16 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
           propose(resident_id, s, old, new, reason, account, actor, preview)
 
         true ->
-          land(resident_id, Map.put(s, :effect, effect), old, new, reason, account, report, actor)
+          land(
+            resident_id,
+            Map.put(s, :effect, filing_turn(effect, resident_id, turn)),
+            old,
+            new,
+            reason,
+            account,
+            report,
+            actor
+          )
       end
     end
   end
@@ -357,7 +366,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         do: {:ok, %{filed: false, preview: preview, how: nil}},
         else:
           file_not_found(resident_id, actor, %{
-            effect: effect,
+            effect: filing_turn(effect, resident_id, turn),
             what: what,
             looked:
               Enum.map(cited, &%{"cited" => &1}) ++
@@ -602,7 +611,12 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         at: Clock.now(),
         id: resident_id,
         number: p.number,
-        effect: Annotations.effect_correction(s, room(resident_id, turn)),
+        effect:
+          filing_turn(
+            Annotations.effect_correction(s, room(resident_id, turn)),
+            resident_id,
+            turn
+          ),
         key: key(resident_id, ["proposal", Integer.to_string(p.number)]),
         version: version,
         report: report
@@ -1068,6 +1082,16 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
 
   defp found_target(_, nil), do: {:ok, nil}
   defp found_target(id, place), do: MemorySubjects.found_target(id, place)
+
+  # The room used to scope an effect may include the subject's domains
+  # or omit the filing turn entirely. Keep the turn separately so consent
+  # follows a later tag, without changing the effect or its preview code.
+  defp filing_turn(effect, id, %{session_key: key, turn_ref: ref} = turn)
+       when is_binary(key) and is_binary(ref) do
+    Map.put(effect, "filing_turn", %{"session" => key, "ref" => ref, "room" => room(id, turn)})
+  end
+
+  defp filing_turn(effect, _, _), do: effect
 
   defp room(id, turn),
     do: Annotations.effect_room(Kumbukumbu.domain_now(id, turn && Map.get(turn, :session_key)))

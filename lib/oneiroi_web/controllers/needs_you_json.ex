@@ -24,7 +24,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       work_stopped succession_envelope succession_backup succession_ready
                       succession_judge succession_results succession_room succession_question
                       succession_goodbye succession_screening_failed runner task_post
-                      memory_notice coder_limit secondary_limited secondary_reset
+                      memory_notice memory_consent coder_limit secondary_limited secondary_reset
                       limit_reset_due binding_ended delegation_orphaned work_check_disagreed
                       coder_superseded truss_offline truss_wrong_target truss_start_needed
                       checkin_missed)
@@ -33,7 +33,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
 
   @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
                     classification_proposal letter lease_wait memory_proposal
-                    memory_notice)
+                    memory_notice memory_consent)
   @waiting_screens ~w(agreement soul memory chat library records)
 
   defp string, do: %Schema{type: :string}
@@ -97,6 +97,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
               act: nullable_string(),
               by: %Schema{type: :string, nullable: true, description: "who stopped the run"},
               session_key: nullable_string(),
+              filing: %Schema{type: :integer},
               kind: string(),
               to: string(),
               platform: string(),
@@ -305,6 +306,8 @@ defmodule OneiroiWeb.NeedsYouJSON do
             %{
               note: nullable_string(),
               file: string(),
+              filing: %Schema{type: :integer},
+              kind: string(),
               session_key: string(),
               anchor_ref: string(),
               target_kind: string(),

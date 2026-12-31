@@ -26,7 +26,13 @@ defmodule OneiroiWeb.FeedbackJSON do
             "A platform report as the operator reads it (gaia#20): the report, and its triage candidate if it has been converted (gaia#66).",
           required: report.required ++ [:candidate],
           properties:
-            Map.put(report.properties, :candidate, %Schema{
+            report.properties
+            |> Map.put(:consent, %Schema{
+              type: :object,
+              required: [:text],
+              properties: %{text: %Schema{type: :string}, body: %Schema{type: :string}}
+            })
+            |> Map.put(:candidate, %Schema{
               allOf: [%Reference{"$ref": "#/components/schemas/TriageCandidate"}],
               nullable: true
             })

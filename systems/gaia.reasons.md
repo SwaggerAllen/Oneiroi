@@ -552,6 +552,8 @@ Text until PR #417.
 
 ## #68
 A miss in a private domain may be impossible to describe cleanly enough to pass a domain check, so a cap would blind the platform to memory errors exactly where they may matter most, and a bare count gives it nothing to act on (3.25/q6). The report already holds none of the private words, no path, no citation and no traversal (#67), so what leaves the dyad is the filer's own account, screened the same way whatever the domain; the screen, not the domain, is the guard. Anything the platform needs past that account is a case-by-case question, not a general release, and asking the witness's consent for more is its own work rather than a gate on every report.
+
+Text until PR #512.
 ## #69
 The beats rationed talk by the clock: a house was woken on a metronome whether or not anyone had anything to say, and the per-beat machinery grew with every thread. A house should be woken by demand, never by a clock. Two arms and exactly one in force keep a house from being driven by two machines at once, and refusing a ballot that leaves no mode carries the old guarantee that a house can always talk. New houses start on the sheet because it is the arm built for a house of any size; a stored `beats` reads as `sheet` so no charter event is rewritten and no house is left on an arm that no longer exists. The settings move out of the beats' module before it goes because the house's settings outlive any one arm: retiring the beats must not take `conversation` or `turn_minutes` with it. The minute's job stays because check-ins and the round-robin expiry sweep ride on it. `witness_posts` retires with the beats' shape settings because it governs only the beats: on the sheet, as under round-robin, a witness writes at any time and is never queued, so the setting would govern nothing, and carrying it in the retirement keeps a dead setting off the Charter. The digest's period is a house contract setting, governed as `turn_minutes` is, because how often the house summarizes itself to its residents is the house's rhythm and so the house's to choose by ballot, not the platform's.
 
@@ -624,6 +626,12 @@ The platform report carries the account alone, and an occurrence's time can say 
 
 ## #88
 The client writes and shows server-qualified citations, and the server's name was server configuration the client never saw: a citation it wrote, or a chip naming this server, read as another server's and stayed inert. The account read is what every screen already holds, so the name goes there rather than on a route of its own.
+
+## #90
+The report's rule is unchanged, and a domain owner's consent, which this decision once left to another, is now seshat/memory_reports#8's; it releases a private part to be read beside the report rather than changing what the report is, so the report stays the record of what was filed and its screen stays the only guard on what leaves in it.
+
+## #91
+The operator's screen is where the platform team reads reports, so a consented part is shown there beside the report it belongs to, labelled so nobody mistakes it for the report. The triage resident is told only that it exists, because what a resident reads stays in her transcript and memory, where a withdrawal could not stop it being shown, and withdrawal is half of what consent promises. Naming the owners outstanding tells the platform team whom the wait is on, at the cost of telling the operator that a filing touches the other party's domain before that party agrees; the owner's screen says so before the first consent. A withheld line keeps the remaining names from suggesting that consent is complete when a piece has dropped out of the count.
 
 ## #92
 

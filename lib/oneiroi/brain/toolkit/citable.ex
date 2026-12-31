@@ -151,6 +151,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
       note: ~w(reason)
     ],
     {"memory", "report_answer"} => [note: ~w(note)],
+    {"memory", "report_consent"} => [name: ~w(confirm), choice: ~w(decision)],
     {"memory", "report_effect"} => [name: ~w(confirm), choice: ~w(move)],
     {"memory", "report_found"} => [name: ~w(confirm found)],
     {"memory", "splat_default"} => [statement: ~w(expression)],

@@ -469,6 +469,30 @@ defmodule Oneiroi.Seshat.NounsTest do
     refute Jason.encode!(view(c, n, c.house)) =~ "disagreement"
   end
 
+  test "consent counts the named noun part independently of a handling effect", c do
+    n = make(c)
+    a = write(c, "alias", %{"noun" => n, "text" => "the station", "source" => c.secret})
+    f = file(c, "wrong_domain", a)
+    attrs = %{"number" => f.number, "decision" => "give"}
+    assert {:error, _} = Seshat.memory_consent(c.id, attrs, c.actor, turn(c))
+    assert {:ok, p} = Seshat.memory_consent(c.id, attrs, c.w, nil)
+    assert {:ok, _} = Seshat.memory_consent(c.id, Map.put(attrs, "confirm", p.confirm), c.w, nil)
+    key = "#{c.id}:#{f.number}"
+    assert %{body: body} = Seshat.memory_operator_consent(key)
+    assert body =~ a
+    refute body =~ "the station"
+    move(c, f, "withdraw")
+    assert %{body: ^body} = Seshat.memory_operator_consent(key)
+
+    # Narrowing can add a domain but cannot remove an undeclared one.
+    Fixtures.declare_domains!(c.id, c.w.id, ~w(duet))
+    assert %{text: _} = panel = Seshat.memory_operator_consent(key)
+    refute Map.has_key?(panel, :body)
+    hint = Tools.run("memory_report_consent", Jason.encode!(attrs), turn(c))
+    assert hint =~ ~s|contract (action: "propose")|
+    assert Tools.respell(hint) =~ "propose_contract"
+  end
+
   test "a handling effect is confined to the source room and other has no effect", c do
     n = make(c)
     a = write(c, "alias", %{"noun" => n, "text" => "the station", "source" => c.secret})

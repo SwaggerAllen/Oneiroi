@@ -107,3 +107,22 @@ defmodule Oneiroi.Seshat.Events.MemoryEffectMoved do
   @moduledoc "One landed move, including a found addition, on the original filing (seshat#186)."
   use Oneiroi.Event, version: 1, fields: [:id, :number, :move, :request, :effect]
 end
+
+defmodule Oneiroi.Seshat.Events.MemoryConsentChanged do
+  @moduledoc "A filing's consent, withdrawal, ask or no (seshat/memory_reports#8 to #10). Only a grant holds the previewed words."
+  use Oneiroi.Event,
+    version: 2,
+    added: [:showing_before],
+    decision: true,
+    fields: [
+      :id,
+      :number,
+      :decision,
+      :owner,
+      :revision,
+      :body,
+      :request,
+      :showing_before,
+      :showing
+    ]
+end

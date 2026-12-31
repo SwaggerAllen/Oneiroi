@@ -23,6 +23,7 @@ defmodule Oneiroi.Seshat.Store.MemoryFiling do
     field(:what, :string)
     field(:looked, {:array, :map})
     field(:found, :string)
+    field(:consents, {:array, :map}, default: [])
     field(:effect, :map)
     field(:face_vector, {:array, :float})
     field(:face_model, :string)

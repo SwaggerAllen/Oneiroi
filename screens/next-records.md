@@ -140,8 +140,8 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   and no classification, since the records do not carry one to the
   client. None of the three is a record in this tab: a journal day file
   here is a document, classified as one.
-- **Corrections and memory reports** (seshat#134 to #141,
-  gaia#67, #68, kumbukumbu#147). The viewer shows a corrected
+- **Corrections and memory reports** (seshat/memory_reports#7,
+  seshat#135 to #141, gaia#67, gaia#90, kumbukumbu#147). The viewer shows a corrected
   document's Corrections line, and History keeps the words each
   correction replaced. On a document or record of hers, **Propose a
   correction** takes the exact words from the version shown, the new
@@ -160,12 +160,9 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   opens `reports`: the filings, hers and his, newest first, each with
   its notice's read state and opening `reports/<n>`; his corrections of
   hers with where each stands and her answer's note; the notices both
-  ways, unread first, his own unread one with **Mark opened**. No
-  consent is listed or given here: a report goes with its account
-  whatever the domain (gaia#68), and a domain owner's consent to such a
-  report is a separate decision, not made here.
-  Listing
-  marks nothing read; reading a filing whose notice is his opens it,
+  ways, unread first, his own unread one with **Mark opened**.
+  The account goes with the report whatever the domain (gaia#90).
+  Listing marks nothing read; reading a filing whose notice is his opens it,
   and the bell is read again. **Correct** shows on a `human/` document
   and **Propose a correction** on every other document and on a
   bookmark's peek (not a private session's); the server refuses what is
@@ -195,6 +192,28 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   **Activate** (previewed first, as a filing is) are offered by its
   state; her filings show none of them, since only the filer moves an
   effect. A refusal is the server's line, naming the state.
+- **Consent to show a filing's private part** (seshat/memory_reports#8
+  to #11, gaia#91, brain/needs_you#2). **Memory reports** lists each
+  filing's consent state. On `reports/<n>`, **Consent** has its own
+  block beside **Effect**. It names each owner, whether they consented
+  or revoked consent and when, whose consent is outstanding, the
+  periods the part was shown and any no to an ask. Beside the periods,
+  one sentence explains that dates follow consent decisions and that
+  changes of classification, domain or owner can start or stop showing
+  between decisions without their dates being kept. A showing first
+  recorded as it ends gives the end date and says the start date was
+  not kept. Dates and times
+  use the same local format as document history.
+  **Preview private part** shows an owner exactly what the operator
+  would see, warns that revoking consent cannot undo a reading, and says
+  the first consent reveals all owners and their states to the operator.
+  **Confirm consent** sends the code for those exact words. **Cancel**
+  closes the preview. An owner can **Revoke consent** independently
+  of the effect or **Say no** to an ask. On a filing of his he can ask
+  her for consent when she is an owner. A refusal names the owners or
+  lists every blocking piece with what clears it, such as **Propose a
+  domain** in Records or asking her to tag the turn. Her ask on his
+  bell opens this page.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

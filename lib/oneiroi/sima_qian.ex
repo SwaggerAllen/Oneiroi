@@ -53,6 +53,7 @@ defmodule Oneiroi.SimaQian do
       RowsFile
     ]
 
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.ChatGPTImport
   alias Oneiroi.SimaQian.Cutover
@@ -65,6 +66,7 @@ defmodule Oneiroi.SimaQian do
   alias Oneiroi.SimaQian.Originals
   alias Oneiroi.SimaQian.Rebuild
   alias Oneiroi.SimaQian.RecordFiles
+  alias Oneiroi.SimaQian.RecordFilesWorker
   alias Oneiroi.SimaQian.Repos
   alias Oneiroi.SimaQian.RowsFile
 
@@ -409,13 +411,23 @@ defmodule Oneiroi.SimaQian do
   @spec backup(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(backup(resident_id, actor), do: Backup.run(resident_id, actor))
 
-  @doc ~s{Renders one record's own file(s) into her repository now (sima-qian#78): "transcript" with a key, "turn" with a key and a turn, "bookmark", "letter" or "self_letter" with a number.}
+  @doc "Ask for the filing’s private consent history to be rendered after projection (sima-qian#78)."
+  @spec queue_consent_record(String.t(), pos_integer()) :: {:ok, term()} | {:error, term()}
+  defexport(queue_consent_record(id, number),
+    do:
+      Jobs.enqueue(
+        RecordFilesWorker,
+        %{"resident_id" => id, "record" => "memory_consent", "number" => number}
+      )
+  )
+
+  @doc ~s{Renders one record's own file(s) into her repository now (sima-qian#78): "transcript" with a key, "turn" with a key and a turn, "bookmark", "letter", "self_letter" or "memory_consent" with a number.}
   @spec render_record(String.t(), String.t(), map()) :: :ok | {:error, term()}
   defexport(render_record(resident_id, record, args),
     do: RecordFiles.write(resident_id, record, args)
   )
 
-  @doc "Where a record's own file is in her repository (sima-qian#78): `:transcript` by key, `:turn` by `{key, ref}`, `:bookmark`, `:letter`, `:self_letter` by number."
+  @doc "Where a record's own file is in her repository (sima-qian#78): `:transcript` by key, `:turn` by `{key, ref}`, `:bookmark`, `:letter`, `:self_letter`, `:memory_consent` by number."
   @spec record_path(atom(), term()) :: String.t()
   defexport(record_path(kind, key), do: RecordFiles.path(kind, key))
 

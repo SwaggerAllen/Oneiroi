@@ -27,11 +27,31 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
   defstruct next: 1,
             next_proposal: 1,
             next_write: 1,
+            consents: %{},
             effects: %{},
             keys: %{},
             proposals: %{},
             notices: %{},
             writes: MapSet.new()
+
+  def execute(s, %C.ChangeMemoryConsent{} = c) do
+    requests = Map.get(s.consents, c.number, MapSet.new())
+    revision = if s.effects[c.number]["citation"], do: 1, else: 0
+
+    cond do
+      MapSet.member?(requests, c.request) ->
+        []
+
+      MapSet.size(requests) != c.expected or revision != c.revision ->
+        {:error,
+         Error.new(:seshat_memory_consent_refused, :seshat_memory_consent_moved,
+           named: "The filing or consent changed. Read it again."
+         )}
+
+      true ->
+        struct(Events.MemoryConsentChanged, Map.from_struct(c))
+    end
+  end
 
   def execute(s, %C.MoveMemoryEffect{} = c) do
     case Annotations.effect_check(
@@ -220,6 +240,10 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
           hash: c.hash
         }
     end
+  end
+
+  def apply(s, %Events.MemoryConsentChanged{} = e) do
+    update_in(s.consents[e.number], &MapSet.put(&1 || MapSet.new(), e.request))
   end
 
   def apply(s, %Events.MemoryEffectMoved{} = e),

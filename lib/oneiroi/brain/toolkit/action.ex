@@ -115,6 +115,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"memory", "record_classify", "record_classify", :deny},
     {"memory", "report", "memory_report", :deny},
     {"memory", "report_answer", "memory_report_answer", :deny},
+    {"memory", "report_consent", "memory_report_consent", :deny},
     {"memory", "report_effect", "memory_report_effect", :deny},
     {"memory", "report_found", "memory_report_found", :deny},
     {"memory", "report_list", "memory_report_list", :deny},

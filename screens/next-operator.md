@@ -79,18 +79,28 @@ own (client#30), over the last resident (its heartbeats are hers);
   candidate it holds, with who converted it and when, and converting
   again replaces it. A converted report's row in the list names its
   disposition.
-  Memory reports (gaia#67 and gaia#68) are a
+  Memory reports (gaia#67 and gaia#90) are a
   third kind on the same list: correction or not-found, its reason, the
   record's kind, the day and the filer's account, under its reporter as
   every report is, never the private words, a path, a citation or a
   traversal, whatever domain its record is in (no domain caps it,
-  gaia#68). They move
+  gaia#90). They move
   and convert as every report does, and nothing about them is automatic.
   *As built* (2026-12-11): a memory report's row reads "memory report"
   with its entry in a line (correction or not found, the reason and what
   "other" means, the record's kind, the day);
   opened, the same line and the text the platform got in place of the
   reporter's words.
+  **Private part consent** (gaia#91, seshat/memory_reports#8 and #11)
+  appears beside the report in the row and when opened. It appears
+  only after the first consent and names owners by person with their
+  states and dates. When all current owners consent, **Consented
+  private part** shows the words they previewed. Citations, traversals
+  and splat runs are plain text and open nothing. A later addition
+  stays hidden until it has its own consents. Revoking consent stops the
+  showing and leaves who revoked consent and when beside the report. A blocked
+  part or a change of owners that stops showing it adds a **Withheld**
+  line without identifying any domain or record.
 
 - **Retrieval pattern counts** (kumbukumbu#196 through kumbukumbu#197).
   In Triage, open Retrieval patterns and choose a resident to read

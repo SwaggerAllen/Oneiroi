@@ -918,6 +918,7 @@ export interface MemoryFiling {
   account: string;
   /** the version it corrected */
   base: string | null;
+  consent?: { can_ask: boolean; can_decline: boolean; can_give: boolean; can_revoke: boolean; text: string; };
   filed_at: string;
   /** resident or witness */
   filed_by: string;
@@ -1074,10 +1075,10 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; new_title?: string; note?: string | null; old_titles?: string[]; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; steps?: string[]; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; filing?: number; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; new_title?: string; note?: string | null; old_titles?: string[]; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; steps?: string[]; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed' | 'checkin_missed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'memory_consent' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed' | 'checkin_missed';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell' | 'schedule';
@@ -3068,6 +3069,7 @@ export interface TriagedReport {
   /** the reporter's words; a memory report's account */
   body: string;
   candidate: TriageCandidate | null;
+  consent?: { body?: string; text: string; };
   filed_at: string;
   kind: 'bug' | 'feature_request' | 'memory_report';
   memory: MemoryReportDescription | null;
@@ -3154,8 +3156,8 @@ export type Uncertainty = 'low' | 'medium' | 'high';
 /** What waits on her (brain#76): the witness's proposals she hasn't answered, his letters she hasn't read, the files his lease holds her from; oldest first. */
 export interface WaitingOnHerEntry {
   /** What its kind says of it; each key on some kinds alone. */
-  about: { anchor_ref?: string; change?: string; domain?: string | null; file?: string; key?: string; note?: string | null; path?: string; person?: string | null; revision?: string; session_key?: string; takeable?: boolean; takeable_at?: string; target_id?: string; target_kind?: string; to?: string; };
-  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait' | 'memory_proposal' | 'memory_notice';
+  about: { anchor_ref?: string; change?: string; domain?: string | null; file?: string; filing?: number; key?: string; kind?: string; note?: string | null; path?: string; person?: string | null; revision?: string; session_key?: string; takeable?: boolean; takeable_at?: string; target_id?: string; target_kind?: string; to?: string; };
+  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait' | 'memory_proposal' | 'memory_notice' | 'memory_consent';
   long: boolean;
   ref: number | string;
   screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library' | 'records';

@@ -52,6 +52,11 @@ One read of everything waiting on the witness, from registered sources in one sh
   - *A failure's seal.* One reading, which the grouping and the rerun both use and nothing else in a retry replaces: the parties its row keeps (kumbukumbu/conversations#3); her alone when it is marked sealed and its parties are not known; none when it is not sealed. A sealed failure and an unsealed one, two sealed to different parties, or one marked sealed with no parties beside an unsealed one, are never settled by one turn: each stays open with its own action.
   - *The rerun.* The main chat's rerun is sealed to that seal (kumbukumbu/letters#3); if it fails too, its own failure is sealed, and so is a retry of that. A sealed rerun's note adds to brain#89's that the turn it reruns answered a sealed letter, so this one is sealed too and the witness sees only that it ran; that nothing said in it is sent as a reply; and that a letter send, naming the housemate and the letter it answers, does, with the letter list showing letters already read. An unsealed rerun's note is unchanged.
 
+- **#2 A consent ask is one entry: on his bell when she asks, in what waits on her when he asks.** Adds to brain#72's sources, brain#76's kinds and brain#110's notices, and pushes as brain#77 has it; the ask is seshat/memory_reports#10's.
+  - *Her ask of him.* One needs-you entry for each filing and owner asked, from Seshat's source, opening the filing's page; pushed once as any new entry is, and held through her quiet hours (brain#77). Its title names the filing by number and kind and carries none of the private part.
+  - *His ask of her.* On a filing of his, one entry in what waits on her (brain#76), told her once on her next turn as his proposals are (brain#110), with the tool that answers it. It starts no turn.
+  - *Once.* A retry or a repeated ask makes no second entry and no second push. The entry goes when the owner consents or says no.
+
 ## Depends on
 
 Boundary deps, as `lib/oneiroi/brain/needs_you.ex` declares them: brain/bookmarks, brain/error, brain/live, brain/runner, brain/tools, agathos-daimon, gaia, janus, kumbukumbu, seshat, sunna, truss, xenia.

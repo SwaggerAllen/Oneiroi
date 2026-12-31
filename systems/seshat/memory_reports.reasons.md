@@ -3,6 +3,8 @@
 ## seshat#134
 A resident kept her corrections as voluntary prose and told her misses in her journal, so neither could be counted, cited or read across residents. One door with two kinds keeps the act simple, and making every filing both a private part and a platform report means the platform sees what goes wrong without any of the private words, so no audience choice is needed and none can be got wrong. Reports are data first because nobody yet knows what reaction would be right; reacting automatically would decide that before the data exists. Bulk filing is left out because each discrepancy takes work to find, which already throttles it.
 
+Text until PR #512.
+
 ## seshat#135
 A correction that erased would make memory unaccountable to both parties. Binding to the exact version and words stops a correction from landing on text that changed after it was read, and refusing a span the turn has not read whole stops the clobber in which a partial read rewrote words nobody had seen.
 
@@ -65,3 +67,18 @@ Two paths can address the same error: correcting the time (a fact) and reporting
 
 ## #12
 A filing recorded late was answered as recorded and then stopped before its report was sent or its noun's book kept it, so a recorded filing could be one nobody was told of. Its correction had already been applied, and filing it again would apply nothing new, so going on is the only way to finish what was recorded.
+
+## #7
+The private part was the dyad's alone, and a screened account can fail to say enough about a miss in a private domain, so the platform could not learn what it needed even when the owner would have let it. Letting the owners release one filing's private part, beside a report that is unchanged, keeps everything else seshat#134 gave: no audience choice at filing, a report that never carries the words, and no reaction but her retrieval's.
+
+## #8
+Release is per filing because what the platform may need is case by case and never a general release; a standing consent would send private words nobody chose to send. The owner sees exactly what would travel because consent to words unseen is no consent. Every owner must agree because each domain's words are its owner's to release, and one owner's withdrawal stops the whole because the part is shown whole or not at all. Owners are counted now, not at consent, so a reclassification that brings in someone who never agreed stops the showing rather than showing their words without them. The common room needs both because a common-room record is still the dyad's, and reaching every audience but the public ones never meant reaching the platform team's view of private words. Consent and an effect are kept apart in labels and controls because a withdrawal of one read as the other would stop the wrong thing. Withdrawal stops the showing and cannot unread it, and saying so before the first consent keeps the owner from thinking otherwise. An owner reading the history must be able to trust it in both directions. A gap between decisions can interrupt a showing, and a change in the count can begin one that only the next withdrawal reveals. Keeping the dates of changes driven by the count would require a visibility history (T336).
+
+## #9
+A not-found has no single subject, and its places can name records in several domains, so the domains it touches are every domain its private part cites as well as its turn's and its subject's; counting wide errs toward one owner too many rather than one too few. A piece nobody in the dyad can answer for (unclassified, undeclared, or another's) has no owner who could consent, so it blocks, and naming every blocking piece at once with what clears it saves a round of refusals. A noun part can be narrowed only by adding labels. An undeclared label already on it requires the agreement to declare that domain.
+
+## #10
+An owner may not know a filing exists, so the filer may ask; one ask per filing and owner, with retries and repeats answering the first, keeps an ask a request and never pressure, and keeps a restart from asking twice. The platform team asks outside the door because it reads reports and must not hold a lever on private words.
+
+## #11
+The examples are what the build tests, so each rule above has a case that fails if it is broken.
