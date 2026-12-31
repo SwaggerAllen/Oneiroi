@@ -14,6 +14,9 @@ export const page = style({
   margin: '0 auto',
 });
 
+// Showing Clear filters can grow the row. Keep the scroll offset when it wraps.
+export const backlogPage = style([page, { overflowAnchor: 'none' }]);
+
 export const back = style({
   alignSelf: 'flex-start',
   minHeight: 40,

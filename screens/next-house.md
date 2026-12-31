@@ -371,6 +371,8 @@ knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
 
+*Built with the backlog tabs (client#140, client#144, client#145):* `history` and `templates` join the paths, `triage` stays as it is, and `new` gains `from`, the tab it was opened from; a page's back bar names them "History" and "Templates", Queue's staying "Work" (*Backlog tabs*, below).
+
 **Resident triage, built (client#59, sunna/queue#16 to
 sunna/queue#21, sunna/queue#46, sunna/backlog#5 to sunna/backlog#10).**
 Residents triage the backlog with their own tools: priorities,
@@ -411,8 +413,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   narrowed view writes nothing: a witness's arranging controls stay,
   disabled with one reason line (*Label and Status filters*, below); what finished narrows to the person's own tasks and the
   project. The Your move, later and Under way elsewhere sections and the
-  task cards are gone. **New task** at the top; the templates and the
-  witness's setup below.
+  task cards are gone. **New task** is at the top of each tab when a template exists.
   *Built (client#61, sunna/queue#48):* a task waiting on input says
   **Waiting on input** on its card and its page, then what it waits on,
   who first, each linked where it is answered: `Andrew: 198.8/q3` (a
@@ -442,6 +443,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   request with no revision the platform can read) gives no button. With two or
   more hers to submit now, the first in the task's layer order (on the
   story's #2, `2.2` before `2.5`); never a menu. In every view.
+  *Built with the backlog tabs (client#140 to client#142):* in the house this list is the Queue tab's; what finished is on History, and the templates, the witness's setup and the activity plugins are on Templates (*Backlog tabs*, below).
 - **Sort by dependencies** (sunna#244 to #247).
   On Everyone's Backlog in the house and in a succession workspace,
   each populated batch, hand or rule, carries **Sort by dependencies**
@@ -575,11 +577,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     as "label: x (no such label)" and a status not among the choices as
     "status: x (not a status)", each matching nothing, with Clear: a
     stale link says so, never dropping a value silently.
-  - *What finished.* With Label on, What finished narrows by label too.
-    With Status on, it is hidden behind one line: "Finished tasks have
-    no current status; clear Status to see them." If What finished moves
-    to a tab of its own, this goes with it: Label narrows it there, and
-    Status has no meaning there.
+  - *What finished* (client#141, client#143). On History, Whose, Project and Label
+    narrow the finished tasks. With Status set, the list gives way to
+    “Finished tasks have no current status; clear Status to see them.”
   - *The waiting view and the bell.* With Whose naming a person, Label
     and Status filter neither group above the backlog: the counted now
     group keeps its number and its question rows, the uncounted later
@@ -602,6 +602,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     keyboard, its state in words as well as in colour.
   - *Where they apply.* Backlog only: Chat, Questions and Records keep
     their own filters, and the resident's queue tools are unchanged.
+    *With the backlog tabs* (client#143): Queue and History, never Triage or Templates.
     The filters are computed in the client from what Work already reads
     (the overview's tasks and label set, the activity cards for anyone);
     the build may compute them on the server instead only if the result
@@ -847,7 +848,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   becomes the author goes back to automatic. The server stays the
   authority, and its refusal shows on the form's line. A template with
   no roles shows no card.
-- **Templates.** Listed under the tasks (the house's, then the
+  *Built with the backlog tabs (client#144):* New task sits in the top line on every tab, and its address carries `from`, the tab and query it was opened from, where "‹ Back" lands; with none, Queue unfiltered. Started from a document, "‹ Back" uses browser Back, falling back to Queue when there is no earlier page of the app in this window.
+- **Templates.** Listed on the Templates tab (the house's, then the
   platform's starters not yet in the house, and **A new template**). The
   **template editor** reads like a task's page: name and title, the
   **documents it works on** (its slots, with how many activities use
@@ -924,6 +926,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   server's refusal the floor. Saving a template keeps each step's plugin
   and settings. Not built: a plugin's title and description, which its
   manifest does not carry; a setting's label beyond its key.
+- **Templates, Setting up and Activity plugins, with the backlog tabs** (client#142): in the house all three are on the Templates tab, in that order, the setup a witness's alone, and a template's "‹ Templates" and Discard changes open `#/work/templates`. A succession workspace's queue keeps them where they are.
 
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
@@ -1204,20 +1207,79 @@ seven days, with show all, each naming who decided. Work's header shows
 the in-triage count and how many hold a step, and opens the view; beside
 it, the number of tasks waiting on input (`3 waiting on input`,
 client#61, sunna/queue#48), opening the Backlog filtered to them; the
-count and the link are a witness's, the triage routes being his. Until
-T204's backlog tabs ship, the Backlog keeps its list and gains one link
-to Triage with the count, and Triage has a plain way back to the
-Backlog with its query; it is no fifth Work tab, and its cards never sit
-in the backlog's rows. Once that tab row exists, Triage is an entry in
-it at the same address and the link goes; whichever ships second joins
-them. A succession workspace's queue has neither. A held step's page and
-card read `held by <filing>`, and a close submitted on it reads as
-recorded and waiting for triage.
+triage count and tab are a witness's. Triage remains at its own address
+as a Backlog tab (client#140, sunna/queue#90), with its heading under Work.
+Its cards never sit in the backlog's rows. A succession workspace has no
+Triage. A held step's page and card read `held by <filing>`, and a close
+submitted on it reads as recorded and waiting for triage.
 
 **Built (sunna#227).** A step's delivery line follows
 the live binding when another conversation takes the primary coder's slot.
 The line names the new conversation and runtime. A limit settled on the
 superseded conversation's turn applies only to steps still bound to its key.
+
+## Backlog tabs
+
+**Built.** client#140 to client#147 and sunna/queue#90. Inside Work's Backlog, under the page's top line (the title, the triage count, the waiting-on-input count and New task, on every tab), a row of tabs: **Queue** (`#/work`, the backlog as it is, Memory backfill at its foot), **Triage** (`#/work/triage`, a witness's, client#44's view with no "‹ Backlog"), **History** (`#/work/history`, whose work, the four filters and the finished list, a finished task's title opening its task) and **Templates** (`#/work/templates`, the Templates card, then for a witness Setting up the house queue, then Activity plugins, with no filters). Queue and History share `who`, `project`, `label` and `status`; Triage and Templates carry none, and Queue or History pressed from them brings back the last filters in force, from the page's memory (client#143). New task's "‹ Back" lands on the tab its `from` names (client#144). On Queue the waiting count sets Status in place, retaining other filters. From any tab but Queue, "n waiting on input" opens exactly `#/work?status=input` (client#146). A succession workspace's queue has no tab row and keeps its one page.
+
+The row uses underlined navigation buttons with the current page marked.
+Tab and Shift+Tab move focus. Enter or Space opens the focused tab.
+History shows 30 tasks at a time and says “Nothing has finished yet.”
+or “No finished task matches these filters.” New task navigates directly
+to its validated origin, except when started from a document (client#144).
+
+**Acceptance examples.** 1 to 34 are the proposal's, in its words; 35 to 38 are the transfer's, for the waiting-on-input count (client#146).
+
+1. A witness opens `#/work`: the row reads Queue, Triage (with its count), History, Templates, with Queue selected. The page has no finished list, no Templates, Setting up or Activity plugins card, and no separate Triage link. Memory backfill is at its foot.
+2. A resident opens `#/work`: the row has Queue, History and Templates, and no Triage.
+3. A witness opens `#/work/triage`: Triage is selected, the cards are as before, and there is no "‹ Backlog" button and no second link. The top line still shows the triage count.
+4. `#/work/history` shows the filters and the finished tasks newest first, with no backlog rows, queue switch, runs, line status, waiting view or New batch.
+5. With 45 finished tasks, History shows 30 and Show more. One press shows all 45, the button goes, and no request is made.
+6. A completed task's row shows its closed line. A dropped one with no closed line shows "(dropped)". One whose batch was deleted shows "in Batch 4 (deleted)". No row stands for a batch.
+7. With nothing finished, History says so. With finished tasks but none matching, it says none matches.
+8. Pressing a finished task's title opens its task page, and Back returns to History with its query.
+9. On Queue with `?who=<Lily>&project=ui&label=bug`, pressing History opens `#/work/history` with the same three keys, and lists only finished `ui` tasks that Lily owns and that carry `bug`. Reloading shows the same.
+10. On Queue with `?status=blocked`, pressing History keeps the key, shows Status set to blocked, and shows the "no current status" sentence in place of the list. Clearing Status there shows the list. Pressing Queue then opens it without a status.
+11. On Queue with `?project=ui`, pressing Templates opens `#/work/templates` with no filters shown and none in the address. Pressing Queue returns to `?project=ui`.
+12. The same start, but the page is reloaded on Templates before Queue is pressed: Queue opens unfiltered.
+13. On `#/work/triage?all=true`, pressing History opens it without `all`.
+14. On History with `?project=ui`, tapping Work's Backlog tab opens Queue unfiltered.
+15. On History with `?project=ui`, tapping Chat and then Backlog returns to History with `?project=ui`.
+16. From Queue with a filter, pressing History and then the browser's Back returns to Queue with that filter.
+17. Templates lists the house's templates, the starters not yet in the house, and A new template. A witness also sees Setting up the house queue; a resident does not.
+18. Activity plugins is on Templates. A resident reads it, and only a witness has Enable and Disable.
+19. From Templates, opening `doc-to-pr` and pressing "‹ Templates", or Discard changes, lands on `#/work/templates`.
+20. With no template in the house, New task is on none of the tabs. With one, it is on all of them, and it stays while the queue is paused and while every run is in use.
+21. On History with `?project=ui`, New task opens `#/work/new?from=history%3Fproject%3Dui`, and "‹ Back" lands on `#/work/history?project=ui`. Opened as plain `#/work/new`, "‹ Back" lands on `#/work`.
+22. An unknown path such as `#/work/spin-offs` opens Queue.
+23. In a succession workspace's queue there is no tab row; the finished list is under the rows and the Templates card is on the page, as today.
+24. On Queue with no filter, a witness drags rows and uses the ⋯ menus as before.
+25. On Queue with `?project=ui&label=bug&label=ops`, New task then "‹ Back" lands on Queue with all three. On Queue with no filter, New task opens plain `#/work/new`.
+26. On `#/work/triage?all=true`, New task then "‹ Back" lands on `#/work/triage?all=true`.
+27. On Templates, New task opens `#/work/new?from=templates`, and "‹ Back" lands on `#/work/templates`.
+28. The address in example 21 is reloaded, or opened from a bookmark in a new window: "‹ Back" still lands on `#/work/history?project=ui`. Tapping Chat and then Backlog on it returns to New task, `from` included.
+29. `#/work/new?from=task%2F9`, `?from=https%3A%2F%2Fexample.com` and `?from=` each open New task, and "‹ Back" lands on `#/work`.
+30. On `#/work/doc/lily:design/x.md?review=9.2`, **+ Start a task from this** opens New task at `#/work/new/lily:design/x.md` with the citation filled in and no `from`, and "‹ Back" returns to the document with its review. The same New task address opened in a new window: "‹ Back" lands on `#/work`.
+31. A witness opens `#/work/triage`, presses History, chooses Project `ui`, presses Triage, then Queue: Queue opens with `?project=ui`.
+32. On Queue with `?project=ui`, Clear filters, then Templates, then History: History opens unfiltered.
+33. No page has a "‹ Backlog" button. From `#/work/triage`, Queue in the tab row and the browser's Back are the ways to the Backlog, and tapping Work's Backlog tab opens Queue unfiltered.
+34. A task opened from History has "‹ History" in its back bar, with Work beside it. "‹ History" returns there with its query, and Work opens Queue unfiltered.
+35. On Queue with `?project=ui`, pressing "3 waiting on input" in the top line gives `#/work?project=ui&status=input`, in place of the history entry, as today.
+36. On `#/work/history?project=ui`, pressing "3 waiting on input" opens exactly `#/work?status=input`: Queue selected, Status at waiting on input, Project all, and no "no current status" sentence. The browser's Back returns to `#/work/history?project=ui`.
+37. A witness on `#/work/triage?all=true` presses "3 waiting on input": it opens exactly `#/work?status=input`, with no `all`.
+38. On `#/work/templates`, pressing "3 waiting on input" opens exactly `#/work?status=input`; `#/work/templates` itself never carries `status`.
+
+**Where each is tested.** In `client/src/next/house/` unless a path is given.
+
+| Tests | Examples | Coverage |
+|---|---|---|
+| `BacklogTabs.test.tsx` | 1, 2, 4 to 12, 14 to 22, 24 to 34 | Work routes, the bar, both memories, History, Templates, New task and arranging |
+| `BacklogFilters.test.tsx` | 10 | Label and Status on History |
+| `Triage.test.tsx` | 3, 13, 23, 33 | Example 96 replaces 95 (sunna/queue#90). A succession keeps its single page |
+| `client/src/next/state/routes.test.ts` | 21, 22, 25 to 30, 34 | Routes, names and validated `from` |
+| `WaitingOnInput.test.tsx` | 35 to 38 | The header count on each tab |
+
+The stories in `Work.stories.tsx`, `Backlog.stories.tsx` and `Triage.stories.tsx` show the tabs.
 
 ## The document screen
 
@@ -1317,7 +1379,8 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Work is a subject.** On the house queue (`#/work`) the header names "Work", a resident's tab bar is gone for Work's own four tabs (Backlog, Chat, Questions, Records; client#33), the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
-- **Backlog** (sunna#264; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the first entry with a live task reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement, naming the revision it read. While that save, or a sort's Apply, is pending, until it answers with the backlog it wrote (sunna/backlog#14), the backlog says it is saving and Resume is disabled, and so is every arranging control (a batch's Top, Up, Down and Bottom, the drag handles, the Open/Closed pills, the ⋯ menu's moves, Sort by dependencies and New batch's Make the batch), each pointing to that line, so the next move names the revision the last one left; a change that still arrives while one saves is not sent, and says so. The answer becomes the backlog shown at once, and only the reads that show the order read again (each line's steps, what waits, the questions and the task pages), the overview too when a task's batch changed; the save's own notice reads nothing (apsu#98). A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Each populated batch, hand or rule, has **Sort by dependencies** (above, sunna#244). An empty batch has no sort control. Under sunna#229 to #235 each task's labels appear on its card before the layer line, a retired one marked retired; a questionable task in amber, set apart from a stuck step and a wait, naming its question, who marked it and who answers it; a rule batch's header reading computed, with its rule, who saved it and when, a retired term marked retired, and each member saying which rule it matches, its cards with no drag in or out (a drop into or out of it refused, `membership is computed`), its members' order still arranged by hand; New batch offering a rule with a preview of the tasks it would add and remove, its Make the batch button always shown beside Cancel but off, with its reason (Write a rule first, Preview the rule first), until the current rule and position have been previewed, and off again when either changes, saved against that preview, a stale save refused and the preview shown again (an existing rule batch's own Manage batch says Save rule); an emptied batch staying in the order at its rank reading `no live tasks`, the top's Open · top held by the first entry with a live task; a witness's Delete on a batch with a note, its live tasks loose where it stood or recomputed, a finished task's batch then reading `(deleted)`; Finished listing tasks only, each with its batch, and no batch row. Which tab Finished sits under follows the backlog tabs' change, whichever lands second. Under any Backlog filter a witness sees each of these arranging controls, and each batch's Manage batch, disabled with one reason line rather than left out (*Label and Status filters*, above).
+- **Backlog** (sunna#264; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the first entry with a live task reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement, naming the revision it read. While that save, or a sort's Apply, is pending, until it answers with the backlog it wrote (sunna/backlog#14), the backlog says it is saving and Resume is disabled, and so is every arranging control (a batch's Top, Up, Down and Bottom, the drag handles, the Open/Closed pills, the ⋯ menu's moves, Sort by dependencies and New batch's Make the batch), each pointing to that line, so the next move names the revision the last one left; a change that still arrives while one saves is not sent, and says so. The answer becomes the backlog shown at once, and only the reads that show the order read again (each line's steps, what waits, the questions and the task pages), the overview too when a task's batch changed; the save's own notice reads nothing (apsu#98). A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Each populated batch, hand or rule, has **Sort by dependencies** (above, sunna#244). An empty batch has no sort control. Under sunna#229 to #235 each task's labels appear on its card before the layer line, a retired one marked retired; a questionable task in amber, set apart from a stuck step and a wait, naming its question, who marked it and who answers it; a rule batch's header reading computed, with its rule, who saved it and when, a retired term marked retired, and each member saying which rule it matches, its cards with no drag in or out (a drop into or out of it refused, `membership is computed`), its members' order still arranged by hand; New batch offering a rule with a preview of the tasks it would add and remove, its Make the batch button always shown beside Cancel but off, with its reason (Write a rule first, Preview the rule first), until the current rule and position have been previewed, and off again when either changes, saved against that preview, a stale save refused and the preview shown again (an existing rule batch's own Manage batch says Save rule); an emptied batch staying in the order at its rank reading `no live tasks`, the top's Open · top held by the first entry with a live task; a witness's Delete on a batch with a note, its live tasks loose where it stood or recomputed, a finished task's batch then reading `(deleted)`; Finished listing tasks only, each with its batch, and no batch row. Under any Backlog filter a witness sees each of these arranging controls, and each batch's Manage batch, disabled with one reason line rather than left out (*Label and Status filters*, above).
+- **With the backlog tabs** (client#140, client#143, client#145). Finished sits under History. Each of Queue, Triage, History and Templates is an address under Backlog, which stays lit on all four; pressing a tab adds a history entry and changing a filter replaces one, so Back steps through the tabs. Leaving for Chat and coming back to Backlog returns to the tab you were on, by the bar's stack as it is; tapping Backlog while on any of the four opens Queue unfiltered, its root. Queue or History pressed from Triage or Templates brings back the last filters from a memory of their own, not the bar's stack.
 - **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
 - **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30). Work's four tabs do the same (on a task's page, Backlog is the list again).
 - **Work's tabs keep their places** (the witness, 2026-12-11: "on all of the workspaces, navigating between tabs retains your state on the previous tabs, but in work we appear to lose state"), by the shell's one rule for every bottom bar (screen:next-shell): a tab tapped opens where it was left, its filters (in the query) and scroll with it. A task's page and an activity's page (and a new activity, a new task, a template) sit under **Backlog**: Backlog stays lit on them, and leaving for Chat, Questions or Records and tapping Backlog returns to the task or activity you were on. Backlog's own filters, whose work and the project, are in the query (`?who=`, `?project=`) as the other tabs' are, so they come back too. A document sits under no tab. This replaces each tab opening its root. Label and Status join them in the query, `?label=` once a label, repeated, and `?status=` (*Label and Status filters*, above).

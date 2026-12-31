@@ -83,8 +83,11 @@ export function placePath(p: Place): string {
       return tabPath({ kind: 'house' }, p.tab, p.path);
     case 'succession':
       return `/r/${encodeURIComponent(p.slug)}/succession${encodePath(p.path)}`;
-    case 'work':
-      return `/work${encodePath(p.path)}`;
+    case 'work': {
+      // Keep the citation separator readable on New task (client#144, example 30).
+      const path = encodePath(p.path);
+      return '/work' + (p.path.startsWith('new/') ? path.replaceAll('%3A', ':') : path);
+    }
     case 'settings':
       return `/settings/${p.section}${encodePath(p.path)}`;
     case 'operator':

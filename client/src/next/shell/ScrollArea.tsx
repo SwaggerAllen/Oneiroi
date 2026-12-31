@@ -22,19 +22,22 @@ export function ScrollArea({
   scrollRef,
   onEdges,
   keep,
+  resetOn,
 }: {
   children: ReactNode;
   label?: string;
   scrollRef?: RefObject<HTMLDivElement | null>;
   onEdges?: (edges: Edges) => void;
   keep?: string | null;
+  /** Path of the page sharing this container, without its filters. */
+  resetOn?: string;
 }) {
   const own = useRef<HTMLDivElement>(null);
   const root = scrollRef ?? own;
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState<Edges>({ top: false, bottom: false });
-  useKeptScroll(root, keep ?? null);
+  useKeptScroll(root, keep ?? null, resetOn);
   const report = useRef(onEdges);
   useEffect(() => {
     report.current = onEdges;

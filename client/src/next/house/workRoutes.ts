@@ -8,12 +8,16 @@ import { useQueueSpace } from './queueSpace';
 // The house queue's pages (screen:next-house) under `#/work/…` (client#30):
 // each a path the browser's back steps through.
 
+export const isBacklogPath = (path: string) => ['', 'history', 'triage', 'templates'].includes(path);
+
 export type WorkRoute =
   | { page: 'list' }
+  | { page: 'history' }
+  | { page: 'templates' }
   | { page: 'task'; number: number }
   | { page: 'activity'; number: number; act: string }
   | { page: 'new-activity'; number: number }
-  | { page: 'new-task'; citation: string | null }
+  | { page: 'new-task'; citation: string | null; from?: string }
   | { page: 'template'; name: string }
   | { page: 'template-activity'; name: string; at: string }
   // `review` (client#41): the review activity it is opened for, `?review=<task>.<act>`, the screen that activity's alone.
@@ -89,7 +93,9 @@ export const workPath = {
   task: (n: number) => `task/${n}`,
   activity: (n: number, act: string) => `task/${n}/act/${routeText(act)}`,
   newActivity: (n: number) => `task/${n}/new`,
-  newTask: (citation?: string) => (citation ? `new/${routeText(citation)}` : 'new'),
+  history: () => 'history' as const,
+  templates: () => 'templates' as const,
+  newTask: (citation?: string, from?: string) => (citation ? `new/${routeText(citation)}` : withQuery('new', { from })),
   template: (name: string) => `template/${one(name)}`,
   templateActivity: (name: string, at: string) => `template/${one(name)}/act/${one(at)}`,
   /** The document screen; with `review` (client#41) bound to that one review activity. */
@@ -118,6 +124,10 @@ export const workPath = {
 /** A queue page's name, as a back link says it. */
 export function workPageName(route: WorkRoute): string {
   switch (route.page) {
+    case 'history':
+      return 'History';
+    case 'templates':
+      return 'Templates';
     case 'list':
       return 'Work';
     case 'task':
@@ -146,7 +156,7 @@ export function workPageName(route: WorkRoute): string {
 
 /** A queue page's path to its route; anything unknown is the list. */
 export function parseWorkPath(full: string): WorkRoute {
-  // A query (client#33, #41) is the page's filters: only the document screen's review is part of its route.
+  // A query (client#33, #41) is the page's filters: a document's review or New task's origin is part of its route.
   const q = full.indexOf('?');
   const path = q < 0 ? full : full.slice(0, q);
   const query = new URLSearchParams(q < 0 ? '' : full.slice(q + 1));
@@ -159,7 +169,14 @@ export function parseWorkPath(full: string): WorkRoute {
     if (parts[2] === 'new') return { page: 'new-activity', number: n };
     return { page: 'task', number: n };
   }
-  if (parts[0] === 'new') return { page: 'new-task', citation: parts.length > 1 ? from(1) : null };
+  if (path === 'history' || path === 'templates') return { page: path };
+  if (parts[0] === 'new') {
+    if (parts.length > 1) return { page: 'new-task', citation: from(1) };
+    // client#144: validate the entire path, leaving the tab's own query intact.
+    const origin = query.get('from');
+    const valid = origin && isBacklogPath(origin.split('?')[0]);
+    return { page: 'new-task', citation: null, ...(valid ? { from: origin } : {}) };
+  }
   if (parts[0] === 'template' && parts[1]) {
     if (parts[2] === 'act' && parts[3]) return { page: 'template-activity', name: fromRouteText(parts[1]), at: fromRouteText(parts[3]) };
     return { page: 'template', name: fromRouteText(parts[1]) };

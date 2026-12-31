@@ -22,7 +22,7 @@ import { useWorkNav, workPath, workHref } from './workRoutes';
  * open. Lines work only what is open. A witness reorders by dragging a
  * row's handle (touch too) or from its ⋯ menu, moves a task between
  * batches, opens and closes entries and makes batches; a resident reads
- * it. What finished lists below, newest first.
+ * it. What finished lists on History, or below in a succession.
  *
  * It is the queue for everyone (the witness, 2026-11-29: "everyone
  * should get their view batched and ordered with the backlog ui"):
@@ -78,23 +78,9 @@ export function Backlog({
   const words = noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n: shownCount(shown), m: shownCount(base), outside: outside.length });
   const ready = !!entries && !backlog.isPending && !backlog.isError;
 
-  // One polite announcement for each filter change, never for a re-render.
-  const filterKey = JSON.stringify([whose, project, labels, status]);
-  const [announced, setAnnounced] = useState(filterKey);
-  // Each change gets a new node, so the same words after a different filter are spoken again.
-  const [said, setSaid] = useState({ words: '', change: 0 });
-  if (ready && announced !== filterKey) {
-    setAnnounced(filterKey);
-    setSaid({ words, change: said.change + 1 });
-  }
+  const live = useFilterAnnouncement(JSON.stringify([whose, project, labels, status]), words, ready);
   // A sort sheet open when a filter comes on is put away (sunna#244: no sort while filtered).
   if (narrowed && sorting !== null) setSorting(null);
-  const live = (
-    <div aria-live="polite" aria-atomic="true" style={HIDDEN}>
-      {said.change > 0 && <span key={said.change}>{said.words}</span>}
-    </div>
-  );
-
   useEffect(() => {
     if (backlog.data) setEntries(backlog.data.entries);
   }, [backlog.data]);
@@ -132,11 +118,6 @@ export function Backlog({
   const batches = entries.filter((e): e is Extract<BacklogEntry, { kind: 'batch' }> => e.kind === 'batch');
   // Each batch's tasks under Whose and Project, for "k of j shown" under Label or Status.
   const whole = new Map(base.flatMap((e) => (e.entry.kind === 'batch' ? [[e.entry.number, e.tasks.length] as const] : [])));
-  // What finished, narrowed alike: by project, to a person's own tasks and by label; under Status it has none to match.
-  const finished = (backlog.data?.finished ?? []).filter((f) => {
-    const t = byNumber.get(f.number);
-    return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? '')) && hasLabels(t, labels, known);
-  });
   // Anyone who sees an arranging control under a filter sees why it is disabled: a witness all of them, a resident the sort.
   const reason = narrowed && (arranger || shown.some((e) => e.entry.kind === 'batch' && e.entry.tasks.length > 0));
 
@@ -196,7 +177,9 @@ export function Backlog({
       {sorting !== null && !narrowed && (
         <DependencySort batch={sorting} witness={arranger} tasks={byNumber} names={names} last={batches.find((b) => b.number === sorting)?.last_sort} onClose={() => setSorting(null)} />
       )}
-      {status !== null ? <p className={css.note}>Finished tasks have no current status; clear Status to see them.</p> : <Finished finished={finished} tasks={byNumber} />}
+      {space.kind !== 'house' && (
+        <FinishedList overview={q} finished={backlog.data?.finished ?? []} whose={whose} project={project} labels={labels} status={status} history={false} />
+      )}
     </div>
   );
 }
@@ -597,14 +580,66 @@ function NewBatch({ entries, tasks, onMade, act, locked, saving }: { entries: En
   );
 }
 
+function useFilterAnnouncement(filterKey: string, words: string, ready: boolean) {
+  // One polite announcement for each filter change, never for a re-render.
+  const [announced, setAnnounced] = useState(filterKey);
+  // Each change gets a new node, so the same words after a different filter are spoken again.
+  const [said, setSaid] = useState({ words: '', change: 0 });
+  if (ready && announced !== filterKey) {
+    setAnnounced(filterKey);
+    setSaid({ words, change: said.change + 1 });
+  }
+  return (
+    <div aria-live="polite" aria-atomic="true" style={HIDDEN}>
+      {said.change > 0 && <span key={said.change}>{said.words}</span>}
+    </div>
+  );
+}
+
+interface FinishedFilters {
+  overview: QueueOverview;
+  whose: string;
+  project: string;
+  labels: string[];
+  status: string | null;
+}
+
+export function History(props: FinishedFilters) {
+  const { key, api } = useQueueSpace();
+  const backlog = useQuery({ queryKey: [...key, 'backlog'], queryFn: api.queueBacklog });
+  if (backlog.isPending) return <p className={css.note}>Reading…</p>;
+  if (backlog.isError) return <p className={css.refused}>The backlog could not be read.</p>;
+  return <FinishedList {...props} history finished={backlog.data.finished} />;
+}
+
+function FinishedList({ overview, finished, whose, project, labels, status, history }: FinishedFilters & { finished: BacklogFinished[]; history: boolean }) {
+  const tasks = new Map(overview.tasks.map((t) => [t.number, t]));
+  const known = new Set(Object.keys(overview.labels ?? {}));
+  const matches = finished.filter((f) => {
+    const t = tasks.get(f.number);
+    return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? '')) && hasLabels(t, labels, known);
+  });
+  const words = status !== null ? 'Finished tasks have no current status; clear Status to see them.'
+    : matches.length ? `${matches.length} finished ${matches.length === 1 ? 'task matches' : 'tasks match'}.`
+    : whose !== 'all' || project || labels.length ? 'No finished task matches these filters.' : 'Nothing has finished yet.';
+  const live = useFilterAnnouncement(JSON.stringify([whose, project, labels, status]), words, history);
+  return (
+    <>
+      {history && live}
+      {(history || status !== null) && <p id={history ? BACKLOG_NOTE : undefined} className={css.note}>{words}</p>}
+      {status === null && <Finished finished={matches} tasks={tasks} history={history} />}
+    </>
+  );
+}
+
 /** What happened to a finished task (sunna#147): its closed line, else its status. */
 function closedWords(t: QueueTask | undefined, status: string | undefined): string {
   if (t?.closed) return ` · ${t.closed}`;
   return status === 'dropped' ? ' (dropped)' : '';
 }
 
-function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map<number, QueueTask> }) {
-  const [count,setCount] = useState(30);
+function Finished({ finished, tasks, history }: { history: boolean; finished: BacklogFinished[]; tasks: Map<number, QueueTask> }) {
+  const [count, setCount] = useState(30);
   if (finished.length === 0) return null;
   return (
     <section aria-label="Finished" className={css.column} style={{ gap: 8, paddingTop: 12 }}>
@@ -613,11 +648,13 @@ function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map
         <div key={`${f.kind}${f.number}`} className={w.finishedRow}>
           <span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
           <span>
-            {`#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}${f.batch_deleted ? ' (deleted)' : ''}` : ''}`}
+            {`#${f.number} `}
+            {history ? <TaskLink n={f.number} title={tasks.get(f.number)?.title ?? `Task #${f.number}`} /> : tasks.get(f.number)?.title}
+            {`${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}${f.batch_deleted ? ' (deleted)' : ''}` : ''}`}
           </span>
         </div>
       ))}
-      {finished.length > count && <button type="button" className={css.secondary} onClick={() => setCount(count+30)}>Show more</button>}
+      {finished.length > count && <button type="button" className={css.secondary} onClick={() => setCount(count + 30)}>Show more</button>}
     </section>
   );
 }

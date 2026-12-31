@@ -383,6 +383,9 @@ Triage must start from a backlog where everything was looked at, or the old spin
 ## #15
 The examples are where the rules meet each other: the hold with a question, a fold with a wait, a spin-off wait with the merge. Holding the build to all of them is what makes the transfer something the build can be checked against without reading the proposal again.
 
+## #90
+Example 95 described the Backlog page before its tab row; once the row exists in the house, its condition is never met, and a test of a page that no longer exists tests nothing. Example 96 was written to become true when the row ships, so it takes 95's place as the screen's test of how Triage is reached.
+
 ## #43
 
 The rules for each kind of activity were scattered across the graph, the guidance, the templates, the projector and the merge pass, and the first activity that is not a queue verb, influencer mode, lived outside the queue entirely with gates of its own. One unit per behavior, declared in one manifest, puts each kind's rules in one place and lets a new kind join without new branches. Keeping activities blind to how their task was opened is what lets the same activity serve a hand-opened task and a scheduled one. Leaving the manifest no field that touches a gate makes the side effect the ruling forbids impossible to express rather than merely forbidden. The memory-slot plugins already own the word plugin and a contract ledger, so these are named apart.

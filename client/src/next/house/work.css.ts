@@ -361,3 +361,18 @@ export const reviewButton = style({
   whiteSpace: 'nowrap',
 });
 export const hash = style({ fontFamily: font.mono, whiteSpace: 'nowrap' });
+
+export const backlogTabs = style({ display: 'flex', overflowX: 'auto', borderBottom: `1px solid ${vars.color.borderStrong}` });
+export const backlogTab = style({
+  flex: '1 0 auto',
+  minHeight: 44,
+  padding: '0 7px',
+  background: 'none',
+  border: 'none',
+  borderBottom: '3px solid transparent',
+  color: vars.color.textMuted,
+  font: `500 14px ${font.ui}`,
+  cursor: 'pointer',
+  outlineOffset: -3,
+  selectors: { '&[aria-current="page"]': { borderColor: vars.color.witness.accent, color: vars.color.witness.text } },
+});

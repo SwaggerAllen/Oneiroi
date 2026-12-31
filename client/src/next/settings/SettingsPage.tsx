@@ -14,7 +14,7 @@ import { HouseWork } from '../house/Work';
 import { SuccessionPage } from '../succession/Succession';
 import { useLocation } from 'react-router';
 import { barKey, usePagePath } from '../state/nav';
-import { WORK_BAR } from '../house/workRoutes';
+import { isBacklogPath, WORK_BAR } from '../house/workRoutes';
 
 const TITLES: Record<SettingsSection, string> = {
   ledger: 'Ledger',
@@ -57,10 +57,19 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
   if (section === 'succession') return <SuccessionPage />;
   // Work's Chat frames itself as the house's does (client#34): its threads scroll over a composer fixed at the foot.
   if (inQueue && pagePath.split('/')[0] === 'chat') return <HouseWork />;
+  // Keep the row mounted across Backlog tabs so keyboard focus stays on
+  // the selected tab. A new path starts at the top, a filter change stays
+  // put, and Work's bar restores the position saved for the full address.
+  const backlog = inQueue && isBacklogPath(pagePath);
+  const pageKey = backlog ? '' : pagePath;
   return (
-    // Each page under the queue opens at its top, but one Work's bar returns to, scrolled where it was left (`useBarTabs`).
-    <ScrollArea key={`${section}/${pagePath}`} label={TITLES[section]} keep={inQueue ? barKey(WORK_BAR, `${pagePath}${search}`) : null}>
-      <div className={css.page}>
+    <ScrollArea
+      key={`${section}/${pageKey}`}
+      label={TITLES[section]}
+      resetOn={backlog ? pagePath : undefined}
+      keep={inQueue ? barKey(WORK_BAR, `${pagePath}${search}`) : null}
+    >
+      <div className={backlog ? css.backlogPage : css.page}>
         {!inQueue && (
           <button type="button" className={css.back} onClick={onBack}>
             ‹ Back

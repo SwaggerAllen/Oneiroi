@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { api, type TriageAcceptResults, type TriageEntry, type TriageDecided } from '../../api/client';
+import { useSearchParams } from 'react-router';
+import { api, type TriageAcceptResults, type TriageEntry, type TriageDecided, type TriageList } from '../../api/client';
 import type { BacklogEntry, QueueOverview, QueueTask } from '../../api/types';
-import { useNavMemory, barKey } from '../state/nav';
-import { parsePlace } from '../state/routes';
 import { useAction, type Said as SaidValue } from '../state/useAction';
 import { Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
@@ -13,7 +11,7 @@ import { nameOf, priorityWords, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import { acceptWarning, decidedLine, earlierWorkSteps, filedLine, foldMoves, holdsLine, requirementsLine, sourceLine, sourceOf, waitsLine } from './triageText';
 import * as w from './work.css';
-import { useWorkNav, WORK_BAR, workHref, workPath } from './workRoutes';
+import { useWorkNav, workHref, workPath } from './workRoutes';
 
 /**
  * Triage (client#44, sunna/queue#13; screen:next-house): every task an
@@ -31,20 +29,11 @@ const filingOf = (t: QueueTask | undefined): Filing => ((t as (QueueTask & { fil
 
 type Batch = Extract<BacklogEntry, { kind: 'batch' }>;
 
-/** Triage's read: the last seven days' decisions, or all of them. */
-function useTriage(all = false, enabled = true) {
-  const { key: QUEUE, space } = useQueueSpace();
-  return useQuery({ queryKey: [...QUEUE, 'triage', all ? 'all' : 'week'], queryFn: () => api.queueTriage(all), enabled: enabled && space.kind === 'house' });
-}
-
 const isWitness = (q: QueueOverview) => q.me.startsWith('witness:');
 
 /** Work's header (client#44): how many tasks are in triage, and how many of them hold a step; it opens Triage. */
-export function TriageCount({ overview: q }: { overview: QueueOverview }) {
-  const triage = useTriage(false, isWitness(q));
+export function TriageCount({ count, holding }: Pick<TriageList, 'count' | 'holding'>) {
   const nav = useWorkNav();
-  if (!triage.data) return null;
-  const { count, holding } = triage.data;
   return (
     <a
       className={w.pill}
@@ -59,61 +48,9 @@ export function TriageCount({ overview: q }: { overview: QueueOverview }) {
   );
 }
 
-/** The Backlog's one link to Triage (client#44), carrying the in-triage count, until T204's backlog tabs take its place. */
-export function TriageLink({ overview: q }: { overview: QueueOverview }) {
-  const triage = useTriage(false, isWitness(q));
-  const nav = useWorkNav();
-  if (!triage.data) return null;
-  return (
-    <p className={css.note}>
-      <a
-        className={css.linkButton}
-        href={workHref(workPath.triage())}
-        onClick={(e) => {
-          e.preventDefault();
-          nav(workPath.triage());
-        }}
-      >
-        Triage · {triage.data.count}
-      </a>{' '}
-      Filed by agents and not yet decided; not in the backlog until accepted.
-    </p>
-  );
-}
-
-/** The Backlog as it was left: its address with its query, from Work's bar's memory. */
-function backlogLeft(): string {
-  const stack = useNavMemory.getState().stacks[barKey(WORK_BAR, 'backlog')] ?? [];
-  for (let i = stack.length - 1; i >= 0; i--) if (stack[i] === '' || stack[i].startsWith('?')) return stack[i];
-  return '';
-}
-
-/** Triage's plain way back (client#44, sunna/queue#15 example 95): to the Backlog with its query. */
-function TriageBack() {
-  const nav = useWorkNav();
-  const navigate = useNavigate();
-  const back = () => {
-    const idx = (window.history.state as { idx?: unknown } | null)?.idx;
-    const before = typeof idx === 'number' && idx > 0 ? useNavMemory.getState().entries[idx - 1] : undefined;
-    const place = before ? parsePlace(before) : null;
-    // The page before was the Backlog: the browser's own back, its query with it.
-    if (place && place.at === 'work' && place.path === '') void navigate(-1);
-    else nav(backlogLeft());
-  };
-  return (
-    <nav className={w.backBar} aria-label="Back">
-      <button type="button" className={css.back} onClick={back}>
-        ‹ Backlog
-      </button>
-    </nav>
-  );
-}
-
-export function TriageView({ overview: q, names }: { overview: QueueOverview; names: Names }) {
+export function TriageView({ overview: q, names, triage, all }: { overview: QueueOverview; names: Names; triage: UseQueryResult<TriageList>; all: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const [params, setParams] = useSearchParams();
-  const all = params.get('all') === 'true';
-  const triage = useTriage(all);
   const backlog = useQuery({ queryKey: [...QUEUE, 'backlog'], queryFn: qa.queueBacklog });
   const [selected, setSelected] = useState<number[]>([]);
   const [results, setResults] = useState<Record<number, SaidValue>>({});
@@ -134,15 +71,7 @@ export function TriageView({ overview: q, names }: { overview: QueueOverview; na
   const picked = open.filter((e) => selected.includes(e.number));
   return (
     <>
-      <TriageBack />
-      <div className={w.top}>
-        <h1 className={w.pageTitle}>Triage</h1>
-        {triage.data && (
-          <span className={w.meta}>
-            {triage.data.count} in triage · {triage.data.holding} {triage.data.holding === 1 ? 'holds' : 'hold'} a step
-          </span>
-        )}
-      </div>
+      <h2 className={w.section}>Triage</h2>
       <p className={css.note}>Every task an agent filed that nobody has decided yet: those holding a step first, then the rest, oldest first in each. Each is accepted into the backlog, folded back into the step it came from, or dropped with a reason.</p>
       {triage.isPending && <p className={css.note}>Reading…</p>}
       {triage.isError && <p className={css.refused}>Triage could not be read.</p>}

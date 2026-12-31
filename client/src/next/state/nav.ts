@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { create } from 'zustand';
 import { subjectBase, useSubject } from './resident';
@@ -25,6 +25,8 @@ export const barKey = (scope: string, tab: string) => `${scope}|${tab}`;
 const keyOf = (base: Base, tab: Tab) => barKey(basePath(base), tab);
 
 interface NavMemory {
+  /** Last Queue or History filters, independent of the bar's stack (client#143). */
+  backlogFilters: string;
   /** Each bar's tabs' stacks of places, keyed `<scope>|<tab>`; a workspace's tab at its root is ['']. */
   stacks: Record<string, string[]>;
   /** The tab each bar (by its scope; a workspace's is its base path) was last on. */
@@ -45,6 +47,7 @@ interface NavMemory {
 }
 
 export const useNavMemory = create<NavMemory>((set) => ({
+  backlogFilters: '',
   stacks: {},
   lastTab: {},
   entries: {},
@@ -120,10 +123,18 @@ export function useBarTabs<K extends string>({
  * A page's scroll kept under its bar (the witness, 2026-12-11): while
  * it is up its scroll is noted under `key` (`<scope>|<place>`), and a
  * bar's tap returning to it puts the scroll back once the page is tall
- * enough, trying for a second while its reads settle. Any other arrival
- * opens at the top.
+ * enough, trying for a second while its reads settle. A change of key
+ * alone (such as a filter) leaves the current scroll in place.
  */
-export function useKeptScroll(ref: RefObject<HTMLElement | null>, key: string | null) {
+export function useKeptScroll(ref: RefObject<HTMLElement | null>, key: string | null, resetOn?: string) {
+  // Only a reused container needs resetting. A bar return restores last.
+  const previousPath = useRef(resetOn);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && resetOn !== undefined && resetOn !== previousPath.current) el.scrollTop = 0;
+    previousPath.current = resetOn;
+  }, [ref, resetOn]);
+
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !key) return;
@@ -159,7 +170,7 @@ export const useLastTab = (base: Base | null): Tab => useNavMemory((m) => (base 
 export const useStack = (base: Base | null, tab: Tab): string[] => useNavMemory((m) => (base ? m.stacks[keyOf(base, tab)] : undefined) ?? ROOT);
 const ROOT = [''];
 
-const historyIndex = (): number | null => {
+export const historyIndex = (): number | null => {
   const idx = (window.history.state as { idx?: unknown } | null)?.idx;
   return typeof idx === 'number' ? idx : null;
 };

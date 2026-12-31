@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { parseWorkPath } from '../house/workRoutes';
+import { parseWorkPath, workPath, workPageName, workTabOf } from '../house/workRoutes';
 import { barTarget, stackOf, useNavMemory } from './nav';
 import { homePath, legacyPath, parsePlace, placeHref, placePath, rootOf, tabHref, tabPath } from './routes';
 
@@ -164,5 +164,28 @@ describe('the tabs’ memory', () => {
     // Scopes are apart: a workspace's records tab knows nothing of Work's.
     expect(barTarget(s, '/r/lily', 'records', 'chat', '')).toBe('');
     expect(useNavMemory.getState().lastTab['/work']).toBe('questions');
+  });
+});
+
+describe('Backlog routes (client#145)', () => {
+  it('21, 22, 25–29 validates only the first from and preserves its query', () => {
+    for (const from of ['?label=bug&label=ops', 'history?project=ui', 'triage?all=true', 'templates']) {
+      expect(parseWorkPath(workPath.newTask(undefined, from) + '&from=templates')).toEqual({ page: 'new-task', citation: null, from });
+    }
+    for (const from of ['', 'task/9', 'https://example.com', 'history/more', '/triage']) {
+      expect(parseWorkPath('new?from=' + encodeURIComponent(from) + '&from=templates')).toEqual({ page: 'new-task', citation: null });
+    }
+    expect(parseWorkPath('spin-offs')).toEqual({ page: 'list' });
+  });
+
+  it('30 ignores from on citations', () => {
+    expect(parseWorkPath('new/lily:design/x.md?from=history')).toEqual({ page: 'new-task', citation: 'lily:design/x.md' });
+  });
+
+  it('34 names pages under Backlog', () => {
+    for (const path of ['history', 'templates', 'triage']) {
+      expect(workTabOf(path)).toBe('backlog');
+      expect(workPageName(parseWorkPath(path))).toBe(path[0].toUpperCase() + path.slice(1));
+    }
   });
 });

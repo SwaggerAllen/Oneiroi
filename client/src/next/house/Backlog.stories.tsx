@@ -4,7 +4,8 @@ import { PENDING, fail } from '../../stories/mockApi';
 import type { QueueSortPreview } from '../../api/types';
 import { DependencySort } from './DependencySort';
 import { Backlog } from './Backlog';
-import { backlog, cards, overview, reviewEntries, waitingOverview } from './storyData';
+import { HouseWork } from './Work';
+import { backlog, cards, historyApi, overview, queueApi, reviewEntries, waitingOverview } from './storyData';
 
 // The backlog: the house's batches in order, for everyone or one person.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -19,7 +20,11 @@ const proposal: QueueSortPreview = {
 const api = { queueBacklog: backlog, queueSortPreview: proposal, queueApplySort: fail(409, 'Lily cleared the wait on #2 at noon. Recompute to see the new order.') };
 const parameters = env({ subject: HOUSE, api });
 
-export const Everyone: Story = { parameters };
+export const Everyone: Story = { parameters: env({ subject: HOUSE, hash: '#/work', api: queueApi }), render: () => <HouseWork /> };
+export const HistoryNarrow: Story = {
+  parameters: env({ subject: HOUSE, hash: '#/work/history', width: 'narrow', api: historyApi }),
+  render: () => <HouseWork />,
+};
 /** Waiting on input on each card (client#61): a resting question, a finish held by triage, a mark. */
 export const WaitingOnInput: Story = { args: { overview: waitingOverview }, parameters };
 /** Filtered to Waiting on input (client#61): the tasks the server says wait on someone. */

@@ -135,8 +135,9 @@ function holdLine(s: TemplateDraft, where: Map<string, string>, names: Names): s
  * layers they started with.
  */
 export function TemplateEditor({ name, overview: q }: { name: string; overview: QueueOverview }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
+  const back = () => nav(space.kind === 'house' ? workPath.templates() : '');
   const act = useAct();
   const [d, put, drop] = useDraft(name, q);
   const [slot, setSlot] = useState('');
@@ -162,7 +163,7 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
     );
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav('')}>
+      <button type="button" className={css.back} onClick={back}>
         ‹ Templates
       </button>
       <span className={w.meta}>{inHouse ? `in the house · used by ${users} open ${users === 1 ? 'task' : 'tasks'}` : q.starters.some((s) => s.name === name) ? "the platform's starter: saving puts it in the house" : 'a new template'}</span>
@@ -236,7 +237,7 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
         <button type="button" className={css.primary} disabled={act.busy || !slug || !d.title.trim() || problems.length > 0} onClick={save}>
           Save the template
         </button>
-        <button type="button" className={css.quiet} onClick={() => (drop(), nav(''))}>
+        <button type="button" className={css.quiet} onClick={() => (drop(), back())}>
           Discard changes
         </button>
       </div>
