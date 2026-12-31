@@ -100,14 +100,21 @@ defmodule OneiroiWeb.ScheduleController do
 
   operation(:free_time_history,
     summary:
-      "Free time remembered (brain#53): the latest runs, newest first, each with its day, slot, outcome, the conversation it ran in, its turns, and the receipts of what it made, never its words",
-    parameters: [id: [in: :path, type: :string], limit: [in: :query, type: :integer]],
+      "Free time remembered (brain#53): the latest runs, newest first, each with its day, slot, outcome, the conversation it ran in, its turns, and the receipts of what it made, never its words; with `missed=true`, only the slots missed (sunna/free_time#3) whose day is one of the last seven local days, latest due first, with no other limit",
+    parameters: [
+      id: [in: :path, type: :string],
+      limit: [in: :query, type: :integer],
+      missed: [in: :query, type: :boolean]
+    ],
     responses: [
       ok:
         {"runs", "application/json",
          %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FreeTimeRun"}}}
     ]
   )
+
+  def free_time_history(conn, %{"id" => id, "missed" => "true"}),
+    do: json(conn, Oneiroi.Brain.free_time_missed(id))
 
   def free_time_history(conn, %{"id" => id} = params) do
     limit =

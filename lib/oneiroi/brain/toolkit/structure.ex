@@ -3,7 +3,7 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
   The structural check (brain#182 to #186): one step at the head of the
   one path every call takes (`Oneiroi.Brain.Tools.execute/4`), reading
   the definition the model was offered and the constraints its spec
-  declares, and refusing a call with any of four faults before anything
+  declares, and refusing a call with any of five faults before anything
   of it runs:
 
   1. an unknown key: one the offered definition does not name (`turn` is
@@ -13,13 +13,18 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
   3. a broken constraint (`together`, `one_of`, `at_most_one`, `when`,
      brain#184, brain#215);
   4. a wrong shape: a type or enum the coercion table (brain#186)
-     neither accepts nor normalizes.
+     neither accepts nor normalizes;
+  5. a value past its bound (brain/tools#19): text longer, or a list
+     holding more, than a hand-kept rule of the definition states, the
+     bounds given by the caller in the context (`:bounds`), read off
+     those rules (`Oneiroi.Brain.Tools.Verbs.Rules.bounds/1`).
 
   It descends wherever the schema declares structure: every item of an
   array that declares `items`, and every object that declares
   `properties`; an object declared with none is a free map. Declared
-  bounds and formats stay the tools' own, and so does every fault the
-  definition cannot see.
+  bounds (`minimum`, `maximum`) and formats stay the tools' own, and so
+  does every fault the definition cannot see; a handler keeps its own
+  length checks behind the fifth fault.
 
   A call that passes runs on its arguments as normalized: digits for a
   whole number, a number or a boolean where text is wanted, and, where
@@ -53,6 +58,7 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
           | {:missing, String.t(), map()}
           | {:shape, String.t(), term(), map()}
           | {:constraint, Spec.constraint(), [String.t()]}
+          | {:long, String.t(), non_neg_integer(), pos_integer(), term(), map()}
 
   @doc """
   Checks `args` (a decoded object) against the definition `spec` offers
@@ -71,11 +77,14 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
 
   @doc false
   def validate(spec, args, context) do
-    case inspect_call(spec, args) do
-      {_, normalized, []} ->
+    {params, normalized, faults} = inspect_call(spec, args)
+    faults = faults ++ bound_faults(Map.get(context, :bounds, []), normalized, properties(params))
+
+    case faults do
+      [] ->
         {:ok, normalized}
 
-      {params, normalized, faults} ->
+      faults ->
         words = render(spec, params, {normalized, faults, context})
         {:refused, words, normalized}
     end
@@ -274,6 +283,48 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
     cost = if ca == cb, do: 0, else: 1
     {[Enum.min([left + 1, up + 1, diag + cost]) | acc], [up | rest]}
   end
+
+  # ---- the bounds (brain/tools#19) ----
+
+  # A value past a bound its hand-kept rule states: text counted in
+  # characters or bytes, trimmed, as the most a handler reads it; a list
+  # counted in items. The caller passes the bounds (`:bounds` in the
+  # context), read off the rules the definition shows; a value of the
+  # wrong shape is the shape fault's, never a bound's.
+  defp bound_faults(bounds, args, props) do
+    for b <- bounds || [], applies?(b, args), fault <- bound_fault(b, args, props), do: fault
+  end
+
+  defp bound_fault(%{field: f, sub: nil} = b, args, props),
+    do: over(b, f, Map.get(args, f), props[f] || %{})
+
+  defp bound_fault(%{field: f, sub: sub} = b, args, props) do
+    case Map.get(args, f) do
+      list when is_list(list) ->
+        item = get_in(props, [f, :items]) || %{}
+        sub_schema = properties(item)[sub] || %{}
+
+        for {v, i} <- Enum.with_index(list, 1),
+            is_map(v),
+            fault <- over(b, "#{f}[#{i}].#{sub}", Map.get(v, sub), sub_schema),
+            do: fault
+
+      _other ->
+        []
+    end
+  end
+
+  defp over(%{max: max, unit: unit}, at, v, schema) do
+    case measure(unit, v) do
+      n when is_integer(n) and n > max -> [{:long, at, n, max, unit, schema}]
+      _within -> []
+    end
+  end
+
+  defp measure(:characters, v) when is_binary(v), do: v |> String.trim() |> String.length()
+  defp measure(:bytes, v) when is_binary(v), do: v |> String.trim() |> byte_size()
+  defp measure({:items, _noun}, v) when is_list(v), do: length(v)
+  defp measure(_unit, _v), do: nil
 
   # ---- the constraints (brain#184) ----
 
@@ -584,6 +635,29 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
   defp fault_words({:constraint, c, names}),
     do: "the rule \"#{rule(c)}\" is broken: #{broken_words(c, names)}."
 
+  defp fault_words({:long, at, n, max, {:items, noun}, _schema}),
+    do: "#{at} holds #{thousands(n)} #{noun}; at most #{thousands(max)}: send fewer."
+
+  defp fault_words({:long, at, n, max, unit, _schema}),
+    do: "#{at} is #{thousands(n)} #{unit}; at most #{thousands(max)}: #{shorten(unit, max)}."
+
+  # Free text long enough to hold an account can send its detail as a
+  # document instead; a name, a path or a citation can only be shorter.
+  defp shorten(:characters, max) when max >= 1_000,
+    do: "shorten it, or put the detail in a document and cite it"
+
+  defp shorten(_unit, _max), do: "shorten it"
+
+  defp thousands(n) do
+    n
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.graphemes()
+    |> Enum.chunk_every(3)
+    |> Enum.map_join(",", &Enum.join/1)
+    |> String.reverse()
+  end
+
   defp broken_words(%{exactly_one: _}, names), do: "#{given_words(names)}"
   defp broken_words(%{at_most_one: _}, names), do: "#{both(names)} were both given"
   defp broken_words(%{at_least_one: _}, names), do: "none of #{both(names)} was given"
@@ -609,6 +683,8 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
 
   defp fault_params({:constraint, _c, names}, props),
     do: for(n <- names, do: {n, props[n] || %{}})
+
+  defp fault_params({:long, at, _n, _max, _unit, schema}, _props), do: [{at, schema}]
 
   defp shape_words(%{enum: values}), do: "one of " <> Enum.join(values, ", ")
   defp shape_words(%{type: "integer"}), do: "a whole number"
@@ -637,6 +713,12 @@ defmodule Oneiroi.Brain.Toolkit.Structure do
 
   defp hint(_name, _params, [{:constraint, c, _names}]),
     do: "Send the call again keeping \"#{rule(c)}\"."
+
+  defp hint(_name, _params, [{:long, at, _n, max, {:items, noun}, _schema}]),
+    do: "Send the call again with at most #{thousands(max)} #{noun} in #{at}."
+
+  defp hint(_name, _params, [{:long, at, _n, max, unit, _schema}]),
+    do: "Send the call again with #{at} at most #{thousands(max)} #{unit}."
 
   defp hint(name, params, _faults) do
     case Enum.map(params.required || [], &to_string/1) do

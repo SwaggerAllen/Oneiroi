@@ -14,7 +14,7 @@ const today: ScheduleToday = {
   firings: [],
   last: null,
   next: { label: 'Morning', time: '09:00', tomorrow: true },
-  free_times: [{ time: '15:00', today: null }],
+  free_times: [{ time: '15:00', due: '2026-11-10T15:00:00Z', today: null }],
   free_time_once: [],
   free_time_last: null,
   quiet: null,
@@ -50,6 +50,43 @@ describe('Rhythm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Morning' }));
     await waitFor(() => expect(del).toHaveBeenCalledWith('r1', 'c1'));
     expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+  });
+
+  it("says a daily slot's words against its due instant, never calling an unrecorded slot missed", async () => {
+    vi.spyOn(api, 'schedule').mockResolvedValue({
+      ...today,
+      free_times: [
+        { time: '09:00', due: '2026-11-10T09:00:00Z', today: null },
+        { time: '15:00', due: '2026-11-10T15:00:00Z', today: null },
+        { time: '10:00', due: '2026-11-10T10:00:00Z', today: 'ran' },
+        { time: '11:00', due: '2026-11-10T11:00:00Z', today: 'missed: it began, and no end was recorded' },
+      ],
+    });
+    vi.spyOn(api, 'freeTimeMissed').mockResolvedValue([]);
+    mount();
+    expect(await screen.findByText(/DUE, NOTHING RECORDED YET/)).toBeTruthy();
+    expect(screen.getByText(/NOT YET TODAY/)).toBeTruthy();
+    expect(screen.getByText(/RAN TODAY/)).toBeTruthy();
+    expect(screen.getByText(/TODAY: MISSED: IT BEGAN, AND NO END WAS RECORDED/)).toBeTruthy();
+  });
+
+  it('lists the missed slots with one-off and reason, and hides the list when there are none', async () => {
+    vi.spyOn(api, 'schedule').mockResolvedValue(today);
+    const row = { at: '', due: '', noticed_at: '2026-11-10T00:00:00Z', session_key: null, turns: 0, did: [] };
+    vi.spyOn(api, 'freeTimeMissed').mockResolvedValue([
+      { ...row, day: '2026-11-09', slot: '22:30', outcome: "missed: the night's passes began, and free time never followed" },
+      { ...row, day: '2026-11-08', slot: 'once 11:00', outcome: 'missed' },
+    ]);
+    mount();
+    expect(await screen.findByText('MISSED')).toBeTruthy();
+    expect(screen.getByText("2026-11-09 22:30 · the night's passes began, and free time never followed")).toBeTruthy();
+    expect(screen.getByText('2026-11-08 11:00 · one-off')).toBeTruthy();
+    cleanup();
+    vi.spyOn(api, 'freeTimeMissed').mockResolvedValue([]);
+    mount();
+    await screen.findByText('FREE TIME · HERS');
+    await waitFor(() => expect(api.freeTimeMissed).toHaveBeenCalled());
+    expect(screen.queryByText('MISSED')).toBeNull();
   });
 
   it('adds a free-time slot to the ones she has', async () => {

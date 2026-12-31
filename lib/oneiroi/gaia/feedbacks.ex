@@ -49,15 +49,17 @@ defmodule Oneiroi.Gaia.Feedbacks do
       resident_id: resident
     }
 
-    case FeedbackRouter.dispatch(command) do
+    case FeedbackRouter.dispatch_sited(command) do
       {:ok, [event]} ->
         {:ok, event.number}
 
+      # Filed, and the list had not caught up: its number is in the event
+      # Commanded does not hand back with a timeout (conventions §8).
+      {:error, %Error{cause: :consistency_timeout}} ->
+        {:error, Error.new(:gaia_report_recorded_late, :gaia_feedback_file_late)}
+
       {:error, %Error{}} = refused ->
         refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_dispatch_failed, :gaia_feedback_dispatch_failed, reason)}
     end
   end
 
@@ -87,19 +89,20 @@ defmodule Oneiroi.Gaia.Feedbacks do
       resident_id: resident
     }
 
-    case FeedbackRouter.dispatch(command) do
+    case FeedbackRouter.dispatch_sited(command) do
       {:ok, [event]} ->
         {:ok, event.number}
 
       {:ok, []} ->
         {:ok, memory_number(attrs[:key])}
 
+      # Filed under its key, and the list had not caught up: sending the
+      # same key again files nothing more and answers its number.
+      {:error, %Error{cause: :consistency_timeout}} ->
+        {:error, Error.new(:gaia_report_recorded_late, :gaia_feedback_memory_file_late)}
+
       {:error, %Error{}} = refused ->
         refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:gaia_dispatch_failed, :gaia_feedback_memory_dispatch_failed, reason)}
     end
   end
 
@@ -198,17 +201,7 @@ defmodule Oneiroi.Gaia.Feedbacks do
         note: note
       }
 
-      case FeedbackRouter.dispatch(command) do
-        {:ok, _} ->
-          :ok
-
-        {:error, %Error{}} = refused ->
-          refused
-
-        {:error, reason} ->
-          {:error,
-           Error.caught(:gaia_dispatch_failed, :gaia_feedback_move_dispatch_failed, reason)}
-      end
+      with {:ok, _} <- FeedbackRouter.dispatch_sited(command), do: :ok
     end
   end
 
@@ -232,17 +225,7 @@ defmodule Oneiroi.Gaia.Feedbacks do
         note: attrs[:note]
       }
 
-      case FeedbackRouter.dispatch(command) do
-        {:ok, _} ->
-          :ok
-
-        {:error, %Error{}} = refused ->
-          refused
-
-        {:error, reason} ->
-          {:error,
-           Error.caught(:gaia_dispatch_failed, :gaia_feedback_convert_dispatch_failed, reason)}
-      end
+      with {:ok, _} <- FeedbackRouter.dispatch_sited(command), do: :ok
     end
   end
 
@@ -318,16 +301,7 @@ defmodule Oneiroi.Gaia.Feedbacks do
         note: note
       }
 
-      case PlatformRouter.dispatch(command) do
-        {:ok, _events} ->
-          :ok
-
-        {:error, %Error{}} = refused ->
-          refused
-
-        {:error, reason} ->
-          {:error, Error.caught(:gaia_dispatch_failed, :gaia_feedbacks_triage_dispatch, reason)}
-      end
+      with {:ok, _events} <- PlatformRouter.dispatch_sited(command), do: :ok
     else
       {:error, Error.new(:gaia_platform_invalid, :gaia_feedbacks_triage_no_resident, slug: slug)}
     end

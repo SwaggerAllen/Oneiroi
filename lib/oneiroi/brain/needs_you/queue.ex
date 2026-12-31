@@ -179,11 +179,9 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
   @spec question_line(map()) :: String.t()
   def question_line(q), do: "Question #{q.citation} on ##{q.task} #{q.title}: #{q.decision}"
 
-  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry, a backlog step or a task's notice (brain#174), another resident's bell rings for."
+  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry (a backlog step, a task's notice, brain#174, or a house check-in's miss, sunna/checkins#22) another resident's bell rings for."
   @spec rings?(map()) :: boolean()
-  def rings?(%{kind: kind, about: %{rings: false}}) when kind in ["activity", "task_post"],
-    do: false
-
+  def rings?(%{about: %{rings: false}}), do: false
   def rings?(_entry), do: true
   defp recommendation(nil), do: ""
 

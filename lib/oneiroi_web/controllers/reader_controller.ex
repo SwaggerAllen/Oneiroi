@@ -298,7 +298,15 @@ defmodule OneiroiWeb.ReaderController do
        %Schema{
          type: :object,
          required: [:path, :url],
-         properties: %{path: %Schema{type: :string}, url: %Schema{type: :string}}
+         properties: %{
+           path: %Schema{type: :string},
+           url: %Schema{type: :string},
+           decided_at: %Schema{
+             type: :string,
+             description:
+               "the approval the draft was made for, as `to_draft` listed it (seshat/library#10); accepted and not yet acted on"
+           }
+         }
        }},
     responses: [no_content: "recorded"]
   )
@@ -372,14 +380,23 @@ defmodule OneiroiWeb.ReaderController do
          type: :object,
          properties: %{
            summary: %Schema{type: :string},
-           items: %Schema{type: :array, items: %Schema{type: :object}}
+           items: %Schema{type: :array, items: %Schema{type: :object}},
+           compiled_at: %Schema{
+             type: :string,
+             description:
+               "when the reader saved this answer (UTC): the instant the file covers to and the day in its name, so the same answer sent again writes the same file (seshat/sources#2)"
+           }
          }
        }},
     responses: [ok: {"the file", "application/json", %Schema{type: :object}}]
   )
 
   def answer_digest(conn, %{"id" => id, "number" => n} = params) do
-    found = %{summary: params["summary"], items: List.wrap(params["items"])}
+    found = %{
+      summary: params["summary"],
+      items: List.wrap(params["items"]),
+      compiled_at: params["compiled_at"]
+    }
 
     case Seshat.answer_digest(id, integer(n), found, actor_of(conn)) do
       {:ok, path} -> json(conn, %{path: path})

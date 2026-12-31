@@ -15,4 +15,11 @@ defmodule Oneiroi.Glitnir.Router do
       Error.caught(:glitnir_dispatch_failed, :glitnir_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:glitnir_recorded_late, :glitnir_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

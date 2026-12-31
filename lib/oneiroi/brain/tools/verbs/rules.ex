@@ -4,7 +4,11 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
   (brain/tools#7, brain/tools#8): no spec constraint states them, so each
   is written into the verb definition, on the field it concerns, and each
   carries a refused call that shows it and a valid one, which the round
-  trip runs against the old handler.
+  trip runs against the old handler. A bound a rule states (characters,
+  bytes or items) is read off its own sentence and refused by the
+  structure check (`bounds/1`, brain/tools#19); a rule whose bound the
+  check cannot read or must leave to the handler carries a `structure`
+  note saying why.
 
   The list lives in `priv/brain/verb_code_rules.json`: made by reading
   every handler's refusals, the files read named in its `handlers_read`.
@@ -42,9 +46,156 @@ defmodule Oneiroi.Brain.Tools.Verbs.Rules do
              words: r["words"],
              call: r["call"],
              valid: r["valid"],
-             state?: String.starts_with?(r["rule"], "STATE:")
+             state?: String.starts_with?(r["rule"], "STATE:"),
+             structure: r["structure"]
            }
          end)
+
+  # ---- the bounds the structure check enforces (brain/tools#19) ----
+
+  # A bound is read off its rule's own sentence, so it is declared once:
+  # the sentence the definition shows is the one the check enforces. Only
+  # sentences of these forms are read; a rule that states a bound in any
+  # other form, or one the structure check must leave to the handler,
+  # carries a `structure` note saying why, and the test holds every rule
+  # stating a bound of characters, bytes or items to one or the other.
+  @n "(\\d[\\d,]*)"
+  @unit "(characters|bytes)"
+  @tail "(?: long)?(?: \\([^()]*\\))?(?:, its line breaks folded to spaces| and never [^.]*)?\\."
+  @is "(?:, when given,)? (?:is|has words in it and is) (?:text of |non-blank and |not blank and |non-blank text of |one line (?:\\(no newline\\) )?of )?"
+  @cond_prefix ~r/\A(?:\{([a-z_]+)\}|([a-z_]+)): (.+)\z/s
+  @bound_forms [
+    {:one,
+     Regex.compile!(
+       "\\A(?:(?:A|An|The) (?!new )[a-z' ]*?)?\\{([a-z_]+)\\}(?: \\([^()]*\\))?#{@is}at most #{@n} #{@unit}#{@tail}\\z"
+     )},
+    {:two,
+     Regex.compile!(
+       "\\A\\{([a-z_]+)\\} and \\{([a-z_]+)\\} are each at most #{@n} #{@unit}#{@tail}\\z"
+     )},
+    {:three,
+     Regex.compile!(
+       "\\AEach of \\{([a-z_]+)\\}, \\{([a-z_]+)\\} and \\{([a-z_]+)\\} is at most #{@n} #{@unit}#{@tail}\\z"
+     )},
+    {:each,
+     Regex.compile!(
+       "\\AEach \\{([a-z_]+)\\}\\[\\]\\.([a-z_]+) is at most #{@n} #{@unit}#{@tail}\\z"
+     )},
+    {:count, ~r/\A\{([a-z_]+)\} holds at most (\w+) ([a-z]+)(?:[ ,][a-z ,]*)?\.\z/}
+  ]
+
+  @doc """
+  Whether a rule's sentence states a bound of characters, bytes or items:
+  each such rule is read as a bound the structure check enforces, or
+  carries a `structure` note saying why it is the handler's alone.
+  """
+  def states_bound?(text),
+    do: Regex.match?(~r/at most [\d,]+ (characters|bytes)|holds at most /, text)
+
+  @number_words ~w(one two three four five six seven eight nine ten eleven twelve)
+                |> Enum.with_index(1)
+                |> Map.new()
+
+  # Each rule's bounds as its sentence reads them, its condition still a
+  # word: `{field, sub, max, unit, condition}`.
+  @bounds (for r <- @rules, r.structure == nil, not r.state?, reduce: %{} do
+             acc ->
+               {cond_word, sentence} =
+                 case Regex.run(@cond_prefix, r.text) do
+                   [_, "", word, rest] -> {{:value, word}, rest}
+                   [_, mark, _, rest] -> {{:given, mark}, rest}
+                   nil -> {nil, r.text}
+                 end
+
+               read =
+                 Enum.find_value(@bound_forms, [], fn {form, re} ->
+                   case Regex.run(re, sentence, capture: :all_but_first) do
+                     nil ->
+                       nil
+
+                     caps ->
+                       {fields, sub, max, unit} =
+                         case {form, caps} do
+                           {:one, [f, n, u]} ->
+                             {[f], nil, n, u}
+
+                           {:two, [a, b, n, u]} ->
+                             {[a, b], nil, n, u}
+
+                           {:three, [a, b, c, n, u]} ->
+                             {[a, b, c], nil, n, u}
+
+                           {:each, [f, s, n, u]} ->
+                             {[f], s, n, u}
+
+                           {:count, [f, n, noun]} ->
+                             {[f], nil, n, {:items, noun}}
+                         end
+
+                       max =
+                         Map.get_lazy(@number_words, max, fn ->
+                           case Integer.parse(String.replace(max, ",", "")) do
+                             {v, ""} -> v
+                             _ -> nil
+                           end
+                         end)
+
+                       if max,
+                         do:
+                           for(
+                             f <- fields,
+                             do: %{
+                               field: f,
+                               sub: sub,
+                               max: max,
+                               unit:
+                                 case unit do
+                                   "characters" -> :characters
+                                   "bytes" -> :bytes
+                                   items -> items
+                                 end,
+                               when: cond_word,
+                               rule: r.text
+                             }
+                           ),
+                         else: nil
+                   end
+                 end)
+
+               Map.update(acc, r.key, read, &(&1 ++ read))
+           end)
+
+  @doc """
+  The bounds the structure check enforces on a handler's call
+  (brain/tools#19), in the handler's names, read off the hand-kept rules
+  of `spec`'s key: each a field (and, for a list of objects, the key in
+  each item), its bound, its unit and the condition it holds under (a
+  value of a field the spec lists among its allowed values, or a field
+  given), as `Oneiroi.Brain.Toolkit.Structure` reads it. A rule whose
+  condition names no such field is not read.
+  """
+  def bounds(%{name: key, params: params}) do
+    for b <- Map.get(@bounds, key, []), {:ok, w} <- [condition(b.when, params)] do
+      b |> Map.put(:when, w) |> Map.delete(:rule)
+    end
+  end
+
+  @doc "Every rule's bounds as read, with its sentence: the test's source."
+  def bounds_read, do: @bounds
+
+  defp condition(nil, _params), do: {:ok, nil}
+
+  defp condition({:given, field}, params),
+    do: if(has?(params, field), do: {:ok, {field, :any}}, else: :none)
+
+  defp condition({:value, word}, params) do
+    Enum.find_value(params, :none, fn {name, schema} ->
+      if word in (Map.get(schema, :enum) || Map.get(schema, "enum") || []),
+        do: {:ok, {to_string(name), [word]}}
+    end)
+  end
+
+  defp has?(params, field), do: Enum.any?(Map.keys(params), &(to_string(&1) == field))
 
   @tool_of Mapping.entries() |> Enum.reverse() |> Map.new(&{&1.key, &1.tool})
 

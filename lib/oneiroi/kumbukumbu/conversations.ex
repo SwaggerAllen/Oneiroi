@@ -324,7 +324,13 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
        default: "6",
        tag: :bound,
        usage:
-         "how long a turn started and never captured keeps its conversation open (kumbukumbu#119): a runtime killed mid-turn never says so, and its turn stayed in flight forever; longer than any real turn, a guess"}
+         "how long a turn started and never captured keeps its conversation open (kumbukumbu#119): a runtime killed mid-turn never says so, and its turn stayed in flight forever; longer than any real turn, a guess"},
+      {:late_session_wait_ms, "KUMBUKUMBU_LATE_SESSION_WAIT_MS",
+       cast: :integer,
+       default: "15000",
+       tag: :bound,
+       usage:
+         "how long opening a conversation recorded late waits for its row to be readable before the caller hears it was late (kumbukumbu/conversations#5): three times Commanded's five-second wait, a guess; free-time slots were given up at five"}
     ]
   end
 end

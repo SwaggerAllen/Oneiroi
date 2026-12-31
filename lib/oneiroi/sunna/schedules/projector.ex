@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
     Date,
     Day,
     Firing,
+    FreeTimeList,
     FreeTimeOnce,
     FreeTimeRun,
     Hour,
@@ -109,10 +110,18 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
   fold(%Events.FreeTimeScheduled{} = e, _metadata, fn multi ->
     times = e.times || List.wrap(e.time)
 
-    settings(multi, e.id,
+    multi
+    |> settings(e.id,
       free_times: times,
       free_time: List.last(times),
       free_time_surface_additions: e.surface_additions || %{}
+    )
+    # The list's history (sunna/free_time#3): which slots were owed when.
+    |> Multi.insert(
+      :free_time_list,
+      %FreeTimeList{resident_id: e.id, from_at: e.at, times: times},
+      on_conflict: {:replace, [:times]},
+      conflict_target: [:resident_id, :from_at]
     )
   end)
 
@@ -146,6 +155,24 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
       free_time_session_key: nil
     )
     |> free_time_run(e, "failed: " <> e.reason, nil)
+  end)
+
+  # A miss is its row alone (sunna/free_time#3): no settings row, which
+  # keeps the last run, is touched.
+  fold(%Events.FreeTimeMissed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :free_time_run,
+      %FreeTimeRun{
+        resident_id: e.id,
+        day: e.day,
+        slot: e.slot,
+        outcome: missed_outcome(e.reason),
+        at: e.due,
+        noticed_at: e.at
+      },
+      on_conflict: :nothing
+    )
   end)
 
   fold(%Events.PlanningTurnRan{} = e, _metadata, fn multi ->
@@ -261,8 +288,24 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
       ],
       conflict_target: [:resident_id, :key, :day]
     )
-    |> set_checkin(e.id, e.key, last_day: e.day, last_outcome: outcome, last_at: e.at)
+    |> set_checkin(e.id, e.key,
+      last_day: e.day,
+      last_outcome: outcome,
+      last_at: e.at,
+      last_note: unfit(e)
+    )
   end
+
+  # Why a miss's template could not be opened, as its snapshot says
+  # (sunna/checkins#3, #22); nil for every other outcome.
+  defp unfit(%Events.CheckinMissed{snapshot: s}) when is_binary(s) do
+    case Jason.decode(s) do
+      {:ok, %{"unfit" => why}} when is_binary(why) -> why
+      _ -> nil
+    end
+  end
+
+  defp unfit(_e), do: nil
 
   # A schedule's own fields where the event names them; a change that
   # names none (version 2) keeps them.
@@ -294,10 +337,14 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
         set: set
       )
 
-  # One settings row per resident, made on first use.
+  # A run, rest or failure replaces the miss of its day and slot
+  # (sunna/free_time#3): the miss's row is deleted, never updated, and
+  # first, so a run at the miss's own instant is not swallowed by it. A
+  # real run's row is never deleted: only rows with `noticed_at`.
   defp free_time_run(multi, e, outcome, session_key) do
-    Multi.insert(
-      multi,
+    multi
+    |> replace_miss(e)
+    |> Multi.insert(
       :free_time_run,
       %FreeTimeRun{
         resident_id: e.id,
@@ -311,6 +358,29 @@ defmodule Oneiroi.Sunna.Schedules.Projector do
     )
   end
 
+  defp replace_miss(multi, %{slot: slot} = e) when is_binary(slot),
+    do:
+      Multi.delete_all(
+        multi,
+        :free_time_missed,
+        from(r in FreeTimeRun,
+          where:
+            r.resident_id == ^e.id and r.day == ^e.day and r.slot == ^slot and
+              not is_nil(r.noticed_at)
+        )
+      )
+
+  defp replace_miss(multi, _e), do: multi
+
+  # The outcome's words (sunna/free_time#3), by the reason recorded.
+  defp missed_outcome("cut_off"), do: "missed: it began, and no end was recorded"
+
+  defp missed_outcome("after_passes"),
+    do: "missed: the night's passes began, and free time never followed"
+
+  defp missed_outcome(_never_began), do: "missed"
+
+  # One settings row per resident, made on first use.
   defp settings(multi, id, set) do
     Multi.insert(
       multi,

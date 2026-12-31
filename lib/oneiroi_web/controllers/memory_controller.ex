@@ -348,7 +348,11 @@ defmodule OneiroiWeb.MemoryController do
     summary:
       "The cutover refold's record for the resident (kumbukumbu#162): turns replayed (live, from before feedback every turn, or by their outputs alone), turns with no feedback counted as not given, duplicate feedback skipped, turns waiting on a citable turn, returns with their path missing, and the named loss: each learned weight of the generation set aside that the refold did not reconstruct, with its old weight. Empty until the refold runs",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the cutover record", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the cutover record", "application/json",
+         %Reference{"$ref": "#/components/schemas/CutoverRecord"}}
+    ]
   )
 
   def cutover(conn, %{"id" => id}), do: json(conn, Kumbukumbu.cutover_record(id))

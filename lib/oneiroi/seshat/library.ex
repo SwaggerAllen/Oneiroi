@@ -8,6 +8,8 @@ defmodule Oneiroi.Seshat.Library do
 
   use Boundary,
     deps: [
+      # A connection the store closed during an index group (seshat/library#4).
+      DBConnection,
       Oneiroi.AgathosDaimon,
       Oneiroi.Ethos,
       Oneiroi.Gaia,
@@ -31,8 +33,13 @@ defmodule Oneiroi.Seshat.Library do
 
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.Errors
+  alias Oneiroi.Seshat.Library.EventRecall
+  alias Oneiroi.Seshat.Library.Events
+  alias Oneiroi.Seshat.Library.EventTime
   alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.Landed
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -109,6 +116,18 @@ defmodule Oneiroi.Seshat.Library do
        tag: :bound,
        usage:
          "the statement timeout of the library's search by meaning and the one search's library half in milliseconds, as the transcript search's KUMBUKUMBU_SEARCH_TIMEOUT_MS; past it the search answers from the chunk index's approximate read, said as such, under the same bound (seshat#198)"},
+      {:index_write_timeout_ms, "SESHAT_INDEX_WRITE_TIMEOUT_MS",
+       cast: :integer,
+       default: "120000",
+       tag: :bound,
+       usage:
+         "how long one group of an index run's changed files may take to write its chunks and rows, in milliseconds (seshat/library#4); under DBConnection's fifteen seconds a group of large vectors ran past it on 2026-12-30 and the run failed; a bound, not measured"},
+      {:late_row_wait_ms, "SESHAT_LATE_ROW_WAIT_MS",
+       cast: :integer,
+       default: "15000",
+       tag: :bound,
+       usage:
+         "how long a library caller whose command was recorded with its read copy late waits for the row it reads next before it answers that the command was recorded (seshat/library#7, seshat/memory_reports#12), in milliseconds; three times Commanded's five-second wait, as KUMBUKUMBU_LATE_SESSION_WAIT_MS; a guess"},
       {:versions_limit, "SESHAT_VERSIONS_LIMIT",
        cast: :integer,
        default: "100",
@@ -145,6 +164,8 @@ defmodule Oneiroi.Seshat.Library do
   # with none, off the boot path.
   def oban_queues,
     do: [
+      # The index run a write asks for (seshat/library#5).
+      {:seshat_index, []},
       {:seshat_nouns,
        concurrency: 1,
        cron: [
@@ -283,6 +304,16 @@ defmodule Oneiroi.Seshat.Library do
     do: Documents.write(resident_id, path, content, actor, opts)
   )
 
+  @doc "Whether an edit request was applied already (seshat/library#8), decided on the library aggregate."
+  defexport(documents_edit_applied?(resident_id, path, digest, words),
+    do: Documents.edit_applied?(resident_id, path, digest, words)
+  )
+
+  @doc "Writes a file as `documents_write/5` does, and settles a write that failed after its file landed with exactly these words as done (seshat/sources#2, xenia#32): `{:ok, answer}`, or the write's own failure."
+  defexport(documents_write_landed(resident_id, path, content, actor, opts),
+    do: Landed.write(resident_id, path, content, actor, opts)
+  )
+
   @doc "Writes several new files of a kind the platform writes as one commit and one index run (seshat#98: a book's manifest, chapters and history). Every file is checked first (its path, its kind, its size), so a book that cannot land writes nothing; then each is recorded, then the files go together."
   defexport(documents_write_all(resident_id, entries, actor, message),
     do: Documents.write_all(resident_id, entries, actor, message)
@@ -319,6 +350,11 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "The latest runs."
   defexport(index_runs(resident_id, limit), do: Index.runs(resident_id, limit))
+
+  @doc "Asks for one resident's index run in a few seconds (seshat/library#5): requests close together share it."
+  defexport(index_request(resident_id),
+    do: IndexWorker.request(resident_id)
+  )
 
   @doc "The nearest chunks to a query, its embedding billed under `purpose`, and how they were read (seshat#198): `:exact` within `SESHAT_SEARCH_TIMEOUT_MS` a statement; `:approximate` through the chunk index when the exact read ran past it or `approximate: true` asked; refused by name when the index cannot be read or the approximate read runs past the bound too. An empty library answers empty and exact with no model call."
   defexport(index_search(resident_id, query, actor), do: Index.search(resident_id, query, actor))
@@ -429,6 +465,51 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Delegates to `Library.Nouns.write/3`."
   defexport(nouns_write(id, attrs, actor), do: Nouns.write(id, attrs, actor))
 
+  @doc "Where an occurrence's time comes from now (seshat/memory_reports#5), or nil."
+  defexport(events_derivation(id, noun, occurrence), do: Events.derivation(id, noun, occurrence))
+
+  @doc "Whether her own act has settled a placement since it was made (seshat/memory_reports#6)."
+  defexport(events_settled?(id, noun, placement), do: Events.settled?(id, noun, placement))
+
+  @doc "The come-round notice's lines for a reader of her book (kumbukumbu/memory#20)."
+  defexport(events_notice(id, reader, room), do: Events.notice(id, reader, room))
+
+  @doc "A local day's span in a zone, as instants (kumbukumbu/memory#17)."
+  defexport(events_day_span(day, zone),
+    span: false,
+    do: EventTime.day_span(day, zone)
+  )
+
+  @doc "Her zone, the one her schedule uses (kumbukumbu/memory#17, #20)."
+  defexport(events_home(id), do: Events.home(id))
+
+  @doc "Occurrences meeting a span, each once (kumbukumbu/memory#17)."
+  defexport(events_by_time(docs, home, a, b, opts),
+    span: false,
+    do: EventRecall.by_time(docs, home, a, b, opts)
+  )
+
+  @doc "The events citing a noun (kumbukumbu/memory#17, #18)."
+  defexport(events_by_linked(docs, noun, retired),
+    span: false,
+    do: EventRecall.by_linked(docs, noun, retired)
+  )
+
+  @doc "An event's page as the reader's view reaches it (screen:next-records)."
+  defexport(events_page(doc, home), span: false, do: EventRecall.page(doc, home))
+
+  @doc "One occurrence read directly (kumbukumbu/memory#14, #16)."
+  defexport(events_occurrence(doc, id, home),
+    span: false,
+    do: EventRecall.occurrence(doc, id, home)
+  )
+
+  @doc "What a recall shows of an event (kumbukumbu/memory#17)."
+  defexport(events_summary(doc, home, now, dates),
+    span: false,
+    do: EventRecall.summary(doc, home, now, dates)
+  )
+
   @doc "GOALS.md rendered from his statements for `reader` (`:dyad` or an audience), agathos-daimon#78."
   defexport(goals_render(id, reader), do: Goals.render(id, reader))
 
@@ -519,9 +600,20 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Dispatches `command` and returns its events, or an error that names its site: the aggregate's refusal as it decided it, or the command bus's own failure as `failed/2` builds it (`Oneiroi.Router`)."
   defexport(router_dispatch_sited(command), do: Router.dispatch_sited(command))
 
+  @doc "Dispatches `command` as `router_dispatch_sited/1` does; recorded with its read copy late, answers the events it recorded, read back (seshat/library#7, apsu#99)."
+  defexport(router_dispatch_recorded(command), do: Router.dispatch_recorded(command))
+
+  @doc "How long a caller whose command was recorded late waits for the row it reads next (`SESHAT_LATE_ROW_WAIT_MS`, seshat/library#7)."
+  defexport(late_row_wait_ms(), do: Oneiroi.Config.fetch!(:seshat, :late_row_wait_ms))
+
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."
   defexport(rows_files_write(renderer, resident_id, key, rows, actor),
     do: RowsFiles.write(renderer, resident_id, key, rows, actor)
+  )
+
+  @doc "Renders `key`'s rows with `renderer` and writes every file, each settled as `documents_write_landed/5` settles one: `:ok`, or the first failure."
+  defexport(rows_files_write_landed(renderer, resident_id, key, rows, actor),
+    do: Landed.rows_files(renderer, resident_id, key, rows, actor)
   )
 
   @doc "The witness accepts or declines her proposal, with a note; accepted, THEME.md is written. She is told by a letter to her chat."

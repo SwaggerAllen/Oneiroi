@@ -6,6 +6,7 @@ import { sortCards } from './deck';
 
 /** What a refusal says: the server's meaning and remedy when it sent them, else the plain fact. */
 export function saidOf(e: unknown): string {
+  if (e instanceof RequestFailed && e.recorded) return e.message;
   if (e instanceof RequestFailed && e.error) return [e.error.meaning, e.error.remedy].filter(Boolean).join(' ');
   return e instanceof Error ? e.message : 'That did not go through.';
 }

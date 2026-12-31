@@ -4,6 +4,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Retrieval.CommonRecall.Candidate
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
   alias Oneiroi.Seshat.Household.Units
@@ -233,7 +234,7 @@ defmodule Oneiroi.Seshat.Household.Retrieval do
     own =
       for %{kind: "shared", author_id: ^id, source: source} = r <- rows,
           [^slug, rest] <- [String.split(source, ":", parts: 2)],
-          [file, pin] <- [String.split(rest, "@", parts: 2)],
+          {file, pin} when is_binary(pin) <- [Ref.split_pin(rest)],
           do: {r, file, pin, String.replace_suffix(file, ".md", "") <> "@" <> pin}
 
     metas =

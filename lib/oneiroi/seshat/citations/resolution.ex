@@ -254,28 +254,45 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     # links to them, so the doc reads as the whole book gives it (seshat/library#2).
     {docs, _} = library().noun_book_named(r.id, view, room, [ref], true)
 
-    doc =
-      Enum.find(docs, fn d ->
-        ref in d.sides or
-          Enum.any?(d.history, fn e ->
-            e["id"] == ref or (e["portrait"] && e["portrait"] in [ref, ref <> ".md"])
-          end)
+    case Enum.find(docs, &names_ref?(&1, ref)) do
+      nil -> unnamed(:missing_row, kind: c.kind, ref: c.ref)
+      doc -> noun_doc(r, c, doc)
+    end
+  end
+
+  defp names_ref?(d, ref) do
+    ref in d.sides or
+      Enum.any?(d.history, fn e ->
+        e["id"] == ref or (e["portrait"] && e["portrait"] in [ref, ref <> ".md"])
       end)
+  end
 
-    if doc do
-      merge = Enum.find(Enum.reverse(doc.history), &(&1["op"] == "merge"))
+  defp noun_doc(r, c, doc) do
+    merge = Enum.find(Enum.reverse(doc.history), &(&1["op"] == "merge"))
 
-      label =
-        doc.name <>
-          if(doc.retired, do: " (retired)", else: "") <>
-          if(length(doc.sides) > 1,
-            do: " (merged #{merge["recorded"]} by #{merge["actor"]})",
-            else: ""
-          )
+    label =
+      doc.name <>
+        if(doc.retired, do: " (retired)", else: "") <>
+        if(length(doc.sides) > 1,
+          do: " (merged #{merge["recorded"]} by #{merge["actor"]})",
+          else: ""
+        )
 
-      ok(label, opens(r.slug, "noun", nil, ref: doc.noun), [], Jason.encode!(doc, pretty: true))
-    else
-      unnamed(:missing_row, kind: c.kind, ref: c.ref)
+    opens = opens(r.slug, "noun", nil, ref: doc.noun)
+
+    case c.kind == "noun" && c.anchor && library().event_occurrence(r.id, doc, c.anchor) do
+      # An occurrence of an event, read whole as this reader reaches it
+      # (kumbukumbu/memory#14); one it does not reach opens the event
+      # as it sees it, with no occurrence and no date (kumbukumbu/memory#19).
+      %{} = occ ->
+        label =
+          label <>
+            " · " <> occ.time <> " · " <> occ.due <> if(occ.joined, do: " · joined", else: "")
+
+        ok(label, opens, [], Jason.encode!(occ, pretty: true))
+
+      _ ->
+        ok(label, opens, [], Jason.encode!(doc, pretty: true))
     end
   end
 

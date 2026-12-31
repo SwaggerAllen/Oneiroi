@@ -86,7 +86,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   def reasons,
     do: %{
       "correction" => @correction_reasons,
-      "handling" => ~w(wrong_match should_have_merged wrong_alias wrong_domain other),
+      "handling" =>
+        ~w(wrong_match should_have_merged wrong_alias wrong_domain occurrence_miscomputed observation_misplaced other),
       "not_found" => @not_found_reasons
     }
 
@@ -125,7 +126,11 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
          {:ok, account} <- account(a),
          {:ok, row, private} <- noun_subject(id, a["subject"], reason.reason),
          {:ok, report} <- report("handling", reason, account, "noun", private) do
-      effect = Annotations.effect_handling(reason.reason, row, room(id, turn))
+      effect =
+        reason.reason
+        |> Annotations.effect_handling(row, room(id, turn))
+        |> event_effect(id, reason.reason, row)
+
       p = his_part(preview(report, effect, a), row)
 
       if p.confirm == a["confirm"] do
@@ -151,6 +156,27 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
     end
   end
 
+  # An event's two reasons (seshat/memory_reports#5): the effect names the
+  # occurrence and the derivation filed against, or the placement.
+  defp event_effect(effect, id, "occurrence_miscomputed", row) do
+    Map.merge(effect, %{
+      "reason" => "occurrence_miscomputed",
+      "target" => row["occurrence"],
+      "event" => row["noun"],
+      "derivation" => Library.events_derivation(id, row["noun"], row["occurrence"])
+    })
+  end
+
+  defp event_effect(effect, _id, "observation_misplaced", row),
+    do:
+      Map.merge(effect, %{
+        "reason" => "observation_misplaced",
+        "event" => row["noun"],
+        "part" => row["part"]
+      })
+
+  defp event_effect(effect, _id, _reason, _row), do: effect
+
   # A hold on one of his statement parts or a quoted candidate acts on
   # her own reads alone (seshat/memory_reports#4): she is told so before
   # she confirms.
@@ -164,6 +190,17 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
 
   defp his_part(p, _), do: p
 
+  defp noun_subject(id, subject, "occurrence_miscomputed") do
+    {docs, _} = Library.noun_book_read(id, :resident, :outside)
+    events = Enum.flat_map(docs, & &1.history)
+    occurrence = subject |> to_string() |> String.split("#") |> List.last()
+    row = Enum.find(events, &(&1["op"] in ~w(mint extra) and &1["occurrence"] == occurrence))
+
+    if row,
+      do: {:ok, row, private(events, row)},
+      else: args("Name a held occurrence by its citation; ask for its citation first.")
+  end
+
   defp noun_subject(id, subject, reason) do
     {docs, _} = Library.noun_book_read(id, :resident, :outside)
     events = Enum.flat_map(docs, & &1.history)
@@ -173,21 +210,23 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       case reason do
         "wrong_alias" -> ~w(alias)
         "should_have_merged" -> ~w(merge propose_merge)
+        "observation_misplaced" -> ~w(place)
         # His statement part or a quoted candidate (seshat/memory_reports#4).
         _ -> ~w(create first alias observe merge propose_merge summary state candidate)
       end
 
     if row && row["op"] in allowed do
-      private =
-        for e <- events,
-            e["noun"] in [row["noun"], row["other"]],
-            is_binary(e["text"]),
-            do: {"the noun's words", e["text"]}
-
-      {:ok, row, private}
+      {:ok, row, private(events, row)}
     else
       args("Name the noun part, alias or proposed pairing by its id for this reason.")
     end
+  end
+
+  defp private(events, row) do
+    for e <- events,
+        e["noun"] in [row["noun"], row["other"]],
+        is_binary(e["text"]),
+        do: {"the noun's words", e["text"]}
   end
 
   defp correct(resident_id, attrs, actor, turn) do
@@ -241,7 +280,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       account: account
     }
 
-    with {:ok, [e]} <- MemoryReportsRouter.dispatch_sited(command),
+    with {:ok, [e]} <- MemoryReportsRouter.dispatch_recorded(command),
          do: {:ok, %{proposed: e.number, preview: preview}}
   end
 
@@ -282,9 +321,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   end
 
   defp filed(resident_id, command, s, actor) do
-    with {:ok, _events} <- MemoryReportsRouter.dispatch_sited(command) do
-      after_annotation(resident_id, s, actor)
-      filing = filing_by_key(resident_id, command.key)
+    with {:ok, _events} <- MemoryReportsRouter.dispatch_recorded(command),
+         _ = after_annotation(resident_id, s, actor),
+         {:ok, filing} <- filed_row(resident_id, command.key) do
       send_report(resident_id, filing, actor)
 
       with :ok <- Library.noun_book_archive_report(filing, actor),
@@ -474,14 +513,58 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       effect: next
     }
 
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(c),
-         updated = filing(f.resident_id, f.number),
-         :ok <- Library.noun_book_archive_report(updated, actor) do
-      current = Annotations.effect_of(updated)
-      {:repeat, answer} = Annotations.effect_check(current, actor, move, key, next["target"])
-      {:ok, %{text: answer}}
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(c),
+         {:ok, updated, answer} <- moved(f, actor, move, key, next) do
+      with :ok <- Library.noun_book_archive_report(updated, actor), do: {:ok, %{text: answer}}
     end
   end
+
+  # The filing once it shows the move, which is when the move answers as
+  # its own repeat would: at once on time, waited for when the read copy
+  # is late (seshat/memory_reports#12).
+  defp moved(f, actor, move, key, next) do
+    shown = fn ->
+      updated = filing(f.resident_id, f.number)
+
+      case Annotations.effect_check(
+             Annotations.effect_of(updated),
+             actor,
+             move,
+             key,
+             next["target"]
+           ) do
+        {:repeat, answer} -> {updated, answer}
+        _not_yet -> nil
+      end
+    end
+
+    case late_row(shown) do
+      {updated, answer} ->
+        {:ok, updated, answer}
+
+      nil ->
+        {:error,
+         Error.caught(:seshat_recorded_late, :seshat_memory_move_late, :consistency_timeout,
+           number: f.number
+         )}
+    end
+  end
+
+  # A filing just recorded, waited for when its read copy is late
+  # (seshat/memory_reports#12); still unread after the wait, the filing is
+  # answered as recorded, and never filed again.
+  defp filed_row(resident_id, key) do
+    case late_row(fn -> filing_by_key(resident_id, key) end) do
+      nil ->
+        {:error,
+         Error.caught(:seshat_recorded_late, :seshat_memory_filing_late, :consistency_timeout)}
+
+      filing ->
+        {:ok, filing}
+    end
+  end
+
+  defp late_row(read), do: Oneiroi.Awaited.readable(read, Library.late_row_wait_ms())
 
   # ---- his proposals, her answers ----
 
@@ -525,9 +608,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         report: report
       }
 
-      with {:ok, _events} <- MemoryReportsRouter.dispatch_sited(command) do
-        after_annotation(resident_id, s, actor)
-        filing = filing_by_key(resident_id, command.key)
+      with {:ok, _events} <- MemoryReportsRouter.dispatch_recorded(command),
+           _ = after_annotation(resident_id, s, actor),
+           {:ok, filing} <- filed_row(resident_id, command.key) do
         # The report's words are his account: he is its reporter.
         send_report(resident_id, filing, witness)
         {:ok, %{filed: true, filing: filing}}
@@ -544,7 +627,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       note: note_or(note)
     }
 
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(command),
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(command),
          do: {:ok, %{declined: p.number}}
   end
 
@@ -557,7 +640,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   @spec open_notice(String.t(), String.t(), Actor.t()) :: :ok | {:error, Error.t()}
   def open_notice(resident_id, notice, %Actor{} = actor) do
     command = %C.OpenMemoryNotice{actor: actor, at: Clock.now(), id: resident_id, notice: notice}
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(command), do: :ok
   end
 
   @doc "The notices for `to` (`witness` or `resident`), unread first and then newest first; listing marks nothing read."
@@ -1080,6 +1163,93 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
     for f <- filings, key = report_key(f.resident_id, f), not MapSet.member?(sent, key) do
       :ok = send_report(f.resident_id, f, reporter(f))
       key
+    end
+  end
+
+  @event_reasons ~w(occurrence_miscomputed observation_misplaced)
+
+  @doc """
+  Ends, `lapsed`, each of her event effects that what she has since
+  recorded overtakes (seshat/memory_reports#6): an occurrence that now
+  derives from something other than what the filing named, or a
+  placement she has confirmed, reattached or detached. The platform
+  records it, with why; the filing stays open for handling.
+  """
+  @spec overtaken(String.t()) :: :ok
+  def overtaken(resident_id) do
+    for f <- list(resident_id),
+        f.kind == "handling",
+        f.reason in @event_reasons,
+        e = Annotations.effect_of(f),
+        e["state"] in ~w(active withdrawn),
+        why = overtaken_why(resident_id, e) do
+      end_effect(f, "lapse", %{"state" => "lapsed", "why" => why})
+    end
+
+    :ok
+  end
+
+  defp overtaken_why(id, %{"reason" => "occurrence_miscomputed"} = e) do
+    now = Library.events_derivation(id, e["event"], e["target"])
+    filed = e["derivation"] || %{}
+
+    cond do
+      is_nil(now) ->
+        nil
+
+      now["source"] != filed["source"] or now["start"] != filed["start"] ->
+        "the occurrence now derives from #{now["source"]}, not what was filed"
+
+      now["corrected"] == true and filed["corrected"] != true ->
+        "the version it derives from, #{now["source"]}, was corrected"
+
+      true ->
+        nil
+    end
+  end
+
+  defp overtaken_why(id, %{"reason" => "observation_misplaced"} = e) do
+    if Library.events_settled?(id, e["event"], e["target"]),
+      do: "she confirmed, reattached or detached the placement"
+  end
+
+  @doc """
+  Ends, `resolved`, each occurrence-miscomputed effect whose platform
+  report the platform's handling has marked resolved
+  (seshat/memory_reports#6): the derivation it named is corrected and the
+  occurrence derives afresh. Across every resident, under the platform
+  scope, from the memory door's sweep.
+  """
+  @spec resolve_handled() :: [integer()]
+  def resolve_handled do
+    filings =
+      Scope.platform(fn ->
+        Repo.all(
+          # oneiroi:allow tenant_predicate: the platform's sweep over every resident's event filings
+          from(f in MemoryFiling,
+            where: f.kind == "handling" and f.reason == "occurrence_miscomputed"
+          )
+        )
+      end)
+
+    for f <- filings,
+        Annotations.effect_of(f)["state"] in ~w(active withdrawn),
+        %{status: "resolved"} <- [Gaia.memory_report(report_key(f.resident_id, f))] do
+      end_effect(f, "resolve", %{
+        "state" => "resolved",
+        "why" => "the platform corrected the derivation it named"
+      })
+
+      f.number
+    end
+  end
+
+  defp end_effect(f, move, next) do
+    actor = Actor.platform()
+    key = "#{move}:#{f.number}"
+
+    with :ok <- Annotations.effect_check(Annotations.effect_of(f), actor, move, key, nil) do
+      dispatch_move(f, actor, move, key, next)
     end
   end
 

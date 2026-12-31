@@ -539,7 +539,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
              "#{q1} to #{ctx.a_andrew}: Which rule wins? (lean: The first.) — answered by #{ctx.a_andrew}: The first."
   end
 
-  test "a question wakes a resident answerer's chat once, and a witness's bell with one push; the answer reaches her Claude Code",
+  test "a question wakes a resident answerer's task session once, and a witness's bell with one push; the answer reaches her Claude Code",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
     to_transfer(ctx, n)
@@ -562,8 +562,9 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     args = %{"direction" => "asked", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: args], 2_000)
-    # The job's work, run here to see what it answers: her chat woken.
-    assert {:ok, :woken} = Routes.asked(ctx.h, n, q)
+    # The job's work, run here to see what it answers: her task session
+    # woken (sunna/questions#6).
+    assert {:ok, :session} = Routes.asked(ctx.h, n, q)
 
     asked =
       for w <- Sunna.wakes([ctx.scarlett_id]),
