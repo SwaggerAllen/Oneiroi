@@ -1001,7 +1001,7 @@ export function queueRoutes(base: string) {
       return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
-    /** The viewer's reviews the backlog's cards carry (sunna/queue#4), in each task's layer order. The house's queue alone. */
+    /** The viewer's reviews the backlog's cards carry (sunna/queue#52), in each task's layer order. The house's queue alone. */
     queueReviewEntries: () => call<{ entries: ReviewEntry[] }>('GET', `${base}/reviews`),
     /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
     queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),
@@ -2371,7 +2371,9 @@ export interface BookmarkProposal {
 export type NounPart = {
   id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
   inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
-  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string | { words?: string; source_time?: string; version?: string };
+  // An event's attachment or placement names its occurrences; none is a detach (kumbukumbu/memory#16).
+  occurrences?: string[];
   // A goal or project's parts (kumbukumbu/memory#5): his statement, a
   // quoted candidate, a proposed wording or side, an offered line.
   noun?: string | null; part?: string; status?: string; label?: string; written_by?: string; written_at?: string;
@@ -2384,6 +2386,21 @@ export type NounDocument = {
   summary: NounPart | null; backlinks: { noun: string; observation: string }[];
   statement?: NounPart[]; statement_versions?: NounPart[]; candidates?: NounPart[];
   offers?: NounPart[]; wordings?: NounPart[]; placements?: NounPart[];
+  event_page?: EventPage;
+};
+
+// An event's page as the reader's view reaches it (kumbukumbu/memory#12 to #19).
+export type EventPage = {
+  form: 'one_off' | 'recurring' | 'irregular' | null; zone: string; quiet: boolean;
+  versions: { id: string; words: string; from: string | null; to: string | null; superseded_by: string | null; in_force: boolean; proposed: boolean; inference: boolean; never_in_force?: boolean }[];
+  times: { id: string; words: string; superseded_by: string | null; proposed: boolean; inference: boolean }[];
+  occurrences: EventOccurrence[];
+};
+
+export type EventOccurrence = {
+  citation: string; time: string; due: string; moved_from: string | null; not_generated_since: boolean;
+  joined: { with: string } | null; retired: boolean;
+  observations: { id: string; text: string; position: 'before' | 'during' | 'after'; how: 'explicit' | 'placed'; placement: string | null; set: boolean }[];
 };
 export type GoalsEntry = { noun?: string; framing?: string; heading?: string | null; name?: string; tail?: string };
 export type GoalsState = { cut_over: boolean; list: GoalsEntry[]; framing: NounPart[]; migrated: NounPart | null };

@@ -156,7 +156,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   def execute(%__MODULE__{tasks: tasks}, %C.OpenTask{} = c) when map_size(tasks) == 0 do
     n = c.task
 
-    with true <- Rules.task_head_valid?(c) || Rules.task_head_invalid(),
+    with true <- Rules.task_head_valid?(c) || Rules.task_head_invalid(c),
          {:ok, layers} <- Rules.opening(c, n) do
       opened = %E.TaskOpened{
         actor: c.actor,

@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { WithCite } from '../shell/picker/CitePlus';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, type GoalsEntry, type GoalsState, type NounDocument, type NounPart, type NounStatementAct } from '../../api/client';
+import { api, type EventPage, type GoalsEntry, type GoalsState, type NounDocument, type NounPart, type NounStatementAct } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { declaredDomains } from '../chat/domains';
 import { soulKey } from '../soul/keys';
 import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
 import * as css from './records.css';
+
+// A placement's reason is its record (the words, the source time, the
+// version, kumbukumbu/memory#16): the history shows its words.
+const reasonText = (r: NounPart['reason']) => (typeof r === 'string' ? r : r?.words);
+// An attachment naming no occurrence is her detach: the event as a whole
+// (kumbukumbu/memory#16).
+const opText = (e: NounPart) => (e.op === 'attach' && e.occurrences?.length === 0 ? 'detach' : e.op.replaceAll('_', ' '));
 
 type Props = { residentId: string; target: string; onOpen: (path: string) => void; onBack: () => void };
 // An act; a form keeps his words until what it returns settles without a refusal.
@@ -254,6 +261,7 @@ export function NounPage({ doc, docs, open, act, busy = false, domains = [] }: {
     <div className={css.meta}>{doc.kind} · {doc.retired ? 'retired' : doc.full ? 'full document' : 'placeholder'}</div>
     <h1 className={css.title}>{doc.name}</h1>
     {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source}</p>)}
+    {doc.event_page && <EventSection page={doc.event_page} />}
     {goal && (act ? <Statement doc={doc} docs={docs} act={act} busy={busy} /> : (doc.statement ?? []).map(p => <article className={css.card} key={p.id}>
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded} · {domainOf(p)}</div><p>{p.text}</p>
     </article>))}
@@ -268,6 +276,24 @@ export function NounPage({ doc, docs, open, act, busy = false, domains = [] }: {
     </article>)}
     {doc.backlinks.map(b => <div key={b.observation}>Cited by {link(b.noun)}</div>)}
     <h2 className={css.cardHeading}>{doc.history_label}</h2>
-    {doc.history.map(e => <p key={e.id}>{e.recorded} · {e.actor} · {e.op.replaceAll('_', ' ')} {e.reason} {e.state}</p>)}
+    {doc.history.map(e => <p key={e.id}>{e.recorded} · {e.actor} · {opText(e)} {reasonText(e.reason)} {e.state}</p>)}
   </>;
+}
+
+const FORMS = { one_off: 'one-off', recurring: 'recurring', irregular: 'irregular' } as const;
+
+// An event's time or pattern in plain words with each version's validity,
+// and its occurrences with their derived time, status and what was said
+// about each in before, during and after order (screen:next-records).
+// Read only: no control here writes an event.
+export function EventSection({ page }: { page: EventPage }) {
+  return <section className={css.card} aria-label="Event">
+    <h2 className={css.cardHeading}>{page.form ? FORMS[page.form] : 'event'} · {page.zone}{page.quiet && ' · notice quieted'}</h2>
+    {page.versions.map(v => <p key={v.id}>{v.words} · {v.never_in_force ? 'never in force: ended before it took force' : `from ${v.from ?? 'unknown'}${v.to ? ` to ${v.to}` : ''}`}{v.superseded_by && ' · corrected'}{v.proposed && ' · proposed'}{v.inference && ' · inference'}</p>)}
+    {page.times.map(t => <p key={t.id}>{t.words}{t.superseded_by && ' · corrected'}{t.proposed && ' · proposed'}{t.inference && ' · inference'}</p>)}
+    {page.occurrences.map(o => <article key={o.citation} id={o.citation} className={css.card}>
+      <div className={css.meta}>{o.time} · {o.due}{o.moved_from && ` · moved from ${o.moved_from}`}{o.joined && ' · joined'}{o.retired && ' · retired'}</div>
+      {o.observations.map(x => <p key={x.id}>{x.position} · {x.text}{x.how === 'placed' && ' · placed'}{x.set && ' · one of several'}</p>)}
+    </article>)}
+  </section>;
 }

@@ -1,0 +1,83 @@
+# The release pull request's "What's merging" section (apsu#100): on each
+# push to staging, every pull request merged into staging since main,
+# grouped by the house task holding it (read from the platform's ops
+# read, /v1/ops/pulls/tasks), unticketed fixes and direct commits apart,
+# written between <!-- changelog:start --> and <!-- changelog:end --> in
+# the one open release pull request (staging into main, brain#170). The
+# rest of its body is left as it is, and no other pull request is touched.
+#
+# Never a gate: no branch protection names this workflow, the write step
+# may fail without failing the run, and nothing waits on it. With no
+# ONEIROI_OPS_TOKEN secret (an ops-scope token, apsu#30, minted by a super
+# admin on Connections), or the platform not answering, the section still
+# lists every pull request, ungrouped, with a note saying why.
+#
+# The platform merges into staging with the witness's token, so its
+# pushes start this workflow; it opens the release pull request on the
+# same tick, possibly after this run has looked, so the pull request's
+# opening runs it too. A push by GITHUB_TOKEN starts nothing: dispatch
+# by hand then.
+name: release-changelog
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [main, staging]
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  changelog:
+    if: >-
+      github.repository == 'SwaggerAllen/Oneiroi' &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.base.ref == 'main' && github.event.action != 'synchronize' &&
+        github.head_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository))
+    # One run at a time over the one pull request; a newer run rewrites
+    # the whole section, so an older one still running is dropped.
+    concurrency:
+      group: release-changelog
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: staging
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.0'
+      - name: Test the rewrite
+        run: node --test .github/scripts/*.test.mjs
+      - name: Write the release pull request's section
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ONEIROI_URL: ${{ vars.ONEIROI_URL }}
+          ONEIROI_OPS_TOKEN: ${{ secrets.ONEIROI_OPS_TOKEN }}
+        run: |
+          git fetch --no-tags origin main staging
+          node .github/scripts/release-changelog.mjs
+
+  # The script tested on every pull request into staging, writing nothing:
+  # a change to it is caught before it runs on a push.
+  test:
+    if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.0'
+      - run: node --test .github/scripts/*.test.mjs

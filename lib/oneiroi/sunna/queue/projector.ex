@@ -1917,6 +1917,8 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       ahead: e.ahead,
       bounces: e.bounces,
       escalated: e.escalated == true,
+      # Only a return written before sunna/merge_pass#5, for a head
+      # behind staging, left its approvals standing; none is made now.
       carried: e.reason == "behind_staging",
       words: e.words
     })

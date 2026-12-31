@@ -1617,6 +1617,8 @@ defmodule OneiroiWeb.QueueJSON do
         kind: %Schema{type: :string, enum: ~w(return refusal rerun lapsed)},
         reason: %Schema{
           type: :string,
+          description:
+            "Why it came back or was held; `behind_staging` only on a return written before sunna/merge_pass#5, which makes none for it.",
           enum:
             ~w(conflict failing_checks behind_staging head_mismatch checks_not_green blocked mergeability_pending mergeability_unresolved rerun)
         },

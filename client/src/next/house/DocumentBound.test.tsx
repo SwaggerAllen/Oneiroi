@@ -52,7 +52,7 @@ const hold = (kind: ReviewHold['kind'], words: string, more: Partial<ReviewHold>
 const free = (more: Partial<ReviewControls> = {}): ReviewControls => ({ approve: null, changes: null, declined: null, waive: null, unwaive: hold('not_waived', '11.7 is not waived'), ...more });
 const NONE = { kind: 'none' as const, gated: [], words: 'Approving 11.7 authorizes no gated activity' };
 
-const binding = (more: Partial<ReviewBinding> = {}): ReviewBinding => ({ activity: '11.7', hold: null, revision: A, readable: true, unreadable: null, authorizes: NONE, state: null, controls: free(), ...more });
+const binding = (more: Partial<ReviewBinding> = {}): ReviewBinding => ({ activity: '11.7', hold: null, revision: A, readable: true, unreadable: null, own_page: false, authorizes: NONE, state: null, controls: free(), ...more });
 
 const context = (b: ReviewBinding | null, review: QueueCard | null = b && !b.hold ? card() : null, more: Partial<DocumentContext> = {}): DocumentContext =>
   ({ citation: DOC, resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: b?.hold ? null : (b?.revision ?? null), merge: null, binding: b, ...more }) as DocumentContext;
@@ -352,6 +352,48 @@ describe('client#41: the screen bound to one review activity', () => {
     expect(button('Approve').disabled).toBe(false);
     fireEvent.click(button('Approve'));
     await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'approved', note: 'Looks right.', pin: A }));
+  });
+});
+
+describe('client#182: a review read only on its own page, bound', () => {
+  const PR = 'github/o/r:pr/321';
+  it('reads no document, says the revision, and approves that activity at it', async () => {
+    const b = binding({ readable: false, own_page: true, unreadable: `${PR} is not read on the document screen: open it on its own page` });
+    const { houseRead, move } = open({ citation: PR, contexts: () => context(b, card({ artifact: PR }), { citation: PR }) });
+    expect(await screen.findByText('Reviewing the revision at aaaaaaa: an approval names it.')).toBeTruthy();
+    expect(screen.queryByText(/cannot be approved from this screen/)).toBeNull();
+    expect(houseRead).not.toHaveBeenCalled();
+    note();
+    fireEvent.click(button('Approve'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'approved', note: 'Looks right.', pin: A }));
+  });
+
+  it('a house citation that is no house document, read on its own page: nothing read under it, approved at its revision', async () => {
+    const THREAD = 'house/rook:thread/plans';
+    const b = binding({ readable: false, own_page: true, unreadable: `${THREAD} is not read on the document screen: open it on its own page` });
+    const { houseRead, move } = open({ citation: THREAD, contexts: () => context(b, card({ artifact: THREAD }), { citation: THREAD }) });
+    expect(await screen.findByText('Reviewing the revision at aaaaaaa: an approval names it.')).toBeTruthy();
+    expect(houseRead).not.toHaveBeenCalled();
+    note();
+    fireEvent.click(button('Approve'));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(11, '11.7', 'decide', { outcome: 'approved', note: 'Looks right.', pin: A }));
+  });
+
+  it('a document the screen cannot display at its revision is no own page: approval stays off', async () => {
+    const b = binding({ readable: false, own_page: false, unreadable: 'no words at that commit' });
+    const { houseRead } = open({ contexts: () => context(b) });
+    expect((await screen.findAllByText(/cannot be approved from this screen/)).length).toBeGreaterThan(0);
+    expect(houseRead).not.toHaveBeenCalled();
+    note();
+    expect(button('Approve').disabled).toBe(true);
+  });
+
+  it('an own page with no revision: nothing to approve at', async () => {
+    const b = binding({ readable: false, own_page: true, revision: null, controls: free({ approve: hold('no_revision', 'no revision the platform can read') }) });
+    open({ citation: PR, contexts: () => context(b, card({ artifact: PR }), { citation: PR }) });
+    expect(await screen.findByText(/The review names no revision to read/)).toBeTruthy();
+    note();
+    expect(button('Approve').disabled).toBe(true);
   });
 });
 

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { GoalsList, NounPage } from './Nouns';
+import { EventSection, GoalsList, NounPage } from './Nouns';
 
 afterEach(cleanup);
 
@@ -13,6 +13,55 @@ it('opens the projected history with cited links and no noun write controls', ()
   expect(screen.getByText(doc.history_label)).toBeTruthy();
   fireEvent.click(screen.getByRole('button'));
   expect(open).toHaveBeenCalledWith('noun/2');
+});
+
+it('shows a placement in the history by its words, never its reason record whole', () => {
+  const place = { id: 'place/1', actor: 'platform', op: 'place', recorded: '2026-12-11', reason: { words: 'tomorrow', source_time: '2026-12-09T21:00:00Z', version: 'pattern/1' } };
+  const doc = { noun: 'noun/1', name: 'Thursday group', sides: ['noun/1'], kind: 'event', retired: false, full: true, aliases: [], summary: null, history_label: 'The history as this reading reaches it', history: [place], backlinks: [], observations: [] };
+  render(<NounPage doc={doc} docs={[doc]} open={vi.fn()} />);
+  expect(screen.getByText(/· place tomorrow/)).toBeTruthy();
+});
+
+it('shows her detach in the history as a detach, and an attachment as an attach', () => {
+  const attach = { id: 'attach/1', actor: 'resident:r', op: 'attach', recorded: '2026-12-11', occurrences: ['a'] };
+  const detach = { id: 'attach/2', actor: 'resident:r', op: 'attach', recorded: '2026-12-12', occurrences: [] };
+  const doc = { noun: 'noun/1', name: 'Thursday group', sides: ['noun/1'], kind: 'event', retired: false, full: true, aliases: [], summary: null, history_label: 'The history as this reading reaches it', history: [attach, detach], backlinks: [], observations: [] };
+  render(<NounPage doc={doc} docs={[doc]} open={vi.fn()} />);
+  expect(screen.getByText(/2026-12-11 · resident:r · attach/)).toBeTruthy();
+  expect(screen.getByText(/2026-12-12 · resident:r · detach/)).toBeTruthy();
+});
+
+it('shows an event as records: its pattern in words, each occurrence due with what was said in order, and no write control', () => {
+  const page = {
+    form: 'recurring' as const, zone: 'Europe/London', quiet: false, times: [],
+    versions: [{ id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: null, superseded_by: null, in_force: true, proposed: false, inference: true }],
+    occurrences: [{ citation: 'noun/1#a', time: 'Thu 2026-12-10 19:00', due: 'due', moved_from: null, not_generated_since: false, joined: null, retired: false,
+      observations: [
+        { id: 'observation/1', text: 'Dreading it', position: 'before' as const, how: 'explicit' as const, placement: null, set: false },
+        { id: 'observation/2', text: 'Went, glad I did', position: 'after' as const, how: 'placed' as const, placement: 'place/1', set: false },
+      ] }],
+  };
+  const { container } = render(<EventSection page={page} />);
+  expect(screen.getByText(/Every Thursday, at 19:00 · from 2026-11-01 · inference/)).toBeTruthy();
+  expect(screen.getByText(/Thu 2026-12-10 19:00 · due/)).toBeTruthy();
+  const said = screen.getAllByText(/^(before|after) ·/).map(p => p.textContent);
+  expect(said).toEqual(['before · Dreading it', 'after · Went, glad I did · placed']);
+  expect(container.querySelector('button')).toBeNull();
+  expect(container.textContent).not.toMatch(/happened|attended/);
+});
+
+it('says a version ended before its own start never took force, never a range running backwards', () => {
+  const page = {
+    form: 'one_off' as const, zone: 'Europe/London', quiet: false, times: [], occurrences: [],
+    versions: [
+      { id: 'pattern/1', words: 'Every Thursday, at 19:00', from: '2026-11-01', to: '2026-12-28T22:02', superseded_by: null, in_force: true, proposed: false, inference: false, never_in_force: false },
+      { id: 'pattern/2', words: 'Every Tuesday, at 19:00', from: '2027-01-05', to: '2026-12-28T22:02', superseded_by: null, in_force: true, proposed: false, inference: false, never_in_force: true },
+    ],
+  };
+  const { container } = render(<EventSection page={page} />);
+  expect(screen.getByText('Every Thursday, at 19:00 · from 2026-11-01 to 2026-12-28T22:02')).toBeTruthy();
+  expect(screen.getByText('Every Tuesday, at 19:00 · never in force: ended before it took force')).toBeTruthy();
+  expect(container.textContent).not.toMatch(/from 2027-01-05/);
 });
 
 it('labels his statement, a quoted candidate and her observations on a goal, with his controls', () => {

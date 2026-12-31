@@ -293,6 +293,79 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     stopped(ctx, ~s|journal (action: "add")|, "(stopped before any words)")
   end
 
+  test "13 a flush stop in her words refuses runner start with no context, keeping the cut text (brain/turn#2)",
+       ctx do
+    ctx = on_runner(ctx, "dont_accept")
+    messages = for n <- 1..8, do: %{role: :user, content: "seed #{n}"}
+    :ok = Kumbukumbu.capture(ctx.id, ctx.key, "seed", Clock.now(), messages, ctx.witness)
+    owner = self()
+
+    Fake.script(
+      fn request ->
+        if Enum.any?(
+             request.messages,
+             &String.starts_with?(
+               to_string(&1.content),
+               "This conversation is about to be compacted"
+             )
+           ) do
+          send(owner, {:model, :flush})
+          {:ok, "Too much. #{@word} and more"}
+        else
+          send(owner, {:model, :other})
+          {:ok, "never"}
+        end
+      end,
+      for: ctx.id
+    )
+
+    ctx = lease_turn(ctx)
+    body = json_response(request(ctx, "start", %{}), 409)
+    assert %{"error" => %{"kind" => "brain_runner_turn_stopped"}} = body
+    refute Map.has_key?(body, "system")
+    refute Map.has_key?(body, "opening")
+
+    %{id: id, ref: ref} = ctx
+    assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, captured}}, _}, 5_000
+    assert_receive {:oneiroi, _, {^id, _, {:stopped, ^ref, :safe_word}}, _}, 5_000
+
+    assert [%{role: :assistant, content: "Too much. #{@word}"}, note] =
+             Enum.take(captured.messages, -2)
+
+    assert note.content =~ "by you: you said #{@word}"
+    refute note.content =~ "inside a call"
+    assert_received {:model, :flush}
+    refute_received {:model, _}
+  end
+
+  test "14 a turn latched by her flush's words refuses pinned calls and listings, naming no call",
+       ctx do
+    ctx = ctx |> on_runner("dont_accept") |> lease_turn()
+    # What start's flush puts on the board when her words stop it.
+    :ok = Board.put_surface(ctx.id, ctx.ref, %{flush_stop: %{cause: :words, text: "x"}})
+    refusal = "Not done: this turn was stopped by your safe word. The call ran on no turn."
+
+    assert {:safe_word, nil} = Brain.runner_turn(ctx.id, "runner", nil, ctx.ref)
+
+    assert %{"isError" => true, "content" => [%{"text" => ^refusal}]} =
+             call(ctx, "library", %{action: "read", path: "brake.md"})
+
+    assert %{"isError" => true, "content" => [%{"text" => ^refusal}]} =
+             call(ctx, "bookmark", %{action: "list", turn: ctx.ref}, false)
+
+    assert %{"error" => %{"message" => ^refusal}} =
+             ctx |> listing_response() |> json_response(200)
+
+    # Her witness's Stop after it ends the turn with her cause, no call named.
+    :ok = Brain.stop(ctx.id, ctx.key, :witness)
+    %{id: id, ref: ref} = ctx
+    assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, captured}}, _}, 5_000
+    assert_receive {:oneiroi, _, {^id, _, {:stopped, ^ref, :safe_word}}, _}, 5_000
+    note = List.last(captured.messages)
+    assert note.content =~ "by you: you said #{@word}"
+    refute note.content =~ "inside a call"
+  end
+
   test "a runner call the brake drops counts nothing on any branch, refused included (brain#213)",
        ctx do
     ctx = on_runner(ctx, "dont_accept")
@@ -998,6 +1071,168 @@ defmodule OneiroiWeb.RunnerRoutesTest do
       assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-pinned-0001", captured}}, _}, 5_000
       # Three calls kept, each the pinned turn's; the refused ones nowhere.
       assert 3 == Enum.count(captured.messages, &(&1.role == :tool))
+    end
+
+    # Three turns this runner holds, oldest first, and a fourth another
+    # runner holds; the second and the fourth stopped by her witness and
+    # still on the board, their tasks not ended (brain#157, T219).
+    defp held_and_stopped(ctx) do
+      ctx = on_runner(ctx, "dont_accept")
+      beat(ctx)
+      now = Clock.now()
+
+      {:ok, other} =
+        Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.witness.id], ctx.witness)
+
+      refs = ~w(ref-older-00001 ref-stopped-0001 ref-newest-00001 ref-theirs-00001)
+
+      for {{ref, key}, i} <- Enum.with_index(Enum.zip(refs, [ctx.key, other, ctx.key, other])) do
+        task = spawn(fn -> Process.sleep(:infinity) end)
+        on_exit(fn -> Process.exit(task, :kill) end)
+        at = DateTime.add(now, i)
+
+        :ok =
+          Board.post(
+            %{resident_id: ctx.id, turn_ref: ref, session_key: key, offline: "dont_accept"},
+            task,
+            at
+          )
+
+        adapter = if ref == "ref-theirs-00001", do: "another-runner", else: "runner"
+        assert {:ok, %{turn_ref: ^ref}} = Board.next(ctx.id, adapter, 0, at, 3)
+      end
+
+      :ok = Board.stop(ctx.id, "ref-stopped-0001")
+      :ok = Board.stop(ctx.id, "ref-theirs-00001")
+
+      # Still on the board, stopped: a pin naming it meets the stop's
+      # own check, not "not on the board".
+      assert {:error, %{kind: :brain_runner_turn_stopped}} =
+               Board.held_turn(ctx.id, "runner", nil, "ref-stopped-0001")
+
+      ctx
+    end
+
+    defp mcp(ctx, method, params, headers \\ []) do
+      headers
+      |> Enum.reduce(as(ctx.runner), fn {k, v}, c -> put_req_header(c, k, v) end)
+      |> post("/mcp", %{jsonrpc: "2.0", id: 1, method: method, params: params})
+      |> json_response(200)
+    end
+
+    defp tools_call(ctx, name, arguments, headers \\ []),
+      do:
+        ctx
+        |> mcp("tools/call", %{name: name, arguments: arguments}, headers)
+        |> Map.fetch!("result")
+
+    defp untouched!(ctx, ref) do
+      assert {:ok, %{turn_ref: ^ref, tools: [], stopped: nil}} =
+               Board.held_turn(ctx.id, "runner", ref)
+    end
+
+    test "an unpinned call naming a turn her witness stopped is refused by that name and runs on no other turn (T219)",
+         ctx do
+      ctx = held_and_stopped(ctx)
+
+      for {name, arguments} <- [
+            {"bookmark", %{action: "list", turn: "ref-stopped-0001"}},
+            {"memory", %{action: "use", source_turn: "ref-stopped-0001", turn: "ref-older-00001"}}
+          ] do
+        result = tools_call(ctx, name, arguments)
+        assert %{"isError" => true, "content" => [%{"text" => words}]} = result
+        assert words =~ "(ref-stopped-0001)"
+        assert words =~ "stopped by her witness"
+        assert words =~ "The call ran on no other turn."
+        refute words =~ "header"
+        refute Map.has_key?(result, "_meta")
+      end
+
+      # tools/list naming it is refused the same way.
+      assert %{"error" => %{"message" => listed}} =
+               mcp(ctx, "tools/list", %{turn: "ref-stopped-0001"})
+
+      assert listed =~ "(ref-stopped-0001)"
+      assert listed =~ "stopped by her witness"
+      refute listed =~ "header"
+
+      # Kept on no turn: neither held turn took a call, and both stand.
+      untouched!(ctx, "ref-newest-00001")
+      untouched!(ctx, "ref-older-00001")
+
+      # Each refusal is counted as a pinned one is.
+      rows = eventually(fn -> ToolUse.own(ctx.id, %{}) end, &(length(&1) == 2))
+
+      assert Enum.sort(for r <- rows, do: {r.family, r.action, r.outcome}) == [
+               {"bookmark", "list", "refused"},
+               {"memory", "use", "refused"}
+             ]
+    end
+
+    test "the safe word in a call naming her witness-stopped turn latches no other turn (T219, brain#208)",
+         ctx do
+      ctx = held_and_stopped(ctx)
+
+      assert %{"isError" => true, "content" => [%{"text" => words}]} =
+               tools_call(ctx, "letter", %{
+                 action: "send",
+                 to: "house",
+                 text: "line one\n#{@word}",
+                 turn: "ref-stopped-0001"
+               })
+
+      assert words =~ "(ref-stopped-0001)"
+      assert words =~ "stopped by her witness"
+      untouched!(ctx, "ref-newest-00001")
+      untouched!(ctx, "ref-older-00001")
+      assert [] == Kumbukumbu.letter_envelopes(ctx.id)
+
+      # The brake's drop is never counted (brain#213): a refusal after it
+      # is, and it is the only one.
+      assert %{"isError" => true} =
+               tools_call(ctx, "bookmark", %{action: "list", turn: "ref-stopped-0001"})
+
+      assert [%{family: "bookmark", action: "list", outcome: "refused"}] =
+               eventually(fn -> ToolUse.own(ctx.id, %{}) end, &(&1 != []))
+    end
+
+    test "around a witness-stopped turn the rest of attribution stands (brain#172)", ctx do
+      ctx = held_and_stopped(ctx)
+      landed = fn result -> get_in(result, ["_meta", "oneiroi/turn", "ref"]) end
+      pin = [{"x-oneiroi-turn", "ref-older-00001"}]
+
+      # A header wins over an argument naming the stopped turn.
+      assert "ref-older-00001" ==
+               landed.(
+                 tools_call(ctx, "bookmark", %{action: "list", turn: "ref-stopped-0001"}, pin)
+               )
+
+      # The header's own refusal keeps its words.
+      assert %{"isError" => true, "content" => [%{"text" => header}]} =
+               tools_call(ctx, "bookmark", %{action: "list"}, [
+                 {"x-oneiroi-turn", "ref-stopped-0001"}
+               ])
+
+      assert header =~ "the turn this run's x-oneiroi-turn header names (ref-stopped-0001)"
+      assert header =~ "stopped by her witness"
+
+      # A held, unstopped turn named is the one it lands on, older or not.
+      assert "ref-older-00001" ==
+               landed.(tools_call(ctx, "bookmark", %{action: "list", turn: "ref-older-00001"}))
+
+      # None named: the newest held.
+      assert "ref-newest-00001" == landed.(tools_call(ctx, "bookmark", %{action: "list"}))
+
+      # A stopped turn another runner holds, or one not on the board,
+      # still goes to the newest held (brain#172, outside T219).
+      for named <- ["ref-theirs-00001", "ref-nowhere-0001"] do
+        assert "ref-newest-00001" ==
+                 landed.(tools_call(ctx, "bookmark", %{action: "list", turn: named}))
+      end
+
+      # The newest stopped too: none named lands on the newest not stopped.
+      :ok = Board.stop(ctx.id, "ref-newest-00001")
+      assert "ref-older-00001" == landed.(tools_call(ctx, "bookmark", %{action: "list"}))
     end
   end
 

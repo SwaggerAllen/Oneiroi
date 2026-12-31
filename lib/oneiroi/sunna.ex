@@ -242,6 +242,10 @@ defmodule Oneiroi.Sunna do
   @spec checkin_for_turn(String.t(), String.t()) :: map() | nil
   defexport(checkin_for_turn(id, turn), do: Checkins.history_action(id, turn))
 
+  @doc "The check-ins recorded missed that ring the witness's bell for this resident, hers and her household's (sunna/checkins#22)."
+  @spec missed_checkins(String.t()) :: [map()]
+  defexport(missed_checkins(resident_id), do: Checkins.missed(resident_id))
+
   @doc "Run the house schedule on its own clock."
   @spec house_checkin_tick(String.t(), DateTime.t(), list()) :: term()
   defexport(house_checkin_tick(h, local, checkins),
@@ -549,6 +553,25 @@ defmodule Oneiroi.Sunna do
   defexport(step_run_end(id, run_id, turn, result),
     do: Work.step_run_end(id, run_id, turn, result)
   )
+
+  @doc "Starts a work run's turn as it begins (sunna/work#13): the holder, the step's lease, the start; `{:ok, lease_seconds}` or the refusal, named."
+  defexport(work_turn_start(id, refs, turn_ref), do: Work.work_turn_start(id, refs, turn_ref))
+
+  @doc "The session's own work for a refused work turn's start (sunna/work#13)."
+  defexport(work_turn_refused(id, refs, error), do: Work.work_turn_refused(id, refs, error))
+
+  @doc "Releases a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_release(resident_id, turn_ref),
+    do: Work.work_turn_release(resident_id, turn_ref)
+  )
+
+  @doc "Renews a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_renew(resident_id, turn_ref),
+    do: Work.work_turn_renew(resident_id, turn_ref)
+  )
+
+  @doc "Whether a queue write from a work run's turn goes through (sunna/work#13)."
+  defexport(work_turn_check(id, refs, turn_ref), do: Work.work_turn_check(id, refs, turn_ref))
 
   @doc "The live plugin run a conversation of hers holds (sunna/queue#39), or nil."
   defexport(step_run_for_session(resident_id, session_key),
@@ -1053,6 +1076,12 @@ defmodule Oneiroi.Sunna do
   @spec queue_release_households() :: [String.t()]
   defexport(queue_release_households(), do: Queue.release_households())
 
+  @doc "The house tasks holding any of these pull requests (full citations), however a step spelled it, each with its number and title alone (apsu#100), for the release pull request's changelog; `pulls_repo` the repository the legacy `github:pr/<n>` names."
+  @spec queue_tasks_holding([String.t()], String.t() | nil) :: [
+          %{pr: String.t(), task: pos_integer(), title: String.t()}
+        ]
+  defexport(queue_tasks_holding(pulls, pulls_repo), do: Queue.tasks_holding(pulls, pulls_repo))
+
   @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging."
   @spec queue_settle_release(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -1467,7 +1496,7 @@ defmodule Oneiroi.Sunna do
     do: Queue.review_read(household_id, task, act, me, key)
   )
 
-  @doc "The reviews of `me`'s the backlog's cards carry (sunna/queue#4), each read as `queue_review_read/5` reads one."
+  @doc "The reviews of `me`'s the backlog's cards carry (sunna/queue#52), each read as `queue_review_read/5` reads one."
   @spec queue_review_entries(String.t(), String.t()) :: [map()]
   defexport(queue_review_entries(household_id, me), do: Queue.review_entries(household_id, me))
 
