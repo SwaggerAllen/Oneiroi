@@ -2,9 +2,12 @@ defmodule OneiroiWeb.MemoryConsentTest do
   @moduledoc "The release boundary on both operator payloads (seshat/memory_reports#11, gaia#91)."
   use OneiroiWeb.ConnCase, async: true
 
+  use ExUnitProperties
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -166,6 +169,254 @@ defmodule OneiroiWeb.MemoryConsentTest do
     end
 
     row
+  end
+
+  @domains ~w(recovery secrets duet)
+  @parties [:resident, :witness]
+
+  property "only matching live grants release a preview, and private decisions cannot change the operator view",
+           c do
+    triage = Fixtures.resident!(Fixtures.account!())
+    configure(%{{:gaia, :triage_resident} => triage.slug})
+
+    reader = %{
+      resident_id: triage.id,
+      resident: Actor.new(:resident, triage.id),
+      session_key: "desk",
+      turn_ref: "read",
+      started_at: Clock.now()
+    }
+
+    check all(
+            domains <- list_of(member_of([nil | @domains]), min_length: 1, max_length: 4),
+            blocked <- frequency([{4, constant(false)}, {1, constant(true)}]),
+            acts <- consent_acts(),
+            max_runs: 20
+          ) do
+      domains = if blocked, do: ["retired" | domains], else: domains
+      model = paired_filings(c, Enum.uniq(domains))
+      check_views(c, reader, model)
+
+      acts
+      |> Enum.with_index()
+      |> Enum.reduce(model, fn {act, i}, model ->
+        next = perform(c, model, act, %{turn(c) | turn_ref: "decision-#{i}"})
+        check_views(c, reader, next)
+        next
+      end)
+    end
+  end
+
+  defp consent_acts do
+    party = member_of(@parties)
+    domain = member_of([nil, "retired" | @domains])
+
+    act =
+      frequency([
+        {4, tuple({constant(:give), party})},
+        {4, tuple({member_of([:withdraw, :ask, :decline, :bad_confirm]), party})},
+        {2, tuple({constant(:tag), integer(0..4), domain})}
+      ])
+
+    gen all(
+          acts <- list_of(act, min_length: 4, max_length: 7),
+          extra <- member_of([nil | @domains]),
+          at <- integer(0..length(acts))
+        ) do
+      List.insert_at(acts, at, {:found, extra})
+    end
+  end
+
+  # A fresh feedback stream bounds the list reads across runs and shrinks.
+  # The pair shares its citations. Distinct search words prevent filing deduplication.
+  defp paired_filings(c, domains) do
+    run = System.unique_integer([:positive])
+    Process.put(Gaia.Feedbacks, "consent-pair-#{run}")
+    refs = Enum.with_index(domains, fn _, i -> "place-#{run}-#{i}" end)
+
+    places =
+      with_domains(c, domains, fn ->
+        Enum.zip_with(refs, domains, &cite(c, &1, &2))
+      end)
+
+    # Capturing the places changed the session’s current domain.
+    tag(c, "filed", nil)
+
+    numbers =
+      for suffix <- ["full", "filtered"] do
+        args = %{attrs(places) | what: "missing marigold #{suffix}"}
+        {:ok, %{preview: p}} = Seshat.memory_report(c.id, args, c.her, turn(c))
+
+        {:ok, %{filing: f}} =
+          Seshat.memory_report(c.id, Map.put(args, :confirm, p.confirm), c.her, turn(c))
+
+        f.number
+      end
+
+    [filtered, full] = read(c.op, "/v1/platform/feedback")
+    assert Map.delete(full, "number") == Map.delete(filtered, "number")
+    refute Map.has_key?(full, "consent")
+
+    %{
+      numbers: numbers,
+      refs: refs,
+      domains: domains,
+      addition: [],
+      grants: %{},
+      rows: [filtered, full]
+    }
+  end
+
+  # A tag must be declared when written. Retire its declaration before any read.
+  defp with_domains(c, domains, fun) do
+    if "retired" in domains, do: Fixtures.declare_domains!(c.id, c.him.id, ["retired" | @domains])
+    result = fun.()
+    if "retired" in domains, do: Fixtures.declare_domains!(c.id, c.him.id, @domains)
+    result
+  end
+
+  defp perform(c, m, {:tag, index, domain}, _) do
+    index = rem(index, length(m.refs))
+    with_domains(c, [domain], fn -> tag(c, Enum.at(m.refs, index), domain) end)
+    %{m | domains: List.replace_at(m.domains, index, domain)}
+  end
+
+  defp perform(c, m, {:found, domain}, t) do
+    found = cite(c, "found-#{hd(m.numbers)}", domain)
+
+    for n <- m.numbers do
+      args = %{"number" => n, "move" => "report_found", "found" => found}
+      {:ok, p} = Seshat.memory_move(c.id, args, c.her, t)
+      {:ok, _} = Seshat.memory_move(c.id, Map.put(args, "confirm", p.confirm), c.her, t)
+    end
+
+    %{m | addition: [domain]}
+  end
+
+  defp perform(c, m, {action, party}, t) do
+    actor = if party == :resident, do: c.her, else: c.him
+
+    decide = fn n, args ->
+      Seshat.memory_consent(c.id, Map.put(args, "number", n), actor, t)
+    end
+
+    [full, _] = m.numbers
+    domains = m.domains ++ m.addition
+
+    case action do
+      :give ->
+        if "retired" not in domains and party in owners(domains) do
+          grant_preview(m, party, decide)
+        else
+          assert {:error, %{kind: :seshat_memory_args}} = decide.(full, %{"decision" => "give"})
+          m
+        end
+
+      :withdraw ->
+        for n <- m.numbers, do: decision_result(decide.(n, %{"decision" => "withdraw"}))
+        %{m | grants: Map.drop(m.grants, [{0, party}, {1, party}])}
+
+      :bad_confirm ->
+        assert {:error, %{kind: :seshat_memory_args}} =
+                 decide.(full, %{"decision" => "give", "confirm" => "wrong"})
+
+        m
+
+      _ ->
+        decision_result(decide.(full, %{"decision" => Atom.to_string(action)}))
+        m
+    end
+  end
+
+  defp decision_result({:ok, _}), do: :ok
+  defp decision_result({:error, %{kind: :seshat_memory_args}}), do: :ok
+
+  defp grant_preview(m, party, decide) do
+    previews =
+      for n <- m.numbers do
+        {:ok, preview} = decide.(n, %{"decision" => "give"})
+        assert preview.body =~ "missing marigold"
+        refute preview.body =~ "behind the citation"
+        assert String.contains?(preview.body, "Where it turned up:") == (m.addition != [])
+        {:ok, _} = decide.(n, %{"decision" => "give", "confirm" => preview.confirm})
+        preview.body
+      end
+
+    %{m | grants: Map.put_new(m.grants, {length(m.addition), party}, previews)}
+  end
+
+  defp owners(domains) do
+    case Enum.reject(domains, &is_nil/1) do
+      [] ->
+        @parties
+
+      private ->
+        for domain <- private, uniq: true, do: if(domain == "duet", do: :resident, else: :witness)
+    end
+  end
+
+  # Recount each revision independently. A partial addition leaves the
+  # original eligible, and a withdrawal removed both grants.
+  defp expected_bodies(m) do
+    Enum.find_value(length(m.addition)..0//-1, fn revision ->
+      domains = m.domains ++ Enum.take(m.addition, revision)
+
+      unless "retired" in domains, do: unanimous_preview(m.grants, revision, owners(domains))
+    end)
+  end
+
+  defp unanimous_preview(grants, revision, owners) do
+    case Enum.uniq(Enum.map(owners, &grants[{revision, &1}])) do
+      [previews] -> previews
+      _ -> nil
+    end
+  end
+
+  defp check_views(c, reader, m) do
+    bodies = expected_bodies(m)
+    [filtered, full] = rows = read(c.op, "/v1/platform/feedback")
+
+    for {row, base, body} <- Enum.zip([rows, m.rows, Enum.reverse(bodies || [nil, nil])]) do
+      detail = read(c.op, "/v1/platform/feedback/#{row["number"]}")
+      assert detail == Map.put(row, "failures", [])
+      assert Map.delete(row, "consent") == base
+      assert row["consent"]["body"] == body
+      public = Jason.encode!(update_in(detail, ["consent"], &Map.delete(&1 || %{}, "body")))
+
+      refute String.contains?(public, [
+               "marigold",
+               "handwritten",
+               "transcript/",
+               c.key,
+               "behind the citation"
+             ])
+    end
+
+    assert comparable(full) == comparable(filtered)
+    line = if bodies, do: "\nA consented private part is on the operator's screen.", else: ""
+
+    expected =
+      Enum.map_join(m.rows, "\n\n", fn row ->
+        "##{row["number"]} memory_report, #{row["status"]}, from resident #{c.id}:\n" <>
+          row["memory"]["text"] <> line
+      end)
+
+    assert Tools.run("triage_list", "{}", reader) == expected
+  end
+
+  # Normalize only the pair’s filing identifiers, after checking the raw snapshots.
+  defp comparable(row) do
+    row = Map.delete(row, "number")
+
+    if row["consent"]["body"] do
+      update_in(
+        row,
+        ["consent", "body"],
+        &String.replace(&1, "marigold full", "marigold filtered")
+      )
+    else
+      row
+    end
   end
 
   test "1 recovery owner consents from Records, operator list and detail carry the labelled snapshot",
