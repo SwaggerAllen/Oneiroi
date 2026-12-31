@@ -22,8 +22,10 @@ defmodule Oneiroi.RouterCallersLateTest do
   alias Oneiroi.Gaia.Boots
   alias Oneiroi.Gaia.Door
   alias Oneiroi.Gaia.Feedbacks
+  alias Oneiroi.Gaia.Store
   alias Oneiroi.Gaia.Throttle
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Sunna
 
   setup do
@@ -176,9 +178,7 @@ defmodule Oneiroi.RouterCallersLateTest do
     # while the copy is behind is throttled, each failure longer.
     assert %{second_factor: factor} =
              caught_up(fn ->
-               case Oneiroi.Scope.platform(fn ->
-                      Oneiroi.Gaia.Store.account_by_email(ctx.witness.email)
-                    end) do
+               case Scope.platform(fn -> Store.account_by_email(ctx.witness.email) end) do
                  %{second_factor: f} = account when not is_nil(f) -> account
                  _not_yet -> nil
                end
