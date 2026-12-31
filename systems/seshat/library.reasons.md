@@ -425,3 +425,7 @@ Once a turn was still her whole history: every entry was decoded and projected f
 ## #4
 
 A run follows every write, so a run that raised failed the write that asked it after the write had landed: on 2026-12-28 six fetched copies in a row answered 500 for one bad reference row elsewhere in the library, each copy already in her repository and none recorded as fetched. Failing the whole run instead would have stopped the 500s and still left one bad file to fail every run after, so none of her newer files would be indexed behind it. A NUL byte is the commonest such file: pages carry them and Postgres text has no way to hold one, and the bytes the index keeps are for search, never the record, which the repository holds unchanged. Whatever else the store refuses is one file's fault, so the file is isolated and named, and the run's record is where it is read. The refusal's message can carry the refused row, her words among it, so only its code is kept.
+
+## #10
+
+A draft made twice is a second post waiting on her publication, and a path alone is used again when a piece is rewritten and approved anew, so the approval's time is what tells one draft from the next. Reporting only while the same approval is listed keeps an old address off a new approval.

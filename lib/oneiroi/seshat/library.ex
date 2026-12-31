@@ -36,6 +36,7 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.EventTime
   alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.Landed
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -284,6 +285,11 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Writes a file through the flow (`core: true` for a kind the platform writes, `note:` for what the writer says of this version, seshat#54); returns the path, the kind, whether anything changed, and whether the index ran clean."
   defexport(documents_write(resident_id, path, content, actor, opts),
     do: Documents.write(resident_id, path, content, actor, opts)
+  )
+
+  @doc "Writes a file as `documents_write/5` does, and settles a write that failed after its file landed with exactly these words as done (seshat/sources#2, xenia#32): `{:ok, answer}`, or the write's own failure."
+  defexport(documents_write_landed(resident_id, path, content, actor, opts),
+    do: Landed.write(resident_id, path, content, actor, opts)
   )
 
   @doc "Writes several new files of a kind the platform writes as one commit and one index run (seshat#98: a book's manifest, chapters and history). Every file is checked first (its path, its kind, its size), so a book that cannot land writes nothing; then each is recorded, then the files go together."
@@ -570,6 +576,11 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."
   defexport(rows_files_write(renderer, resident_id, key, rows, actor),
     do: RowsFiles.write(renderer, resident_id, key, rows, actor)
+  )
+
+  @doc "Renders `key`'s rows with `renderer` and writes every file, each settled as `documents_write_landed/5` settles one: `:ok`, or the first failure."
+  defexport(rows_files_write_landed(renderer, resident_id, key, rows, actor),
+    do: Landed.rows_files(renderer, resident_id, key, rows, actor)
   )
 
   @doc "The witness accepts or declines her proposal, with a note; accepted, THEME.md is written. She is told by a letter to her chat."

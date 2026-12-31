@@ -276,7 +276,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
 
   def settled(%{status: "failed"} = d),
     do:
-      "# Digest\n\nDigest ##{d.number} could not be compiled: #{cut(d.reason)}. digest (action: \"ask\") asks again."
+      "# Digest\n\nDigest ##{d.number} failed: #{cut(d.reason)}. digest (action: \"ask\") asks again."
 
   defp ask_digest(resident_id) do
     with {:ok, row} <- Oneiroi.AgathosDaimon.fetch(resident_id),

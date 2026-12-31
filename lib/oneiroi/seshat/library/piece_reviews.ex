@@ -75,14 +75,14 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
     end
   end
 
-  @doc "What waits for the reader: approved pieces to draft, with their title and copy, and drafted ones to watch for publication."
+  @doc "What waits for the reader: approved pieces to draft, with their title, copy and the approval's time, which with the path names the draft (seshat/library#10), and drafted ones to watch for publication."
   def for_reader(resident_id) do
     %{approved: approved, drafted: drafted} = pieces(resident_id)
 
     to_draft =
       for p <- approved,
           {:ok, body} <- [Citations.publish_copy(resident_id, p.path)],
-          do: %{path: p.path, title: p.title, body: body}
+          do: %{path: p.path, title: p.title, body: body, decided_at: p.decided_at}
 
     %{
       to_draft: to_draft,
