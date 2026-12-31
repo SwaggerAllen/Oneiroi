@@ -22,7 +22,12 @@ defmodule Oneiroi.Seshat.Household.Work do
   # tasks with something unread). With no `task`, the open tasks, and a
   # closed one only while something in its threads is unread.
   def threads(%Actor{} = actor, filter \\ %{}),
-    do: Workspace.reading(actor, Map.get(filter, :space, :house), &threads_of(actor, &1, filter))
+    do:
+      Workspace.reading_list(
+        actor,
+        Map.get(filter, :space, :house),
+        &threads_of(actor, &1, filter)
+      )
 
   defp threads_of(actor, w, filter) do
     Workspace.at_head(w, fn view, commit ->

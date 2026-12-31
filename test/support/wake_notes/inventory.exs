@@ -554,6 +554,11 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/kernel/ref/grammar.ex
       other("lib/oneiroi/kernel/ref/grammar.ex", "@numbered_records", "record kinds, not words"),
+      other(
+        "lib/oneiroi/kernel/ref/grammar.ex",
+        "@exact_refs",
+        "citation kinds and their parsing patterns, never rendered in a wake note"
+      ),
       other("lib/oneiroi/kernel/ref/grammar.ex", "exact_ref?/2", "a record kind, not words"),
 
       # oneiroi/kernel/ref/kinds.ex

@@ -26,7 +26,7 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
   # A listing and the branch head read for it, in one lookup when possible.
   @callback tree_with_head(Repos.repo()) ::
               {:ok, [%{path: String.t(), sha: String.t()}], String.t() | nil} | {:error, term()}
-  @optional_callbacks blob_hash: 3, tree_with_head: 1
+  @optional_callbacks blob_hash: 3
   # The commit `main` is at, nil before the first (sima-qian#61).
   @callback head(Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}
   # The tree as it stood at a commit, full or short: `sima_qian_repos_absent`

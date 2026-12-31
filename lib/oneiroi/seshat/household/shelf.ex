@@ -27,7 +27,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   # `{:succession, id}`, whose shelf has no ballots and whose own file is
   # WORKSPACE.md.
   def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
-    case Workspace.reading(
+    case Workspace.reading_list(
            actor,
            Keyword.get(opts, :space, :house),
            &shelf_of(&1, from)

@@ -262,11 +262,16 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   def head(view), do: SimaQian.repo_head(view.repo)
 
   @doc false
-  # A projection can advance between queries at READ COMMITTED. Retry
+  # A list's transaction holds the head it read, even when empty.
+  def at_head(%Space{read_head: {:held, head}} = w, read) do
+    with {:ok, view} <- read_view(w), do: read.(view, head)
+  end
+
+  # Outside a list a projection can advance at READ COMMITTED. Retry
   # the read if it did. For a repository take the tree at the named SHA.
   def at_head(%Space{} = w, read) do
     if imported?(w) do
-      projected_at_head(w, read, w.read_head)
+      projected_at_head(w, read, nil)
     else
       with {:ok, files, commit} <- SimaQian.repo_snapshot_with_head(w.repo),
            do: read.(%{repo: w.repo, files: files}, commit)

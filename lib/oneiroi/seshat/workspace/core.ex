@@ -122,14 +122,19 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   @doc false
   def reading_contract(actor, fun), do: reading_in(fn -> workspace(actor) end, fun)
 
-  defp reading_in(enter, fun) do
+  @doc false
+  def reading_list(actor, space, fun) do
+    reading_in(fn -> participate(actor, space) end, fun, :list)
+  end
+
+  defp reading_in(enter, fun, mode \\ :read) do
     outer = Process.get(@after_reading)
     if outer == nil, do: Process.put(@after_reading, [])
 
     try do
       result =
         Scope.batch(fn ->
-          with {:ok, w} <- enter.(), do: rows_or_repository(w, fun)
+          with {:ok, w} <- enter.(), do: rows_or_repository(w, fun, mode)
         end)
         |> case do
           {:rows, result} -> result
@@ -163,9 +168,10 @@ defmodule Oneiroi.Seshat.Workspace.Core do
     :ok
   end
 
-  defp rows_or_repository(w, fun) do
-    {imported, governed, head} = Model.read_state(w)
-    w = %{w | imported: imported, governed: governed, read_head: head}
+  defp rows_or_repository(w, fun, mode) do
+    {imported, governed, head} = Model.read_state(w, mode)
+    held = if imported and mode == :list, do: {:held, head}
+    w = %{w | imported: imported, governed: governed, read_head: held}
     if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
   end
 

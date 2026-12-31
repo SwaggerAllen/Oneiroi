@@ -193,6 +193,11 @@ defmodule Oneiroi.Seshat.Workspace do
         when result: term()
   defexport(reading(actor, space, fun), do: Core.reading(actor, space, fun))
 
+  @doc "A thread list holds its projected head through the read (seshat/household#9)."
+  @spec reading_list(Actor.t(), space(), (Space.t() -> result)) :: result | refusal()
+        when result: term()
+  defexport(reading_list(actor, space, fun), do: Core.reading_list(actor, space, fun))
+
   @doc "The contract's read as one transaction (seshat#166, seshat#172): by membership alone, the charter's read-off surface."
   @spec reading_contract(Actor.t(), (Space.t() -> result)) :: result | refusal()
         when result: term()
