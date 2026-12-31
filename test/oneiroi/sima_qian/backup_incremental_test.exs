@@ -12,6 +12,8 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Commands
+  alias Oneiroi.AgathosDaimon.Events.BackupCommitted
+  alias Oneiroi.AgathosDaimon.Events.IdMinted
   alias Oneiroi.AgathosDaimon.Router
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config.Secret
@@ -22,6 +24,7 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Backup
+  alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Leaves
   alias Oneiroi.SimaQian.Merkle
   alias Oneiroi.SimaQian.RecordFiles
@@ -29,6 +32,7 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
 
   @day1 "records/events/2026-10-26.jsonl"
   @day2 "records/events/2026-10-27.jsonl"
+  @day3 "records/events/2026-10-28.jsonl"
 
   setup do
     a = Fixtures.account!()
@@ -102,6 +106,41 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
       ])
 
     "records/context/#{digest}.txt"
+  end
+
+  # Her backups' records, in order, off her stream.
+  defp marks(r) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("resident-#{r.id}", 0, 10_000)
+    for %{data: %BackupCommitted{} = e} <- events, do: e
+  end
+
+  # The last line's sequence in a day file's bytes.
+  defp last_sequence(bytes),
+    do:
+      bytes
+      |> String.split("\n", trim: true)
+      |> List.last()
+      |> Jason.decode!()
+      |> Map.fetch!("sequence")
+
+  # A day of heavy lines on one of her streams.
+  defp heavy_day!(r, actor) do
+    events =
+      for n <- 1..20 do
+        %EventStore.EventData{
+          event_type: "Elixir.Oneiroi.AgathosDaimon.Events.IdMinted",
+          data: %IdMinted{
+            actor: actor,
+            at: Clock.now(),
+            id: r.id,
+            kind: String.duplicate("w", 10_000),
+            number: n
+          },
+          metadata: %{}
+        }
+      end
+
+    :ok = Oneiroi.EventStore.append_to_stream("journal-#{r.id}", :any_version, events)
   end
 
   defp attested_root(working),
@@ -297,6 +336,62 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     assert Repos.text(repo, @day1) == lines
   end
 
+  # sima-qian#102: a run behind by many days staged them all at once and
+  # stopped past the disk bound, every night, recording nothing.
+  test "a run's staging holds one day at a time, so a backlog past the disk bound still lands",
+       %{r: r, actor: actor, repo: repo} do
+    heavy_day!(r, actor)
+
+    for _ <- 1..2 do
+      Clock.Fake.advance(86_400)
+      heavy_day!(r, actor)
+    end
+
+    Clock.Fake.advance(120)
+    # Past one day and the run's own files, short of two days.
+    configure(%{{:sima_qian, :export_disk_bytes} => 300_000})
+    assert {:ok, _} = Oneiroi.SimaQian.backup(r.id, actor)
+    assert byte_size(Repos.text(repo, @day2)) > 200_000
+    assert byte_size(Repos.text(repo, @day3)) > 200_000
+    assert length(marks(r)) == 3
+  end
+
+  # sima-qian#102: a step's watermark past a session's privacy change
+  # would leave a day copy it shows unwritten for every later run.
+  test "a watermark passes a session's privacy change only once every day it shows is written",
+       %{r: r, a: a, repo: repo, actor: actor} do
+    brain = Actor.new(:resident, r.id, "fake/model")
+    {:ok, key} = Kumbukumbu.open_session(r.id, "free_time", "brain", [a.id], brain, private: true)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        r.id,
+        key,
+        "t-alone",
+        at,
+        [
+          %{role: :user, content: "Shall we bake?", sent_at: at},
+          %{role: :assistant, content: "I watched a heron.", sent_at: at, actor: brain}
+        ],
+        brain
+      )
+
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Oneiroi.SimaQian.backup(r.id, actor)
+    [%{lines: since}] = marks(r)
+
+    Clock.Fake.advance(86_400)
+    :ok = Kumbukumbu.share_session(r.id, key, "for you to read", brain)
+    Clock.Fake.advance(120)
+    {:ok, head} = Repos.snapshot(repo)
+    {:ok, run} = Export.prepare(r.id, present: MapSet.new(Map.keys(head)), context_blobs: head)
+    assert Export.days(run) == ["2026-10-26", "2026-10-27"]
+
+    assert Export.mark(run, ["2026-10-27"]).lines == since
+    assert Export.mark(run, ["2026-10-26", "2026-10-27"]).lines > since
+  end
+
   test "a class's changes split by size and count, a larger file alone" do
     put = fn path, n -> {:put, path, String.duplicate("x", n), nil} end
     changes = [put.("a", 4), put.("b", 4), put.("c", 20), {:delete, "d", "sha"}, put.("e", 3)]
@@ -354,12 +449,15 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
       %{"files" => changes} = Jason.decode!(body)
       repo = "#{o}/#{r}"
 
+      paths = Enum.map(changes, & &1["path"])
+      seen = Agent.get(state, & &1.observe).()
+
       Agent.get_and_update(state, fn s ->
         posts = s.posts + 1
-        s = %{s | posts: posts, sent: s.sent ++ [Enum.map(changes, & &1["path"])]}
+        s = %{s | posts: posts, sent: s.sent ++ [paths], seen: s.seen ++ [{paths, seen}]}
 
         cond do
-          posts in s.fail ->
+          posts in s.fail or Enum.any?(paths, &(&1 in s.fail_paths)) ->
             {{500, %{message: "out of memory"}}, s}
 
           (why = refused(Map.get(s.repos, repo, %{}), changes)) != nil ->
@@ -416,7 +514,19 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
 
       state =
         start_supervised!(
-          {Agent, fn -> %{repos: %{}, requests: [], posts: 0, sent: [], fail: []} end}
+          {Agent,
+           fn ->
+             %{
+               repos: %{},
+               requests: [],
+               posts: 0,
+               sent: [],
+               fail: [],
+               fail_paths: [],
+               seen: [],
+               observe: fn -> nil end
+             }
+           end}
         )
 
       server = start_supervised!({Bandit, plug: {Server, state}, ip: {127, 0, 0, 1}, port: 0})
@@ -433,6 +543,15 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     end
 
     defp requests(state), do: Agent.get(state, & &1.requests)
+
+    # The day files a run's staging directory holds now.
+    defp staged_days(r),
+      do:
+        [System.tmp_dir!(), "oneiroi-export-#{r.id}-*", "records", "events", "*.jsonl"]
+        |> Path.join()
+        |> Path.wildcard()
+        |> Enum.map(&Path.basename/1)
+        |> Enum.sort()
 
     defp blob_reads(state),
       do: state |> requests() |> Enum.count(fn {m, p} -> m == "GET" and p =~ ~r{/git/blobs/} end)
@@ -466,6 +585,73 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
       assert {:ok, %{commits: [{"machine", _}]}} = Backup.run(wren.id, actor)
       assert Agent.get(state, & &1.sent) == [[@day2]]
       refute read_contents?(requests(state))
+    end
+
+    # sima-qian#102: a night behind wrote its whole backlog before its
+    # first commit and recorded a watermark only once all of it landed.
+    test "a run three days behind lands them a day at a time, oldest first, each recorded before the next is staged",
+         %{wren: wren, actor: actor, state: state} do
+      next_day!(wren, actor)
+      next_day!(wren, actor)
+      Clock.Fake.advance(120)
+
+      Agent.update(state, fn s ->
+        %{s | observe: fn -> {length(marks(wren)), staged_days(wren)} end}
+      end)
+
+      assert {:ok, %{commits: commits}} = Backup.run(wren.id, actor)
+      seen = Agent.get(state, & &1.seen)
+      days = [@day1, @day2, @day3]
+      assert seen |> Enum.flat_map(&elem(&1, 0)) |> Enum.filter(&(&1 in days)) == days
+
+      # Each day went with only itself staged, once the days before it
+      # were recorded.
+      for {day, recorded} <- Enum.with_index(days) do
+        assert {_paths, {^recorded, staged}} = Enum.find(seen, &(elem(&1, 0) == [day]))
+        assert staged == [Path.basename(day)]
+      end
+
+      # Each record's watermark is its day's last line, and the last is the
+      # run's own, on its last commit.
+      held = held(state)
+      marks = marks(wren)
+      assert Enum.map(marks, & &1.lines) == Enum.map(days, &last_sequence(held[&1]))
+      assert List.last(marks).commit == commits |> List.last() |> elem(1)
+
+      # Up to date, a night with nothing new writes and records nothing,
+      # and one with a new day is one step, as before.
+      Clock.Fake.advance(120)
+      Agent.update(state, &%{&1 | sent: []})
+      assert {:ok, %{commits: []}} = Backup.run(wren.id, actor)
+      assert Agent.get(state, & &1.sent) == []
+      next_day!(wren, actor)
+      assert {:ok, %{commits: [{"machine", _}]}} = Backup.run(wren.id, actor)
+      assert length(marks(wren)) == 4
+    end
+
+    test "a run stopped on its third day keeps the two before it; the next starts at the third and sends nothing twice",
+         %{wren: wren, actor: actor, state: state} do
+      next_day!(wren, actor)
+      next_day!(wren, actor)
+      Clock.Fake.advance(120)
+      Agent.update(state, &%{&1 | fail_paths: [@day3]})
+
+      assert {:error, _} = Backup.run(wren.id, actor)
+      held = held(state)
+      landed = Map.keys(held)
+      assert @day2 in landed
+      refute @day3 in landed
+      assert [_, second] = marks(wren)
+      assert second.lines == last_sequence(held[@day2])
+
+      Agent.update(state, &%{&1 | fail_paths: [], sent: []})
+      Clock.Fake.advance(120)
+      assert {:ok, _} = Backup.run(wren.id, actor)
+      sent = state |> Agent.get(& &1.sent) |> List.flatten()
+      assert @day3 in sent
+      refute Enum.any?(landed, &(&1 in sent))
+      assert [_, _, third] = marks(wren)
+      assert third.lines == last_sequence(held(state)[@day3])
     end
 
     test "a warm cache reads only the files another hand changed, and the root is attestation's",

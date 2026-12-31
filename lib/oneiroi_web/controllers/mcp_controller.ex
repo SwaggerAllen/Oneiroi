@@ -60,12 +60,15 @@ defmodule OneiroiWeb.MCPController do
   defp rpc_id(id) when is_binary(id) or is_number(id), do: "rpc:#{id}"
   defp rpc_id(_id), do: nil
 
-  defp handle("initialize", _params, _adapter, _pinned) do
+  # The answer names the token's adapter (dioscuri#23), so a writing
+  # room's setup can refuse a token that is not the room's.
+  defp handle("initialize", _params, %AdapterPrincipal{adapter: name}, _pinned) do
     {:ok,
      %{
        protocolVersion: @protocol,
        capabilities: %{tools: %{listChanged: false}},
-       serverInfo: %{name: "oneiroi", version: "0.1.0"}
+       serverInfo: %{name: "oneiroi", version: "0.1.0"},
+       _meta: %{"oneiroi/adapter" => name}
      }}
   end
 

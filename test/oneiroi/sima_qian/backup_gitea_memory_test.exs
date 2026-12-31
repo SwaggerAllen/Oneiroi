@@ -168,6 +168,50 @@ defmodule Oneiroi.SimaQian.BackupGiteaMemoryTest do
     end
   end
 
+  # One line on her stream larger than `bytes`.
+  defp big_line!(r, actor, bytes) do
+    event = %EventStore.EventData{
+      event_type: "Elixir.Oneiroi.AgathosDaimon.Events.IdMinted",
+      data: %IdMinted{
+        actor: actor,
+        at: Clock.now(),
+        id: r.id,
+        kind: String.duplicate("w", bytes),
+        number: @events + 1
+      },
+      metadata: %{}
+    }
+
+    :ok = Oneiroi.EventStore.append_to_stream("journal-#{r.id}", :any_version, [event])
+    Clock.Fake.advance(120)
+    bytes
+  end
+
+  # A day's lines as the server holds them, part after part.
+  defp day_parts(state, day) do
+    held = Agent.get(state, fn s -> s |> Map.values() |> Enum.reduce(%{}, &Map.merge/2) end)
+    first = "records/events/#{day}.jsonl"
+
+    rest =
+      held
+      |> Map.keys()
+      |> Enum.filter(&String.starts_with?(&1, "records/events/#{day}.part-"))
+      |> Enum.sort_by(
+        &(&1
+          |> String.split(".part-")
+          |> List.last()
+          |> Integer.parse()
+          |> elem(0))
+      )
+
+    for path <- [first | rest], Map.has_key?(held, path), do: {path, held[path]}
+  end
+
+  defp commits_recorded(r) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("resident-#{r.id}", 0, 1_000)
+    for %{data: %Oneiroi.AgathosDaimon.Events.BackupCommitted{} = e} <- events, do: e
+  end
+
   defp day_file(state) do
     state
     |> Agent.get(fn s -> s |> Map.values() |> Enum.reduce(%{}, &Map.merge/2) end)
@@ -193,32 +237,63 @@ defmodule Oneiroi.SimaQian.BackupGiteaMemoryTest do
     assert peak < size, "the job held #{peak} bytes for a #{size}-byte day file"
   end
 
-  test "a file past the bound is left out by name; the rest lands and no watermark is taken",
+  # sima-qian#102: a day past the bound was left out whole, and its run
+  # recorded no watermark, so no night ever got past that day.
+  test "a day's lines past the bound go in parts, each under it, and the day lands with its watermark",
        %{r: r, actor: actor, state: state} do
     long_day!(r, actor)
-    configure(%{{:sima_qian, :commit_file_bytes} => div(@events * @event_bytes, 2)})
+    bound = div(@events * @event_bytes, 2)
+    configure(%{{:sima_qian, :commit_file_bytes} => bound})
+
+    assert {:ok, %{commits: [_ | _]}} = Backup.run(r.id, actor)
+    parts = day_parts(state, "2026-10-26")
+    assert [{"records/events/2026-10-26.jsonl", _} | _] = parts
+    assert length(parts) >= 3
+    assert Enum.all?(parts, fn {_path, bytes} -> byte_size(bytes) <= bound end)
+
+    # The parts are the day's lines in order, none lost or repeated.
+    sequences =
+      parts
+      |> Enum.flat_map(fn {_path, bytes} -> String.split(bytes, "\n", trim: true) end)
+      |> Enum.map(&(&1 |> Jason.decode!() |> Map.fetch!("sequence")))
+
+    assert sequences == Enum.to_list(1..length(sequences))
+    assert length(sequences) > @events
+    assert [%{lines: lines}] = commits_recorded(r)
+    assert lines == length(sequences)
+
+    # A day kept as it stands keeps all its parts.
+    Clock.Fake.advance(86_400)
+    {:ok, _} = Oneiroi.AgathosDaimon.mint_id(r.id, "bookmark", actor)
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Backup.run(r.id, actor)
+    assert day_parts(state, "2026-10-26") == parts
+  end
+
+  test "a file past the bound that no part can hold is left out by name; the rest lands and no watermark is taken",
+       %{r: r, actor: actor, state: state} do
+    long_day!(r, actor)
+    bound = div(@events * @event_bytes, 4)
+    big = big_line!(r, actor, bound + 1)
+    configure(%{{:sima_qian, :commit_file_bytes} => bound})
 
     assert {:error, %{kind: :sima_qian_backup_file_too_large} = e} = Backup.run(r.id, actor)
-    assert [{"records/events/" <> _, size}] = e.details[:files]
-    assert size > @events * @event_bytes
+    assert [{"records/events/2026-10-26.part-" <> _ = path, size}] = e.details[:files]
+    assert size > big
 
     held = Agent.get(state, fn s -> s |> Map.values() |> Enum.reduce(%{}, &Map.merge/2) end)
     assert Map.has_key?(held, "records/README.md")
-
-    refute Enum.any?(
-             Map.keys(held),
-             &(&1 =~ ~r{^records/events/} and byte_size(held[&1]) == size)
-           )
+    assert Map.has_key?(held, "records/events/2026-10-26.jsonl")
+    refute Map.has_key?(held, path)
 
     # Nothing was taken for backed up: no backup recorded on her stream.
-    {:ok, events} = Oneiroi.EventStore.read_stream_forward("resident-#{r.id}", 0, 1_000)
-    refute Enum.any?(events, &match?(%Oneiroi.AgathosDaimon.Events.BackupCommitted{}, &1.data))
+    assert commits_recorded(r) == []
 
     # Raised, the next run sends it and lands.
     configure(%{{:sima_qian, :commit_file_bytes} => 1_000_000_000})
     assert {:ok, %{commits: [_ | _]}} = Backup.run(r.id, actor)
-    {_path, bytes} = day_file(state)
-    assert byte_size(bytes) == size
+    assert [{_path, bytes}] = day_parts(state, "2026-10-26")
+    assert byte_size(bytes) > @events * @event_bytes + big
   end
 
   test "a stopped run's staging directory is removed by the resident's next run", %{

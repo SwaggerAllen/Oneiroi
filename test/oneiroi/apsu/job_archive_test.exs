@@ -4,12 +4,15 @@ defmodule Oneiroi.Apsu.JobArchiveTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Apsu
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.JobArchiveWorker
   alias Oneiroi.Config
   alias Oneiroi.Scope
 
-  # apsu#74: finished jobs past the retention move to the archive, which
-  # keeps no arguments; every other job stays where it is.
+  # apsu#103: finished jobs past the retention move to the archive, which
+  # keeps no arguments; every other job stays where it is. Archive rows
+  # whose job finished longer ago than the retention and the archive's
+  # days together are deleted.
 
   @words "her private words"
 
@@ -107,6 +110,92 @@ defmodule Oneiroi.Apsu.JobArchiveTest do
     assert JobArchiveWorker.archive(now, 2, 2) == 0
     assert ids_in_jobs(ids) == []
     assert Enum.map(archived(ids), & &1.job_id) == Enum.sort(ids)
+  end
+
+  test "thirty days in the job table, sixty more in the archive, by default" do
+    assert Config.fetch!(:apsu, :job_retention_days) == 30
+    assert Config.fetch!(:apsu, :job_archive_days) == 60
+  end
+
+  test "a job finished 31 days ago is archived, one finished 29 days ago stays", %{now: now} do
+    days_ago = &DateTime.add(now, -&1 * 86_400)
+    past = job("completed", days_ago.(31), completed_at: days_ago.(31))
+    within = job("completed", days_ago.(29), completed_at: days_ago.(29))
+
+    unfinished =
+      for state <- ~w(available scheduled executing retryable),
+          do: job(state, days_ago.(31), completed_at: days_ago.(31))
+
+    _ = JobArchiveWorker.archive(now)
+
+    assert Enum.sort(ids_in_jobs([past, within | unfinished])) ==
+             Enum.sort([within | unfinished])
+
+    assert Enum.map(archived([past, within | unfinished]), & &1.job_id) == [past]
+  end
+
+  test "an archive row whose job finished 91 days ago is deleted, one 89 days ago kept, counted from its finish",
+       %{now: now} do
+    days_ago = &DateTime.add(now, -&1 * 86_400)
+    # Archived just now, finished long ago: the finish decides.
+    gone = archive_row(days_ago.(91))
+    kept = archive_row(days_ago.(89))
+    young = archive_row(days_ago.(31))
+    unfinished = job("executing", days_ago.(120), completed_at: days_ago.(120))
+
+    assert JobArchiveWorker.prune(now) >= 1
+    assert Enum.map(archived([gone, kept, young]), & &1.job_id) == Enum.sort([kept, young])
+    assert ids_in_jobs([unfinished]) == [unfinished]
+  end
+
+  test "the archive's deletion moves whole batches up to its bound, and the next takes the rest",
+       %{now: now} do
+    old = DateTime.add(now, -91 * 86_400)
+    ids = for _ <- 1..5, do: archive_row(old)
+
+    assert JobArchiveWorker.prune(now, 2, 2) == 4
+    assert length(archived(ids)) == 1
+    assert JobArchiveWorker.prune(now, 2, 2) == 1
+    assert JobArchiveWorker.prune(now, 2, 2) == 0
+    assert archived(ids) == []
+  end
+
+  test "the worker's run archives and prunes in one pass", %{now: now} do
+    days_ago = &DateTime.add(now, -&1 * 86_400)
+    moved = job("completed", days_ago.(31), completed_at: days_ago.(31))
+    gone = archive_row(days_ago.(91))
+
+    :ok = Clock.Fake.put(now)
+    assert :ok = JobArchiveWorker.run(%{})
+    assert ids_in_jobs([moved]) == []
+    assert Enum.map(archived([moved, gone]), & &1.job_id) == [moved]
+  end
+
+  # An archive row of a job that left Oban's table long ago, as the pass
+  # wrote it; ids past any the job table's sequence reaches here.
+  defp archive_row(finished) do
+    id = 1_000_000_000_000 + System.unique_integer([:positive, :monotonic])
+    at = DateTime.to_naive(finished)
+
+    {1, _} =
+      Scope.platform(fn ->
+        Repo.insert_all("apsu_job_archive", [
+          %{
+            job_id: id,
+            worker: "Oneiroi.Apsu.SpanPruneWorker",
+            queue: "apsu_spans",
+            state: "completed",
+            attempt: 1,
+            max_attempts: 20,
+            inserted_at: at,
+            attempted_at: at,
+            finished_at: at,
+            error_count: 0
+          }
+        ])
+      end)
+
+    id
   end
 
   defp job(state, at, fields) do

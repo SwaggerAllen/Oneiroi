@@ -26,6 +26,9 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
 
+  # A task's number is a Postgres integer: no task has a larger one.
+  @largest_number 2_147_483_647
+
   # ---- membership ----
 
   @doc "The household a member actor is in, or nil."
@@ -501,8 +504,12 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   (sunna#147, nil while open), what it waits on and the tasks waiting on
   it (sunna#144), its questions in asking order, each beside its asking
   step and never in the layers (sunna#197), and how many are open
-  (client#85). Nil when none.
+  (client#85). Nil when none, and for a number no task could have, larger
+  than a task's number column holds (seshat/turns#4): the words of a post
+  name such numbers, and the lookup would fail after the post was saved.
   """
+  def task(_household_id, number) when is_integer(number) and number > @largest_number, do: nil
+
   def task(household_id, number) do
     Scope.platform(fn ->
       case Repo.get_by(S.Task, household_id: household_id, number: number) do

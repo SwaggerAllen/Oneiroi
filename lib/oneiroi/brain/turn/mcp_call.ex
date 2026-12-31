@@ -282,6 +282,8 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
     %{
       resident_id: id,
       coder: coder,
+      # Her writing room's rule (dioscuri#23), from the token's adapter.
+      room: AgathosDaimon.writing_room?(adapter.adapter),
       surface_kind:
         if(coder,
           do: :runner,

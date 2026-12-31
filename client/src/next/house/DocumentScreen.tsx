@@ -1,4 +1,5 @@
 import { WithCite } from '../shell/picker/CitePlus';
+import { WithMentions } from './mentions/Mentions';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -928,7 +929,7 @@ function Reply({ citation, place, context, space }: { citation: string; place: P
   // A reply is a draft by document and thread (client#31).
   const [words, setWords] = useDraft(draftKey('doc-reply', space, unpinned(citation)));
   const send = useAction(DOC_CONTEXT, [...HOUSE, 'thread']);
-  const post = async () => {
+  const post = async (): Promise<{ note?: string } | unknown> => {
     const content = words.trim();
     if (space === 'house') {
       if (context?.house) return api.householdReply(context.house.path, content);
@@ -943,13 +944,19 @@ function Reply({ citation, place, context, space }: { citation: string; place: P
   };
   const sendIt = () =>
     void send.run(
-      () => post().then(() => setWords('')),
+      // The server's note on a mention that woke nobody is said under the box (client#68).
+      () =>
+        post().then((answer) => {
+          setWords('');
+          const note = (answer as { note?: unknown } | null)?.note;
+          return typeof note === 'string' ? note : undefined;
+        }),
       ...(context?.resident_id ? [residentKey(context.resident_id, 'threads')] : []),
     );
   return (
     <>
       {send.said && (
-        <p className={css.refused} style={{ margin: '0 16px' }}>
+        <p className={send.said.refused ? css.refused : css.note} role="status" style={{ margin: '0 16px' }}>
           {send.said.text}
         </p>
       )}
@@ -962,7 +969,14 @@ function Reply({ citation, place, context, space }: { citation: string; place: P
         }}
       >
         <WithCite value={words} onChange={setWords}>
-          <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
+          {/* In the house its thread is a house thread, and offers the mention list; Between you two offers none (client#62). */}
+          {space === 'house' ? (
+            <WithMentions value={words} onChange={setWords} where={{ kind: 'house' }}>
+              <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
+            </WithMentions>
+          ) : (
+            <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
+          )}
         </WithCite>
         <button type="submit" className={css.primary} disabled={!words.trim() || send.busy}>
           Send
