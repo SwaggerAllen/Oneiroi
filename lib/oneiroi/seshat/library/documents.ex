@@ -203,30 +203,24 @@ defmodule Oneiroi.Seshat.Library.Documents do
     with {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
          {:ok, planned} <- matter_planned(resident_id, files, entries),
          :ok <- matter_recorded(resident_id, planned, actor) do
-      written = for {path, _old, new, _sha} <- planned, do: {path, new}
-      removed = for {:delete, path, _base} <- extra, do: {path, nil}
-      before = Map.new(planned, fn {path, old, _new, _sha} -> {path, old} end)
-      before = Enum.reduce(removed, before, fn {path, _}, acc -> Map.put(acc, path, :held) end)
+      changes = for({path, _old, new, sha} <- planned, do: {:put, path, new, sha}) ++ extra
+      matter_committed(resident_id, planned, extra, changes, message, actor)
+    end
+  end
 
-      case for({path, _old, new, sha} <- planned, do: {:put, path, new, sha}) ++ extra do
-        [] ->
-          {:ok, %{paths: []}}
+  defp matter_committed(_resident_id, _planned, _extra, [], _message, _actor),
+    do: {:ok, %{paths: []}}
 
-        changes ->
-          with {:ok, _} <-
-                 committed(
-                   resident_id,
-                   changes,
-                   message,
-                   actor,
-                   written ++ removed,
-                   before,
-                   :other
-                 ) do
-            _indexed = if written != [], do: after_commit(resident_id, written)
-            {:ok, %{paths: Enum.map(written, &elem(&1, 0))}}
-          end
-      end
+  defp matter_committed(resident_id, planned, extra, changes, message, actor) do
+    written = for {path, _old, new, _sha} <- planned, do: {path, new}
+    removed = for {:delete, path, _base} <- extra, do: {path, nil}
+    before = Map.new(planned, fn {path, old, _new, _sha} -> {path, old} end)
+    before = Enum.reduce(removed, before, fn {path, _}, acc -> Map.put(acc, path, :held) end)
+
+    with {:ok, _} <-
+           committed(resident_id, changes, message, actor, written ++ removed, before, :other) do
+      _indexed = if written != [], do: after_commit(resident_id, written)
+      {:ok, %{paths: Enum.map(written, &elem(&1, 0))}}
     end
   end
 
@@ -237,10 +231,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
           {:cont, {:ok, acc}}
 
         {:ok, old} ->
-          case fun.(old) do
-            ^old -> {:cont, {:ok, acc}}
-            new -> {:cont, {:ok, [{path, old, new, Map.get(files, path)} | acc]}}
-          end
+          {:cont, {:ok, planned_one(path, old, fun.(old), files) ++ acc}}
 
         failed ->
           {:halt, failed}
@@ -251,6 +242,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
       failed -> failed
     end
   end
+
+  defp planned_one(_path, old, old, _files), do: []
+  defp planned_one(path, old, new, files), do: [{path, old, new, Map.get(files, path)}]
 
   defp matter_recorded(resident_id, planned, actor) do
     Enum.reduce_while(planned, :ok, fn {path, old, new, _sha}, :ok ->
@@ -286,13 +280,13 @@ defmodule Oneiroi.Seshat.Library.Documents do
       content
     else
       Enum.reduce(PlatformMatter.keys(), PlatformMatter.strip(content), fn key, text ->
-        case PlatformMatter.get(current, key) do
-          nil -> text
-          value -> PlatformMatter.put(text, key, value)
-        end
+        kept_key(text, key, PlatformMatter.get(current, key))
       end)
     end
   end
+
+  defp kept_key(text, _key, nil), do: text
+  defp kept_key(text, key, value), do: PlatformMatter.put(text, key, value)
 
   # The turn and ledger of the version holding `words`, as provenance
   # reads it (kumbukumbu#101, #134): a written one's, its derived labels

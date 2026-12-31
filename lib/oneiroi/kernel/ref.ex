@@ -41,7 +41,7 @@ defmodule Oneiroi.Ref do
   # reader that dispatches on the rest itself (C0's items, janus#9).
   @split ~r{\A(?<slug>[a-z0-9][a-z0-9-]*):(?<rest>.+)\z}
 
-  # A housemate's published draft (seshat#85): `<slug>:<path>`, with
+  # A housemate's published draft (seshat/library#20): `<slug>:<path>`, with
   # `@<commit>` when pinned.
   @housemate ~r/\A([a-z0-9][a-z0-9-]{0,63}):([^@\s]+?)(?:@([0-9a-f]{7,40}))?\z/
 

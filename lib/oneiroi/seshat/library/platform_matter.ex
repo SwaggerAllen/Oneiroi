@@ -113,18 +113,17 @@ defmodule Oneiroi.Seshat.Library.PlatformMatter do
         {:ok, [], ""}
 
       true ->
-        case String.split(rest, nl <> "---" <> nl, parts: 2) do
-          [head, tail] ->
-            {:ok, String.split(head, nl), tail}
-
-          [_] ->
-            if String.ends_with?(rest, nl <> "---"),
-              do:
-                {:ok, String.split(binary_part(rest, 0, byte_size(rest) - 3 - byte_size(nl)), nl),
-                 ""},
-              else: :open
-        end
+        rest |> String.split(nl <> "---" <> nl, parts: 2) |> fenced(rest, nl)
     end
+  end
+
+  defp fenced([head, tail], _rest, nl), do: {:ok, String.split(head, nl), tail}
+
+  # A fence that ends the text.
+  defp fenced([_], rest, nl) do
+    if String.ends_with?(rest, nl <> "---"),
+      do: {:ok, String.split(binary_part(rest, 0, byte_size(rest) - 3 - byte_size(nl)), nl), ""},
+      else: :open
   end
 
   defp matter_line?(line) do

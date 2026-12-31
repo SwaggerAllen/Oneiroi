@@ -134,6 +134,8 @@ gives it again. A snapshot at a published commit, read-only, is that
 rule made mechanical; the audience and terms ride in the copy so every
 derived read carries them.
 
+Text until PR #TODO.
+
 ## seshat#104
 A task's rows are the queue's truth, but a record a person cannot read
 outside the client is not repo first. Rendering after the projection,
@@ -272,3 +274,8 @@ A react recorded late was answered as recorded and stopped there: its number unh
 
 ## #22
 The copy is the promotion's own act, made from the commit the stream recorded as published, and it reads nothing from `PUBLISHED.md`; stopping it for a line the platform is still writing would answer a recorded publication as a failure and leave her to send it again.
+
+Text until PR #TODO.
+
+## #23
+The rule of seshat#99 stands; its authorizing record moved from `PUBLISHED.md` to the library stream with seshat/library#20, and a copy made from a publication later taken back stays, since the house holds what she gave it.

@@ -768,7 +768,7 @@ defmodule Oneiroi.Brain.Library.Library do
 
   defp leased(_none_or_taken), do: ""
 
-  # A housemate's published draft at the same path (seshat#85; Lily's
+  # A housemate's published draft at the same path (seshat/library#20; Lily's
   # letter #1182): named, never shadowed silently by her own.
   defp housemates_line([], _own?), do: ""
 

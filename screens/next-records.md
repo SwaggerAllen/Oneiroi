@@ -102,12 +102,14 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   (a restore, a new commit; seshat#54) and an optional note; a restore
   that needs her consent says it was proposed to her. A version
   overwritten before the repository's next commit is listed, and says
-  its words weren't kept. Publishing (seshat#85): a line under the path
+  its words weren't kept. Publishing (seshat/library#20): a line under the path
   says whether the file is published to the household and at which
   commit, the published version is marked "· published", and on a file
   of your own name-folder each committed version offers "Publish this
   draft" when it is after the published one, "Already published" greyed
   out otherwise. Her files are hers to publish (`document_publish`).
+  Not built here: unpublishing and the list of what is published, which
+  her library's routes serve (seshat/library#22).
 - **Edit** (`edit/<path>`, seshat#55): the editor takes the lease on
   opening, renews it with the draft each minute while you type, and
   releases it on save or close. The bar says when she is waiting on the

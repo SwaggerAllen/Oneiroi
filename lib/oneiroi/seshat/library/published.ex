@@ -96,7 +96,7 @@ defmodule Oneiroi.Seshat.Library.Published do
 
       nil ->
         {:error,
-         Error.new(:seshat_unpublish_not_published, :seshat_unpublish_not_published, path: path)}
+         Error.new(:seshat_unpublish_not_published, :seshat_unpublish_none_current, path: path)}
     end
   end
 
@@ -139,19 +139,12 @@ defmodule Oneiroi.Seshat.Library.Published do
   def draft_of(resident_id, path, commit) do
     repo = {:resident, resident_id}
 
-    case history(repo, path) do
-      {:ok, history} ->
-        case index_of(history, commit) do
-          nil ->
-            commit
-
-          i ->
-            with({:ok, d} <- draft_index(repo, history, i), do: Enum.at(history, d).commit)
-            |> or_commit(commit)
-        end
-
-      _none ->
-        commit
+    with {:ok, history} <- history(repo, path),
+         i when is_integer(i) <- index_of(history, commit),
+         {:ok, d} <- draft_index(repo, history, i) do
+      Enum.at(history, d).commit
+    else
+      _none -> commit
     end
   end
 
@@ -239,9 +232,6 @@ defmodule Oneiroi.Seshat.Library.Published do
          commit: to_string(commit)
        )}
 
-  defp or_commit({:error, _unread}, commit), do: commit
-  defp or_commit(sha, _commit), do: sha
-
   # The draft a commit is: walked back over every commit whose words,
   # the platform's front matter stripped, are its parent's. A blob the
   # repository can't read is its fault, never a guess at the draft.
@@ -252,13 +242,13 @@ defmodule Oneiroi.Seshat.Library.Published do
 
       older ->
         with {:ok, here} <- words(repo, Enum.at(history, i)),
-             {:ok, there} <- words(repo, older) do
-          if here != nil and here == there,
-            do: draft_index(repo, history, i + 1),
-            else: {:ok, i}
-        end
+             {:ok, there} <- words(repo, older),
+             do: walked(repo, history, i, here != nil and here == there)
     end
   end
+
+  defp walked(repo, history, i, true), do: draft_index(repo, history, i + 1)
+  defp walked(_repo, _history, i, false), do: {:ok, i}
 
   defp words(repo, %{blob: blob}) when is_binary(blob) do
     with {:ok, bytes} <- SimaQian.repo_blob(repo, blob), do: {:ok, PlatformMatter.strip(bytes)}
@@ -342,7 +332,7 @@ defmodule Oneiroi.Seshat.Library.Published do
         note: note
       })
 
-  # Recorded with its read copy late is recorded (seshat/library#7 as
+  # Recorded with its read copy late is recorded (seshat/library#24 as
   # seshat/library#24 has it): the caller goes on, told so.
   defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, true}
   defp recorded({:ok, _events}), do: {:ok, false}

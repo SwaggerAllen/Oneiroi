@@ -10,7 +10,7 @@ defmodule Oneiroi.Seshat.Household.PromotionChecks do
     (kumbukumbu#83, kumbukumbu#85), decided by the turn that wrote them.
   - `widening/4`: for a record- or code-sourced copy, each source as it
     stands now (kumbukumbu#215).
-  - who may publish the path and which draft (seshat#85) is
+  - who may publish the path and which draft (seshat/library#20) is
     `Library.published_check/4`, which the publish itself runs.
   - who may promote into the house is `Workspace.participate/2` and
     `Workspace.may_post/2`, which the promotion runs.

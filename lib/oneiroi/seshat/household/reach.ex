@@ -4,7 +4,7 @@ defmodule Oneiroi.Seshat.Household.Reach do
   up to 50 of her paths, each one's current committed version and its
   reach, her household the audience.
 
-  - `open`: that commit is already published (seshat#85), so a
+  - `open`: that commit is already published (seshat/library#20), so a
     housemate's follow of a citation pinned there resolves (seshat#147).
   - `promotable`: not published, and her promotion of it at that commit
     would pass every check a promotion makes, run here through the same

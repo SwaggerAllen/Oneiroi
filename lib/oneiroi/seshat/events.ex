@@ -97,9 +97,9 @@ defmodule Oneiroi.Seshat.Events do
   end
 
   defmodule DocumentPublished do
-    # A draft made public to the household (seshat#85): the file at one
-    # commit, recorded in the repository the file is in, by whoever
-    # published it, with why. Per commit, never per file: a later draft
+    # A draft made public to the household (seshat/library#20): the file at one
+    # commit, recorded on the library stream of the repository's resident,
+    # by whoever published it, with why. Per commit, never per file: a later draft
     # is public only when it too is published.
     use Oneiroi.Event, version: 1, fields: [:id, :path, :commit], decision: true
   end

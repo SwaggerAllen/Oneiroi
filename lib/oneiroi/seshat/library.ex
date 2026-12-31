@@ -48,8 +48,8 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.PassageSplitter
   alias Oneiroi.Seshat.Library.Pastes
   alias Oneiroi.Seshat.Library.PieceReviews
-  alias Oneiroi.Seshat.Library.PluginFiles
   alias Oneiroi.Seshat.Library.PlatformMatter
+  alias Oneiroi.Seshat.Library.PluginFiles
   alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.RowsFiles

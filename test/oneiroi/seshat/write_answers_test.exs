@@ -35,10 +35,12 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   alias Oneiroi.Seshat.Journal.SceneCommands.WriteScene
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Store.JournalEntry
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay
   alias Oneiroi.SimaQian.Household
+  alias Oneiroi.SimaQian.Repos, as: Repositories
   alias Oneiroi.SimaQian.Repos.Cache
 
   @day "2026-10-26"
@@ -772,8 +774,8 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
 
   defp marked(ctx, path),
     do:
-      Seshat.Library.platform_matter_get(
-        Oneiroi.SimaQian.Repos.text({:resident, ctx.id}, path),
+      PlatformMatter.get(
+        Repositories.text({:resident, ctx.id}, path),
         "published"
       )
 
@@ -816,7 +818,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     assert Seshat.published_latest(ctx.id, path) == sha
     refute marked(ctx, path)
     {:ok, [%{commit: ^sha} | _]} = Oneiroi.SimaQian.repo_history({:resident, ctx.id}, path, 1)
-    refute Oneiroi.SimaQian.Repos.text({:resident, ctx.id}, "PUBLISHED.md")
+    refute Repositories.text({:resident, ctx.id}, "PUBLISHED.md")
   end
 
   test "36: a publish whose front matter landed and whose answer was lost is published once",

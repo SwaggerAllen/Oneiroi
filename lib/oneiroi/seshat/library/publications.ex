@@ -126,6 +126,9 @@ defmodule Oneiroi.Seshat.Library.Publications do
     do: [
       on_conflict:
         from(p in Publication,
+          # The conflicting row is the same tenant's: named so the query
+          # says so (the tenant_predicate check).
+          where: p.resident_id == fragment("EXCLUDED.resident_id"),
           where: fragment("(?, ?) < (EXCLUDED.at, EXCLUDED.seq)", p.at, p.seq),
           update: [
             set: [
@@ -144,6 +147,7 @@ defmodule Oneiroi.Seshat.Library.Publications do
     do: [
       on_conflict:
         from(u in Unpublication,
+          where: u.resident_id == fragment("EXCLUDED.resident_id"),
           where: fragment("(?, ?) < (EXCLUDED.at, EXCLUDED.seq)", u.at, u.seq),
           update: [
             set: [
@@ -167,22 +171,19 @@ defmodule Oneiroi.Seshat.Library.Publications do
   @spec fold(String.t(), [{struct(), non_neg_integer()}]) :: :ok
   def fold(resident_id, events) do
     Scope.resident(resident_id, fn ->
-      for {e, seq} <- events do
-        case e do
-          %Events.DocumentPublished{id: ^resident_id} ->
-            Repo.insert_all(Publication, [publication_row(e, seq)], publication_conflict())
-
-          %Events.DocumentUnpublished{id: ^resident_id} ->
-            Repo.insert_all(Unpublication, [unpublication_row(e, seq)], unpublication_conflict())
-
-          _other ->
-            :skip
-        end
-      end
+      for {%{id: ^resident_id} = e, seq} <- events, do: folded(e, seq)
     end)
 
     :ok
   end
+
+  defp folded(%Events.DocumentPublished{} = e, seq),
+    do: Repo.insert_all(Publication, [publication_row(e, seq)], publication_conflict())
+
+  defp folded(%Events.DocumentUnpublished{} = e, seq),
+    do: Repo.insert_all(Unpublication, [unpublication_row(e, seq)], unpublication_conflict())
+
+  defp folded(_other, _seq), do: :skip
 
   # ---- the seed ----
 

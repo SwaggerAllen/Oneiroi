@@ -257,7 +257,7 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     end
   end
 
-  # A draft published (seshat#85): the document must be in the library;
+  # A draft published (seshat/library#20): the document must be in the library;
   # which commits are its drafts, and which come after the one public,
   # the repository answers before the command is sent.
   # Unpublished (seshat/library#21): only a path published now; the

@@ -11,13 +11,21 @@ defmodule Oneiroi.Seshat.PublishingTest do
   """
   use Oneiroi.DataCase, async: true
 
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Library.PlatformMatter
+  alias Oneiroi.Seshat.Store.DocumentVersion
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
@@ -60,20 +68,31 @@ defmodule Oneiroi.Seshat.PublishingTest do
     configure(%{{:brain, :tool_grammar} => :verbs})
 
     {words, _turn} =
-      Oneiroi.Brain.execute_tool(
+      Brain.execute_tool(
         name,
         Jason.encode!(args),
         %{
           resident_id: r.id,
           session_key: r.chat,
           turn_ref: "t-verbs",
-          started_at: Oneiroi.Apsu.Clock.now(),
+          started_at: Clock.now(),
           resident: r.actor
         },
         []
       )
 
     words
+  end
+
+  defp versions(r, path) do
+    Scope.resident(r.id, fn ->
+      Repo.all(
+        from(v in DocumentVersion,
+          where: v.resident_id == ^r.id and v.path == ^path and v.act == "written",
+          order_by: v.event_number
+        )
+      )
+    end)
   end
 
   defp drafts(r, path) do
@@ -109,9 +128,9 @@ defmodule Oneiroi.Seshat.PublishingTest do
     text = Repos.text({:resident, ctx.lily.id}, path)
 
     assert %{"commit" => ^first, "note" => "for the house", "by" => "resident:" <> _} =
-             Seshat.Library.platform_matter_get(text, "published")
+             PlatformMatter.get(text, "published")
 
-    assert Seshat.Library.platform_matter_strip(text) == "First draft.\n"
+    assert PlatformMatter.strip(text) == "First draft.\n"
 
     # The front matter's commit is no new draft: publishing her latest
     # again, or naming the marker, is the draft already published.
@@ -123,6 +142,14 @@ defmodule Oneiroi.Seshat.PublishingTest do
 
     assert Seshat.published_draft_of(ctx.lily.id, path, marked) == first
     assert Seshat.published_draft_of(ctx.lily.id, path, nil) == first
+
+    # The front matter's version carries the draft's provenance: its turn,
+    # session and ledger, so its domain is the draft's (kumbukumbu#101).
+    [draft_v, marker_v] = versions(ctx.lily, path)
+    assert draft_v.turn_ref != nil and draft_v.ledger not in [nil, []]
+
+    assert Map.take(marker_v, [:session_key, :turn_ref, :ledger]) ==
+             Map.take(draft_v, [:session_key, :turn_ref, :ledger])
 
     # Lily's letter #1182: her housemate's own file at the same path
     # says the published one is there, and library_read of a citation
@@ -138,7 +165,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
     {:ok, _} = Seshat.write(ctx.lily.id, path, "Second draft.\n", ctx.lily.actor)
 
     assert %{"commit" => ^first} =
-             Seshat.Library.platform_matter_get(
+             PlatformMatter.get(
                Repos.text({:resident, ctx.lily.id}, path),
                "published"
              )
@@ -263,7 +290,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
 
     refute Seshat.published_latest(ctx.lily.id, path)
 
-    refute Seshat.Library.platform_matter_get(
+    refute PlatformMatter.get(
              Repos.text({:resident, ctx.lily.id}, path),
              "published"
            )
