@@ -36,6 +36,8 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Nisaba.Store.Usage
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
 
   @opus "anthropic/claude-opus-4.5"
@@ -177,6 +179,30 @@ defmodule OneiroiWeb.RunnerRoutesTest do
     do: ["[", Enum.intersperse(Enum.map(list, &canonical/1), ","), "]"]
 
   defp canonical(value), do: Jason.encode!(value)
+
+  test "a runner keeps a valid house search answer and captures the turn", ctx do
+    {:ok, _} = Seshat.household_propose_contract(ctx.witness, "We share this house.", "founding")
+    Fixtures.agreed!(ctx.id, ctx.witness.id)
+    on_exit(fn -> File.rm_rf!(SimaQian.Household.dir(ctx.witness.id)) end)
+    run = String.duplicate("é", 200)
+
+    {:ok, _} =
+      Seshat.household_post(ctx.witness, %{
+        "title" => "Plans",
+        "content" => run <> "xMerteuil" <> run
+      })
+
+    ctx = ctx |> on_runner("dont_accept") |> start_run()
+    assert %{"isError" => false} = call(ctx, "household", %{action: "search", q: "Merteuil"})
+    assert {:ok, %{tools: [%{content: words}]}} = Board.held_turn(ctx.id, "runner", ctx.ref)
+    assert String.valid?(words)
+    assert words =~ "xMerteuil"
+
+    complete(ctx, %{reply: "Found it."})
+    %{id: id, ref: ref} = ctx
+    assert_receive {:oneiroi, _, {^id, _, {:turn, ^ref, captured}}, _}, 5_000
+    assert Enum.any?(captured.messages, &(&1.role == :tool and &1.content == words))
+  end
 
   test "a runner capture keeps the first tools/list across a mid-lease surface change", ctx do
     ctx = ctx |> on_runner("dont_accept") |> start_run()
