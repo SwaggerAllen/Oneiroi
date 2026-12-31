@@ -156,7 +156,11 @@ enable are hers.
 
 If a message says Oneiroi did not answer, the turn went ahead without
 her context; your words are kept on your machine and captured when the
-platform answers again.
+platform answers again. A session whose conversation could not be opened tries
+again only after a pause, a minute at first and doubling each time up to
+thirty minutes (`ONEIROI_OPEN_PAUSE` sets the first, in seconds), so a
+slow platform is not handed a new conversation at every turn
+(kumbukumbu/conversations#6).
 
 ## Two residents on one machine
 

@@ -26,6 +26,7 @@ paths:
   - test/oneiroi_web/tool_call_routes_test.exs
   - test/oneiroi_web/conversations_apart_test.exs
   - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi_web/adapter_open_late_test.exs
   - test/oneiroi/kumbukumbu/context_sited_test.exs
   - test/oneiroi_web/retry_test.exs
   - test/oneiroi/kumbukumbu/conversation_load_test.exs
@@ -168,6 +169,7 @@ Each is a named test, and its reviews check against it: call records and their r
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
 
 - **#5 A conversation whose open is recorded late is opened.** When opening a conversation is recorded and its read copy has not caught up within the dispatch's wait, the open waits, up to `KUMBUKUMBU_LATE_SESSION_WAIT_MS` (15 seconds, a bound), for the conversation to be readable, then gives its key as any open does. Still unreadable after that, the caller is told the open was recorded late, with the key, never that it failed. Every caller of the open is covered: free time, rounds, the scene and night passes, the work loop and its step runs, the backfill, the API, and the succession's judging, packet and encounter threads.
+- **#6 An adapter's open that was recorded answers its key, and the Claude Code kit opens again only after a pause.** Adds to kumbukumbu#40, read with kumbukumbu#121. An adapter's open whose dispatch timed out waiting for its read copy was recorded: it answers with its key, as an open on time does, without waiting for the row. The slot is taken at the open when its row can be read, and otherwise by the opening's own reaction (kumbukumbu#178); a slot taking that fails or times out after the open was recorded is that reaction's to finish and never fails the open. Each call still opens a new conversation (kumbukumbu#40). The Claude Code kit, whose session has no key until an open answers one, opens again after a failed open only once a pause has passed: a minute after the first failure, doubling with each failure after it, up to thirty minutes, the count and the instant kept in that session's state and cleared by an open that answers. A turn in a pause carries no context and says the platform did not answer, as one the platform did not answer does, and its words wait in the spool.
 
 ## Depends on
 
