@@ -72,7 +72,12 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     when it differs; the schema for that tool on that turn, with the
     whole tool list and its digest one tap away, or "not offered on this
     turn"; and the result or refusal exactly as returned, whole. Its head gives the
-    turn, round, time, model and runtime. Emitted is labelled as the
+    turn, round, time, model, the upstream host beside it ("host not
+    recorded" when the stream named none, the call is older or a
+    runner's), and runtime (kumbukumbu/conversations#7). A platform
+    call's emitted panel gives its stream's count of lost events
+    whatever it is, "0 stream events could not be decoded" included,
+    or that it was not recorded (brain/tools#20). Emitted is labelled as the
     platform's earliest copy, a change upstream of it invisible, and a
     runner turn's schema is headed "given to the runner" (brain#227). A
     sealed turn says "This turn is sealed." and shows no call or count;
