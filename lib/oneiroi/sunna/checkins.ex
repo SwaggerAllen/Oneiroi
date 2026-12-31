@@ -31,6 +31,7 @@ defmodule Oneiroi.Sunna.Checkins do
   alias Oneiroi.Sunna.Checkins.Errors
   alias Oneiroi.Sunna.Checkins.Firings
   alias Oneiroi.Sunna.Checkins.History
+  alias Oneiroi.Sunna.Checkins.Missed
   alias Oneiroi.Sunna.Checkins.Setting
 
   alias Oneiroi.Sunna.Checkins.Steps
@@ -140,6 +141,9 @@ defmodule Oneiroi.Sunna.Checkins do
   @doc "See `Claims.house_tick/3`."
   defexport(house_tick(h, local, checkins), do: Claims.house_tick(h, local, checkins))
 
+  @doc "See `Missed.list/1`."
+  defexport(missed(resident_id), do: Missed.list(resident_id))
+
   @doc "See `Claims.resident_tick/1`."
   defexport(resident_tick(id), do: Claims.resident_tick(id))
 
@@ -151,6 +155,11 @@ defmodule Oneiroi.Sunna.Checkins do
   @doc "See `Firings.checkin_step/7`."
   defexport(checkin_step(resident_id, checkin, day, local, quiet, outcome, actor),
     do: Firings.checkin_step(resident_id, checkin, day, local, quiet, outcome, actor)
+  )
+
+  @doc "See `Firings.miss_step/6`."
+  defexport(miss_step(resident_id, checkin, day, local, outcome, actor),
+    do: Firings.miss_step(resident_id, checkin, day, local, outcome, actor)
   )
 
   @doc "See `Firings.retry_checkin/3`."

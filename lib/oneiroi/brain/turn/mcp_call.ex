@@ -42,7 +42,8 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
   @doc """
   The tools a `tools/list` is served (brain#216): for a runner the
   listing its selected lease was first served, refused by name when its
-  header's turn is not its own; for any other adapter the tools of the
+  header's turn is not its own or the turn it names is one her witness
+  stopped (brain#157); for any other adapter the tools of the
   turn it would land on. A refusal is its words, never an error: the
   call that met it did nothing wrong in the platform.
   """
@@ -67,7 +68,7 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
         {:refused, SafeWord.refusal(label)}
 
       {:error, %{kind: kind}} ->
-        {:refused, pinned_refused(kind, pinned)}
+        {:refused, turn_refused(kind, pinned, named)}
 
       nil ->
         {:ok, Tools.mcp_listing(%{resident_id: adapter.resident_id, surface_kind: :unclassified})}
@@ -144,7 +145,11 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
       {:error, %{kind: kind}} ->
         refused(%{resident_id: adapter.resident_id}, name, arguments, label)
 
-        {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
+        {:ok,
+         %{
+           content: [%{type: "text", text: turn_refused(kind, pinned, ref(named))}],
+           isError: true
+         }}
 
       nil ->
         refused(%{resident_id: adapter.resident_id}, name, arguments, label)
@@ -302,6 +307,14 @@ defmodule Oneiroi.Brain.Turn.MCPCall do
 
   # The turn a run's own MCP config pinned, refused by the check that
   # fired (brain#172): the call ran nowhere, and no other turn took it.
+  # Unpinned, the board refuses only a named turn her witness stopped
+  # (brain#157), and the words name the call's own `turn`, not a header.
+  defp turn_refused(kind, pinned, _named) when is_binary(pinned), do: pinned_refused(kind, pinned)
+
+  defp turn_refused(:brain_runner_turn_stopped, nil, named),
+    do:
+      "Not done: the turn this call names (#{named}) was stopped by her witness. The call ran on no other turn."
+
   defp pinned_refused(:brain_runner_no_such_turn, ref),
     do:
       "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not on the board: it ended or never was. The call ran on no other turn."

@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
@@ -183,7 +184,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),
-         [file, pin] <- String.split(rest, "@", parts: 2) do
+         {file, pin} when is_binary(pin) <- Ref.split_pin(rest) do
       repo = {:resident, id}
       old = SimaQian.repo_text_at(repo, pin, file)
 

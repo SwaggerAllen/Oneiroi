@@ -12,7 +12,7 @@ import { batched, loadOutbox, update } from '../chat/outbox';
 import { useGenerations } from '../state/generations';
 import { useShell } from '../state/store';
 import type { Live, SessionEvents } from './live';
-import { chatKey } from '../chat/keys';
+import { chatKey, mainSessionKey } from '../chat/keys';
 import { residentKey } from '../state/keys';
 
 const working = (residentId: string) => {
@@ -92,7 +92,7 @@ export function useGenerationWatcher(live: Live, residentIds: string[]) {
     const leaves: Array<() => void> = [];
     for (const id of ids ? ids.split(',') : []) {
       void queries
-        .fetchQuery({ queryKey: chatKey(id, 'main'), queryFn: () => api.mainSession(id), staleTime: Infinity })
+        .fetchQuery({ queryKey: mainSessionKey(id), queryFn: () => api.mainSession(id), staleTime: Infinity })
         .then(({ key }) => {
           if (stopped) return;
           useGenerations.getState().patch(id, (g) => (g.key === key ? {} : { key, outbox: loadOutbox(key) }));

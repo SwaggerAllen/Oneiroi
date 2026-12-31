@@ -422,15 +422,26 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   Triage). A ready review, or a step working on with a question open,
   says nothing of it. Her coder's caps beneath N name the steps waiting
   on input that the count leaves out (`code: 3 of 4 (120.8, 123.8,
-  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5).
-  *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
-  the viewer's on it, ready, active, pending behind a layer, blocked, waived or
-  waiting on its merge: **Review →** for one, **Review (n) ▾** for
-  several, each naming its activity and the revision it opens, a held
-  one its hold in the server's words; a tap opens the document screen
-  at that revision bound to that activity, or the activity's page (or
-  the pull request) where the screen cannot display it. In every view,
-  held entries included.
+  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5). The
+  header's count is every open task waiting, so under Status waiting on
+  input the Backlog lists apart, under **Outside the backlog**, those it
+  has no entry for (a task in triage, one a schedule opened), each
+  saying why; an empty list says `No open task is waiting on input`.
+  *Built on PR #472, made one button (sunna/queue#52, client#182):* a card
+  carries one **Review →** button only while a review of the viewer's on
+  it is hers to submit now, by the server's flag: its approval held by
+  nothing, on a document the screen can display. It names that activity
+  and the revision it opens (`1.2 · the document @ 0123456`) and opens
+  the document screen at that revision bound to that activity, where the
+  review is submitted; a pull request's or an external page's opens the
+  page its activity page's **Review it** opens (the document screen at
+  its artifact, bound to that activity, which submits it at its revision
+  without displaying it; an artifact stored as its address reaches it
+  whole, client#181). A held review (an open question,
+  its layer still to open, blocked, waived, waiting on its merge, a pull
+  request with no revision the platform can read) gives no button. With two or
+  more hers to submit now, the first in the task's layer order (on the
+  story's #2, `2.2` before `2.5`); never a menu. In every view.
 - **Sort by dependencies** (sunna#244 to #247).
   On Everyone's Backlog in the house and in a succession workspace,
   each populated batch, hand or rule, carries **Sort by dependencies**
@@ -739,7 +750,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   which rule the task matches and each move with its cause.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
-  with **Review it** on a review of yours (it opens the document screen)
+  with **Review it** on a review of yours (it opens the document screen
+  bound to that review, client#182)
   and the other moves under **More moves** (take, finish, failed, block
   with its reason alone, a task wait being the task's own (sunna#145),
   reopen, skip, assign; take only on a step the viewer may take, never
@@ -1210,8 +1222,9 @@ superseded conversation's turn applies only to steps still bound to its key.
 ## The document screen
 
 One screen for a document (design/document-threads.md §5), reached from
-a task's documents and cards (`#/work/doc/<citation>`), from a
-review (**Review it**), and from Records: the resident's viewer and the
+a task's documents and cards (`#/work/doc/<citation>`, the citation
+carried whole whatever its characters, a pull request or a page stored as
+its address included, client#181), from a review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 

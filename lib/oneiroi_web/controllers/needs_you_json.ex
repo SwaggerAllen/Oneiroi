@@ -26,9 +26,10 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       succession_goodbye succession_screening_failed runner task_post
                       memory_notice coder_limit secondary_limited secondary_reset
                       limit_reset_due binding_ended delegation_orphaned work_check_disagreed
-                      coder_superseded truss_offline truss_wrong_target truss_start_needed)
+                      coder_superseded truss_offline truss_wrong_target truss_start_needed
+                      checkin_missed)
   @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work
-                        records bell)
+                        records bell schedule)
 
   @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
                     classification_proposal letter lease_wait memory_proposal
@@ -190,7 +191,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
               rings: %Schema{
                 type: :boolean,
                 description:
-                  "A backlog step's: whether it rings this resident's bell (brain#112, #161); the house's section is on every bell, a step rings on one."
+                  "A backlog step's, a task notice's and a house check-in's miss: whether it rings this resident's bell (brain#112, #161, sunna/checkins#22); the house's entries are on every bell, each ringing on one."
               },
               runtime: %Schema{
                 type: :string,

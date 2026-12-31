@@ -80,6 +80,32 @@ describe('Waiting on input (client#61)', () => {
     expect(two.querySelector('a')?.getAttribute('href')).toBe('#/work/triage');
   });
 
+  it('every task the count holds is listed: those outside the backlog apart, in words', async () => {
+    const outside = [
+      { ...waitingOverview.tasks[0], number: 4, title: 'Filed spin-off', triage: 'open' },
+      { ...waitingOverview.tasks[0], number: 5, title: 'Morning check-in', schedule: { key: 'am', occurrence: '2026-12-30' } },
+    ] as typeof waitingOverview.tasks;
+    mount('#/work?status=input', {
+      queue: { ...waitingOverview, tasks: [...waitingOverview.tasks, ...outside], waiting_on_input: { count: 5, tasks: [1, 2, 3, 4, 5] } },
+    });
+    await screen.findByRole('link', { name: '5 waiting on input' });
+    const section = await screen.findByRole('region', { name: 'Outside the backlog' });
+    expect(section.textContent).toMatch(/Filed spin-off/);
+    expect(section.textContent).toMatch(/in triage, not yet in the backlog/);
+    expect(section.textContent).toMatch(/Morning check-in/);
+    expect(section.textContent).toMatch(/opened by a schedule/);
+    expect(screen.getByText('3 of 3 open tasks shown; 2 outside the backlog listed below')).toBeTruthy();
+  });
+
+  it('an empty filtered Backlog says it in words, and where the counted task is', async () => {
+    const only = { ...waitingOverview.tasks[0], number: 5, title: 'Morning check-in', schedule: { key: 'am', occurrence: '2026-12-30' } } as (typeof waitingOverview.tasks)[number];
+    mount('#/work?status=input', { queue: { ...waitingOverview, tasks: [only], waiting_on_input: { count: 1, tasks: [5] } } });
+    expect(await screen.findByText('No open task in the backlog is waiting on input; 1 outside the backlog listed below.')).toBeTruthy();
+    cleanup();
+    mount('#/work?status=input', { queue: { ...overview, tasks: [], waiting_on_input: { count: 0, tasks: [] } } });
+    expect(await screen.findByText('No open task is waiting on input.')).toBeTruthy();
+  });
+
   it('a task waiting on no one says nothing, and an older server with no count shows none', async () => {
     mount('#/work', { queue: { ...overview, labels: {} } });
     await screen.findByRole('link', { name: /in triage/ });

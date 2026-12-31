@@ -27,6 +27,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
+  require Logger
+
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
   def open_session(resident_id, kind, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_list(participants) do
@@ -87,7 +89,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   by `label` (the folder the runtime ran in, by its base name alone,
   `folder_label/1`) and `runtime` (a slug such as `claude-code`, or nil).
   Each call opens a new one: a runtime's conversation is its own, and
-  never the platform's main session with the witness. Returns its key.
+  never the platform's main session with the witness. Returns its key,
+  also when the open was recorded with its read copy late
+  (kumbukumbu/conversations#6).
   """
   def open_adapter(resident_id, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_binary(adapter) and is_list(participants) do
@@ -110,13 +114,42 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     }
 
     Coders.coder_slots_locked(resident_id, fn ->
-      with {:ok, _} <- Conversation.dispatch_sited(command),
-           :ok <- Coders.coder_slots_take(resident_id, key, "opened") do
-        Coders.coder_slots_recover_holder(resident_id, key)
+      with :ok <- recorded(Conversation.dispatch_sited(command)) do
+        slot_taken(resident_id, key)
         {:ok, key}
       end
     end)
   end
+
+  # Recorded is opened (kumbukumbu/conversations#6): a wait that timed
+  # out was appended (nisaba#29), and the key is the open's own. An open
+  # answered as failed was opened again by the kit's next hook, each one
+  # moving her coder's bindings and letters, until the load made every
+  # open late (2026-12-31).
+  defp recorded({:ok, _events}), do: :ok
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: :ok
+  defp recorded({:error, _} = failed), do: failed
+
+  # Taken now when the row reads; otherwise, or when the taking fails
+  # after the open was recorded, the opening's reaction takes it
+  # (`Oneiroi.Sunna.Coder.Reactions`, kumbukumbu#178), so it never fails
+  # the open.
+  defp slot_taken(resident_id, key) do
+    case Coders.coder_slots_take(resident_id, key, "opened") do
+      :ok ->
+        Coders.coder_slots_recover_holder(resident_id, key)
+
+      {:error, reason} ->
+        Logger.warning(
+          "kumbukumbu: an adapter open was recorded and its slot taking is left to its reaction (#{kind_of(reason)})"
+        )
+    end
+
+    :ok
+  end
+
+  defp kind_of(%{kind: kind}), do: kind
+  defp kind_of(other), do: inspect(other)
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."
   @spec runtime_attached?(String.t(), String.t()) :: boolean()
