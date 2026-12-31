@@ -1,0 +1,525 @@
+{
+ "about": "Task #246 (brain/tools#20): Scarlett's refused calls of 2026-12-24 to 2026-12-28 as fixtures, one for each distinct refused call in the proposal's section 3 table. Key names and value types only: every value is a placeholder, none is hers. 'source' names the table row; 'open' whether the family was open on that turn (false: folded). 'refusal' holds what the refusal must say, naming the field at fault and the call that fits; 'keys' what the call view reports for each key its schema does not have. A row marked synthetic was never among the calls read.",
+ "nouns": [
+  {
+   "id": "a1-c2",
+   "source": "12-24 A1 c2",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "path”:malformed?": 0
+   },
+   "refusal": [
+    "path”:malformed? (sent as 0) is not one of this tool's parameters",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "path”:malformed?": "nowhere"
+   }
+  },
+  {
+   "id": "a1-c3",
+   "source": "12-24 A1 c3 (c4: the same keys and types)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathstring": "",
+    "pathx": "threads/placeholder"
+   },
+   "refusal": [
+    "pathstring (sent as \"\") is not one of this tool's parameters",
+    "pathx (sent as \"threads/placeholder\") is not one of this tool's parameters; probably path was meant",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "pathstring": "nowhere",
+    "pathx": "nowhere"
+   }
+  },
+  {
+   "id": "a1-c5",
+   "source": "12-24 A1 c5",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathstring": "",
+    "pathx": "threads/placeholder",
+    "path2": ""
+   },
+   "refusal": [
+    "path2 (sent as \"\") is not one of this tool's parameters",
+    "probably path was meant",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "path2": "nowhere",
+    "pathstring": "nowhere",
+    "pathx": "nowhere"
+   }
+  },
+  {
+   "id": "a2-c1",
+   "source": "12-24 A2 c1 (c2: the same call again)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "changes": "C1",
+    "hours": 1
+   },
+   "refusal": [
+    "hours (sent as 1) is not one of this tool's parameters",
+    "Send the call again without hours",
+    "A call that fits: household (action: \"read\""
+   ],
+   "keys": {
+    "hours": "other_action:watch"
+   }
+  },
+  {
+   "id": "a2-c3",
+   "source": "12-24 A2 c3 (c4: the same call again)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "skip",
+    "hours": 1
+   },
+   "refusal": [
+    "hours (sent as 1) is not one of this tool's parameters",
+    "thread is required and was not given",
+    "A call that fits: household (action: \"skip\", thread: \"…\")"
+   ],
+   "keys": {
+    "hours": "other_action:watch"
+   }
+  },
+  {
+   "id": "12-26-research",
+   "source": "12-26 17:51Z c3 to c8 (six times the same)",
+   "tool": "research",
+   "open": false,
+   "arguments": {
+    "action": "ask"
+   },
+   "refusal": [
+    "question is required and was not given",
+    "A call that fits: research (action: \"ask\", question: \"…\")"
+   ],
+   "keys": {}
+  },
+  {
+   "id": "12-28-t1-c1",
+   "source": "12-28 first turn c1: 126 empty keys, path with letters or numbers after it, up to pathx100 (names rebuilt from that shape)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "patha": "",
+    "pathb": "",
+    "pathc": "",
+    "pathd": "",
+    "pathe": "",
+    "pathf": "",
+    "pathg": "",
+    "pathh": "",
+    "pathi": "",
+    "pathj": "",
+    "pathk": "",
+    "pathl": "",
+    "pathm": "",
+    "pathn": "",
+    "patho": "",
+    "pathp": "",
+    "pathq": "",
+    "pathr": "",
+    "paths": "",
+    "patht": "",
+    "pathu": "",
+    "pathv": "",
+    "pathw": "",
+    "pathx": "",
+    "pathy": "",
+    "pathz": "",
+    "pathx1": "",
+    "pathx2": "",
+    "pathx3": "",
+    "pathx4": "",
+    "pathx5": "",
+    "pathx6": "",
+    "pathx7": "",
+    "pathx8": "",
+    "pathx9": "",
+    "pathx10": "",
+    "pathx11": "",
+    "pathx12": "",
+    "pathx13": "",
+    "pathx14": "",
+    "pathx15": "",
+    "pathx16": "",
+    "pathx17": "",
+    "pathx18": "",
+    "pathx19": "",
+    "pathx20": "",
+    "pathx21": "",
+    "pathx22": "",
+    "pathx23": "",
+    "pathx24": "",
+    "pathx25": "",
+    "pathx26": "",
+    "pathx27": "",
+    "pathx28": "",
+    "pathx29": "",
+    "pathx30": "",
+    "pathx31": "",
+    "pathx32": "",
+    "pathx33": "",
+    "pathx34": "",
+    "pathx35": "",
+    "pathx36": "",
+    "pathx37": "",
+    "pathx38": "",
+    "pathx39": "",
+    "pathx40": "",
+    "pathx41": "",
+    "pathx42": "",
+    "pathx43": "",
+    "pathx44": "",
+    "pathx45": "",
+    "pathx46": "",
+    "pathx47": "",
+    "pathx48": "",
+    "pathx49": "",
+    "pathx50": "",
+    "pathx51": "",
+    "pathx52": "",
+    "pathx53": "",
+    "pathx54": "",
+    "pathx55": "",
+    "pathx56": "",
+    "pathx57": "",
+    "pathx58": "",
+    "pathx59": "",
+    "pathx60": "",
+    "pathx61": "",
+    "pathx62": "",
+    "pathx63": "",
+    "pathx64": "",
+    "pathx65": "",
+    "pathx66": "",
+    "pathx67": "",
+    "pathx68": "",
+    "pathx69": "",
+    "pathx70": "",
+    "pathx71": "",
+    "pathx72": "",
+    "pathx73": "",
+    "pathx74": "",
+    "pathx75": "",
+    "pathx76": "",
+    "pathx77": "",
+    "pathx78": "",
+    "pathx79": "",
+    "pathx80": "",
+    "pathx81": "",
+    "pathx82": "",
+    "pathx83": "",
+    "pathx84": "",
+    "pathx85": "",
+    "pathx86": "",
+    "pathx87": "",
+    "pathx88": "",
+    "pathx89": "",
+    "pathx90": "",
+    "pathx91": "",
+    "pathx92": "",
+    "pathx93": "",
+    "pathx94": "",
+    "pathx95": "",
+    "pathx96": "",
+    "pathx97": "",
+    "pathx98": "",
+    "pathx99": "",
+    "pathx100": ""
+   },
+   "refusal": [
+    "pathx100 (sent as \"\") is not one of this tool's parameters",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "patha": "nowhere",
+    "pathb": "nowhere",
+    "pathc": "nowhere",
+    "pathd": "nowhere",
+    "pathe": "nowhere",
+    "pathf": "nowhere",
+    "pathg": "nowhere",
+    "pathh": "nowhere",
+    "pathi": "nowhere",
+    "pathj": "nowhere",
+    "pathk": "nowhere",
+    "pathl": "nowhere",
+    "pathm": "nowhere",
+    "pathn": "nowhere",
+    "patho": "nowhere",
+    "pathp": "nowhere",
+    "pathq": "nowhere",
+    "pathr": "nowhere",
+    "paths": "nowhere",
+    "patht": "nowhere",
+    "pathu": "nowhere",
+    "pathv": "nowhere",
+    "pathw": "nowhere",
+    "pathx": "nowhere",
+    "pathy": "nowhere",
+    "pathz": "nowhere",
+    "pathx1": "nowhere",
+    "pathx2": "nowhere",
+    "pathx3": "nowhere",
+    "pathx4": "nowhere",
+    "pathx5": "nowhere",
+    "pathx6": "nowhere",
+    "pathx7": "nowhere",
+    "pathx8": "nowhere",
+    "pathx9": "nowhere",
+    "pathx10": "nowhere",
+    "pathx11": "nowhere",
+    "pathx12": "nowhere",
+    "pathx13": "nowhere",
+    "pathx14": "nowhere",
+    "pathx15": "nowhere",
+    "pathx16": "nowhere",
+    "pathx17": "nowhere",
+    "pathx18": "nowhere",
+    "pathx19": "nowhere",
+    "pathx20": "nowhere",
+    "pathx21": "nowhere",
+    "pathx22": "nowhere",
+    "pathx23": "nowhere",
+    "pathx24": "nowhere",
+    "pathx25": "nowhere",
+    "pathx26": "nowhere",
+    "pathx27": "nowhere",
+    "pathx28": "nowhere",
+    "pathx29": "nowhere",
+    "pathx30": "nowhere",
+    "pathx31": "nowhere",
+    "pathx32": "nowhere",
+    "pathx33": "nowhere",
+    "pathx34": "nowhere",
+    "pathx35": "nowhere",
+    "pathx36": "nowhere",
+    "pathx37": "nowhere",
+    "pathx38": "nowhere",
+    "pathx39": "nowhere",
+    "pathx40": "nowhere",
+    "pathx41": "nowhere",
+    "pathx42": "nowhere",
+    "pathx43": "nowhere",
+    "pathx44": "nowhere",
+    "pathx45": "nowhere",
+    "pathx46": "nowhere",
+    "pathx47": "nowhere",
+    "pathx48": "nowhere",
+    "pathx49": "nowhere",
+    "pathx50": "nowhere",
+    "pathx51": "nowhere",
+    "pathx52": "nowhere",
+    "pathx53": "nowhere",
+    "pathx54": "nowhere",
+    "pathx55": "nowhere",
+    "pathx56": "nowhere",
+    "pathx57": "nowhere",
+    "pathx58": "nowhere",
+    "pathx59": "nowhere",
+    "pathx60": "nowhere",
+    "pathx61": "nowhere",
+    "pathx62": "nowhere",
+    "pathx63": "nowhere",
+    "pathx64": "nowhere",
+    "pathx65": "nowhere",
+    "pathx66": "nowhere",
+    "pathx67": "nowhere",
+    "pathx68": "nowhere",
+    "pathx69": "nowhere",
+    "pathx70": "nowhere",
+    "pathx71": "nowhere",
+    "pathx72": "nowhere",
+    "pathx73": "nowhere",
+    "pathx74": "nowhere",
+    "pathx75": "nowhere",
+    "pathx76": "nowhere",
+    "pathx77": "nowhere",
+    "pathx78": "nowhere",
+    "pathx79": "nowhere",
+    "pathx80": "nowhere",
+    "pathx81": "nowhere",
+    "pathx82": "nowhere",
+    "pathx83": "nowhere",
+    "pathx84": "nowhere",
+    "pathx85": "nowhere",
+    "pathx86": "nowhere",
+    "pathx87": "nowhere",
+    "pathx88": "nowhere",
+    "pathx89": "nowhere",
+    "pathx90": "nowhere",
+    "pathx91": "nowhere",
+    "pathx92": "nowhere",
+    "pathx93": "nowhere",
+    "pathx94": "nowhere",
+    "pathx95": "nowhere",
+    "pathx96": "nowhere",
+    "pathx97": "nowhere",
+    "pathx98": "nowhere",
+    "pathx99": "nowhere",
+    "pathx100": "nowhere"
+   }
+  },
+  {
+   "id": "12-28-t2-c1",
+   "source": "12-28 second turn c1 (types not given: strings, as the fields they resemble)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathld": "placeholder",
+    "sincex": "placeholder"
+   },
+   "refusal": [
+    "pathld (sent as \"placeholder\") is not one of this tool's parameters; probably path was meant",
+    "sincex (sent as \"placeholder\") is not one of this tool's parameters; probably since was meant",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "pathld": "nowhere",
+    "sincex": "nowhere"
+   }
+  },
+  {
+   "id": "12-28-t2-c2",
+   "source": "12-28 second turn c2 (types as c1)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathj": "placeholder",
+    "sincej": "placeholder"
+   },
+   "refusal": [
+    "pathj (sent as \"placeholder\") is not one of this tool's parameters",
+    "sincej (sent as \"placeholder\") is not one of this tool's parameters",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "pathj": "nowhere",
+    "sincej": "nowhere"
+   }
+  },
+  {
+   "id": "12-28-t2-c3",
+   "source": "12-28 second turn c3 (types as c1)",
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathd": "placeholder",
+    "sincee": "placeholder"
+   },
+   "refusal": [
+    "pathd (sent as \"placeholder\") is not one of this tool's parameters",
+    "sincee (sent as \"placeholder\") is not one of this tool's parameters",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "pathd": "nowhere",
+    "sincee": "nowhere"
+   }
+  },
+  {
+   "id": "part-c-pr-meta",
+   "source": "found under part C c1",
+   "tool": "source",
+   "open": true,
+   "arguments": {
+    "action": "pr_meta",
+    "number": 1,
+    "from_number": 0,
+    "from_number_comment": 0,
+    "from_number_foo": 0,
+    "from_numbertest": 0
+   },
+   "refusal": [
+    "from_number (sent as 0) is not one of this tool's parameters",
+    "from_number_comment (sent as 0)",
+    "from_number_foo (sent as 0)",
+    "from_numbertest (sent as 0)",
+    "A call that fits: source (action: \"pr_meta\", number: 1)"
+   ],
+   "keys": {
+    "from_number": "nowhere",
+    "from_number_comment": "nowhere",
+    "from_number_foo": "nowhere",
+    "from_numbertest": "nowhere"
+   }
+  },
+  {
+   "id": "synthetic-pathstr",
+   "source": "synthetic: pathstr and path_type as recalled on 12-24, never among the calls read",
+   "synthetic": true,
+   "tool": "household",
+   "open": true,
+   "arguments": {
+    "action": "read",
+    "pathstr": "placeholder",
+    "path_type": "placeholder"
+   },
+   "refusal": [
+    "pathstr (sent as \"placeholder\") is not one of this tool's parameters",
+    "path_type (sent as \"placeholder\") is not one of this tool's parameters",
+    "none of path and changes was given",
+    "A call that fits: household (action: \"read\", path: \"…\")"
+   ],
+   "keys": {
+    "path_type": "nowhere",
+    "pathstr": "nowhere"
+   }
+  }
+ ],
+ "verbs": [
+  {
+   "id": "verbs-read-targetx",
+   "source": "under verbs: the invented-key shape in the verb grammar",
+   "tool": "read",
+   "arguments": {
+    "targetx": "threads/placeholder"
+   },
+   "refusal": [
+    "target is required and was not given"
+   ],
+   "keys": {}
+  },
+  {
+   "id": "verbs-ask-research",
+   "source": "under verbs: research asked with no text",
+   "tool": "ask",
+   "arguments": {
+    "kind": "research"
+   },
+   "refusal": [
+    "text is required and was not given",
+    "A call that fits: ask (text: \"…\""
+   ],
+   "keys": {}
+  }
+ ]
+}

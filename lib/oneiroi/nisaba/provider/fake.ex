@@ -474,12 +474,15 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
       end)
 
     undecodable = calls |> Enum.map(&(Map.get(&1, :undecodable) || 0)) |> Enum.sum()
+    # The upstream host a stream names (brain/tools#20), when a script names one.
+    host = Enum.find_value(calls, &Map.get(&1, :host))
 
     %{
       result(request, "", false)
       | finish_reason: "tool_calls",
         tool_calls: tool_calls,
-        undecodable: undecodable
+        undecodable: undecodable,
+        host: host
     }
   end
 

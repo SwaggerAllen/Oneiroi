@@ -2873,7 +2873,7 @@ export interface ToolCall {
   comparison?: { added: string[]; changed: string[]; missing: string[]; removed_turn: boolean; verdict: 'identical' | 'same_content' | 'different' | 'cannot_compare'; words: string; };
   /** The arguments as emitted: the earliest copy the platform gets. */
   emitted?: { label: string; pieces?: string[] | null; recorded: boolean; text: string | null; undecodable?: number | null; why: string | null; };
-  head?: { at: string | null; model: string | null; round: number | null; runtime: 'platform' | 'runner' | null; };
+  head?: { at: string | null; host: string | null; model: string | null; round: number | null; runtime: 'platform' | 'runner' | null; };
   /** Whether the keys were checked: checked; unchecked, with why, the schema not known, the tool not offered or the turn's lists disagreeing; or folded, the family offered as a stub on that turn, so its keys were not offered and none counts as a fault. */
   keys_check?: { status: 'checked' | 'unchecked' | 'folded'; words: string | null; };
   line?: string | null;

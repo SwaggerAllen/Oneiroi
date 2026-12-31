@@ -118,7 +118,13 @@ defmodule Oneiroi.Brain.Tools.ToolCallView do
       action: action,
       refused: refused?(result),
       round: r["round"],
-      head: %{round: r["round"], at: at(row.at), model: row.model, runtime: runtime},
+      head: %{
+        round: r["round"],
+        at: at(row.at),
+        model: row.model,
+        host: host(runtime, r["host"]),
+        runtime: runtime
+      },
       emitted: emitted,
       received: side(received, @received, "not recorded"),
       comparison: compare(emitted, received, runtime),
@@ -160,6 +166,11 @@ defmodule Oneiroi.Brain.Tools.ToolCallView do
     label = if runtime == :runner, do: @runner_emitted, else: @platform_emitted
     %{recorded: false, text: nil, pieces: nil, undecodable: nil, why: why, label: label}
   end
+
+  # The upstream host the stream named (brain/tools#20): a runner's call,
+  # a call from before it was kept and a stream that named none have none.
+  defp host(:platform, host) when is_binary(host) and host != "", do: host
+  defp host(_runtime, _none), do: nil
 
   defp side(text, label, _why) when is_binary(text),
     do: %{recorded: true, text: text, why: nil, label: label}
@@ -542,7 +553,7 @@ defmodule Oneiroi.Brain.Tools.ToolCallView do
     [
       "Turn #{call.turn_ref}, call #{call.number} of #{call.of}: #{call.tool}" <>
         if(call.action, do: " (action #{call.action})", else: "") <>
-        " · round #{head.round || "unknown"} · #{head.at || "time unknown"} · model #{head.model || "unreported"} · #{head.runtime}",
+        " · round #{head.round || "unknown"} · #{head.at || "time unknown"} · model #{head.model || "unreported"} · host #{Map.get(head, :host) || "not recorded"} · #{head.runtime}",
       call.comparison.words,
       panel(call.emitted),
       panel(call.received),
@@ -558,12 +569,17 @@ defmodule Oneiroi.Brain.Tools.ToolCallView do
   end
 
   defp panel(%{recorded: true, text: text, label: label} = side) do
+    # A platform stream's count (brain/tools#20): zero said as 0, and a
+    # count never kept said so, never left blank. A runner has no stream.
     undecodable =
-      case Map.get(side, :undecodable) do
-        n when is_integer(n) and n > 0 ->
+      case {Map.get(side, :pieces), Map.get(side, :undecodable)} do
+        {pieces, n} when is_list(pieces) and is_integer(n) ->
           " (#{n} stream #{if n == 1, do: "event", else: "events"} could not be decoded)"
 
-        _none ->
+        {pieces, _none} when is_list(pieces) ->
+          " (stream events that could not be decoded: not recorded)"
+
+        _runner ->
           ""
       end
 
@@ -619,7 +635,7 @@ defmodule Oneiroi.Brain.Tools.ToolCallView do
       turn_ref: turn.turn_ref,
       session_key: turn.session_key,
       number: number,
-      head: %{round: nil, at: at(line.sent_at), model: line.model, runtime: runtime},
+      head: %{round: nil, at: at(line.sent_at), model: line.model, host: nil, runtime: runtime},
       emitted: emitted,
       comparison: cannot(emitted.why),
       shown_back: nil,

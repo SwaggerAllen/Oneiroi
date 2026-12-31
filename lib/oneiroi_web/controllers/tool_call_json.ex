@@ -113,7 +113,12 @@ defmodule OneiroiWeb.ToolCallJSON do
         why: %Schema{type: :string, nullable: true},
         label: %Schema{type: :string},
         pieces: %Schema{type: :array, items: %Schema{type: :string}, nullable: true},
-        undecodable: %Schema{type: :integer, nullable: true}
+        undecodable: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "A platform stream's events that could not be decoded (brain/tools#20): 0 when none was counted, null when no count was kept."
+        }
       }
     }
   end
@@ -135,11 +140,17 @@ defmodule OneiroiWeb.ToolCallJSON do
         action: %Schema{type: :string, nullable: true},
         head: %Schema{
           type: :object,
-          required: [:round, :at, :model, :runtime],
+          required: [:round, :at, :model, :host, :runtime],
           properties: %{
             round: %Schema{type: :integer, nullable: true},
             at: %Schema{type: :string, nullable: true},
             model: %Schema{type: :string, nullable: true},
+            host: %Schema{
+              type: :string,
+              nullable: true,
+              description:
+                "The upstream host OpenRouter named as serving the call (brain/tools#20); null when not recorded: a stream that named none, a call from before it was kept, or a runner's call."
+            },
             runtime: %Schema{type: :string, enum: ~w(platform runner), nullable: true}
           }
         },
