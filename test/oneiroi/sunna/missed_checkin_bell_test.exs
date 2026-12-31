@@ -2,7 +2,10 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
   @moduledoc """
   sunna/checkins#22: a check-in recorded missed rings the witness's bell
   once, naming it, whose it is, its due time in its scope's zone and why;
-  a check-in that ran, or one skipped by design, rings nothing.
+  a check-in that ran, or one skipped by design, rings nothing. It is
+  counted toward the badge (the house's once, on the first resident's
+  bell), and a pause, of the resident or the house queue, does not hide
+  it.
   """
   use Oneiroi.DataCase, async: true
 
@@ -34,6 +37,15 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
     {:ok, id: r.id, h: w.id, a: a, account: w.id}
   end
 
+  # What the bell's badge and the check-in's count of what waits on him
+  # count (brain#174, sunna/checkins#22): rung on this bell and counted.
+  defp counted(id),
+    do:
+      Enum.filter(
+        NeedsYou.list(id),
+        &(&1.kind != "notifications" and &1.counted != false and NeedsYou.queue_rings?(&1))
+      )
+
   defp missed(id), do: Enum.filter(NeedsYou.list(id), &(&1.kind == "checkin_missed"))
   defp tick(c, seconds), do: Clock.Fake.advance(seconds) && Sunna.tick(c.id)
   defp house_tick(c, seconds), do: Clock.Fake.advance(seconds) && Seshat.tick_house_checkins(c.h)
@@ -61,8 +73,9 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
     assert [e] = missed(c.id)
     assert e.ref == "house:evening:2026-12-10"
     assert e.screen == "schedule" and e.about.kind == "house"
-    assert e.counted == false
+    assert e.counted == true
     assert e.about.rings
+    assert [^e] = counted(c.id)
 
     assert {:ok, [%{"kind" => "checkin_missed", "ref" => "house:evening:2026-12-10"}]} =
              NeedsYouPushWorker.push(c.id, c.account)
@@ -120,7 +133,8 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
     assert missed(c.id) == []
   end
 
-  test "a paused resident schedules nothing, so nothing rings", c do
+  test "a check-in missed while she is paused is recorded and rings: pauses are not respected",
+       c do
     {:ok, _} = Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a)
 
     {:ok, _} =
@@ -131,9 +145,55 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
         reason: "away"
       })
 
+    # 07:00 passes with nothing claimed, and her window closes at 07:15.
+    Clock.Fake.advance(3600)
+    assert :skipped = Sunna.tick(c.id)
+    assert missed(c.id) == []
+    Clock.Fake.advance(16 * 60)
+    assert :skipped = Sunna.tick(c.id)
+
+    assert [e] = missed(c.id)
+    assert e.ref == "resident:morning:2026-12-10" and e.counted
+    assert [^e] = counted(c.id)
+    # Nothing ran: no task was opened for her while she is paused.
+    assert Sunna.queue_tasks(c.h, project: "check-ins") == []
+    # A second tick makes no second entry.
+    Clock.Fake.advance(60)
+    Sunna.tick(c.id)
+    assert [^e] = missed(c.id)
+  end
+
+  test "a lapsed resident's check-in is not recorded missed: she is not active", c do
+    {:ok, _} = Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a)
+
+    {:ok, _} =
+      AgathosDaimon.Router.dispatch(%AgathosDaimon.Commands.LapseResident{
+        actor: c.a,
+        at: Clock.now(),
+        id: c.id,
+        reason: "lapsed"
+      })
+
     Clock.Fake.advance(2 * 3600)
     assert :skipped = Sunna.tick(c.id)
     assert missed(c.id) == []
+  end
+
+  test "a paused house queue does not stop a house check-in being recorded missed", c do
+    :ok = Sunna.queue_pause(c.h, "away", c.a)
+    unfit_house(c)
+    house_tick(c, 13 * 3600 + 16 * 60)
+    assert [%{ref: "house:evening:2026-12-10", counted: true}] = missed(c.id)
+  end
+
+  test "the house's miss is counted once for the household, not once a resident", c do
+    second = Fixtures.resident!(%{id: c.account})
+    Fixtures.agreed!(second.id, c.account)
+    unfit_house(c)
+    house_tick(c, 13 * 3600 + 16 * 60)
+    assert [_] = missed(c.id)
+    assert [_] = missed(second.id)
+    assert length(counted(c.id)) + length(counted(second.id)) == 1
   end
 
   test "a missed house check-in rings on the household's first resident's bell alone", c do
@@ -152,6 +212,7 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
     {:ok, _} = Sunna.set_checkin(c.id, "morning", "Morning", "07:00", c.a)
     tick(c, 3600 + 16 * 60)
     assert [_] = missed(c.id)
+    assert [_] = counted(c.id)
 
     {:ok, _} =
       AgathosDaimon.Router.dispatch(%PauseResident{
@@ -162,9 +223,10 @@ defmodule Oneiroi.Sunna.MissedCheckinBellTest do
       })
 
     Clock.Fake.advance(47 * 3600)
-    assert [_] = missed(c.id)
+    assert [_] = counted(c.id)
     Clock.Fake.advance(3600)
     assert missed(c.id) == []
+    assert counted(c.id) == []
   end
 
   test "the next claim takes it off the bell", c do

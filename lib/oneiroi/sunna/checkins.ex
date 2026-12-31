@@ -157,6 +157,11 @@ defmodule Oneiroi.Sunna.Checkins do
     do: Firings.checkin_step(resident_id, checkin, day, local, quiet, outcome, actor)
   )
 
+  @doc "See `Firings.miss_step/6`."
+  defexport(miss_step(resident_id, checkin, day, local, outcome, actor),
+    do: Firings.miss_step(resident_id, checkin, day, local, outcome, actor)
+  )
+
   @doc "See `Firings.retry_checkin/3`."
   defexport(retry_checkin(id, key, actor), do: Firings.retry_checkin(id, key, actor))
 

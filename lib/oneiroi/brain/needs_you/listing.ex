@@ -61,7 +61,7 @@ defmodule Oneiroi.Brain.NeedsYou.Listing do
     # Truss daemon status and failed starts.
     Oneiroi.Brain.NeedsYou.Truss,
     # A check-in recorded missed, hers or the house's (sunna/checkins#22):
-    # pushed, never counted.
+    # pushed and counted, the house's once.
     Oneiroi.Brain.NeedsYou.MissedCheckins
   ]
 

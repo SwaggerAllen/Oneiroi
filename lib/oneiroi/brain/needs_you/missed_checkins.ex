@@ -3,13 +3,13 @@ defmodule Oneiroi.Brain.NeedsYou.MissedCheckins do
   A check-in recorded missed, on the witness's bell (sunna/checkins#22):
   one entry an occurrence, naming the check-in, whose it is (hers or the
   house's), its due time in its scope's zone and why it was missed,
-  pushed once as any new entry is (brain#77) and never counted
-  (brain#174). It stands until its schedule's next occurrence is claimed,
+  pushed once as any new entry is (brain#77) and counted toward the
+  badge while it stands. It stands until its schedule's next occurrence is claimed,
   or for two days.
 
   A house check-in's miss is the house's: on every resident's bell in the
-  household, ringing on the first resident's alone, so the push sends it
-  once. Its ref is the occurrence (scope, key and day), so no tick,
+  household, ringing and counted on the first resident's alone, so the
+  push sends it once and the witness's badge counts it once. Its ref is the occurrence (scope, key and day), so no tick,
   restart or replay rings it again.
   """
   @behaviour Oneiroi.Brain.NeedsYou.Source
@@ -40,7 +40,7 @@ defmodule Oneiroi.Brain.NeedsYou.MissedCheckins do
       since: m.at,
       # The Time tab: hers, or for a house check-in's the house's (`about.kind`).
       screen: "schedule",
-      counted: false,
+      counted: true,
       about: %{
         what: m.words,
         reason: m.reason,

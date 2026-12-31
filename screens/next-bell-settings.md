@@ -140,8 +140,8 @@ header's bell and gear. Built 2026-11-10.
   that was missed", for each occurrence recorded missed, hers or the
   house's, its line the server's words (which check-in, whose, its due
   time in its scope's zone, and why), opening her Time tab for hers and
-  the house's Time tab for the house's. Pushed once, never counted; a
-  house check-in's rings on the house's first resident's bell alone.
+  the house's Time tab for the house's. Pushed once and counted in the badge; a
+  house check-in's rings, and is counted, on the house's first resident's bell alone. One missed while she was paused is there too.
 - **Feedback:** "Something's off" or "An idea", Lily's placeholder
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.
