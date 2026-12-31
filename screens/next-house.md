@@ -433,9 +433,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   nothing, on a document the screen can display. It names that activity
   and the revision it opens (`1.2 · the document @ 0123456`) and opens
   the document screen at that revision bound to that activity, where the
-  review is submitted. A held review (an open question, its layer still
-  to open, blocked, waived, waiting on its merge), and a pull request or
-  external page the screen cannot display, give no button. With two or
+  review is submitted; a pull request's or an external page's opens the
+  page its activity page's **Review it** opens (the document screen at
+  its artifact, bound to no activity). A held review (an open question,
+  its layer still to open, blocked, waived, waiting on its merge, a pull
+  request with no revision the platform can read) gives no button. With two or
   more hers to submit now, the first in the task's layer order (on the
   story's #2, `2.2` before `2.5`); never a menu. In every view.
 - **Sort by dependencies** (sunna#244 to #247).

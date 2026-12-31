@@ -433,7 +433,7 @@ export const boundDocContext: DocumentContext = { ...docContext, binding: review
 export const weekAt = (path: string, at?: string | null): HouseDoc =>
   at === OPENED ? { ...weekDoc, path, commit: OPENED, head: HEAD } : { ...weekDoc, path, content: '# The week\n\nMonday: the river essay, second draft.\n\nTuesday: review.', commit: HEAD, head: HEAD };
 
-/** The viewer's reviews on the backlog's cards (sunna/queue#44): one submittable on #1; on #2 two submittable, one held behind its layer, and its pull request's, read on its own page; on #3 only a held one. */
+/** The viewer's reviews on the backlog's cards (sunna/queue#44): one submittable on #1; on #2 two submittable, one held behind its layer, and its pull request's, waiting on its merge; on #3 a held one, then a pull request's hers to submit, read on its own page. */
 export const reviewEntry = (task: number, act: string, more: Partial<ReviewEntry> = {}): ReviewEntry => ({
   task,
   act,
@@ -460,8 +460,9 @@ export const reviewEntries: { entries: ReviewEntry[] } = {
     reviewEntry(2, '2.2', { artifact: 'house/rookery:doc/herons.md' }),
     reviewEntry(2, '2.5', { artifact: 'house/rookery:doc/herons.md', position: 1 }),
     reviewEntry(2, '2.3', { artifact: 'house/rookery:doc/herons.md', revision: HEAD, layer: 2, hold: reviewHold('layer_to_open', 'waits for layer 3 to open', { layer: 3 }), submittable: false }),
-    reviewEntry(2, '2.4', { artifact: 'github:pr/236', slot: 'pr', revision: '2222222bbbb', readable: false, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/236' }, submittable: false }),
+    reviewEntry(2, '2.4', { artifact: 'github:pr/236', slot: 'pr', revision: '2222222bbbb', readable: false, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/236' }, hold: reviewHold('awaiting_merge', 'approved: waits for its pull request to merge'), submittable: false }),
     reviewEntry(3, '3.2', { hold: reviewHold('question_open', 'waits on 3.2/q1', { questions: ['3.2/q1'] }), submittable: false }),
+    reviewEntry(3, '3.4', { artifact: 'github:pr/241', slot: 'pr', revision: '4444444dddd', readable: false, layer: 2, opens: { kind: 'pull_request', url: 'https://github.com/SwaggerAllen/Oneiroi/pull/241' } }),
   ],
 };
 

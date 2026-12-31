@@ -402,12 +402,16 @@ function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
 }
 
 /**
- * Where the card's Review button goes (client#58): the document screen at
- * the entry's revision, bound to that activity, where its decision is
- * submitted. Only an entry the server says is hers to submit now gets a
- * button, and such an entry is always readable there (sunna/queue#44).
+ * Where the card's Review button goes (client#58): for an entry the
+ * document screen can display, that screen at the entry's revision, bound
+ * to that activity, where its decision is submitted; for one read only on
+ * its own page (another repository's pull request, an external page), the
+ * very target its activity page's Review it opens, through the same
+ * function. Only an entry the server says is hers to submit now gets a
+ * button (sunna/queue#44).
  */
-function reviewPath(e: Pick<ReviewEntry, 'act' | 'artifact' | 'revision'>): string {
+function reviewPath(e: Pick<ReviewEntry, 'act' | 'artifact' | 'revision' | 'readable'>): string {
+  if (!e.readable) return workPath.reviewIt(e.artifact ?? '');
   const artifact = unpinned(e.artifact ?? '');
   return workPath.doc(e.revision ? `${artifact}@${e.revision}` : artifact, e.act);
 }
@@ -433,8 +437,7 @@ function EntryLine({ e }: { e: ReviewEntry }) {
  * viewer's reviews on the task is hers to submit right now, by the
  * server's own check (sunna/queue#44), never a menu. With several, the
  * first in the task's layer order, the order the server gives them. A
- * held, waiting or waived review, or one read only on its own page, shows
- * nothing here.
+ * held, waiting or waived review shows nothing here.
  */
 function ReviewButton({ entries }: { entries: ReviewEntry[] }) {
   const nav = useWorkNav();

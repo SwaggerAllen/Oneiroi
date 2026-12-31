@@ -116,6 +116,17 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     body
   end
 
+  # The unbound read, as the activity page's Review it opens it.
+  defp context(ctx, citation) do
+    body =
+      ctx.conn
+      |> get("/v1/documents/context", %{citation: citation})
+      |> json_response(200)
+
+    assert_schema(body, "DocumentContext", OneiroiWeb.ApiSpec.spec())
+    body
+  end
+
   defp entries(ctx) do
     body = ctx.conn |> get("/v1/household/queue/reviews") |> json_response(200)
     assert_schema(body["entries"], "ReviewEntryList", spec_with_list())
@@ -1112,7 +1123,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   defp approve(ctx, n, act, sha),
     do: move(ctx, n, act, "decide", %{outcome: "approved", note: "fine", pin: sha}).status
 
-  test "sunna/queue#44: only a review hers to submit now is flagged; held, waiting, question-held, waived and unreadable ones are not, and two ready ones are both, in layer order",
+  test "sunna/queue#44: only a review hers to submit now is flagged; held, waiting, question-held and waived ones are not, an external page or pull request at a pin is, and two ready ones are both, in layer order",
        ctx do
     sha = last(ctx, @plan)
     ready = task!(ctx, [[review(ctx, ctx.plan)]])
@@ -1135,6 +1146,9 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     waived = task!(ctx, [[review(ctx, ctx.plan)], [draft(ctx, ctx.plan)]])
     assert move(ctx, waived, "#{waived}.1", "decide", %{outcome: "waived"}).status == 200
     external = task!(ctx, [[review(ctx, "https://example.com/essay@abc1234")]])
+    unpinned = task!(ctx, [[review(ctx, "https://example.com/unpinned")]])
+    pr = "https://github.com/someone/else/pull/5@def5678"
+    pull = task!(ctx, [[review(ctx, pr)]])
     two = task!(ctx, [[review(ctx, ctx.plan), review(ctx, ctx.other, %{name: "Other"})]])
 
     assert flagged(ctx, ready) == [{"#{ready}.1", true}]
@@ -1142,20 +1156,34 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert flagged(ctx, later) == [{"#{later}.2", false}]
     assert flagged(ctx, asked) == [{"#{asked}.1", false}]
     assert flagged(ctx, waived) == [{"#{waived}.1", false}]
-    # Its approval is not held, but the document screen cannot show it.
-    assert flagged(ctx, external) == [{"#{external}.1", false}]
+    # Read only on its own page, its approval held by nothing: flagged,
+    # and taken where its activity page's Review it opens it.
+    assert flagged(ctx, external) == [{"#{external}.1", true}]
+    assert flagged(ctx, pull) == [{"#{pull}.1", true}]
+    # With no revision the platform can read, its approval is held.
+    assert flagged(ctx, unpinned) == [{"#{unpinned}.1", false}]
     assert flagged(ctx, two) == [{"#{two}.1", true}, {"#{two}.2", true}]
 
-    # A flagged entry opens the document screen, where it is submitted.
-    for e <- entries(ctx),
-        e["submittable"],
-        do: assert(e["opens"] == %{"kind" => "document", "url" => nil} and e["readable"])
+    # A flagged entry is readable on the document screen bound to it, or
+    # read only on its own page, where the unbound screen at its artifact
+    # (the activity page's Review it) answers this review at its revision.
+    for e <- entries(ctx), e["submittable"] do
+      if e["readable"] do
+        assert e["opens"] == %{"kind" => "document", "url" => nil}
+      else
+        c = context(ctx, e["artifact"])
+        assert c["review"]["act"] == e["act"]
+        assert c["revision"] == e["revision"]
+      end
+    end
 
     # The route agrees: each readable review flagged is approved, each not refused.
     assert approve(ctx, blocked, "#{blocked}.1", sha) in 400..499
     assert approve(ctx, later, "#{later}.2", sha) in 400..499
     assert approve(ctx, asked, "#{asked}.1", sha) in 400..499
     assert approve(ctx, ready, "#{ready}.1", sha) == 200
+    assert approve(ctx, external, "#{external}.1", "abc1234") == 200
+    assert approve(ctx, pull, "#{pull}.1", "def5678") == 200
     # Approved, it has left her: no entry, so no button.
     assert flagged(ctx, ready) == []
   end
@@ -1167,7 +1195,12 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
        ctx do
     :rand.seed(:exsss, {44, 12, 29})
     sha = last(ctx, @plan)
-    steps = [review(ctx, ctx.plan), draft(ctx, ctx.plan)]
+    # A house document and an external page read only on its own page.
+    steps = [
+      review(ctx, ctx.plan),
+      review(ctx, "https://example.com/walk@abc1234"),
+      draft(ctx, ctx.plan)
+    ]
 
     tasks =
       for _ <- 1..8 do
@@ -1186,7 +1219,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
 
           es ->
             e = Enum.random(es)
-            status = approve(ctx, n, e["act"], sha)
+            status = approve(ctx, n, e["act"], e["revision"] || sha)
 
             assert e["submittable"] == (status == 200),
                    "#{e["act"]}: flagged #{e["submittable"]}, hold #{inspect(e["hold"])}, route #{status}"

@@ -142,8 +142,30 @@ describe("client#58: a backlog card's one Review button, only for a review hers 
     expect(links.map((l) => l.getAttribute('href'))).toEqual([docHref('1.4', B)]);
   });
 
-  it('a pull request entry the screen cannot display: no button', async () => {
-    const read = show([entry('2.4', { artifact: 'github:pr/321', slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' }, submittable: false })]);
+  it('a pull request review hers to submit: one button, to the very page its activity page\'s Review it opens', async () => {
+    const pr = 'github/o/r:pr/321';
+    show([entry('2.4', { artifact: pr, slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
+    const links = await screen.findAllByRole('link', { name: /^Review / });
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.reviewIt(pr)));
+    // The activity page's target: the document screen at its artifact, bound to no activity.
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(pr)));
+    expect(links[0].getAttribute('href')).not.toContain('review=');
+    expect(links[0].getAttribute('href')).not.toContain('github.com');
+    fireEvent.click(links[0]);
+    await waitFor(() => expect(window.location.hash).toBe(workHref(workPath.doc(pr))));
+  });
+
+  it('an external page review hers to submit: one button, to its activity page\'s target at its own pin', async () => {
+    const page = 'https://example.com/essay@abc1234';
+    show([entry('2.4', { artifact: page, slot: null, revision: 'abc1234', readable: false, opens: { kind: 'activity', url: null } })]);
+    const links = await screen.findAllByRole('link', { name: /^Review / });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([workHref(workPath.reviewIt(page))]);
+  });
+
+  it('a pull request review held (no revision the platform can read): no button', async () => {
+    const h: ReviewHold = { kind: 'no_revision', words: 'no revision the platform can read' };
+    const read = show([entry('2.4', { artifact: 'github/o/r:pr/321', slot: 'pr', revision: null, readable: false, hold: h, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' }, submittable: false })]);
     await screen.findByText('Build');
     await waitFor(() => expect(read).toHaveBeenCalled());
     noButton();
