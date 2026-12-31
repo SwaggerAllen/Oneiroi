@@ -211,3 +211,7 @@ The presence pass leaves the night chain because it is now a step of a task its 
 ## #11
 
 The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
+
+## #21
+
+A claim recorded late that is read as failed leaves the round claimed and never run, and its failure record then says so falsely; a late outcome read as failed is reported as a failure of a round that ran. The claim's event is on the log either way.

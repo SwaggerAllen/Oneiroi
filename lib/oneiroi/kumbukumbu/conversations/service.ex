@@ -56,13 +56,36 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
         # task and activity), shown beside its title.
         label = opts |> Keyword.get(:label) |> session_label()
 
-        with :ok <-
-               dispatch_open(resident_id, key, kind, adapter, participants, actor,
-                 private: private?,
-                 label: label,
-                 work: work(kind, Keyword.get(opts, :work))
-               ),
-             do: {:ok, key}
+        case dispatch_open(resident_id, key, kind, adapter, participants, actor,
+               private: private?,
+               label: label,
+               work: work(kind, Keyword.get(opts, :work))
+             ) do
+          :ok -> {:ok, key}
+          {:error, %{cause: :consistency_timeout} = late} -> readable(resident_id, key, late, 0)
+          {:error, _} = failed -> failed
+        end
+    end
+  end
+
+  # Recorded, its read copy late (kumbukumbu/conversations#5): the
+  # session is the caller's, so it goes on with the key once the row can
+  # be read. Not before: the turn reads the row (its kind, its privacy,
+  # its audience), and a row not there yet would read as no session. Still
+  # unreadable after the wait, the late error stands, carrying the key, so
+  # the caller can say the session was opened rather than that it failed.
+  @late_poll_ms 100
+  defp readable(resident_id, key, late, waited) do
+    cond do
+      session_kind(resident_id, key) != nil ->
+        {:ok, key}
+
+      waited >= Config.fetch!(:kumbukumbu, :late_session_wait_ms) ->
+        {:error, %{late | details: Keyword.put(late.details || [], :key, key)}}
+
+      true ->
+        Process.sleep(@late_poll_ms)
+        readable(resident_id, key, late, waited + @late_poll_ms)
     end
   end
 

@@ -182,6 +182,8 @@ Decided in the build:
 
 - **#11 An occurrence held past midnight belongs to the day it was due.** (Adds to sunna#13 and sunna/checkins#7.) An occurrence of any schedule on a resident's clock still held when her local day turns, by a quiet-hours hold whose quiet hours cross midnight or by the digest hold's wait (#6), is claimed once when its hold ends, for the day it was due: its snapshot names that day and its time on it, and the next day's occurrence of the same check-in is its own. It ends as a same-day hold does (sunna#13): at its end, or held again by quiet hours, or by the digest's wait. Quiet hours that cross midnight end on the next calendar day in her zone, a clock change between included. Each hold is under a day, so only the previous day's held occurrences are carried.
 
+- **#21 A round's claim or record, and a check-in's miss or deferral, recorded late is made.** (Adds to sunna#29 and sunna#39.) A round claimed with the read copy late is claimed, and the round runs in its own conversation (kumbukumbu/conversations#5); a round's outcome, a missed check-in and a deferred wake recorded late count as recorded. A claim already held writes nothing, so it is never late.
+
 ## #2 Depends on
 
 Boundary deps, as `Oneiroi.Sunna.Checkins` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/clock, sunna/commands, sunna/error, sunna/events, sunna/free_time, sunna/queue, sunna/rules, sunna/schedules, sunna/store, sunna/wake, sunna/work.

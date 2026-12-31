@@ -167,6 +167,8 @@ Each is a named test, and its reviews check against it: call records and their r
 18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
 
+- **#5 A conversation whose open is recorded late is opened.** When opening a conversation is recorded and its read copy has not caught up within the dispatch's wait, the open waits, up to `KUMBUKUMBU_LATE_SESSION_WAIT_MS` (15 seconds, a bound), for the conversation to be readable, then gives its key as any open does. Still unreadable after that, the caller is told the open was recorded late, with the key, never that it failed. Every caller of the open is covered: free time, rounds, the scene and night passes, the work loop and its step runs, the backfill, the API, and the succession's judging, packet and encounter threads.
+
 ## Depends on
 
 What its code calls, as its nested boundary declares it.

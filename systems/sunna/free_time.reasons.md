@@ -178,3 +178,7 @@ she can choose, and saying where privacy ends keeps the choice hers.
 
 ## sunna#96
 A run whose closing turn was never recorded is not a pass in progress, and treating it as one let a missing bookkeeping row hold the house's work for hours, with nothing on any screen saying why. Asking the conversation whether it is still going is the fact the rule was standing in for.
+
+## #5
+
+A late read copy is not a failure of the slot: the record is on the log and the read copy catches up. Six slots in a row from 2026-12-29 were recorded failed on that kind while check-ins and work runs woke all day, so free time lost its runs to the slowest read copy of the hour. Reading a late record as failed would also put a run the budget already paid for in front of her again.
