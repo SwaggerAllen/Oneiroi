@@ -185,6 +185,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
   defp waiting_label("theme_proposal"), do: "theme proposal(s) of hers to answer"
   defp waiting_label("activity"), do: "house queue step(s) of his ready"
   defp waiting_label("contract_to_answer"), do: "agreement version(s) to answer"
+  defp waiting_label("checkin_missed"), do: "missed check-in(s) to look at"
   defp waiting_label("remote_public"), do: "public remote(s) to look at"
   # A kind added to his list after this line was written is named by its
   # kind, never a crash (brain#115; the witness, 2026-11-24: three house

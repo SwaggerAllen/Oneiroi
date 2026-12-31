@@ -49,10 +49,29 @@ defmodule Oneiroi.Sunna.Tick.Worker do
       {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] ->
         tick_active(resident_id)
 
-      # Suspended residents schedule nothing (spec §6.7).
+      # A paused resident schedules nothing, but a check-in missed while
+      # she is paused is recorded and rings: pauses are not respected
+      # (sunna/checkins#22).
+      {:ok, %{state: "paused"}} ->
+        tick_paused(resident_id)
+
+      # Other suspended residents schedule nothing (spec §6.7).
       _other ->
         :skipped
     end
+  end
+
+  defp tick_paused(resident_id) do
+    local = Schedules.local_now(resident_id)
+    day = Clock.local_day(local)
+    checkins = Scope.resident(resident_id, fn -> Store.checkins() end)
+    outcomes = outcomes(resident_id, day, checkins)
+
+    for checkin <- checkins do
+      Checkins.miss_step(resident_id, checkin, day, local, Map.get(outcomes, checkin.key), @actor)
+    end
+
+    :skipped
   end
 
   defp tick_active(resident_id) do

@@ -114,6 +114,8 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   runner: 'Her runner',
   // A correction she made, or a proposal of his she accepted (seshat#139): unread until he opens it.
   memory_notice: 'A correction she made',
+  // A check-in recorded missed, hers or the house's (sunna/checkins#22): pushed, never counted.
+  checkin_missed: 'A check-in that was missed',
   ...TRUSS_WORDS,
   // Her coder's six (sunna#217 to #219), the queue's.
   ...CODER_WORDS,
@@ -159,6 +161,8 @@ const noticeHref = (e: NeedsYouEntry, slug: string) => {
   const n = filingOf(e.ref);
   return inHers(n === null ? HREF.records : `#/records/reports/${n}`, slug);
 };
+/** A missed check-in opens its Time tab: hers, or the house's for a house check-in's (sunna/checkins#22). */
+const missedHref = (e: NeedsYouEntry, slug: string) => (e.about.kind === 'house' ? '#/house/time' : inHers(HREF.schedule, slug));
 const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
 
 /** What waits on you and on her: exported for its test, which renders it without the modal. */
@@ -242,7 +246,7 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : e.kind === 'memory_notice' ? noticeHref(e, slug) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : e.kind === 'memory_notice' ? noticeHref(e, slug) : e.kind === 'checkin_missed' ? missedHref(e, slug) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
