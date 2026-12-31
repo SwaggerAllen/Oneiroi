@@ -167,6 +167,10 @@ defmodule Oneiroi.Seshat.Commands do
     use Oneiroi.Command, fields: [:id, :path, :decision, :note, :hash]
   end
 
+  defmodule FailPieceDraft do
+    use Oneiroi.Command, fields: [:id, :path, :decided_at, :reason]
+  end
+
   defmodule DraftPiece do
     use Oneiroi.Command, fields: [:id, :path, :draft_url]
   end

@@ -11,6 +11,7 @@ paths:
   - lib/oneiroi_web/controllers/route_json.ex
   - lib/oneiroi_web/controllers/presence_controller.ex
   - sdk/reader/**
+  - sdk/test/fixtures/substack_archive.json
   - priv/repo/migrations/*_xenia_*.exs
   - test/oneiroi/xenia/**
   - test/fixtures/reader/**

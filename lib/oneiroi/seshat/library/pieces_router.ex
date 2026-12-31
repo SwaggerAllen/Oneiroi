@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.Library.PiecesRouter do
     aggregate: "Oneiroi.Seshat.Library.Pieces",
     prefix: "pieces-",
     commands: "Oneiroi.Seshat.Commands",
-    dispatching: ~w(ReviewPiece DraftPiece)
+    dispatching: ~w(ReviewPiece DraftPiece FailPieceDraft)
 
   alias Oneiroi.Seshat.Error
 

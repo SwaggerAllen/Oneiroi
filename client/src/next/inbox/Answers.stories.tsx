@@ -37,6 +37,7 @@ const answers = (over: ApiMocks = {}): ApiMocks => ({
   pieces: {
     for_review: [{ path: 'writing/quiet-hours.md', kind: 'writing', ask: 'Review the piece', title: 'Quiet hours', written_at: '2026-11-28T00:00:00Z', last: { state: 'declined', note: 'The ending is rushed.', decided_at: '2026-11-27T00:00:00Z' } }],
     approved: [],
+    not_drafted: [{ path: 'writing/flight.md', title: 'Flight', state: 'not_drafted', note: null, draft_url: null, decided_at: '2026-11-28T00:00:00Z', failed_at: '2026-11-28T00:15:00Z', failed_reason: 'The editor never loaded.' }],
     drafted: [{ path: 'writing/labels.md', title: 'Labels', state: 'drafted', note: null, draft_url: 'https://example.substack.com/p/draft', decided_at: '2026-11-28T00:00:00Z' }],
   },
   plugins: {
@@ -60,6 +61,7 @@ export const AskForTool: Story = { args: { entry: entry('ask', 4) } };
 export const ReplyToApprove: Story = { args: { entry: entry('reply_to_approve', 7) } };
 export const ReplyToSend: Story = { args: { entry: entry('reply_to_send', 8) } };
 export const PieceToReview: Story = { args: { entry: entry('piece_to_review', 'writing/quiet-hours.md') } };
+export const PieceNotDrafted: Story = { args: { entry: entry('piece_not_drafted', 'writing/flight.md') } };
 export const PieceToPublish: Story = { args: { entry: entry('piece_to_publish', 'writing/labels.md') } };
 export const PluginProposal: Story = { args: { entry: entry('plugin_proposal', 2) } };
 export const Loading: Story = { parameters: env({ api: { asks: PENDING } }) };

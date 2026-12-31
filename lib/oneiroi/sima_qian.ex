@@ -86,6 +86,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how many events one read of the export decodes, and one batch of a day's lines holds at once (sima-qian#94): a day held whole, read, encoded and decoded again, was hundreds of megabytes on a long session's day, and the backup was killed for memory every night from 2026-12-15"},
+      {:export_read_bytes, "SIMA_QIAN_EXPORT_READ_BYTES",
+       cast: :integer,
+       default: "2000000",
+       tag: :bound,
+       usage:
+         "the most bytes of stored events one read of the export receives, its index's and a day's alike, a larger event read alone (sima-qian#101): a read's decoding peaks at some forty times its bytes, and bounded by its count alone a read of twenty-five 1.9 MB traversal runs took the node up by 1.7 to 2 GB in under two seconds, so the nightly backup killed the instance twice a day and landed nothing after 2026-12-12"},
       {:export_memory_bytes, "SIMA_QIAN_EXPORT_MEMORY_BYTES",
        cast: :integer,
        default: "1400000000",
@@ -161,13 +167,13 @@ defmodule Oneiroi.SimaQian do
        default: "268435456",
        tag: :bound,
        usage:
-         "the largest single file a backup sends to the repository, in bytes (sima-qian#100): Gitea holds a change-files call whole, so a larger file is left out by name, the rest of the run lands and the run fails without its watermark; this node streams what it sends whatever the size, so the bound is the repository server's memory, not this node's"},
+         "the largest single file a backup sends to the repository, in bytes (sima-qian#102): a day's lines past it are written in parts each under it; Gitea holds a change-files call whole, so any other larger file is left out by name, the rest of its day lands and the run fails without that day's watermark; this node streams what it sends whatever the size, so the bound is the repository server's memory, not this node's"},
       {:export_disk_bytes, "SIMA_QIAN_EXPORT_DISK_BYTES",
        cast: :integer,
        default: "1200000000",
        tag: :bound,
        usage:
-         "the most bytes a backup's staging directory in the temp dir holds before its export stops by name (sima-qian#100): the temporary storage is 2GB on Render, and the instance was evicted past it (2026-12-26); a catch-up of many days is what fills it"},
+         "the most bytes a backup's staging directory in the temp dir holds before its export writes another day, or it stops by name (sima-qian#102): the temporary storage is 2GB on Render, and the instance was evicted past it (2026-12-26); a catch-up stages a day at a time, so the bound is on a day, never the backlog"},
       {:commit_files, "SIMA_QIAN_COMMIT_FILES",
        cast: :integer,
        default: "200",

@@ -448,3 +448,12 @@ The group's transaction ran past DBConnection's fifteen-second checkout default 
 ## #10
 
 A draft made twice is a second post waiting on her publication, and a path alone is used again when a piece is rewritten and approved anew, so the approval's time is what tells one draft from the next. Reporting only while the same approval is listed keeps an old address off a new approval.
+Text until PR #557.
+
+## #11
+
+A new approval at the same path needs its own draft. Editing the file leaves an existing Substack draft publishable, so losing the watch would lose its public address. The public list supplies the post number and address without a browser or model. Checking it hourly avoids paying for every five-minute wait. Rediscovery keeps one source of truth at the cost of up to an hour before retry and a missed report if the post has left the newest twenty.
+
+## #12
+
+Counting before each run bounds the cost even across restarts. A path can be approved again after a correction, so the limit belongs to the approval. A separate run gives each piece its own turn budget. A rewrite already waiting for review needs only one request for the witness's decision.

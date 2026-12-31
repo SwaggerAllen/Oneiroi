@@ -74,6 +74,7 @@ defmodule OneiroiWeb.Routes.Xenia do
        :decide_reply},
       {:witness, :post, "/residents/:id/replies/:number/sent", :CorrespondenceController, :sent},
       {:witness, :get, "/residents/:id/reader/pieces", :ReaderController, :pieces},
+      {:witness, :post, "/residents/:id/reader/pieces/failed", :ReaderController, :piece_failed},
       {:witness, :post, "/residents/:id/reader/pieces/drafted", :ReaderController,
        :piece_drafted},
       {:witness, :post, "/residents/:id/reader/pieces/published", :ReaderController,

@@ -28,8 +28,8 @@ export function spaceApi(space: Space): {
   shelf: (from: number) => Promise<ShelfPage>;
   files: () => Promise<LibraryIndex>;
   read: (path: string) => Promise<HouseDoc>;
-  post: (post: { title?: string; content: string; doc?: string }) => Promise<{ path: string }>;
-  reply: (thread: string, content: string) => Promise<{ number: number }>;
+  post: (post: { title?: string; content: string; doc?: string }) => Promise<{ path: string; note?: string }>;
+  reply: (thread: string, content: string) => Promise<{ number: number; note?: string }>;
 } {
   if (space.kind === 'house')
     return {
