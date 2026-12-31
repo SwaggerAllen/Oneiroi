@@ -20,7 +20,7 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
     # the clean-up leaves it behind for a later run's reader of the same
     # name.
     on_exit(fn ->
-      for dir <- ~w(answers sent drafted published),
+      for dir <- ~w(answers sent drafted),
           do: File.chmod(Path.join(ctx.state, dir), 0o700)
     end)
 
@@ -683,7 +683,7 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
     end
   end
 
-  # Drafts and published addresses (seshat/library#10).
+  # Drafts (seshat/library#11).
 
   @piece "writing/herons.md"
   defp publication(ctx) do
@@ -694,17 +694,16 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
     )
   end
 
-  defp to_draft(ctx, decided_at, watch \\ []),
+  defp to_draft(ctx, decided_at),
     do:
       api(ctx, "reader/pieces", %{
         to_draft:
           if(decided_at, do: [%{path: @piece, title: "Herons", decided_at: decided_at}], else: []),
-        to_watch: watch
+        to_watch: []
       })
 
   defp publish(ctx), do: elem(run(ctx, ["publish"]), 0)
   @drafted "POST /v1/residents/r1/reader/pieces/drafted"
-  @published "POST /v1/residents/r1/reader/pieces/published"
   defp drafted_bodies(ctx),
     do: for({_, "/v1/residents/r1/reader/pieces/drafted", b} <- bodies(ctx), do: b)
 
@@ -769,24 +768,6 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
       publish(ctx)
       assert model_count(ctx) == 1
       assert [%{"url" => "https://pub.example/publish/posts"}, _] = drafted_bodies(ctx)
-    end
-
-    test "test 27: a published report refused, then accepted: no run for that piece between",
-         ctx do
-      watch = [%{path: @piece, draft_url: "https://pub.example/publish/post/1"}]
-      to_draft(ctx, nil, watch)
-      model_writes(ctx, "published", [%{path: @piece, url: "https://pub.example/p/herons"}])
-      respond(ctx, "reader/pieces/published", ["500", "200"])
-      publish(ctx)
-      publish(ctx)
-      publish(ctx)
-      assert model_count(ctx) == 1
-      assert count(ctx, @published) == 2
-
-      # No longer watched: the saved address goes.
-      to_draft(ctx, nil, [])
-      publish(ctx)
-      assert File.ls!(Path.join(ctx.state, "published")) == []
     end
 
     test "test 40: drafted, but the record cannot be written after: nothing reported, then it is",
@@ -907,18 +888,6 @@ defmodule Oneiroi.SDK.ReaderAnswersTest do
       assert model_count(ctx) == 1
       assert count(ctx, @drafted) == 2
       assert [%{"url" => "https://pub.example/publish/post/1"} | _] = drafted_bodies(ctx)
-    end
-
-    test "published.json: the valid address is kept and reported, with one model run", ctx do
-      publication(ctx)
-      watch = [%{path: @piece, draft_url: "https://pub.example/publish/post/1"}]
-      to_draft(ctx, nil, watch)
-      model_writes(ctx, "published", [7, %{path: @piece, url: "https://pub.example/p/herons"}])
-      respond(ctx, "reader/pieces/published", ["500", "200"])
-      publish(ctx)
-      publish(ctx)
-      assert model_count(ctx) == 1
-      assert count(ctx, @published) == 2
     end
   end
 end

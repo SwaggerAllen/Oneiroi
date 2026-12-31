@@ -88,6 +88,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   reply_to_send: 'A reply to send',
   ask: 'An ask',
   piece_to_review: 'A piece to review',
+  piece_not_drafted: "A piece the reader couldn't draft",
   piece_to_publish: 'A piece to publish',
   plugin_proposal: 'A plugin proposal',
   kind_gate_proposal: 'A kind gate proposal',

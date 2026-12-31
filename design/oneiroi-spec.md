@@ -1625,7 +1625,9 @@ Owns `lib/oneiroi/sima_qian/**`.
   exports identical bytes; a watermark a minute behind capture. A night's
   backup writes only the days with something new, and a past day keeps
   the lines it was written with, so an event's new version never
-  rewrites history (sima-qian#82). Built so
+  rewrites history; a night behind writes them a day at a time, oldest
+  first, each recorded as it lands, and a day too large for one call
+  goes on in `<day>.part-2.jsonl` and on (sima-qian#102). Built so
   far: the event log, and beside it reading copies rendered from its
   lines on every run, `records/conversations/<day>.md` (each session's
   turns that day, who spoke and when, refusals and failed captures as

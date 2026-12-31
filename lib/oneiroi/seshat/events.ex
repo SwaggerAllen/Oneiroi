@@ -298,6 +298,13 @@ defmodule Oneiroi.Seshat.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :path, :decision, :hash], decision: true
   end
 
+  defmodule PieceDraftFailed do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :path, :decided_at, :reason],
+      instants: [:decided_at]
+  end
+
   defmodule PieceDrafted do
     # The reader made a Substack draft of an approved piece (seshat#42);
     # the witness presses Publish there himself.

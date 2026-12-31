@@ -551,6 +551,11 @@ defmodule Oneiroi.Seshat.Library do
   """
   defexport(pastes_paste(resident_id, attrs, actor), do: Pastes.paste(resident_id, attrs, actor))
 
+  @doc "The reader exhausted the tries for one approval."
+  defexport(piece_reviews_failed(resident_id, path, decided_at, reason, actor),
+    do: PieceReviews.failed(resident_id, path, decided_at, reason, actor)
+  )
+
   @doc "The reader made the Substack draft."
   defexport(piece_reviews_drafted(resident_id, path, draft_url, actor),
     do: PieceReviews.drafted(resident_id, path, draft_url, actor)
