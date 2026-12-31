@@ -427,14 +427,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   input the Backlog lists apart, under **Outside the backlog**, those it
   has no entry for (a task in triage, one a schedule opened), each
   saying why; an empty list says `No open task is waiting on input`.
-  *Built on PR #472, made one button (sunna/queue#52, client#182):* a card
+  *Built on PR #472, made one button (sunna/queue#52, client#184):* a card
   carries one **Review →** button only while a review of the viewer's on
   it is hers to submit now, by the server's flag: its approval held by
   nothing, on a document the screen can display. It names that activity
   and the revision it opens (`1.2 · the document @ 0123456`) and opens
   the document screen at that revision bound to that activity, where the
   review is submitted; a pull request's or an external page's opens the
-  page its activity page's **Review it** opens (the document screen at
+  page its activity page's **Review ›** link opens (the document screen at
   its artifact, bound to that activity, which submits it at its revision
   without displaying it; an artifact stored as its address reaches it
   whole, client#181). A held review (an open question,
@@ -751,8 +751,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   and where its actions come from: *Task page above the fold*, below.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
-  with **Review it** on a review of yours (it opens the document screen
-  bound to that review, client#182)
+  with the Now block's **Review ›** link on a review of yours (it opens
+  the document screen bound to that review, client#184)
   and the other moves under **More moves** (take, finish, failed, block
   with its reason alone, a task wait being the task's own (sunna#145),
   reopen, skip, assign; take only on a step the viewer may take, never
@@ -788,7 +788,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   waiting for <its PR> to merge" (sunna#180, #181). A merge's review
   into staging, ready or active, shows the platform's line for why its
   PR is not merged yet (sunna#182). A review's holder, while it is
-  undecided and the task open, has **Waive** under **Review it**: an
+  undecided and the task open, has **Waive** under **Review ›**: an
   optional note, and no checkbox, sending the decide move with
   `outcome: "waived"` and `waive_rest` always, so it waives this review
   and her later ones on the task; a review still waiting is waived
@@ -1409,7 +1409,7 @@ superseded conversation's turn applies only to steps still bound to its key.
 One screen for a document (design/document-threads.md §5), reached from
 a task's documents and cards (`#/work/doc/<citation>`, the citation
 carried whole whatever its characters, a pull request or a page stored as
-its address included, client#181), from a review (**Review it**), and from Records: the resident's viewer and the
+its address included, client#181), from a review (the Now block's **Review ›** link), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 

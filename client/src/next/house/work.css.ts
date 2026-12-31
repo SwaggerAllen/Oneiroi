@@ -365,7 +365,7 @@ export const layerLine = style({ display: 'block', width: '100%', textAlign: 'st
 export const layerLineOpen = style([layerLine, { fontWeight: 700 }]);
 export const layerFold = style([layerLine, { color: vars.color.textMuted }]);
 
-// A backlog card's one Review button (client#182): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
+// A backlog card's one Review button (client#184): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
 export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 export const reviewEntries = style({
   display: 'flex',

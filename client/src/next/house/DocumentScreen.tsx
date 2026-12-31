@@ -84,7 +84,7 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const addressed = pinOf(citation);
   if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
   const pinned = bound && binding.readable && !!opened;
-  // Read only on its own page (client#182: another repository's pull request, an external page): nothing is read
+  // Read only on its own page (client#184: another repository's pull request, an external page): nothing is read
   // here, and its decision is submitted at the revision opened, the one its activity's decision is checked against.
   const ownPage = bound && !binding.readable && binding.own_page && !!opened;
   // Bound but with nothing to read at a revision: nothing is read, rather than other words shown.
