@@ -19,12 +19,15 @@ defmodule Oneiroi.Seshat.LateCallersTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Awaited
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands
+  alias Oneiroi.Seshat.Household.Reacts
+  alias Oneiroi.Seshat.Library.Nouns
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.SimaQian
 
@@ -295,5 +298,102 @@ defmodule Oneiroi.Seshat.LateCallersTest do
     assert :counters.get(reads, 1) == 3
     assert Awaited.readable(fn -> nil end, 0) == nil
     assert Awaited.readable(fn -> false end, 150) == nil
+  end
+
+  test "a noun history's rows recorded late are recorded, and never logged as unrecorded", ctx do
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.key,
+        "start",
+        at,
+        [%{role: :assistant, content: "At the market with Marta", sent_at: at, actor: ctx.lily}],
+        ctx.lily
+      )
+
+    late = late_for(Commands.RecordNounHistory)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        attrs = %{
+          "op" => "create",
+          "source" => "transcript/#{ctx.key}/start",
+          "text" => "Marta",
+          "kind" => "person"
+        }
+
+        assert {:ok, [%{"id" => _} | _]} = Nouns.write(ctx.id, attrs, ctx.lily)
+      end)
+
+    assert dispatched(late) == 1
+    refute log =~ "were not recorded"
+    assert [_one] = of(events("noun-history-" <> ctx.id), Seshat.Events.NounHistoryWritten)
+  end
+
+  # A house of two residents, the second's reply on the first's thread:
+  # as `Oneiroi.Seshat.HouseReactsTest` builds it.
+  defp house! do
+    witness = Fixtures.account!()
+    andrew = Actor.new(:witness, witness.id)
+    :ok = Gaia.store_key(witness.id, "sk-or-test", andrew)
+    :ok = Gaia.name_witness(witness.id, "Andrew", andrew)
+    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")
+    lily = house_resident!(witness, "Lily")
+    Clock.Fake.advance(1)
+    scarlett = house_resident!(witness, "Scarlett")
+    on_exit(fn -> File.rm_rf!(SimaQian.Household.dir(witness.id)) end)
+    thread = in_house(lily, "household_post", %{title: "The garden", content: "What grows."})
+    thread = thread |> String.trim_leading("Posted ") |> String.trim_trailing(".")
+    in_house(scarlett, "household_reply", %{thread: thread, content: "Moss, mostly."})
+    %{household: witness.id, lily: lily, scarlett: scarlett, thread: thread}
+  end
+
+  defp house_resident!(witness, name) do
+    slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
+    actor = Actor.new(:witness, witness.id)
+    {:ok, id} = Oneiroi.AgathosDaimon.create(name, slug, witness.id, actor)
+    Fixtures.agreed!(id, witness.id)
+    {:ok, chat} = Kumbukumbu.main_session(id, witness.id, actor)
+    on_exit(fn -> File.rm_rf!(SimaQian.Backup.dir(id)) end)
+    %{id: id, slug: slug, actor: Actor.new(:resident, id), chat: chat}
+  end
+
+  defp in_house(r, tool, args) do
+    Clock.Fake.advance(1)
+    {:ok, %{turn: %{}}} = Seshat.household_register(r.actor)
+
+    said =
+      Tools.run(tool, Jason.encode!(args), %{
+        resident_id: r.id,
+        session_key: r.chat,
+        turn_ref: "t-#{r.slug}-#{System.unique_integer([:positive])}",
+        started_at: Clock.now(),
+        resident: r.actor
+      })
+
+    {:ok, _} = Seshat.household_turn_end(r.actor, false)
+    said
+  end
+
+  test "a house react recorded late answers its number and renders its thread's reacts" do
+    h = house!()
+    late = late_for(Commands.ReactInHouse)
+
+    assert {:ok, %{number: 1, already: false}} =
+             Seshat.household_react(h.lily.actor, h.thread, 1, "🌿")
+
+    assert dispatched(late) == 1
+    {:ok, files} = SimaQian.Repos.snapshot({:household, h.household})
+    assert files |> Map.keys() |> Enum.any?(&String.ends_with?(&1, "/reacts.md"))
+  end
+
+  test "the told marker moved late counts as moved" do
+    h = house!()
+    late = late_for(Commands.TellHouseReacts)
+
+    assert :ok = Reacts.tell(h.household, h.scarlett.id, 1, h.scarlett.chat)
+    assert dispatched(late) == 1
   end
 end
