@@ -15,7 +15,7 @@ import { useGeneration, useGenerations, type Step, type Stream } from '../state/
 import { eventsFor } from '../live/generations';
 import { useLive } from '../live/context';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
-import { chatKey } from './keys';
+import { chatKey, mainSessionKey } from './keys';
 import { residentKey } from '../state/keys';
 
 const PAGE = 40;
@@ -39,7 +39,7 @@ export function useChat(residentId: string, session?: ChatSession) {
   const queries = useQueryClient();
 
   const main = useQuery({
-    queryKey: chatKey(residentId, 'main'),
+    queryKey: mainSessionKey(residentId),
     queryFn: () => api.mainSession(residentId),
     staleTime: Infinity,
     enabled: !session,

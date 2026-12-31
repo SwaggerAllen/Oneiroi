@@ -570,10 +570,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
          )}
   end
 
+  # Blank and too long are two checks, each refused in its own words
+  # (sunna#130).
   defp words_ok(text, part) do
-    if Rules.words?(text, Rules.words()),
-      do: :ok,
-      else: too_long(part, "the #{part} is at most #{Rules.words()} characters")
+    case Rules.words_fault(text, Rules.words()) do
+      nil -> :ok
+      :blank -> named(nil, part)
+      {:long, n} -> too_long(part, Rules.too_long_words("the #{part}", n, Rules.words()))
+    end
   end
 
   defp optional_ok(nil, _part), do: :ok
@@ -672,14 +676,23 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp answer_ok(q, answer) do
-    if Rules.words?(answer, Rules.words()),
-      do: :ok,
-      else:
+    case Rules.words_fault(answer, Rules.words()) do
+      nil ->
+        :ok
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_answer_required,
            named:
              "#{q.citation}'s answer: the decision, and the maintained documents it changes or that it changes none"
          )}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_answer_long,
+           named: Rules.too_long_words("#{q.citation}'s answer", n, Rules.words())
+         )}
+    end
   end
 
   # Its asker (her Claude Code's counting as hers), the task's owner or a
@@ -711,14 +724,23 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
        )}
 
   defp withdraw_note(q, note) do
-    if Rules.words?(note, Rules.words()),
-      do: :ok,
-      else:
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        :ok
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_withdraw_no_note,
            named:
              "#{q.citation} is withdrawn with a note of at most #{Rules.words()} characters: why, the lean then standing as the decision"
          )}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_withdraw_note_long,
+           named: Rules.too_long_words("#{q.citation}'s withdrawal note", n, Rules.words())
+         )}
+    end
   end
 
   # ---- routing to a witness, each refusal naming its own (sunna#178) ----
@@ -775,13 +797,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Questions do
   end
 
   defp route_note(q, note) do
-    if Rules.words?(note, Rules.words()),
-      do: :ok,
-      else:
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        :ok
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_no_note,
            named:
              "#{q.citation} is routed with a note of at most #{Rules.words()} characters: why it is the witness's decision, and what you recommend"
          )}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_note_long,
+           named: Rules.too_long_words("#{q.citation}'s routing note", n, Rules.words())
+         )}
+    end
   end
 end

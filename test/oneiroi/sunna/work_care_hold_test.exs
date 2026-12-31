@@ -42,6 +42,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
 
   defmodule Port do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     # The wake port as a run meets it: each wake told to the test, and a
     # work turn carries on (its rounds spent), so its next step is queued.
     def wake(resident_id, key, note, purpose) do

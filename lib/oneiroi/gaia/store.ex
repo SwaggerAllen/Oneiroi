@@ -188,6 +188,11 @@ defmodule Oneiroi.Gaia.Store do
       field(:last_day, :string)
       field(:last_thread, :string)
       field(:last_fired_at, :utc_datetime_usec)
+      # Its last missed occurrence: the day, when, and why when the miss
+      # says (sunna/checkins#22).
+      field(:last_missed_day, :string)
+      field(:last_missed_at, :utc_datetime_usec)
+      field(:last_missed_note, :string)
     end
 
     @type t :: %__MODULE__{}

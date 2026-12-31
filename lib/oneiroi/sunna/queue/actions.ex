@@ -117,7 +117,7 @@ defmodule Oneiroi.Sunna.Queue.Actions do
 
   defp check_values(args, action) do
     Enum.find_value(args, :ok, fn {k, v} ->
-      unless valid?(k, v), do: bad(k, action)
+      unless valid?(k, v), do: bad(k, v, action)
     end)
   end
 
@@ -153,6 +153,24 @@ defmodule Oneiroi.Sunna.Queue.Actions do
     end
   end
 
+  # The arguments with values of their own, never free text.
+  @not_words [
+    "batch",
+    "page",
+    "task",
+    "after",
+    "priority",
+    "tasks",
+    "at",
+    "to",
+    "started",
+    "open",
+    "finished",
+    "add",
+    "remove",
+    "position"
+  ]
+
   defp bad("priority", action),
     do:
       refuse(
@@ -161,6 +179,22 @@ defmodule Oneiroi.Sunna.Queue.Actions do
       )
 
   defp bad(k, action), do: refuse(:argument, "Invalid #{k} for #{action}")
+
+  # Text too long is refused saying its length and the bound, apart from
+  # text that is missing or malformed (sunna#130).
+  defp bad("meaning", v, action) when is_binary(v), do: long_or_bad("meaning", v, 240, action)
+
+  defp bad(k, v, action) when is_binary(v) and k not in @not_words,
+    do: long_or_bad(k, v, Rules.words(), action)
+
+  defp bad(k, _v, action), do: bad(k, action)
+
+  defp long_or_bad(k, v, max, action) do
+    case Rules.words_fault(v, max) do
+      {:long, n} -> refuse(:argument, Rules.too_long_words("#{k} for #{action}", n, max))
+      _other -> bad(k, action)
+    end
+  end
 
   defp ref?(%{"batch" => n} = r) when map_size(r) == 1, do: is_integer(n) and n > 0
   defp ref?(%{"task" => n} = r) when map_size(r) == 1, do: is_integer(n) and n > 0

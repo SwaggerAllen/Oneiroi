@@ -1094,13 +1094,22 @@ defmodule Oneiroi.Sunna.Queue.TriageDesk do
   end
 
   defp wait_plan(_h, source, n, false, true, note) do
-    if Rules.words?(note, Rules.words()),
-      do: {:ok, {:clear, source, n, note}},
-      else:
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        {:ok, {:clear, source, n, note}}
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_invalid, :sunna_desk_clear_note,
            named: "clearing the source's wait on its spin-off needs a note"
          )}
+
+      {:long, len} ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_desk_clear_note_long,
+           named: Rules.too_long_words("the note clearing the wait", len, Rules.words())
+         )}
+    end
   end
 
   defp listed?(%{scope: scope}, source) when is_list(scope), do: source in scope

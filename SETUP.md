@@ -306,6 +306,12 @@ Actions secrets the workflows read directly:
   nothing and says so on every sweep.
 - `STATS_GITHUB_TOKEN`: a fine-grained PAT with Actions read on this repo
   and on orchestration, for `pipeline-stats` alone.
+- `ONEIROI_OPS_TOKEN`: an ops-scope token (apsu#30), minted by a super
+  admin on Connections, for `release-changelog` alone: it reads which
+  house task holds each pull request (apsu#100). Without it the release
+  pull request's "What's merging" section lists every pull request
+  ungrouped, with a note saying so. The repo variable `ONEIROI_URL`
+  names another origin than `https://oneiroi.onrender.com`.
 
 Then: the GitHub webhook on this repo to the Worker URL (content type
 JSON, the orchestration repo's `WEBHOOK_SECRET`, events **Workflow runs**
