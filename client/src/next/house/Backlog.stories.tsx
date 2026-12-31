@@ -31,7 +31,7 @@ export const Empty: Story = { args: { cards: [] }, parameters: env({ subject: HO
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: PENDING } }) };
 export const Error: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: fail(500, 'The backlog could not be read.') } }) };
 export const Narrow: Story = { parameters: env({ subject: HOUSE, api, width: 'narrow' }) };
-// The viewer's reviews on each card (client#40): Review → on #1; Review (3) ▾ on #2, one held, one its pull request's.
+// The viewer's one Review button on each card (client#58): on #1 its one submittable review; on #2 the first of two submittable, the held and merge-waiting entries giving none; on #3 its pull request's, to the page its activity page's Review it opens, the one before it waiting on a question.
 export const WithReviews: Story = { parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };
 export const WithReviewsNarrow: Story = { parameters: env({ subject: HOUSE, width: 'narrow', api: { ...api, queueReviewEntries: reviewEntries } }) };
 export const WithReviewsNarrowedToLily: Story = { args: { whose: 'resident:r1' }, parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };

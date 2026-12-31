@@ -342,6 +342,8 @@ A document can be under several reviews at once, at different revisions and auth
 ## #4
 The witness asked to reach a review assigned to him from the backlog in one tap rather than three. Computing the entries on the server keeps the states and their words in one place, beside the holds the document screen reads, so the card and the screen cannot disagree. Held entries are shown because a held review saying why it is held is more use than one that silently disappears, and reading ahead is legitimate; narrowed views show them because an entry only navigates.
 
+Text until PR #503.
+
 ## #5
 A find written down at once is still worth more than one lost to a permission round trip, so filing stays free. What changed is where it lands: a find filed straight into the backlog waited there unlooked-at, and the backlog of spin-offs grew without anyone deciding about it. Opening it in triage gives every find one recorded decision. A fold is the one act that enlarges a source because it is the decider's, attributed and recorded as an outcome change, never the filer's.
 
@@ -449,6 +451,9 @@ The examples sit with the rules so the build is tested against the cases the pro
 
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.
+
+## #51
+The witness found the card's review menu wrong: a held review, a future one and one waiting on its merge all showed as something to review, and the menu made him choose among them. What he wants on the card is a single button that is there only while something is his to submit, and that lands on the screen where it is submitted. Whether a review can be submitted is the decide route's question, so the server answers it from the same holds the document screen reads for that activity, rather than the client guessing from states; and it answers it only where there is a screen to submit it on, because a button that lands where the approval cannot be made is the same fault in another place. A pull request or external page has no bound screen that can display it, and the one place the client already takes such a review is the unbound document screen its activity page opens, so the flag counts that screen for those; a house or member document the screen cannot display at its revision is left out, since approving words nobody could read there is what the binding exists to prevent. The entries themselves stay as they were, held ones included, so the document screen's holds and the card can still be compared one to one.
 
 ## #48
 The witness asked, on 2026-12-29, for a status on tasks waiting for questions or triage, so that it is obvious they need attention, and approved this rule on 2026-12-30. Every cause is already recorded (a rest, a held close, a mark, a spin-off wait and its triage), so a stored status would be a second record to keep in step with four others and would drift from them; one read deriving it each time keeps one account, and every surface reading that read keeps the card, the page and the count from disagreeing. A ready review and a working step with an open question are left out because they are work someone can do now, and calling them waiting would bury the tasks that truly cannot move. It adds nothing to the bell because the bell already reaches each answerer by name; what was missing was the task's own view of what holds it.

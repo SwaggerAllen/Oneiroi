@@ -1,5 +1,5 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
@@ -54,7 +54,7 @@ export function Backlog({
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
-  // The viewer's reviews each card carries (client#40, sunna/queue#4): the house's queue alone has the route.
+  // The viewer's reviews each card carries (client#58, sunna/queue#51): the house's queue alone has the route.
   const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
   const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
@@ -318,7 +318,7 @@ function Rows({
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <div className={w.backlogCardHead}>
             <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
-            <ReviewEntries entries={reviews.get(n) ?? []} />
+            <ReviewButton entries={reviews.get(n) ?? []} />
           </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
           <span className={w.meta}>
@@ -402,108 +402,65 @@ function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
 }
 
 /**
- * Where an entry opens (client#40): the document screen at its revision
- * bound to the activity, the pull request, or the activity's page; a
- * held entry the same, read-only there.
+ * Where the card's Review button goes (client#58): for an entry the
+ * document screen can display, that screen at the entry's revision, bound
+ * to that activity, where its decision is submitted; for one read only on
+ * its own page (another repository's pull request, an external page), the
+ * very target its activity page's Review it opens, through the same
+ * function. Only an entry the server says is hers to submit now gets a
+ * button (sunna/queue#51).
  */
-function reviewHref(e: Pick<ReviewEntry, 'task' | 'act' | 'artifact' | 'revision' | 'opens'>): { href: string; external: boolean; path: string | null } {
-  if (e.opens.kind === 'document' && e.artifact) {
-    const path = workPath.doc(e.revision ? `${unpinned(e.artifact)}@${e.revision}` : unpinned(e.artifact), e.act);
-    return { href: workHref(path), external: false, path };
-  }
-  if (e.opens.kind === 'pull_request' && e.opens.url) return { href: e.opens.url, external: true, path: null };
-  const path = workPath.activity(e.task, e.act);
-  return { href: workHref(path), external: false, path };
+function reviewPath(e: Pick<ReviewEntry, 'act' | 'artifact' | 'revision' | 'readable'>): string {
+  if (!e.readable) return workPath.reviewIt(e.artifact ?? '');
+  const artifact = unpinned(e.artifact ?? '');
+  return workPath.doc(e.revision ? `${artifact}@${e.revision}` : artifact, e.act);
 }
 
-/** One entry's link: its line, the commit never wrapped, and its hold's words. */
-function EntryLink({ e, className, children }: { e: ReviewEntry; className: string; children: ReactNode }) {
-  const nav = useWorkNav();
-  const { href, external, path } = reviewHref(e);
-  const { name } = reviewWords(e);
-  return (
-    <a
-      className={className}
-      href={href}
-      aria-label={e.hold ? `${name} (${e.hold.words})` : name}
-      {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-      onClick={(ev) => {
-        if (external || !path || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
-        ev.preventDefault();
-        nav(path);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
+/** The entry's line: its activity, its target and the commit, never wrapped. */
 function EntryLine({ e }: { e: ReviewEntry }) {
   const sha = e.revision ? e.revision.slice(0, 7) : null;
   return (
-    <>
-      <span>
-        {e.act} · {reviewTarget(e)}
-        {sha && (
-          <>
-            {' @ '}
-            <span className={w.hash}>{sha}</span>
-          </>
-        )}
-      </span>
-      {e.hold && <span className={w.meta}>{e.hold.words}</span>}
-    </>
+    <span>
+      {e.act} · {reviewTarget(e)}
+      {sha && (
+        <>
+          {' @ '}
+          <span className={w.hash}>{sha}</span>
+        </>
+      )}
+    </span>
   );
 }
 
 /**
- * A card's reviews of the viewer's (client#40): **Review →** for one,
- * **Review (n) ▾** for several, a disclosure whose rows each name an
- * activity and its target; Esc closes it and returns focus. The screen
- * never picks one of several for her.
+ * A card's one Review button (client#58): shown only when one of the
+ * viewer's reviews on the task is hers to submit right now, by the
+ * server's own check (sunna/queue#51), never a menu. With several, the
+ * first in the task's layer order, the order the server gives them. A
+ * held, waiting or waived review shows nothing here.
  */
-function ReviewEntries({ entries }: { entries: ReviewEntry[] }) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  if (entries.length === 0) return null;
-  if (entries.length === 1) {
-    const e = entries[0];
-    return (
-      <div className={w.reviewEntries}>
-        <EntryLink e={e} className={w.reviewButton}>
-          Review →
-        </EntryLink>
-        <span className={w.meta}>
-          <EntryLine e={e} />
-        </span>
-      </div>
-    );
-  }
+function ReviewButton({ entries }: { entries: ReviewEntry[] }) {
+  const nav = useWorkNav();
+  const e = entries.find((x) => x.submittable);
+  if (!e) return null;
+  const path = reviewPath(e);
   return (
-    <div
-      className={w.reviewEntries}
-      onKeyDown={(ev) => {
-        if (ev.key !== 'Escape' || !open) return;
-        ev.stopPropagation();
-        setOpen(false);
-        button.current?.focus();
-      }}
-    >
-      <button ref={button} type="button" className={w.reviewButton} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
-        Review ({entries.length}) {open ? '▴' : '▾'}
-      </button>
-      {open && (
-        <ul id={menuId} className={w.reviewMenu} aria-label="Your reviews on this task">
-          {entries.map((e) => (
-            <li key={e.act}>
-              <EntryLink e={e} className={w.reviewRow}>
-                <EntryLine e={e} />
-              </EntryLink>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className={w.reviewEntries}>
+      <a
+        className={w.reviewButton}
+        href={workHref(path)}
+        aria-label={reviewWords(e).name}
+        onClick={(ev) => {
+          if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+          ev.preventDefault();
+          nav(path);
+        }}
+      >
+        Review →
+      </a>
+      <span className={w.meta}>
+        <EntryLine e={e} />
+      </span>
     </div>
   );
 }
