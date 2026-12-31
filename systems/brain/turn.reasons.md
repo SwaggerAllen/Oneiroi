@@ -446,3 +446,7 @@ The flush is part of the turn's opening, and she speaks there in words as well a
 ## #3
 
 A stop in words has no call to name, and a refusal or line that says "inside a call" there would describe something that did not happen. One renderer keeps every path saying the same thing.
+
+## #4
+
+A run's wake queued behind another turn would sit in memory where no check can see it, and start after its run was cut; refusing it in the session's own order leaves no gap between the look and the admission, and the job, put off, reads everything again. The start is sent from the turn's own task so it is the last thing before the turn and nothing is spent on a turn that does not start. The completion path never asks whether a caller waits because a caller that gave up is the case that most needs the cleanup. Renewals run off the session so a slow database never holds the session from killing at its deadline, and the deadline is counted from the send of the last good renewal, on the node's own clock, because that is the latest instant this node can be sure the database still saw it alive: a node cut off from the database kills its own turn before anyone else may take the step. The turn checks the deadline itself because the kill and the next call can race.

@@ -12,7 +12,9 @@ defmodule Oneiroi.Brain.Turn.Loop do
   alias Oneiroi.Brain.Toolkit
   alias Oneiroi.Brain.Tools
 
+  alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Turn.CallRecords
+  alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Brain.Turn.Presentations
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
@@ -293,15 +295,24 @@ defmodule Oneiroi.Brain.Turn.Loop do
   defp ask(turn, request, role, round) do
     case stop_asked() do
       nil ->
-        recorded = Presentations.record(turn, role, request.tools, round)
-
-        case stream(turn, request) do
-          {:error, %{kind: kind}} = stop when kind in @before_provider -> {stop, turn}
-          response -> {response, CallRecords.asked(recorded, round, response)}
-        end
+        # A work turn whose lease deadline has passed starts no model
+        # call (sunna/work#13): the session is killing it, or a write found
+        # its lease gone.
+        if Lease.lapsed?(turn),
+          do: {{:error, Error.new(:brain_turn_lease_lost, :brain_loop_lease_lapsed)}, turn},
+          else: asked(turn, request, role, round)
 
       by ->
         {{:stopped, by, ""}, turn}
+    end
+  end
+
+  defp asked(turn, request, role, round) do
+    recorded = Presentations.record(turn, role, request.tools, round)
+
+    case stream(turn, request) do
+      {:error, %{kind: kind}} = stop when kind in @before_provider -> {stop, turn}
+      response -> {response, CallRecords.asked(recorded, round, response)}
     end
   end
 
@@ -353,7 +364,10 @@ defmodule Oneiroi.Brain.Turn.Loop do
     Enum.reduce(calls, {[], turn}, fn call, {results, turn} ->
       # Bounded where it ran, every cut naming the call that reads on
       # (`Tools.execute/4`, brain#139).
-      {output, turn} = use_tool(turn, call)
+      # Nor any tool call once a work turn's deadline has passed (sunna/work#13).
+      {output, turn} =
+        if Lease.lapsed?(turn), do: {Lease.refusal(), turn}, else: use_tool(turn, call)
+
       result = %{role: :tool, tool_call_id: call.id, content: output}
 
       record = %{

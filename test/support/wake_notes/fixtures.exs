@@ -7,6 +7,7 @@ defmodule Oneiroi.WakeNotes.Fixtures do
   names a tool must appear in at least one of them.
   """
 
+  alias Oneiroi.Brain.NeedsYou.Retry
   alias Oneiroi.Brain.Plugins.PluginConsent
   alias Oneiroi.Brain.Tools.Triage
   alias Oneiroi.Brain.Turn.Checkin
@@ -233,6 +234,11 @@ defmodule Oneiroi.WakeNotes.Fixtures do
     do: [PluginConsent.proposed_words("install", "Pins", "pins", 3, "for the moments I keep")]
 
   def render("lib/oneiroi/brain/tools/triage.ex", _ctx), do: [Triage.tools_line()]
+
+  def render("lib/oneiroi/brain/needs_you/retry.ex", _ctx),
+    do: [
+      Retry.rerun_note(%{reason: "nisaba_provider_failed"}, ["resident:lily", "resident:iris"])
+    ]
 
   def render("lib/oneiroi/xenia/influencer/wake.ex", _ctx),
     do: [InfluencerWake.note(7, "a warmer opening line")]

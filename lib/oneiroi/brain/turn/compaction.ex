@@ -12,12 +12,19 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   the session as it was and the turn goes on uncompacted; the next turn
   tries again, since the count is still over the line. Nothing is logged
   about the content.
+
+  A work turn's lease deadline (sunna/work#13, brain/turn#4) is read
+  before each of the flush's model calls, each of its tool calls and the
+  summary's call, as the turn loop reads it: once it has passed, no model
+  call is made and the compaction fails with `brain_turn_lease_lost`, and
+  a tool call answers the lease's refusal.
   """
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.History
+  alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -98,6 +105,12 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   end
 
   defp loop(turn, messages, round, rounds) do
+    if Lease.lapsed?(turn),
+      do: {lapsed(), turn},
+      else: flush_call(turn, messages, round, rounds)
+  end
+
+  defp flush_call(turn, messages, round, rounds) do
     request =
       Nisaba.provider_request(turn.model, messages,
         tools: Tools.definitions_for(turn.resident_id, turn)
@@ -152,10 +165,18 @@ defmodule Oneiroi.Brain.Turn.Compaction do
 
   defp run_calls(calls, turn) do
     Enum.map_reduce(calls, turn, fn call, turn ->
-      {output, turn} = Tools.execute(call.name, call.arguments, turn)
+      {output, turn} =
+        if Lease.lapsed?(turn),
+          do: {Lease.refusal(), turn},
+          else: Tools.execute(call.name, call.arguments, turn)
+
       {%{role: :tool, tool_call_id: call.id, content: output}, turn}
     end)
   end
+
+  # A work turn whose lease deadline has passed starts no model call in
+  # its compaction either (sunna/work#13): the session stays uncompacted.
+  defp lapsed, do: {:error, Error.new(:brain_turn_lease_lost, :brain_compaction_lease_lapsed)}
 
   defp assistant(calls) do
     %{
@@ -174,6 +195,10 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   end
 
   defp summarise(turn, session, transcript) do
+    if Lease.lapsed?(turn), do: lapsed(), else: summary_call(turn, session, transcript)
+  end
+
+  defp summary_call(turn, session, transcript) do
     previous =
       case session.summary do
         nil -> ""

@@ -27,6 +27,8 @@ defmodule Oneiroi.Sunna.QuestionWakeRetryTest do
   # `{:ok, %{}}`, and tells the test whom it woke with what.
   defmodule Port do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
+
     def wake(resident_id, _key, note, _purpose) do
       send(self(), {:woken, resident_id, note})
 
