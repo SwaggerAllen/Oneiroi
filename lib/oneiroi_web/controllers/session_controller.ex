@@ -44,7 +44,10 @@ defmodule OneiroiWeb.SessionController do
         |> put_status(201)
         |> json(%{account_id: principal.account_id, email: principal.email})
 
-      {:error, %{kind: :gaia_session_unavailable} = e} ->
+      # The password was right and no usable session came of it: a retry
+      # opens one, and neither counts against the login (gaia#20 below).
+      {:error, %{kind: kind} = e}
+      when kind in [:gaia_session_unavailable, :gaia_session_not_ready] ->
         conn
         |> put_resp_header("retry-after", "5")
         |> error(503, e)

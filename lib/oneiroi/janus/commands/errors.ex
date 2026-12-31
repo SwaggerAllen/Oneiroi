@@ -14,8 +14,10 @@ defmodule Oneiroi.Janus.Commands.Errors do
        remedy:
          "send it again with what is named; nothing was recorded, and the same call is refused the same way"},
       {:janus_dispatch_failed,
-       "a succession command was not recorded on its stream: a fault of the platform's store, not of what was sent",
-       remedy: "try once more; a repeat is a fault to report"}
+       "the command bus failed on a succession command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read the succession before sending it again; a repeat is a fault to report"},
+      {:janus_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

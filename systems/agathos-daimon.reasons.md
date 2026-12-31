@@ -551,3 +551,7 @@ Taking the goals out of her prefix stays her choice; after the cutover the thing
 
 ## #81
 The export and the backup carry what the prefix reads, which for GOALS.md after the cutover is the rendering.
+
+## #83
+
+The token is shown once, so a registration answered as failed while its record is in leaves an adapter registered whose token nobody holds, and a second registration makes another.

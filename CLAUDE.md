@@ -384,10 +384,13 @@ one fault (12-28):
   in its router's `awaiting:` waits for the named ones (apsu#41).
 - **A refusal names the check that fired** (janus#89, janus#106,
   sunna#130). One message per check, the missing argument or the held
-  domain named, never a catch-all reciting the rulebook; a store fault's
-  "retry" wording (`*_dispatch_failed`) is for store faults alone, and a
-  command the command layer refuses carries its own kind. A resident
-  told to retry a call that can never succeed loses runs to it.
+  domain named, never a catch-all reciting the rulebook; a command the
+  command layer refuses carries its own kind. A command bus's failure
+  (`*_dispatch_failed`) says it may have been recorded and to read before
+  sending it again, never that nothing was; a consistency timeout is
+  `*_recorded_late`, said as recorded (conventions §8). A resident told
+  to retry a call that can never succeed loses runs to it, and one told a
+  recorded call failed sends it twice.
 
 - **Pages are pushed to, not polled** (the witness, 2026-11-26). A page
   showing server state that changes subscribes to a Phoenix channel

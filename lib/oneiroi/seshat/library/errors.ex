@@ -231,9 +231,11 @@ defmodule Oneiroi.Seshat.Library.Errors do
       {:seshat_noun_invalid, "the noun change was refused",
        remedy: "check the named part, source and recorder, then try again"},
       {:seshat_dispatch_failed,
-       "the command did not reach the library, the journal or the scenes aggregate: the command middleware or the event store refused it",
+       "the command bus failed on a library, journal or scenes command; unless the cause is a refusal, it may have been recorded",
        remedy:
-         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
+         "read before sending it again; if it repeats, an operator reads the log line carrying this error's site and cause"},
+      {:seshat_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end
