@@ -16,11 +16,13 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
   turn again, each purpose once.
 
   One failure is one record with two views, the chat's line and the
-  bell's entry (brain#143; the witness, 2026-12-01: acting on the chat's
-  did not clear the bell's, and clearing them ran duplicate turns). So
-  a retry settles, with its failure, every other open failure the same
-  turn would answer (the same purpose: the main chat's wake, one
-  check-in, free time, a round), and runs that turn once; and a second
+  bell's entry (brain/needs_you#4, which superseded brain#143; the
+  witness, 2026-12-01: acting on the chat's did not clear the bell's,
+  and clearing them ran duplicate turns). So a retry settles, with its
+  failure, every other open failure the same turn would answer (the
+  same purpose: the main chat's wake of one seal, one check-in, free
+  time, a round), and runs that turn once, sealed as its failures were;
+  and a second
   retry of a failure already settled, from either view, is refused in
   words (`brain_failure_retried`, `brain_failure_dismissed`), never run.
   The settling is the aggregate's, one stream at a time, so two clicks
@@ -95,7 +97,7 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
       # One another click settled first is passed over: it is settled.
       for other <- open_failures(resident_id),
           other.turn_ref != turn_ref,
-          purpose(action(resident_id, other, kinds)) == purpose(what),
+          purpose(action(resident_id, other, kinds), other) == purpose(what, failure),
           do: settle_one(other, actor, "answered by the run again of #{turn_ref}")
 
       start(resident_id, what, failure, actor)
@@ -119,10 +121,12 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
 
     with :ok <- reopen_all(resident_id, failures, kinds, actor),
          {:ok, _settled} <- settle(failures, actor) do
+      # Each turn runs from a failure of its own group, so it carries
+      # that group's seal.
       whats =
         failures
         |> Enum.map(&{action(resident_id, &1, kinds), &1})
-        |> Enum.uniq_by(fn {what, _reason} -> purpose(what) end)
+        |> Enum.uniq_by(fn {what, failure} -> purpose(what, failure) end)
 
       for {what, failure} <- whats, do: start(resident_id, what, failure, actor)
       {:ok, Enum.map(whats, fn {what, _} -> label(what) end)}
@@ -138,8 +142,26 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
     end)
   end
 
-  defp purpose({:checkin, key, _label}), do: {:checkin, key}
-  defp purpose({kind, _label}), do: kind
+  # What one turn answers. For a chat failure its seal is part of it
+  # (brain/needs_you#4): a sealed failure and an unsealed one, or two
+  # sealed to different parties, are never answered by one turn.
+  defp purpose({:chat, _label}, failure), do: {:chat, seal(failure)}
+  defp purpose({:checkin, key, _label}, _failure), do: {:checkin, key}
+  defp purpose({kind, _label}, _failure), do: kind
+
+  @doc """
+  A failure's seal, the one reading of it a retry makes (task #260's
+  B2): the parties its row keeps; her alone when it is marked sealed and
+  they are not known (a failure recorded before they were kept, or two
+  seals on one turn); nil when it is not sealed.
+  """
+  @spec seal(map()) :: [String.t()] | nil
+  def seal(failure) do
+    case Map.get(failure, :sealed_parties) do
+      [_ | _] = parties -> parties
+      _none -> if Map.get(failure, :sealed) == true, do: ["resident:" <> failure.resident_id]
+    end
+  end
 
   defp label({:checkin, _key, label}), do: label
   defp label({_kind, label}), do: label
@@ -158,14 +180,30 @@ defmodule Oneiroi.Brain.NeedsYou.Retry do
 
   defp run(resident_id, {:round, _}, _reason, actor), do: Sunna.retry_round(resident_id, actor)
 
-  defp run(resident_id, {:chat, _}, failure, actor),
-    do:
-      Sunna.wake_main_now(
-        resident_id,
-        "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off.",
-        actor,
-        surface_kind: Tools.normalize_surface_kind(Map.get(failure, :surface_kind))
-      )
+  # The rerun is sealed as the failed turn was (kumbukumbu/letters#3),
+  # and its note says so.
+  defp run(resident_id, {:chat, _}, failure, actor) do
+    seal = seal(failure)
+    surface = [surface_kind: Tools.normalize_surface_kind(Map.get(failure, :surface_kind))]
+
+    Sunna.wake_main_now(
+      resident_id,
+      rerun_note(failure, seal),
+      actor,
+      if(seal, do: [{:sealed, seal} | surface], else: surface)
+    )
+  end
+
+  @sealed_note "The turn that failed was answering a sealed letter, so this one is sealed too: your witness sees that it ran, never what it says. Nothing you say here is sent as a reply. To answer, use letter (action: send), with to as your housemate's name and in_reply_to as the letter's number; letter (action: list) shows your letters, the ones already read included."
+
+  @doc "The note a main-chat rerun wakes her with: B4's words follow it when the rerun is sealed (brain/needs_you#4)."
+  @spec rerun_note(map(), [String.t()] | nil) :: String.t()
+  def rerun_note(failure, seal) do
+    note =
+      "A turn here failed earlier and your witness asked for it again (the failure: #{String.slice(failure.reason || "unknown", 0, 200)}). Pick up where it left off."
+
+    if seal, do: note <> "\n\n" <> @sealed_note, else: note
+  end
 
   defp settle(failures, actor) do
     results = for f <- failures, do: settle_one(f, actor, "run again")

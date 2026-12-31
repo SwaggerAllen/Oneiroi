@@ -269,6 +269,10 @@ The transcript line keeps a call as `name(arguments) -> output`, which cannot al
 
 The witness needs to see a call exactly to diagnose what went wrong with it: the arguments as emitted beside what the tool received, the schema that was offered, and the refusal. A view that cut or reformatted any of it would hide the faults it exists to show. The server decides every refusal, so the client never holds something it is asked to hide, and a sealed or private turn gives him no more through this view than through the transcript. The labels say what the platform can know and no more: emitted is the platform's edge, and a runner's schema is what the platform gave the runner. A wake answering a sealed letter has no message of its own, so when it fails nothing in its transcript carries the seal; its failure does, or a failed turn would open to him with the letter's words in its calls.
 
+## #3
+
+A rerun needs the parties, not only the mark: the forward out of a sealed turn finds its receipt's addressee from them (kumbukumbu#98), and a rerun sealed to her alone would lose that for every failure. A column rather than a read of the event when a retry is pressed keeps the retry off the main chat's long stream, and the event already carries the parties, so a rebuild fills the column with no new event. Two different seals on one turn cannot happen by design; failing closed to her alone keeps each housemate's words from the other and from him, and keeping it so stops a later failure from undoing that.
+
 ## #5
 
 The open makes the conversation's key itself, so a caller told the open failed had nothing to go on and gave up work whose first part had landed: from 2026-12-29 to 2026-12-30 free-time slots were recorded failed, each open taking the dispatch's five-second wait with the conversation recorded on the log. Going on at once would be no better: the turn reads the conversation's kind, privacy and audience from its row, and a row not there yet reads as no conversation. Waiting for the row, bounded, gives the caller what an on-time open gives.

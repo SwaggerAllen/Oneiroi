@@ -165,6 +165,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "a recorded tool name matched as a key"
       ),
 
+      # oneiroi/brain/needs_you/retry.ex
+      note("lib/oneiroi/brain/needs_you/retry.ex", "@sealed_note"),
+
       # oneiroi/brain/needs_you/succession.ex
       other(
         "lib/oneiroi/brain/needs_you/succession.ex",

@@ -554,6 +554,25 @@ defmodule Oneiroi.Sunna do
     do: Work.step_run_end(id, run_id, turn, result)
   )
 
+  @doc "Starts a work run's turn as it begins (sunna/work#13): the holder, the step's lease, the start; `{:ok, lease_seconds}` or the refusal, named."
+  defexport(work_turn_start(id, refs, turn_ref), do: Work.work_turn_start(id, refs, turn_ref))
+
+  @doc "The session's own work for a refused work turn's start (sunna/work#13)."
+  defexport(work_turn_refused(id, refs, error), do: Work.work_turn_refused(id, refs, error))
+
+  @doc "Releases a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_release(resident_id, turn_ref),
+    do: Work.work_turn_release(resident_id, turn_ref)
+  )
+
+  @doc "Renews a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_renew(resident_id, turn_ref),
+    do: Work.work_turn_renew(resident_id, turn_ref)
+  )
+
+  @doc "Whether a queue write from a work run's turn goes through (sunna/work#13)."
+  defexport(work_turn_check(id, refs, turn_ref), do: Work.work_turn_check(id, refs, turn_ref))
+
   @doc "The live plugin run a conversation of hers holds (sunna/queue#39), or nil."
   defexport(step_run_for_session(resident_id, session_key),
     do: Work.step_run_for_session(resident_id, session_key)
