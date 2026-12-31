@@ -167,6 +167,8 @@ Each is a named test, and its reviews check against it: call records and their r
 18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
 
+- **#6 An adapter's open that was recorded answers its key, and the Claude Code kit opens again only after a pause.** Adds to kumbukumbu#40, read with kumbukumbu#121. An adapter's open whose dispatch timed out waiting for its read copy was recorded: it answers with its key, as an open on time does, without waiting for the row. The slot is taken at the open when its row can be read, and otherwise by the opening's own reaction (kumbukumbu#178); a slot taking that fails or times out after the open was recorded is that reaction's to finish and never fails the open. Each call still opens a new conversation (kumbukumbu#40). The Claude Code kit, whose session has no key until an open answers one, opens again after a failed open only once a pause has passed: a minute after the first failure, doubling with each failure after it, up to thirty minutes, the count and the instant kept in that session's state and cleared by an open that answers. A turn in a pause carries no context and says the platform did not answer, as one the platform did not answer does, and its words wait in the spool.
+
 ## Depends on
 
 What its code calls, as its nested boundary declares it.
