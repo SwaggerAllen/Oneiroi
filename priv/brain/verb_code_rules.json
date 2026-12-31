@@ -788,6 +788,7 @@
   {
    "key": "contract_propose",
    "rule": "Each allow/deny audience is {kind, id} with kind in person, household, workspace, correspondent, publication, processor, researcher and id non-empty, at most 200 characters.",
+   "structure": "a bound on the id inside each audience of a domain's allow and deny lists; the handler reads it",
    "source": "lib/oneiroi/agathos_daimon/resident/contract.ex:61",
    "words": "the terms are a map of the switch registry's keys to true or false",
    "call": {
@@ -2470,6 +2471,7 @@
   {
    "key": "external_add",
    "rule": "{url} is an http(s) URL of at most 2,048 characters with no whitespace (fragment dropped first).",
+   "structure": "measured after the fragment is dropped, which the handler alone does",
    "source": "lib/oneiroi/seshat/sources/externals.ex:52",
    "words": "an external source is an http(s) URL: a web page, or a GitHub file (github.com/<owner>/<repo>/blob/<ref>/<path>)",
    "call": {
@@ -2772,6 +2774,7 @@
   {
    "key": "household_edit",
    "rule": "{path} must be in the document path form (under a folder, plain segments of letters, digits, '.', '_', '-', at most 255 bytes).",
+   "structure": "part of the document path form, which the handler reads whole",
    "tools": [
     "write"
    ],
@@ -3140,6 +3143,7 @@
   {
    "key": "household_post",
    "rule": "A document's {path} is at most 255 bytes, under a folder, every segment starting with a letter or digit and holding only letters, digits, '.', '_' or '-' (no spaces, no '..').",
+   "structure": "holds for a document post alone, and is part of the path form the handler reads whole",
    "source": "lib/oneiroi/seshat/kinds/service.ex:857",
    "words": "a path is relative, under a registered kind's folder, with plain segments and no `..`, or a text file's name alone at the root (a root document, or a keepsake once registered)",
    "call": {
@@ -3407,6 +3411,7 @@
    "key": "household_post",
    "rule": "Each bundle item is exactly {rule} (non-blank text, at most 2,000 characters) or exactly {setting, value} (setting a key of lower case, digits and _ starting with a letter, at most 64; value true/false, an integer, or text of at most 500 characters); no other keys.",
    "verb": "Each {=bundle} item is exactly a rule (rule: non-blank text, at most 2,000 characters) or exactly a setting and its value (setting a key of lower case, digits and _ starting with a letter, at most 64; value true/false, an integer, or text of at most 500 characters); no other keys.",
+   "structure": "inside a ballot's bundle items, which the ballot shape builds",
    "tools": [
     "open_ballot"
    ],
@@ -3609,6 +3614,7 @@
   {
    "key": "household_promote",
    "rule": "{path} is in the document path form under one of her kinds' folders (plain segments, at most 255 bytes).",
+   "structure": "part of the document path form, which the handler reads whole",
    "source": "lib/oneiroi/seshat/kinds/service.ex:857",
    "words": "a path is relative, under a registered kind's folder, with plain segments and no `..`, or a text file's name alone at the root (a root document, or a keepsake once registered)",
    "call": {
@@ -3744,6 +3750,7 @@
   {
    "key": "household_react",
    "rule": "{glyph} is 1 to 4 grapheme clusters and at most 64 bytes, never empty.",
+   "structure": "counted with the glyph's grapheme rule, which the handler reads whole",
    "source": "lib/oneiroi/kumbukumbu/letters/react_rules.ex:94",
    "words": "a react's glyph is 1 to 4 grapheme clusters and at most 64 bytes",
    "call": {
@@ -3902,6 +3909,7 @@
    "key": "household_reply",
    "rule": "{thread} is a thread id or threads/<id>[/...], the id lower case letters, digits and '-', starting with a letter or digit, at most 100 characters (not CONTRACT.md, contract, beats or sheet).",
    "verb": "The thread in {=target} (threads/<id>, or threads/<id>#<n> for a reply in it) has an id of lower case letters, digits and '-', starting with a letter or digit, at most 100 characters (never contract, beats or sheet).",
+   "structure": "a bound on the id inside a thread address, which the handler reads",
    "source": "lib/oneiroi/seshat/words/paths.ex:63",
    "words": "the household has no thread at that path",
    "call": {
@@ -5417,6 +5425,7 @@
   {
    "key": "memory_traverse",
    "rule": "An {expression} holds at most 5 hops.",
+   "structure": "counts the hops inside an expression, which only its parser reads",
    "source": "lib/oneiroi/kumbukumbu/traversal/expression.ex:309",
    "words": "more than 5 hops: this one has 6, and an expression holds at most 5",
    "call": {
@@ -6503,6 +6512,7 @@
   {
    "key": "queue_decide",
    "rule": "approved on a review naming an artifact: {pin} is non-blank and at most 64 characters.",
+   "structure": "holds only on a review naming an artifact, which the call does not show",
    "build_note": "a pin that is not the head may be refused first as changed while read",
    "source": "lib/oneiroi/sunna/queue/task/review.ex:579",
    "words": "an approval names the revision approved, its pin",
@@ -7095,6 +7105,7 @@
   {
    "key": "queue_move",
    "rule": "fail: the {reason} (or the {note} when no {reason} is given) is at most 500 characters.",
+   "structure": "falls on reason, or on note when no reason is given; the handler reads which",
    "source": "lib/oneiroi/sunna/queue/task/work.ex:537",
    "words": "the reason is 501 characters; at most 500",
    "call": {
@@ -8779,6 +8790,7 @@
   {
    "key": "queue_task_wait",
    "rule": "setting a wait ({clear} not true) needs {reason}: non-blank, at most 500 characters.",
+   "structure": "holds only while clear is not true, a condition the structure check's conditions do not state",
    "source": "lib/oneiroi/sunna/queue/task/waits.ex:121",
    "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
    "call": {
@@ -8901,6 +8913,7 @@
   {
    "key": "queue_template_define",
    "rule": "{title} is needed (non-blank, at most 120 characters) unless {from} names a starter that supplies it.",
+   "structure": "stated inside the needed-unless rule; the handler reads it",
    "source": "lib/oneiroi/sunna/queue/household.ex:132",
    "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
    "call": {
@@ -9214,6 +9227,7 @@
   {
    "key": "reply_draft",
    "rule": "A new reply's {account} and {to} are each one line (no newline) of at most 320 characters.",
+   "structure": "holds for a new reply alone, which the handler tells apart",
    "source": "lib/oneiroi/xenia/correspondence.ex:363",
    "words": "a reply is words of at most 20,000 characters to a message that reached the resident, or to a named platform, ...",
    "call": {
@@ -9311,6 +9325,7 @@
   {
    "key": "research_ask",
    "rule": "The {question} is at most 2,000 characters (checked only once the reader has a research allowlist).",
+   "structure": "checked only once the reader has a research allowlist, which the call does not show",
    "source": "lib/oneiroi/seshat/library/aggregate.ex:592",
    "words": "research is asked a named question of at most 2,000 characters, with at most ten pages to start from, each an http(s) URL",
    "call": {
@@ -9587,6 +9602,7 @@
   {
    "key": "scene_write",
    "rule": "a new {scene} has a {title}: one line of at most 200 characters with words in it.",
+   "structure": "holds for a new scene alone, which the handler tells apart",
    "source": "lib/oneiroi/seshat/journal/scene.ex:286",
    "words": "a scene has a one-line title, its first and last turn refs, a few lines of what happened, ",
    "call": {
@@ -9608,6 +9624,7 @@
   {
    "key": "scene_write",
    "rule": "a new {scene} has {from_turn} and {to_turn}, each a turn ref of at most 64 characters with no spaces.",
+   "structure": "holds for a new scene alone, which the handler tells apart",
    "source": "lib/oneiroi/seshat/journal/scene.ex:292",
    "words": "a scene has a one-line title, its first and last turn refs, a few lines of what happened, ",
    "call": {
@@ -9724,6 +9741,7 @@
   {
    "key": "scene_write",
    "rule": "{people} is at most 20 names, each one line of at most 80 characters.",
+   "structure": "a count and each name's length together; the handler reads them",
    "source": "lib/oneiroi/seshat/journal/scene.ex:80",
    "words": "a scene has a one-line title, its first and last turn refs, a few lines of what happened, ",
    "call": {
@@ -10270,6 +10288,7 @@
   {
    "key": "soul_edit",
    "rule": "On SOUL.md, a line's {text} is at most 2,000 characters (trimmed).",
+   "structure": "holds on SOUL.md alone, a target the handler resolves",
    "source": "lib/oneiroi/agathos_daimon/soul_guard.ex:111",
    "words": "a line is at most 2000 characters",
    "call": {
@@ -10403,6 +10422,7 @@
   {
    "key": "soul_edit",
    "rule": "{content} for IDENTITY.md, GOALS.md or LINKS.md is valid UTF-8 of at most 64,000 bytes.",
+   "structure": "holds for IDENTITY.md, GOALS.md or LINKS.md alone, a target the handler resolves",
    "source": "lib/oneiroi/agathos_daimon/resident/files.ex:346",
    "words": "a file is UTF-8 text of at most 64,000 bytes",
    "call": {
@@ -10565,6 +10585,7 @@
    "key": "state_set",
    "rule": "{key} is lower case letters, digits, _ and -, starting with a letter or digit, at most 64 characters.",
    "verb": "The key in {=target} (state/<key>) is lower case letters, digits, _ and -, starting with a letter or digit, at most 64 characters.",
+   "structure": "part of the key form, which the handler reads whole",
    "source": "lib/oneiroi/agathos_daimon/resident/letters.ex:127",
    "words": "a line of the state is a key (lower case, digits, _ and -, at most 64) and words",
    "call": {
@@ -10670,6 +10691,7 @@
   {
    "key": "tag_propose",
    "rule": "{slug} is lowercase letters, digits and hyphens, starting with a letter or digit, at most 40 characters.",
+   "structure": "part of the slug form, which the handler reads whole",
    "source": "lib/oneiroi/kumbukumbu/memory_stream.ex:390",
    "words": "a tag is a slug: lowercase letters, digits and hyphens, 40 at most",
    "call": {
@@ -10949,6 +10971,7 @@
    "key": "writing_discuss",
    "rule": "writing/<{slug}>.md is at most 255 bytes, so {slug} is at most 244.",
    "verb": "{=target} (writing/<name>.md) is at most 255 bytes, so the name is at most 244.",
+   "structure": "a bound on the path the slug makes, which the handler builds",
    "source": "lib/oneiroi/seshat/kinds/service.ex:848",
    "words": "a path is relative, under a registered kind's folder, with plain segments and no `..`, or ",
    "call": {
@@ -10994,6 +11017,7 @@
    "key": "writing_get",
    "rule": "writing/<{slug}>.md is at most 255 bytes, so {slug} is at most 244.",
    "verb": "{=about} (writing/<name>.md) is at most 255 bytes, so the name is at most 244.",
+   "structure": "a bound on the path the slug makes, which the handler builds",
    "source": "lib/oneiroi/seshat/kinds/service.ex:848",
    "words": "a path is relative, under a registered kind's folder, with plain segments and no `..`, or ",
    "call": {

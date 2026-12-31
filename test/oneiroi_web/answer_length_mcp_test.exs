@@ -1,9 +1,11 @@
 defmodule OneiroiWeb.AnswerLengthMCPTest do
   @moduledoc """
   An answer past its bound, called as a resident calls it over MCP in
-  each grammar (brain/tools#2): refused saying its length and the bound,
-  the words reaching her whole, where it read as an answer left out
-  (12-30, `answer` with a 4,000-odd character text).
+  each grammar (brain/tools#2): refused by the structure check before
+  the handler runs (brain/tools#19), saying its length and the bound in
+  the grammar's own name for the field, the words reaching her whole,
+  where it read as an answer left out (12-30, `answer` with a 4,000-odd
+  character text).
   """
   # Sync: a question's wake is enqueued by an eventual handler, which
   # outlives an async test's sandbox.
@@ -81,8 +83,10 @@ defmodule OneiroiWeb.AnswerLengthMCPTest do
     words =
       call(ctx.conn, ctx.token, "answer", %{target: target, text: String.duplicate("x", 4_001)})
 
+    # The structure check refuses it before the handler (brain/tools#19),
+    # in the verb's own name for the field.
     assert words =~
-             "Not done: #{ctx.q}'s answer is 4,001 characters; at most 4,000: shorten it, or put the detail in a document and cite it."
+             "- text is 4,001 characters; at most 4,000: shorten it, or put the detail in a document and cite it."
 
     refute words =~ "the decision, and the maintained documents"
     assert status(ctx) == "open"
@@ -111,7 +115,9 @@ defmodule OneiroiWeb.AnswerLengthMCPTest do
         answer: String.duplicate("x", 4_001)
       })
 
-    assert words =~ "#{ctx.q}'s answer is 4,001 characters; at most 4,000"
+    assert words =~
+             "- answer is 4,001 characters; at most 4,000: shorten it, or put the detail in a document and cite it."
+
     assert status(ctx) == "open"
   end
 end
