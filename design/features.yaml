@@ -150,7 +150,7 @@ features:
     system: "platform, library, memory, records, schedule, brain, client"
   - id: F27
     feature: "Document types registry (what a kind may do) and adoption of files made outside the flow"
-    today: "built (seshat#3, #13, #20, #25; her own kinds and gates as data, seshat#51; the witness's conversations with other people pasted into her `human-correspondence/` kind, a new document or appended under a dated heading, seshat#65, #66; one message an add instead, each its own section the server builds with a permanent id from the client's submission, its written time in its own offset and its added time, placed in written order and written on condition of the revision read, retried, duplicates asked, the batch paste retired, proposed and not built: task #202's decision transfer, seshat/library#10 to #19, seshat/citations#25, client#190, #191, superseding seshat#65 and seshat#66)"
+    today: "built (seshat#3, #13, #20, #25; her own kinds and gates as data, seshat#51; the witness's conversations with other people pasted into her `human-correspondence/` kind, a new document or appended under a dated heading, seshat#65, #66; one message an add instead, each its own section the server builds with a permanent id from the client's submission, its written time in its own offset and its added time, placed in written order and written on condition of the revision read, retried, duplicates asked, the batch paste retired, proposed and not built: task #202's decision transfer, seshat/library#25 to #34, seshat/citations#25, client#190, #191, superseding seshat#65 and seshat#66)"
     system: "library"
   - id: F28
     feature: "Design folder, indexed and cited"

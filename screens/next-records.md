@@ -224,7 +224,7 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   added under its date, and a repeat of an existing conversation's name
   refused rather than overwritten.
 - **Add a message** (proposed by task #202's decision transfer, not built;
-  client#190, seshat/library#10 to #19): it takes Paste a conversation's
+  client#190, seshat/library#25 to #34): it takes Paste a conversation's
   place, under Add a document, and Import a book then sits under Add a
   message. One message an add: a new conversation (who it is with, and a
   title, optional) or one already there; From, a plain line of text;

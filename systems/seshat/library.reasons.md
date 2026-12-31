@@ -458,44 +458,44 @@ A new approval at the same path needs its own draft. Editing the file leaves an 
 
 Counting before each run bounds the cost even across restarts. A path can be approved again after a correction, so the limit belongs to the approval. A separate run gives each piece its own turn budget. A rewrite already waiting for review needs only one request for the witness's decision.
 
-## #10
+## #25
 
 One add, one message, because the record's whole use is to say who said what and when, and a batch paste can say neither: it keeps when he pasted, not who wrote each part or when, and one paste cannot be told from a dozen. The fields come from the form, never from the text, so nothing in the words can pose as the facts about them. Retiring the batch shape at the server, not only in the client, is what makes the old section impossible to write again; the sections already written stay as they are, because rewriting his records to fit a new form would be the platform putting words in his history.
 
-## #11
+## #26
 
 A section has to carry text that may contain anything, a rule, a heading or something that looks like a marker, and still be found exactly. Declaring the body's length in the marker and jumping over it is the only reading that never looks inside the words, so no text can split a section or fake one. Placing before the first strictly later key gives one answer even when the file is out of order, keeps ties in the order they were added, and makes every add a single insertion, which is what lets the history show one message a version. A hand edit is placed at the end and said rather than refused, because refusing would lock him out of a conversation over markup he may never see, and saying it keeps the problem visible. Checking the stored bytes before writing catches any later step that changed the section's length, which would otherwise make the document unparseable from there on.
 
 The parser lets whitespace follow the last body, since editors and hand edits leave it there. An add at the end placed after that whitespace would leave the old last body ending at neither a separator nor the document's end, so a valid section would stop parsing and every later add would land as if the document were hand-edited. Inserting at the end of the body the parser found keeps the old body ending at the new separator and the new one at the document's end, and leaves the whitespace where it was, so the add is still one insertion. E is taken from the parser and not from where the trailing whitespace starts, because that run begins with the body's own last newline. Whitespace is a fixed set of four bytes so every reader decides the end the same way. A legacy body runs to the next boundary, so whitespace after it is its own and an add after it harms nothing.
 
-## #12
+## #27
 
 A section needs an identity that survives reordering, retries and moves, so that something can cite one message and no other. Computing it from the client's submission gives the same id on every attempt with nothing stored between requests: a busy answer writes nothing, so a random id from the server would come out different on the retry unless it were kept somewhere. Looking the id up before anything else is what makes a retry after a lost answer safe: it finds what landed and says so, instead of a duplicate prompt or a taken refusal for his own message.
 
-## #13
+## #28
 
 The written time has to keep what he entered: the local time and offset the message was sent in are part of the record, and converting them would show a time the people in the conversation never saw. One stored form, with seconds and a numeric offset, lets every comparison be of instants while the display stays the one written; dropping a fraction rather than rounding never moves a message into the next second.
 
-## #14
+## #29
 
 When a message was written and when it was added are different facts, and a reader of the record needs both: the written time orders the conversation, and the added time says when the record learned it. Keeping the added instant in UTC, apart and labelled, means neither can be mistaken for the other.
 
-## #15
+## #30
 
 Two adds at once used to read the same revision and the second write carried the first one's content without its section, losing it silently; a first add's check and its write were apart in the same way. Conditioning the write on the sha this add read, not a later snapshot, closes both. Recomputing on each retry makes a race with an identical add answer duplicate instead of writing twice. Three attempts bound a hot conflict so it cannot spin. Never picking a second path keeps one conversation one document. The lease is coordination between him and her and does not exclude a second request of his, so it is the condition that protects him from himself.
 
-## #16
+## #31
 
 A refusal that leaves an event behind makes the library's record claim a version the file never had. The rule is stated as what can be observed after any refusal, so the build may choose its mechanism. Saying that an outcome is not known, rather than guessing, keeps the answer true when the repository did not answer; the id lookup makes the resend that follows safe either way.
 
-## #17
+## #32
 
 A message pasted twice is the commonest mistake in entering a history, and the record cannot tell it from a real repeat. Asking rather than refusing leaves the choice with him: a person does send the same words twice. The window of a day either side catches a slip without catching the same greeting a week apart. The confirmation applies to one request only, so it is never a standing bypass.
 
-## #18
+## #33
 
 The answers are named because the client acts differently on each one: it clears on a written or replayed answer, offers a choice on a duplicate or taken, and keeps the draft on everything else. A fixed order of checks gives one bad request one refusal. `indexed` follows whatever the document write says it means, so this intake never promises more about search than the write it uses.
 
-## #19
+## #34
 
 The examples are what the build is held to: each is a case the proposal's review or the transfer's review asked to see covered, and stating them here lets the build's tests be read against them.
