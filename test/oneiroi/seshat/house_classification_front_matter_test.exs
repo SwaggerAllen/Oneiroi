@@ -187,6 +187,94 @@ defmodule Oneiroi.Seshat.HouseClassificationFrontMatterTest do
     assert queued == Changes.authorized(queued, view, c.w.id, c.id)
   end
 
+  # ---- a write's base ----
+
+  test "classify, then edit from the older revision: the stale base is refused and the classification stands",
+       c do
+    r = row(c, "doc/design/plan.md")
+    {:ok, view} = Core.read_view(c.w)
+    old_blob = Files.files(view)["design/plan.md"]
+    assert {:ok, _} = Units.classify(c.actor, r.citation, ["pool"], "classify", "mine")
+
+    assert {:error, _} = put(c, "design/plan.md", "an edit of the old words", old_blob)
+    kept = row(c, "doc/design/plan.md")
+    assert kept.state == "classified" and kept.revision == r.revision
+    assert kept.text == r.text
+  end
+
+  test "an edit carries the classification its base held, never the one a stale view held",
+       c do
+    r = row(c, "doc/design/plan.md")
+    assert {:ok, _} = Units.classify(c.actor, r.citation, ["pool"], "classify", "mine")
+    # A view read before the restriction, and a write on the current base.
+    {:ok, stale} = Files.view(c.w)
+    assert {:ok, _} = Units.classify(c.a, r.citation, ["closed"], "restrict", "tighter")
+    {:ok, now} = Files.view(c.w)
+    base = Files.files(now)["design/plan.md"]
+    {meta, _} = Words.front_matter(Files.file(now, "design/plan.md"))
+    meta = Map.delete(meta, "classification")
+    text = Words.render(Enum.sort(meta), "edited from the current base")
+
+    assert {:ok, _} =
+             Files.locked(c.w, fn _ ->
+               Files.commit(stale, [{:put, "design/plan.md", text, base}], "Edit", lily())
+             end)
+
+    edited = row(c, "doc/design/plan.md")
+    assert edited.domains == ["pool", "closed"]
+    assert edited.classification["action"] == "restrict"
+    assert edited.text =~ "edited from the current base"
+  end
+
+  # ---- a revision past many platform-only commits ----
+
+  @many 55
+
+  test "past more platform-only commits than any history read holds, an imported house's revision, citation and words stand",
+       c do
+    before = row(c, "doc/design/plan.md")
+    platform_only(c, "design/plan.md", before.revision, @many)
+    later = row(c, "doc/design/plan.md")
+
+    assert {later.revision, later.citation, later.text} ==
+             {before.revision, before.citation, before.text}
+
+    assert unit_rows(c) == Enum.map(rows(c), &drop_cite/1)
+  end
+
+  @tag :unimported
+  test "past more platform-only commits than any history read holds, a house not yet imported and its import keep the revision",
+       c do
+    before = row(c, "doc/design/plan.md")
+    platform_only(c, "design/plan.md", before.revision, @many)
+    {:ok, view} = Core.read_view(c.w)
+    refute Map.has_key?(view, :model)
+    later = row(c, "doc/design/plan.md")
+
+    assert {later.revision, later.citation, later.text} ==
+             {before.revision, before.citation, before.text}
+
+    assert Files.doc_commit(view, "design/plan.md") == before.revision
+
+    # The bounded walk alone never answers a newer commit: it says unknown.
+    assert {:error, %{kind: :seshat_house_revision_unknown}} =
+             Files.content_commit(c.w.repo, "design/plan.md")
+
+    import!(c)
+    imported = row(c, "doc/design/plan.md")
+
+    assert {imported.revision, imported.citation, imported.text} ==
+             {before.revision, before.citation, before.text}
+  end
+
+  @tag :unimported
+  test "a history read that sees the words' last change answers it, past fewer platform-only commits",
+       c do
+    before = row(c, "doc/design/plan.md")
+    platform_only(c, "design/plan.md", before.revision, 25)
+    assert {:ok, before.revision} == Files.content_commit(c.w.repo, "design/plan.md")
+  end
+
   # ---- the migration ----
 
   test "the migration moves a legacy acts file into front matter, every unit's derivation unchanged, and runs again as nothing",
@@ -283,6 +371,50 @@ defmodule Oneiroi.Seshat.HouseClassificationFrontMatterTest do
   end
 
   # ---- fixtures ----
+
+  defp lily, do: %{name: "Lily", email: "lily@records.invalid"}
+
+  defp put(c, path, words, base) do
+    Files.locked(c.w, fn view ->
+      {meta, _} = Words.front_matter(Files.file(view, path))
+
+      Files.commit(
+        view,
+        [{:put, path, Words.render(Enum.sort(meta), words), base}],
+        "Edit",
+        lily()
+      )
+    end)
+  end
+
+  # `n` commits that change only the file's platform front matter, as
+  # a classification act writes them, each keeping the revision.
+  defp platform_only(c, path, revision, n) do
+    for i <- 1..n do
+      Files.locked(c.w, fn view ->
+        text = Files.file(view, path)
+
+        value = %{
+          "state" => "classified",
+          "domains" => ["pool"],
+          "of" => revision,
+          "reason" => "r#{i}"
+        }
+
+        assert {:ok, _} =
+                 Files.commit(
+                   view,
+                   [
+                     {:put, path, PlatformMatter.put(text, "classification", value),
+                      Files.files(view)[path]}
+                   ],
+                   "Classify house unit",
+                   %{name: "Oneiroi", email: "oneiroi@records.invalid"},
+                   %{path => revision}
+                 )
+      end)
+    end
+  end
 
   # Every unit as the house's view builds it, and as its rows hold it.
   defp snapshot(c) do

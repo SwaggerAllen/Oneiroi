@@ -156,13 +156,23 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
     if MapSet.member?(documents, f.path) or Words.post_path?(f.path) do
       # Its content's last commit: one that only classified it moved
       # nothing (seshat/workspace#3).
-      case Files.content_commit(view.repo, f.path) do
+      case stored(view, f.path) || Files.content_commit(view.repo, f.path) do
         {:ok, sha} when is_binary(sha) -> {:ok, %{f | last_commit: sha}}
         {:ok, nil} -> {:ok, f}
         {:error, _} = failed -> failed
       end
     else
       {:ok, f}
+    end
+  end
+
+  # The file's last commit as the space's rows recorded it for this blob
+  # (seshat/workspace#3), when they hold it: the authoritative revision,
+  # never rediscovered from the history.
+  defp stored(view, path) do
+    case Files.stored_commits(view, [path]) do
+      %{^path => sha} -> {:ok, sha}
+      _none -> nil
     end
   end
 
