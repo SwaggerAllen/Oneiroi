@@ -15,7 +15,8 @@ defmodule OneiroiWeb.PieceController do
   plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_piece_not_witnessed)
 
   operation(:index,
-    summary: "Pieces for review, approved (the reader drafts), and drafted (publish on Substack)",
+    summary:
+      "Pieces for review, approved (the reader drafts), drafted (publish on Substack) or not drafted (approve again or decline)",
     parameters: [id: [in: :path, type: :string]],
     responses: [
       ok: {"pieces", "application/json", %Reference{"$ref": "#/components/schemas/Pieces"}}

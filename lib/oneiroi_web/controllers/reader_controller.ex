@@ -19,7 +19,7 @@ defmodule OneiroiWeb.ReaderController do
 
   tags(["reader"])
 
-  @reader_actions ~w(sites research answer failed digests answer_digest fail_digest pieces piece_drafted piece_published externals external_fetched external_failed)a
+  @reader_actions ~w(sites research answer failed digests answer_digest fail_digest pieces piece_failed piece_drafted piece_published externals external_fetched external_failed)a
 
   plug(:allowed)
   # The contract's switches (agathos-daimon#34), after the party check.
@@ -290,6 +290,36 @@ defmodule OneiroiWeb.ReaderController do
 
   def pieces(conn, %{"id" => id}), do: json(conn, Seshat.pieces_for_reader(id))
 
+  operation(:piece_failed,
+    summary: "The reader could not draft this approval after three tries",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the last failure", "application/json",
+       %Schema{
+         type: :object,
+         required: [:path, :decided_at, :reason],
+         properties: %{
+           path: %Schema{type: :string},
+           decided_at: %Schema{type: :string, format: :"date-time"},
+           reason: %Schema{type: :string, minLength: 1, maxLength: 300}
+         }
+       }},
+    responses: [no_content: "recorded", unprocessable_entity: "invalid failure or approval"]
+  )
+
+  def piece_failed(conn, %{"id" => id} = params) do
+    case Seshat.piece_draft_failed(
+           id,
+           params["path"],
+           params["decided_at"],
+           params["reason"],
+           actor_of(conn)
+         ) do
+      :ok -> send_resp(conn, 204, "")
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:piece_drafted,
     summary: "The reader made a Substack draft of an approved piece, at this URL",
     parameters: [id: [in: :path, type: :string]],
@@ -304,7 +334,7 @@ defmodule OneiroiWeb.ReaderController do
            decided_at: %Schema{
              type: :string,
              description:
-               "the approval the draft was made for, as `to_draft` listed it (seshat/library#10); accepted and not yet acted on"
+               "the approval the draft was made for, as `to_draft` listed it (seshat/library#11); accepted and not yet acted on"
            }
          }
        }},
@@ -486,6 +516,7 @@ defmodule OneiroiWeb.ReaderController do
               :failed,
               :answer_digest,
               :fail_digest,
+              :piece_failed,
               :external_fetched,
               :external_failed
             ]

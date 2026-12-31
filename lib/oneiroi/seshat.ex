@@ -1982,7 +1982,7 @@ defmodule Oneiroi.Seshat do
     do: Journal.journals_unwrapped_days(resident_id, days)
   )
 
-  @doc "The writing gate (seshat#42): pieces for review, approved and drafted."
+  @doc "The writing gate (seshat#42, seshat/library#12): pieces for review, approved, drafted or not drafted."
   @spec pieces(String.t()) :: map()
   defexport(pieces(resident_id), do: Library.piece_reviews_pieces(resident_id))
 
@@ -1996,6 +1996,13 @@ defmodule Oneiroi.Seshat do
   @doc "What waits for the reader: approved pieces to draft and drafted ones to watch."
   @spec pieces_for_reader(String.t()) :: map()
   defexport(pieces_for_reader(resident_id), do: Library.piece_reviews_for_reader(resident_id))
+
+  @doc "The reader exhausted the tries for one approval."
+  @spec piece_draft_failed(String.t(), String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(piece_draft_failed(resident_id, path, decided_at, reason, actor),
+    do: Library.piece_reviews_failed(resident_id, path, decided_at, reason, actor)
+  )
 
   @doc "The reader made a Substack draft of an approved piece."
   @spec piece_drafted(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
