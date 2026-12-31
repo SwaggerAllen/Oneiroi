@@ -8,6 +8,7 @@ paths:
   - test/oneiroi/brain/citation_tools_test.exs
   - test/oneiroi/brain/domain_review_test.exs
   - test/oneiroi/brain/feedback_repair_test.exs
+  - test/oneiroi/brain/free_time_missed_shown_test.exs
   - test/oneiroi/brain/free_time_test.exs
   - test/oneiroi/brain/label_propagation_test.exs
   - test/oneiroi/brain/night_passes_test.exs

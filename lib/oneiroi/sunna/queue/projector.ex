@@ -1682,12 +1682,20 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> Backlog.board_projection_scheduled(e)
   end)
 
+  # A batch made or renamed reaches the backlog alone (apsu#98): it
+  # holds no task until a rule is saved on it, its own event.
   fold(%E.BatchCreated{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.BatchRenamed{} = e, _metadata, fn multi ->
-    multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.BatchRuleSaved{} = e, _metadata, fn multi ->
@@ -1697,11 +1705,14 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> Backlog.board_projection_scheduled(e)
   end)
 
+  # Opening or closing changes what is scheduled, never a member
+  # (sunna/backlog#6): the backlog and the order's reads (apsu#98).
   fold(%E.BatchOpened{} = e, _metadata, fn multi ->
     multi
     |> state(e.id, backlog_revision: e.revision)
     |> Backlog.board_projection_change(e)
     |> Backlog.board_projection_scheduled(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.BatchClosed{} = e, _metadata, fn multi ->
@@ -1709,6 +1720,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> state(e.id, backlog_revision: e.revision)
     |> Backlog.board_projection_change(e)
     |> Backlog.board_projection_scheduled(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.BatchDeleted{} = e, _metadata, fn multi ->
@@ -1723,13 +1735,14 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end)
 
   fold(%E.BatchMade{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
+    multi
+    |> Multi.insert(
       :batch,
       %S.Batch{household_id: e.id, number: e.number, name: e.name, made_at: e.at},
       on_conflict: :nothing,
       conflict_target: [:household_id, :number]
     )
+    |> Backlog.board_projection_notice(e)
   end)
 
   # The arrangement (sunna#264): each entry's rank its place; a batch's
@@ -1739,12 +1752,11 @@ defmodule Oneiroi.Sunna.Queue.Projector do
 
     multi = Backlog.board_projection_before_arrangement(multi, e.id)
 
-    e.entries
-    |> Enum.map(&plain/1)
-    |> Enum.with_index()
-    |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
+    multi
+    |> arrange(e.id, Enum.map(e.entries, &plain/1))
     |> Backlog.board_projection_arranged(e)
     |> Backlog.board_projection_scheduled(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   # A move that names only what moves (sunna/backlog#5): the order after
@@ -1754,13 +1766,12 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     multi = state(multi, e.id, backlog_revision: e.revision)
     multi = Backlog.board_projection_before_arrangement(multi, e.id)
 
-    e.entries
-    |> Enum.map(&plain/1)
-    |> Enum.with_index()
-    |> Enum.reduce(multi, fn {entry, i}, multi -> arrange(multi, e.id, entry, i) end)
+    multi
+    |> arrange(e.id, Enum.map(e.entries, &plain/1))
     |> Backlog.board_projection_arranged(e)
     |> Backlog.board_projection_moves(e)
     |> Backlog.board_projection_scheduled(e)
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.BatchSorted{} = e, _metadata, fn multi ->
@@ -1804,6 +1815,8 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       end
     end)
     |> Backlog.board_projection_scheduled(e)
+    # A sort orders a batch's members and never changes them (sunna#247).
+    |> Backlog.board_projection_notice(e)
   end)
 
   fold(%E.QueuePaused{} = e, _metadata, fn multi ->
@@ -1904,6 +1917,8 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       ahead: e.ahead,
       bounces: e.bounces,
       escalated: e.escalated == true,
+      # Only a return written before sunna/merge_pass#5, for a head
+      # behind staging, left its approvals standing; none is made now.
       carried: e.reason == "behind_staging",
       words: e.words
     })
@@ -2543,27 +2558,75 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   defp actor_id(%{id: id}), do: id
   defp actor_id(_none), do: nil
 
-  defp arrange(multi, h, %{"batch" => n, "tasks" => tasks} = entry, i) do
-    multi =
-      Multi.update_all(
-        multi,
-        {:batch, n},
-        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-        from(b in S.Batch, where: b.household_id == ^h and b.number == ^n),
-        set: [rank: i, open: entry["open"] == true]
-      )
+  # Each entry's rank its place, each batch's tasks ranked within it
+  # (sunna#264), written only where a row's place, batch or open state
+  # differs from what it holds: a move rewrites what moved, not every
+  # task of the backlog.
+  defp arrange(multi, h, entries) do
+    Multi.run(multi, :arrange, fn repo, _changes ->
+      tasks =
+        repo.all(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(x in S.Task,
+            where:
+              x.household_id == ^h and is_nil(x.checkin) and x.status == "open" and
+                is_nil(x.archived_at),
+            select: {x.number, {x.batch, x.rank, x.open}}
+          )
+        )
+        |> Map.new()
 
-    tasks
-    |> Enum.with_index()
-    |> Enum.reduce(multi, fn {t, j}, multi ->
-      place(multi, h, t, batch: n, rank: j, open: false)
+      batches =
+        repo.all(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(b in S.Batch, where: b.household_id == ^h, select: {b.number, {b.rank, b.open}})
+        )
+        |> Map.new()
+
+      entries
+      |> Enum.with_index()
+      |> Enum.each(fn {entry, i} -> arranged_entry(repo, h, entry, i, tasks, batches) end)
+
+      {:ok, :arranged}
     end)
   end
 
-  defp arrange(multi, h, %{"task" => t} = entry, i),
-    do: place(multi, h, t, batch: nil, rank: i, open: entry["open"] == true)
+  defp arranged_entry(repo, h, %{"batch" => n, "tasks" => members} = entry, i, tasks, batches) do
+    set = [rank: i, open: entry["open"] == true]
 
-  defp arrange(multi, _h, _entry, _i), do: multi
+    if batches[n] != {set[:rank], set[:open]},
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      do:
+        repo.update_all(from(b in S.Batch, where: b.household_id == ^h and b.number == ^n),
+          set: set
+        )
+
+    for {t, j} <- Enum.with_index(members),
+        Map.has_key?(tasks, t),
+        tasks[t] != {n, j, false},
+        do: placed(repo, h, t, batch: n, rank: j, open: false)
+  end
+
+  defp arranged_entry(repo, h, %{"task" => t} = entry, i, tasks, _batches) do
+    open = entry["open"] == true
+
+    if Map.has_key?(tasks, t) and tasks[t] != {nil, i, open},
+      do: placed(repo, h, t, batch: nil, rank: i, open: open)
+  end
+
+  defp arranged_entry(_repo, _h, _entry, _i, _tasks, _batches), do: :ok
+
+  defp placed(repo, h, t, set),
+    do:
+      repo.update_all(
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(x in S.Task,
+          where:
+            x.household_id == ^h and x.number == ^t and is_nil(x.checkin) and x.status == "open" and
+              is_nil(x.archived_at)
+        ),
+        set: set
+      )
 
   # An entry as the store gives it back, its keys read as strings.
   defp plain(entry) when is_map(entry), do: Map.new(entry, fn {k, v} -> {to_string(k), v} end)

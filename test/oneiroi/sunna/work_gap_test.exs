@@ -36,6 +36,7 @@ defmodule Oneiroi.Sunna.WorkGapTest do
 
   defmodule Port do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     alias Oneiroi.Brain.Error
 
     # The wake port as a run meets it: each wake told to the test; what

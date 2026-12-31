@@ -37,7 +37,11 @@ defmodule Oneiroi.Apsu.Nearest do
   `bounded/2` runs a read on a turn's path under
   `APSU_NEAREST_TIMEOUT_MS` a statement: past it the read answers
   `{:error, _}` and its caller goes on without it, never failing the
-  turn.
+  turn. Every bounded read (`timed/2`) runs in a savepoint of its own
+  besides its statements' own: a statement of it cancelled outside a
+  savepoint of its own (the index check, say) aborts only that
+  savepoint, which is rolled back to, its settings with it, so the
+  transaction it joins goes on.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -64,6 +68,10 @@ defmodule Oneiroi.Apsu.Nearest do
   # A connection's cached generic plan is planned for no tenant, limit or
   # vector, so it scans every row of the table (kumbukumbu#248).
   @custom {"plan_cache_mode", "force_custom_plan", "auto"}
+
+  # The savepoint a bounded read runs in (`timed/2`). Nested bounds reuse
+  # the name: each release or rollback reaches the newest.
+  @bound "apsu_nearest_bound"
 
   @doc """
   The rows `read` answers, through the index `index` where it may be
@@ -182,11 +190,13 @@ defmodule Oneiroi.Apsu.Nearest do
   """
   @spec status(String.t()) :: :usable | :old_pgvector | :unbuilt | :invalid
   def status(name) do
+    # Asked inside a bounded read, so in a savepoint of its own.
     %{rows: rows} =
       Repo.query!(
         "SELECT (SELECT e.extversion FROM pg_extension e WHERE e.extname = 'vector'), " <>
           "(SELECT i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1)",
-        [name]
+        [name],
+        savepoint()
       )
 
     [[version, valid]] = rows
@@ -230,8 +240,10 @@ defmodule Oneiroi.Apsu.Nearest do
   after. The timeout never runs past `APSU_NEAREST_CHECKOUT_MS` from the
   start of the checkout it joins, nor past a bound it runs inside
   (apsu#97). Each statement of a bounded read runs in a
-  savepoint of its own (`savepoint/0`), so the transaction is usable
-  after one is cancelled.
+  savepoint of its own (`savepoint/0`), and the read as a whole in one
+  more, taken before its settings: a statement cancelled outside its own
+  aborts only that savepoint, which is rolled back to, so the
+  transaction is usable after either.
   """
   @spec timed(non_neg_integer(), (-> result)) :: result when result: term()
   def timed(ms, fun) do
@@ -239,7 +251,9 @@ defmodule Oneiroi.Apsu.Nearest do
     outer = Process.put(@deadline, deadline)
 
     try do
-      with_settings([{"statement_timeout", left(deadline), "0"}, @custom], fun)
+      in_savepoint(fn ->
+        with_settings([{"statement_timeout", left(deadline), "0"}, @custom], fun)
+      end)
     after
       if outer, do: Process.put(@deadline, outer), else: Process.delete(@deadline)
     end
@@ -258,6 +272,49 @@ defmodule Oneiroi.Apsu.Nearest do
       end
 
     Enum.min([own, checkout, Process.get(@deadline, own)])
+  end
+
+  # `fun` in the bound's savepoint, when it joins a transaction (outside
+  # one each statement is its own). Taken before the bound's settings, so
+  # rolling back to it puts them back too. Released when the transaction
+  # is usable after `fun`; rolled back to when a statement of it was
+  # cancelled outside a savepoint of its own and aborted it, so the
+  # transaction goes on with `fun`'s answer, and on a raise before the
+  # raise goes on.
+  defp in_savepoint(fun) do
+    if Repo.in_transaction?() do
+      Repo.query!("SAVEPOINT " <> @bound)
+
+      try do
+        fun.()
+      rescue
+        e ->
+          back_to_bound()
+          reraise e, __STACKTRACE__
+      else
+        value ->
+          release_bound()
+          value
+      end
+    else
+      fun.()
+    end
+  end
+
+  defp release_bound do
+    Repo.query!("RELEASE SAVEPOINT " <> @bound)
+  rescue
+    e in Postgrex.Error ->
+      if match?(%{postgres: %{code: :in_failed_sql_transaction}}, e),
+        do: back_to_bound(),
+        else: reraise(e, __STACKTRACE__)
+  end
+
+  # Run under whatever timeout is still in force, so tried again on a
+  # cancel as a settings statement is.
+  defp back_to_bound do
+    settings!(fn -> Repo.query!("ROLLBACK TO SAVEPOINT " <> @bound) end)
+    Repo.query!("RELEASE SAVEPOINT " <> @bound)
   end
 
   # What is left of `deadline` as a statement timeout: at least a
@@ -289,14 +346,33 @@ defmodule Oneiroi.Apsu.Nearest do
     try do
       fun.()
     after
-      settings!(fn ->
-        Repo.query!(
-          "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
-          [names, was],
-          savepoint()
-        )
-      end)
+      put_back(names, was)
     end
+  end
+
+  # A transaction a cancel aborted cannot be set again: the bound's
+  # savepoint around it puts these settings back as it is rolled back to
+  # (`in_savepoint/1`), and the answer or the raise goes on.
+  defp put_back(names, was) do
+    settings!(fn ->
+      Repo.query!(
+        "SELECT set_config(s.n, s.v, true) FROM unnest($1::text[], $2::text[]) AS s(n, v)",
+        [names, was],
+        savepoint()
+      )
+    end)
+  rescue
+    e in DBConnection.TransactionError ->
+      # A statement of the read ran outside a savepoint of its own: said,
+      # so the statement is found, while the bound's rollback recovers.
+      Logger.warning(
+        "apsu: a bounded read's statement aborted its transaction outside a savepoint of its own; the bound's savepoint puts it back (apsu#83)",
+        Oneiroi.Error.metadata(
+          Error.caught(:apsu_nearest_timed_out, :apsu_nearest_transaction_aborted, e)
+        )
+      )
+
+      :aborted
   end
 
   # A settings statement runs under whatever statement timeout is in

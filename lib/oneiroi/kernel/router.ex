@@ -50,30 +50,52 @@ defmodule Oneiroi.Router do
 
   ## The sited dispatch
 
-  A router that defines `failed/2` gets `dispatch_sited/1`, the one
-  wrapper its service modules call: the events on success; the
-  aggregate's refusal, sited already at the clause that decided it,
-  passed through; and anything else the command bus answers (the actor
-  middleware's refusal, a timeout, a store failure) handed to
-  `failed(reason, command)`, which builds the system's error once:
+  Every router defines `failed/2` and `late/1` (conventions §8); one
+  that lacks either does not compile. It gets `dispatch_sited/1`, the
+  one wrapper its service modules call: the events on success; a
+  consistency timeout (Commanded's strong wait, or `Oneiroi.Awaited`'s)
+  handed to `late(command)`, since the command was recorded and only
+  the read copy is behind; the aggregate's refusal, sited already at the
+  clause that decided it, passed through; and anything else the command
+  bus answers (the actor middleware's refusal, an execution timeout, a
+  store failure) handed to `failed(reason, command)`, which builds the
+  system's error once:
 
       defp failed(reason, command),
         do: Error.caught(:seshat_dispatch_failed, :seshat_router_dispatch, reason,
               command: command.__struct__)
+
+      defp late(command),
+        do: Error.caught(:seshat_recorded_late, :seshat_router_late, :consistency_timeout,
+              command: command.__struct__)
+
+  Late is an error of its own kind, never a success: Commanded hands back
+  no events with a timeout, so a caller that needs a number from them has
+  none, and one nobody updated stops and says truthfully that the command
+  was recorded. A caller that needs only to know the command landed
+  matches the kind, or its cause `:consistency_timeout`, and goes on. One
+  that goes on and needs the events calls `dispatch_recorded/1`, which
+  reads them back from the stream by the command's own id (apsu#99); a
+  row it reads next it waits for itself (`Oneiroi.Awaited.readable/2`).
+  What reaches `failed/2` may have been recorded (an execution timeout
+  leaves the aggregate's process running the command), unless it is a
+  refusal, so its words never say that nothing was.
 
   The kind and the site are written in the router, as literals, rather
   than generated here: the `error_site` audit holds every site to one
   literal line with the system's prefix, and the `declarations` audit
   finds a kind constructed only where a call names it. A router whose
   middleware refusal means something of its own adds a clause for
-  `{:refused, problems}` above the catch-all. A router with no
-  `failed/2` gets no `dispatch_sited/1`, and its callers dispatch and
-  match for themselves.
+  `{:refused, problems}` above the catch-all.
 
-  A router with `failed/2` also gets `refusal/1`: the same command's
-  refusal decided and nothing written, the middleware's and then the
-  aggregate's `execute` on the stream's state now, for a caller that must
-  change nothing else on a refused move (sunna/queue#42).
+  A router also gets `refusal/1`: the same command's refusal decided and
+  nothing written, the middleware's and then the aggregate's `execute`
+  on the stream's state now, for a caller that must change nothing else
+  on a refused move (sunna/queue#42).
+
+  Plain `dispatch/1,2` stays Commanded's. Code in `lib` calls it only
+  where conventions §8 lists, each handling the timeout itself; a test
+  holds the list.
   """
 
   defmacro __using__(opts) do
@@ -177,32 +199,108 @@ defmodule Oneiroi.Router do
 
   @doc false
   defmacro __before_compile__(env) do
-    if Module.defines?(env.module, {:failed, 2}) do
-      quote do
-        @doc """
-        Dispatches `command` and returns its events, or an error that
-        names its site: the aggregate's refusal as it decided it, or the
-        command bus's own failure as `failed/2` builds it (`Oneiroi.Router`).
-        """
-        @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, struct()}
-        def dispatch_sited(command) do
-          awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
+    defines_failed_and_late!(env)
 
-          extra =
-            case Map.get(@oneiroi_router_timeouts, command.__struct__) ||
-                   @oneiroi_router_default_timeout do
-              nil -> []
-              ms -> [timeout: ms]
+    quote do
+      unquote(sited())
+      unquote(recorded())
+      unquote(sited_answers())
+      unquote(refusal())
+    end
+  end
+
+  # What `dispatch_sited/1` answers for each outcome of the dispatch: a
+  # consistency timeout is the command recorded with its read copy late.
+  defp sited_answers do
+    quote do
+      defp sited_answer({:ok, events}, _command), do: {:ok, events}
+      defp sited_answer({:error, :consistency_timeout}, command), do: {:error, late(command)}
+      defp sited_answer({:error, %{__struct__: _, site: _}} = refused, _command), do: refused
+      defp sited_answer({:error, reason}, command), do: {:error, failed(reason, command)}
+    end
+  end
+
+  # `dispatch_sited/1` and the routers' test readers of its two answers.
+  defp sited do
+    quote do
+      @doc """
+      Dispatches `command` and returns its events, or an error that
+      names its site: recorded with the read copy late, as `late/1`
+      builds it; the aggregate's refusal as it decided it; or the
+      command bus's own failure as `failed/2` builds it (`Oneiroi.Router`).
+      """
+      @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, struct()}
+      def dispatch_sited(command), do: command |> dispatched([]) |> sited_answer(command)
+
+      defp dispatched(command, opts) do
+        awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
+
+        extra =
+          case Map.get(@oneiroi_router_timeouts, command.__struct__) ||
+                 @oneiroi_router_default_timeout do
+            nil -> opts
+            ms -> [timeout: ms] ++ opts
+          end
+
+        Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1 ++ extra), awaiting)
+      end
+
+      # Read by the routers' test (conventions §8): what this router's
+      # catch-all and its late answer build, so the words are checked
+      # from the routers themselves rather than from a written list.
+      @doc false
+      def __failed__(reason, command), do: failed(reason, command)
+
+      @doc false
+      def __late__(command), do: late(command)
+    end
+  end
+
+  # A router without its own answers for a failed dispatch and a late one
+  # does not compile (conventions §8).
+  defp defines_failed_and_late!(env) do
+    missing =
+      for {name, arity} <- [failed: 2, late: 1],
+          not Module.defines?(env.module, {name, arity}),
+          do: "#{name}/#{arity}"
+
+    if missing != [] do
+      raise CompileError,
+        file: env.file,
+        line: 0,
+        description:
+          "#{inspect(env.module)} uses Oneiroi.Router and does not define " <>
+            Enum.join(missing, " or ") <>
+            ": every router builds its own error for a failed dispatch and for one " <>
+            "recorded with its read copy late (Oneiroi.Router, conventions §8)"
+    end
+  end
+
+  # `dispatch_recorded/1` (apsu#99), beside `dispatch_sited/1` and built on it.
+  defp recorded do
+    quote do
+      @doc """
+      Dispatches `command` as `dispatch_sited/1` does, but recorded with
+      its read copy late it answers the events the command recorded, read
+      back from its stream by the command's own id (apsu#99): what an
+      on-time dispatch hands back, for a caller that goes on as recorded
+      and needs a number or an outcome from them. Events that cannot be
+      read back leave the late answer as `late/1` builds it.
+      """
+      @spec dispatch_recorded(struct()) :: {:ok, [struct()]} | {:error, struct()}
+      def dispatch_recorded(command) do
+        id = Commanded.UUID.uuid4()
+
+        case dispatched(command, command_uuid: id) do
+          {:error, :consistency_timeout} = late ->
+            case Oneiroi.Awaited.recorded(__stream__(command), id) do
+              {:ok, events} -> {:ok, events}
+              :error -> sited_answer(late, command)
             end
 
-          case Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1 ++ extra), awaiting) do
-            {:ok, events} -> {:ok, events}
-            {:error, %{__struct__: _, site: _}} = refused -> refused
-            {:error, reason} -> {:error, failed(reason, command)}
-          end
+          other ->
+            sited_answer(other, command)
         end
-
-        unquote(refusal())
       end
     end
   end

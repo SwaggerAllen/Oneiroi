@@ -35,6 +35,7 @@ defmodule Oneiroi.Sunna.Work do
   alias Oneiroi.Sunna.Work.SessionWorker
   alias Oneiroi.Sunna.Work.StepRuns
   alias Oneiroi.Sunna.Work.TaskTurns
+  alias Oneiroi.Sunna.Work.TurnStart
 
   alias Oneiroi.Sunna.Work.Worker
 
@@ -64,6 +65,23 @@ defmodule Oneiroi.Sunna.Work do
   defexport(step_run_end(id, run_id, turn, result),
     do: StepRuns.turn_ended(id, run_id, turn, result)
   )
+
+  @doc "Starts a work run's turn as it begins (sunna/work#13): the holder, the step's lease, the start; `{:ok, lease_seconds}` or the refusal, named."
+  defexport(work_turn_start(id, refs, turn_ref), do: TurnStart.start(id, refs, turn_ref))
+
+  @doc "The session's own work for a refused start (sunna/work#13), whether or not a caller waits."
+  defexport(work_turn_refused(id, refs, error), do: TurnStart.refused(id, refs, error))
+
+  @doc "Releases a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_release(resident_id, turn_ref),
+    do: TurnStart.release(resident_id, turn_ref)
+  )
+
+  @doc "Renews a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_renew(resident_id, turn_ref), do: TurnStart.renew(resident_id, turn_ref))
+
+  @doc "Whether a queue write from a work run's turn goes through (sunna/work#13): `:ok`, or the refusal naming the run."
+  defexport(work_turn_check(id, refs, turn_ref), do: TurnStart.check(id, refs, turn_ref))
 
   @doc "The live plugin run a conversation of hers holds, for the library's write rule (sunna/queue#39), or nil."
   defexport(step_run_for_session(resident_id, session_key),
@@ -142,6 +160,12 @@ defmodule Oneiroi.Sunna.Work do
        tag: :bound,
        usage:
          "how long a work-loop job may say it is executing before the check takes it for orphaned (sunna#100): a node that died without stopping (out of memory, killed) leaves its job executing, and the run would wait out SUNNA_WORK_RUN_STALE_MINUTES; one turn's job returns within BRAIN_TURN_TIMEOUT_MS (five minutes) and its bookkeeping, so this must stay above that with a margin"},
+      {:work_turn_lease_seconds, "SUNNA_WORK_TURN_LEASE_SECONDS",
+       cast: :integer,
+       default: "90",
+       tag: :bound,
+       usage:
+         "how long a running work turn's lease on its step lasts unrenewed (sunna/work#13): the session renews it every third of this, and kills its own turn with a sixth of it left when no renewal has got through; a run whose turn holds an unexpired lease is never cut, and no other turn of the step starts until it is released or runs out. Shorter recovers a crashed node's step sooner and kills more healthy turns in a database blip"},
       {:work_run_stale_minutes, "SUNNA_WORK_RUN_STALE_MINUTES",
        cast: :integer,
        default: "180",
@@ -333,6 +357,16 @@ defmodule Oneiroi.Sunna.Work do
   @doc "See `TaskTurns.open_for/3`."
   defexport(open_task_session_for(household_id, task, resident_id),
     do: TaskTurns.open_for(household_id, task, resident_id)
+  )
+
+  @doc "See `TaskTurns.queue_session/3`."
+  defexport(task_queue_session(household_id, task, resident_id),
+    do: TaskTurns.queue_session(household_id, task, resident_id)
+  )
+
+  @doc "See `TaskTurns.queue_turn/6`."
+  defexport(task_queue_turn(household_id, task, resident_id, key, note, recall),
+    do: TaskTurns.queue_turn(household_id, task, resident_id, key, note, recall)
   )
 
   @doc "See `TaskTurns.direct_notice/2`."

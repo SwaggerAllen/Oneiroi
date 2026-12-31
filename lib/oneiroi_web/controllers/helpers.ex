@@ -153,4 +153,10 @@ defmodule OneiroiWeb.Controllers.Helpers do
     do: id in Oneiroi.Gaia.witnessed_residents(account_id)
 
   def witnesses?(_conn, _id), do: false
+
+  @doc """
+  What a secret shown once says beside it when its record is in and the
+  read copy behind it (conventions §8): it is the only time it is shown.
+  """
+  def not_ready_yet, do: "recorded; it may take a moment before it works"
 end

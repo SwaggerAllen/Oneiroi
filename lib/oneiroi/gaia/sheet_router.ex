@@ -17,4 +17,11 @@ defmodule Oneiroi.Gaia.SheetRouter do
       Error.caught(:gaia_sheet_failed, :gaia_sheet_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:gaia_recorded_late, :gaia_sheet_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

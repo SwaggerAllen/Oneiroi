@@ -23,6 +23,8 @@ cost, so the statements are listed, not counted. One provider call per
 run because every call is a ledger record and a chunk per call would
 make the ledger the size of the library.
 
+Text until PR #542.
+
 ### seshat#15, the batches
 The index sent every changed chunk in one request. Sized before Lily's
 import, her library is about 549,000 tokens in a thousand-odd chunks,
@@ -425,3 +427,24 @@ Once a turn was still her whole history: every entry was decoded and projected f
 ## #4
 
 A run follows every write, so a run that raised failed the write that asked it after the write had landed: on 2026-12-28 six fetched copies in a row answered 500 for one bad reference row elsewhere in the library, each copy already in her repository and none recorded as fetched. Failing the whole run instead would have stopped the 500s and still left one bad file to fail every run after, so none of her newer files would be indexed behind it. A NUL byte is the commonest such file: pages carry them and Postgres text has no way to hold one, and the bytes the index keeps are for search, never the record, which the repository holds unchanged. Whatever else the store refuses is one file's fault, so the file is isolated and named, and the run's record is where it is read. The refusal's message can carry the refused row, her words among it, so only its code is kept.
+
+## #5
+A run followed every write inside it, so the write's answer waited on the slowest part of the library, and a run that failed or outlived its connection turned a write that had landed into a failure: a resident told her write had failed, sent it again, and a journal row or an insertion landed twice. Two runs of one resident could overlap, each writing the other's groups. The answer now waits on the commit alone. Indexing is the one reader that may be a moment behind, so it moves to the job; the readers that would do harm stale (the review list, whose hash the witness's decision used to read, the shelf, the citations) are kept current by the write itself, which touches only the files it wrote. Clearing the digest keeps the run from mistaking a changed body for an unchanged one, and keeps recall from offering passages of words the file no longer holds. Reading the rows before the files, and putting results only on an unchanged row, closes the window in which a run that read a file before a newer write would put the older hash back. A retry runs the citation pass because that pass is skipped when nothing changed, so a run that raised in it would never be made good.
+
+## #6
+Every answer to a write said "Not done" or "retry" for any fault after the dispatch, even where the file had changed: a resident who believed it sent the same write again. What the file holds is the one fact that settles what happened, and reading it once more costs one read. The faults the repository reports before it sends anything are the only ones that prove nothing landed. A fault with no answer leaves a write in flight, so "had not changed when I checked" is all that is known; the same write or edit sent again is safe by seshat/library#8 and the unchanged-words rule, while a move or an archive sent again is not, so those say to read first. The judgement is only as good as its "before": a read that failed was taken for an absent file, so a removal whose file could not be read skipped the delete, recorded the removal and answered "Removed" over a file still there, and an archive, a move or a write went ahead on a guess. Stopping at the read costs a retry of a call that had done nothing, which says so.
+
+## #7
+A consistency timeout means the event is on the stream and only its read copy is behind; reporting it as a failure made callers retry commands that had been recorded. Answering it truthfully as recorded and stopping there still cost the caller what came after the record: a fetched copy written but never reported to the conversation that asked, a question asked whose number nobody heard, a kind defined whose descriptor was never written. Going on is what an on-time dispatch would have done, and every step after the record is one a repeat would have made anyway.
+
+A publish wrote its line after recording, and a failed write answered the publish as a failure: told it had failed, she sent it again and a second publish was recorded, and left alone the house never read the draft, since nothing else wrote the line. The stream holds every publish, so the line can always be written from it later, and since no row held a publication the stream's own record, folded into the library's state, is what the later write and the publish's checks read. Appended late, a pending line would have become the path's latest and moved the public draft back behind a later one already listed, so it goes before it. The check read only the file, so while a line was pending a repeat recorded a second publish and an earlier draft passed as later. A read of the file that failed was taken for an absent file, so the check passed and the write that followed was refused against the file that was there, again after the record; only a file known absent means nothing is published, while a housemate's read may still treat an unreadable file as nothing published, since that only withholds.
+
+## #8
+A retry after a timeout is the common case, and an insertion edit applied twice doubles its text. The digest is decided on the aggregate because the read copy is the part that may be behind when a retry comes.
+
+## #9
+The group's transaction ran past DBConnection's fifteen-second checkout default while a large file's chunk vectors were inserted, and the connection error escaped a rescue that caught only the store's own errors, so the run raised and failed the write that asked it. Most of those writes had landed. The bound gives a large group the time it needs, and a connection fault, like any store refusal, is one group's.
+
+## #10
+
+A draft made twice is a second post waiting on her publication, and a path alone is used again when a piece is rewritten and approved anew, so the approval's time is what tells one draft from the next. Reporting only while the same approval is listed keeps an old address off a new approval.

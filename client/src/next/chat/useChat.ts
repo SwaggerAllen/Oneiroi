@@ -11,24 +11,45 @@ import { api, RequestFailed } from '../../api/client';
 import type { Message } from '../../api/types';
 import { failedFrom, loadOutbox, newRef, remove, settle, settledAway, stuck, update, underWay, type Outgoing } from './outbox';
 import { compareCursor, mergeNewest, newestCursor } from './page';
-import { useGeneration, useGenerations, type Stream } from '../state/generations';
+import { useGeneration, useGenerations, type Step, type Stream } from '../state/generations';
+import { eventsFor } from '../live/generations';
+import { useLive } from '../live/context';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
-import { chatKey } from './keys';
+import { chatKey, mainSessionKey } from './keys';
 import { residentKey } from '../state/keys';
 
 const PAGE = 40;
 
-export type { Stream };
+export type { Step, Stream };
 
-export function useChat(residentId: string) {
+/**
+ * A session of hers other than her main chat, drawn by the same chat (a
+ * task session, client#43): its key once it has one, the store's slot it
+ * is held under, how a first message opens it when it has none yet, and
+ * what happens when it is made private while open (sunna/work#3).
+ */
+export interface ChatSession {
+  key: string | null;
+  slot: string;
+  open?: () => Promise<string>;
+  onLocked?: () => void;
+}
+
+export function useChat(residentId: string, session?: ChatSession) {
   const queries = useQueryClient();
 
   const main = useQuery({
-    queryKey: chatKey(residentId, 'main'),
+    queryKey: mainSessionKey(residentId),
     queryFn: () => api.mainSession(residentId),
     staleTime: Infinity,
+    enabled: !session,
   });
-  const key = main.data?.key ?? null;
+  // A session with none yet: the key its first message's open gave, kept
+  // so a send that fails after the open goes to it rather than opening another.
+  const [opened, setOpened] = useState<string | null>(null);
+  const openedRef = useRef<string | null>(null);
+  const key = session ? (session.key ?? opened) : (main.data?.key ?? null);
+  const slot = session ? session.slot : residentId;
 
   const newestKey = useMemo(() => chatKey(residentId, key, 'newest'), [residentId, key]);
   const newest = useQuery({
@@ -41,12 +62,13 @@ export function useChat(residentId: string) {
   const [more, setMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   // What is generating: the store's, kept while this view is away.
-  const generation = useGeneration(residentId);
+  const generation = useGeneration(slot);
   const stream = generation.stream;
+  const step = generation.step ?? null;
   const outbox = generation.outbox;
   const setOutbox = useCallback(
-    (change: (o: Outgoing[]) => Outgoing[]) => useGenerations.getState().patch(residentId, (g) => ({ outbox: change(g.outbox) })),
-    [residentId],
+    (change: (o: Outgoing[]) => Outgoing[]) => useGenerations.getState().patch(slot, (g) => ({ outbox: change(g.outbox) })),
+    [slot],
   );
   const outboxRef = useRef<Outgoing[]>([]);
   useEffect(() => {
@@ -70,15 +92,48 @@ export function useChat(residentId: string) {
 
   // Her main chat's key in the store, its outbox read back from this
   // browser, when the watcher has not set it yet (it persists from there).
+  // A session opened by its first message already holds that message: it
+  // stays, beside what this browser kept.
   useEffect(() => {
-    if (key && useGenerations.getState().by[residentId]?.key !== key) useGenerations.getState().patch(residentId, () => ({ key, outbox: loadOutbox(key) }));
-  }, [residentId, key]);
+    if (!key || useGenerations.getState().by[slot]?.key === key) return;
+    useGenerations.getState().patch(slot, (g) => {
+      const kept = loadOutbox(key).filter((i) => !g.outbox.some((o) => o.ref === i.ref));
+      return { key, outbox: g.key === null ? [...g.outbox, ...kept] : loadOutbox(key) };
+    });
+  }, [slot, key]);
+
+  // A session other than her main chat is not the watcher's: joined here,
+  // for as long as it is on screen, into its own slot. Made private while
+  // open (sunna/work#3), its words leave at once: the loaded messages
+  // here, the cached reads reset, not removed, so the open read asks again
+  // and the server refuses it.
+  const live = useLive();
+  const isSession = !!session;
+  const onLocked = session?.onLocked;
+  const lockedRef = useRef(onLocked);
+  const openSession = session?.open;
+  const openRef = useRef(openSession);
+  useEffect(() => {
+    lockedRef.current = onLocked;
+    openRef.current = openSession;
+  }, [onLocked, openSession]);
+  useEffect(() => {
+    if (!isSession || !live || !key) return undefined;
+    const locked = () => {
+      setMessages([]);
+      setMore(false);
+      void queries.resetQueries({ queryKey: chatKey(residentId, key) });
+      lockedRef.current?.();
+    };
+    return live.session(residentId, key, { ...eventsFor(residentId, key, queries, { slot, presence: false }), locked });
+  }, [isSession, live, residentId, key, slot, queries]);
 
   const refreshNewest = useCallback(() => queries.invalidateQueries({ queryKey: newestKey }), [queries, newestKey]);
 
   const send = useCallback(
     async (text: string, ref = newRef(), domain?: string | null) => {
-      if (!key || !text.trim()) return;
+      const open = openRef.current;
+      if (!text.trim() || (!key && !open)) return;
       const now = Date.now();
       // Sent again, it keeps the domain it was first sent in.
       const held = outboxRef.current.find((i) => i.ref === ref);
@@ -89,7 +144,14 @@ export function useChat(residentId: string) {
           : [...o, { ref, text, state: 'sending', attempts: 0, sentAt: now, since: now, triedAt: now, ...(domain === undefined ? {} : { domain }) }],
       );
       try {
-        const taken = await api.submit(residentId, key, text, ref, named);
+        // With none yet, his first message opens it (sunna/work#5), once.
+        let to = key ?? openedRef.current;
+        if (!to && open) {
+          to = await open();
+          openedRef.current = to;
+          setOpened(to);
+        }
+        const taken = await api.submit(residentId, to as string, text, ref, named);
         if (taken.state === 'queued') setOutbox((o) => update(o, ref, { state: 'queued' }));
         if (taken.state === 'running') setOutbox((o) => update(o, ref, { state: 'running' }));
         // Taken before, here or by a process a restart ended: held as
@@ -99,7 +161,7 @@ export function useChat(residentId: string) {
         setOutbox((o) => update(o, ref, { state: 'unsent', error: (e as Error).message, attempts: (o.find((i) => i.ref === ref)?.attempts ?? 0) + 1 }));
       }
     },
-    [residentId, key],
+    [residentId, key, setOutbox],
   );
 
   // Every half minute, a message stuck past the server's turn timeout is
@@ -257,6 +319,8 @@ export function useChat(residentId: string) {
   return {
     key,
     ready: newest.isSuccess,
+    readFailed: newest.isError,
+    step,
     messages,
     more,
     loadingOlder,

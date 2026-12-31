@@ -78,9 +78,10 @@ header's bell and gear. Built 2026-11-10.
     signal red border and label with ⚠, on a faint red wash, the same
     red on every theme. Dismissing settles the failures (marked lost); the bell's
     push tells his devices of a new one like any entry. An entry and the
-    chat's line for the same turn are one record (brain#143): settled in
-    either, it leaves both; running one again settles with it every
-    failure the same turn answers; and a run of one already run again or
+    chat's line for the same turn are one record (brain/needs_you#4):
+    settled in either, it leaves both; running one again settles with it
+    every failure the same turn answers, a sealed failure and an unsealed
+    one each keeping its own entry; and a run of one already run again or
     dismissed is refused, its words under the entry.
   - An item answered here stays in its place until the bell closes,
     folded to its title and recoloured: green with ✓ and what was
@@ -142,6 +143,13 @@ header's bell and gear. Built 2026-11-10.
   the filing's page in Records, pushed once; asked again it makes no
   second entry. His ask of her is one entry in what waits on her. The
   entry goes when the owner consents or says no.
+
+- **A missed check-in** (sunna/checkins#22): an entry, "A check-in
+  that was missed", for each occurrence recorded missed, hers or the
+  house's, its line the server's words (which check-in, whose, its due
+  time in its scope's zone, and why), opening her Time tab for hers and
+  the house's Time tab for the house's. Pushed once and counted in the badge; a
+  house check-in's rings, and is counted, on the house's first resident's bell alone. One missed while she was paused is there too.
 - **Feedback:** "Something's off" or "An idea", Lily's placeholder
   (C9), filed to the platform's triage list (gaia#20) with the tab it
   came from as its surface.

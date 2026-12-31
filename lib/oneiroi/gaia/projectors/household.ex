@@ -344,6 +344,18 @@ defmodule Oneiroi.Gaia.Projectors.Household do
     )
   end)
 
+  # A missed occurrence (sunna/checkins#22): its day, when, and why its
+  # template could not be opened when the snapshot says, for the bell.
+  fold(%Events.HouseCheckinScheduled{outcome: "missed"} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :missed,
+      # oneiroi:allow projector_scope: one household and key
+      from(c in HouseCheckin, where: c.household_id == ^e.id and c.key == ^e.key),
+      set: [last_missed_day: e.day, last_missed_at: e.at, last_missed_note: unfit(e.snapshot)]
+    )
+  end)
+
   fold(%Events.HouseCheckinFired{} = e, _metadata, fn multi ->
     Multi.update_all(
       multi,
@@ -477,4 +489,15 @@ defmodule Oneiroi.Gaia.Projectors.Household do
   defp by(%{kind: kind, id: id}), do: "#{kind}:#{id}"
   defp by(%{"kind" => kind, "id" => id}), do: "#{kind}:#{id}"
   defp by(_none), do: nil
+
+  # Why a missed house check-in's template could not be opened, as its
+  # snapshot says (sunna/checkins#3, #22), or nil.
+  defp unfit(s) when is_binary(s) do
+    case Jason.decode(s) do
+      {:ok, %{"unfit" => why}} when is_binary(why) -> why
+      _ -> nil
+    end
+  end
+
+  defp unfit(_s), do: nil
 end

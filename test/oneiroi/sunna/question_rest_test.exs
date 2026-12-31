@@ -109,8 +109,21 @@ defmodule Oneiroi.Sunna.QuestionRestTest do
     result
   end
 
-  # A turn of the run ended, and why (sunna#210), as the line records it.
+  # A turn of the run ended, and why (sunna#210), as the line records it:
+  # started first, as the session starts it (sunna/work#13), unless it was.
   defp turn_ended!(ctx, run_id, turn, cause) do
+    case WorkRouter.dispatch_sited(%Commands.TurnActivityRun{
+           actor: Actor.platform(),
+           at: Clock.now(),
+           id: ctx.id,
+           run_id: run_id,
+           turn: turn,
+           turn_ref: "t-#{System.unique_integer([:positive])}"
+         }) do
+      {:ok, _} -> :ok
+      {:error, %{kind: :sunna_work_turn_started}} -> :ok
+    end
+
     assert {:ok, _} =
              WorkRouter.dispatch_sited(%Commands.EndActivityRunTurn{
                actor: Actor.platform(),

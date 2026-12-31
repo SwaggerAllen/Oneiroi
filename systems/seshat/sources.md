@@ -8,6 +8,7 @@ paths:
   - test/oneiroi/seshat/books_test.exs
   - test/oneiroi/seshat/epub_test.exs
   - test/oneiroi/seshat/externals_test.exs
+  - test/oneiroi/seshat/landed_test.exs
   - test/oneiroi_web/books_test.exs
 scope: What comes from outside or is asked of the reader: the oracle, research, digests, external copies, PDFs, the reader itself and her reading library.
 ---
@@ -34,6 +35,8 @@ The oracle's records (`seshat_oracle`), research (`seshat_research`), digests (`
 - **seshat#142 A reading answers on its row; the history file and the index follow it.** (It bears on seshat#98's reading.) A reading, a peek and an unread each answer once their row is recorded: her place and each chapter's state are read from the rows, so the answer never waits on a file. `history.md` is rendered from the rows and written after the answer, a moment later, by one job a resident and book that takes every reading made while it waits; that write runs her index, which is when a first read's chapter becomes searchable. An unread darkens its chapter before it answers, its chunks dropped at once, so the floor never waits on the job. A history write that fails is logged and caught up by the next reading's job, which renders every row (seshat#127's rule, unchanged); a reading is never refused or retried for it. The write is the reading's actor's, as it was.
   - *What it bears on.* seshat#98, whose rules state the change.
   - (Built: `BookHistoryWorker` on the `seshat_books` queue, unique by resident and book while one waits, a two-second delay. Tested by `test/oneiroi/seshat/books_test.exs`: a read answered and its row recorded with the file and the index untouched and one job queued; a second reading joining that job; the job writing the file as hers and lighting the chapter; an unread dark to search before its job; and a write her repository refused logged and caught up by the next reading's job.)
+
+- **#2 A digest's or a research question's file that landed with the words sent settles it, and a digest's file is dated by when the reader saved it.** (Adds to seshat#38 and seshat#40.) When the core write of an answer's file returns an error, raises or exits, the platform reads that file back from her repository once: holding exactly the words it rendered and sent, whole, the failure is logged by its class and stack, never its message or her words, and the answer is recorded as if the write had gone through; holding anything else, or unreadable, the request fails as before and the number stays open. A research answer applies it to each note and to `task.md`; a route's reading does the same (xenia#32). A digest's answer may carry when the reader saved it: that instant is the file's "to" and its day the file's name, so the same answer sent again, across midnight included, writes the same file and no second commit; missing, unreadable, before the asking or more than five minutes ahead of the platform's clock, the platform's clock is used, as before. What the next digest covers is unchanged. A failed digest's or research question's letter, and the check-in's line, say it failed, with the reason, never that it could not be compiled or done; sunna#216's rule is unchanged, its quoted words now this.
 
 ## Depends on
 

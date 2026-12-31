@@ -111,9 +111,23 @@ Inside the reader, the same line again:
   three times. `install.sh` installs playwright-core beside the kit
   (`node/`); it uses the installed Chrome and downloads no browser.
 
-A reply the run could not send is tried three times, then left for the
-witness, who sees it still approved and unsent. A research question
-with no notes after two runs is recorded as failed, with the reason.
+What a run made is kept until Oneiroi takes it (xenia#32, xenia#33),
+under `state/` in the reader's folder. A digest, a research question's
+notes and a route's reading are saved as the request before they are
+first sent, and sent again each five-minute check, word for word, with
+no model run, until Oneiroi answers 200 or 204: at most two model runs
+for one number and six sends, a timeout counting as one and a request
+that never left the machine (no network, no name, no handshake) not
+counting. After the second empty run or the sixth send the reason is
+saved and the failure said to Oneiroi, again each check until it is
+taken. A reply the run sent is recorded before it is reported and never
+given to a run again; its report goes again each check until Oneiroi
+takes it or no longer lists it. A Substack draft is recorded the same
+way, by its piece and the approval it was made for, so a piece is
+drafted once for each approval (seshat/library#10). When the reader
+cannot write to `state/`, no model runs and the log says why. A reply
+the run did not report sent is tried three times, then left for the
+witness, who sees it still approved and unsent.
 
 ## Install
 

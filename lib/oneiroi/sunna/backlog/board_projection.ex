@@ -495,6 +495,12 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     end)
   end
 
+  # Members are re-derived only when one of their inputs moved
+  # (sunna/backlog#14): the rule batches' order among themselves, or a
+  # task's hand placement. Their open or closed state claims nothing,
+  # and a reorder past hand batches or loose tasks changes neither, so
+  # a plain move keeps the stored members as they are. Answers whether
+  # any task's batch changed, for the notice (apsu#98).
   def arranged(multi, e) do
     Multi.run(multi, :claims, fn repo, %{before_order: {rules, from}} = changes ->
       board = Board.load(repo, e.id, :live)
@@ -502,13 +508,33 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
       record_order(repo, e, changes[:before_rows])
       order = for %{rule: r} = row <- board.rows, r, do: Map.take(row, [:number, :open])
       changed = placements(repo, e, board.live, from)
+      reranked = Enum.map(order, & &1.number) != Enum.map(rules, & &1.number)
 
-      if Enum.map(order, & &1.number) != Enum.map(rules, & &1.number),
-        do: bump(repo, e.id, "rule rank")
-
+      if reranked, do: bump(repo, e.id, "rule rank")
       if Enum.sort(order) != Enum.sort(rules), do: bump(repo, e.id, "rule open state")
-      if order != rules or changed, do: recompute(repo, e, "backlog rearranged", board)
-      {:ok, :updated}
+
+      moved =
+        if reranked or changed,
+          do: recompute(repo, e, "backlog rearranged", board),
+          else: false
+
+      {:ok, %{membership: changed or moved}}
+    end)
+  end
+
+  @doc """
+  What a backlog change's notice says it reaches (apsu#98): the backlog
+  and every read carrying the one order, and the tasks too when a
+  task's batch changed; with the revision it wrote.
+  """
+  def notice(multi, e) do
+    Multi.run(multi, :notice, fn _repo, changes ->
+      names =
+        if match?(%{membership: true}, changes[:claims]),
+          do: ["backlog", "tasks"],
+          else: ["backlog"]
+
+      {:ok, %{changed: names, revision: Map.get(e, :revision)}}
     end)
   end
 
@@ -591,6 +617,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     end
   end
 
+  # Every live task's claim written where it moved; answers whether any
+  # task changed batch.
   defp recompute(repo, e, cause, board) do
     claims = Board.claims(board)
 
@@ -599,10 +627,13 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
         Map.update(acc, {"batch", t.batch}, (t.rank || 0) + 1, &max(&1, (t.rank || 0) + 1))
       end)
 
-    Enum.reduce(board.live, ends, fn t, counts ->
-      {n, rule} = claims[t.number]
-      move(repo, e, t, n, rule, counts, cause)
-    end)
+    _ =
+      Enum.reduce(board.live, ends, fn t, counts ->
+        {n, rule} = claims[t.number]
+        move(repo, e, t, n, rule, counts, cause)
+      end)
+
+    Enum.any?(board.live, fn t -> elem(claims[t.number], 0) != t.batch end)
   end
 
   defp move(repo, e, %{batch: n} = t, n, rule, counts, _) do

@@ -3,6 +3,8 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
 
   alias Oneiroi.Seshat.Error
 
+  @event_reasons ~w(occurrence_miscomputed observation_misplaced)
+
   def handling(reason, row, room) do
     domains = for %{"domain" => _, "person" => _} = label <- row["labels"], do: label
 
@@ -118,10 +120,13 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
     previous = retry(e, move, request)
 
     cond do
-      to_string(actor.kind) != e["by"] or (e["by_id"] != nil and actor.id != e["by_id"]) ->
+      move in ~w(lapse resolve) ->
+        ended(e, actor, move, previous)
+
+      not filer?(e, actor) ->
         refuse("only the filer can #{move} this #{state} filing")
 
-      previous && move == "report_found" && target not in [e["target"], e["citation"]] ->
+      other_citation?(previous, move, e, target) ->
         refuse("confirm belongs to another found citation")
 
       previous ->
@@ -132,10 +137,46 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
     end
   end
 
+  defp filer?(e, actor),
+    do: to_string(actor.kind) == e["by"] and (e["by_id"] == nil or actor.id == e["by_id"])
+
+  defp other_citation?(previous, move, e, target),
+    do: previous && move == "report_found" && target not in [e["target"], e["citation"]]
+
+  # The two ends an event's effects reach without their filer
+  # (seshat/memory_reports#6): `resolved`, recorded by the platform's
+  # handling of the filing, and `lapsed`, when what was filed is
+  # overtaken. Only the platform records them, only from active or
+  # withdrawn, and a retry answers as the first did.
+  defp ended(_e, _actor, _move, previous) when is_map(previous), do: {:repeat, previous["answer"]}
+
+  defp ended(e, actor, move, nil) do
+    reasons = if move == "resolve", do: ~w(occurrence_miscomputed), else: @event_reasons
+
+    cond do
+      actor.kind != :platform ->
+        refuse("#{move} is the platform's to record, never a filer's move")
+
+      e["reason"] not in reasons ->
+        refuse("#{move} is unavailable for this filing's reason")
+
+      e["state"] not in ~w(active withdrawn) ->
+        refuse("#{move} is unavailable while the filing is #{e["state"]}.")
+
+      true ->
+        :ok
+    end
+  end
+
   defp fresh(e, move, state, target) do
     added = Enum.find(e["moves"], &(&1["move"] == "report_found"))
 
     cond do
+      state in ~w(resolved lapsed) ->
+        refuse(
+          "#{move}: the effect ended #{state}, nothing to withdraw or restore. A new filing is the way back."
+        )
+
       move == "report_found" && added ->
         again(e, target, added)
 
@@ -181,6 +222,22 @@ defmodule Oneiroi.Seshat.Annotations.Effect do
 
   def line(e), do: "#{e["family"]} (#{e["state"]}, #{domain(e)}). " <> detail(e)
   def answer(e), do: line(e) <> " Since #{e["since"]}."
+
+  defp detail(%{"reason" => "occurrence_miscomputed", "state" => "active"} = e),
+    do:
+      "By-time recall and the notice omit occurrence #{e["target"]} until withdrawal; read directly it shows under report. Its observations stay with it."
+
+  defp detail(%{"reason" => "observation_misplaced", "state" => "active"} = e),
+    do:
+      "Placement #{e["target"]} is held out: its observation reads as one of the event as a whole, unless your own attachment or a later placement says where it goes, until withdrawal."
+
+  defp detail(%{"state" => "resolved"} = e),
+    do:
+      "Ended resolved: #{e["why"]}. Nothing to withdraw or restore; the filing stays open for handling."
+
+  defp detail(%{"state" => "lapsed"} = e),
+    do:
+      "Ended lapsed, overtaken: #{e["why"]}. Nothing to withdraw or restore; the filing stays open for handling."
 
   defp detail(%{"family" => "hold", "state" => "active"} = e),
     do:

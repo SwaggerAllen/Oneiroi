@@ -74,10 +74,10 @@ defmodule Oneiroi.Seshat.Household.Reacts do
   end
 
   # Not a repeat: the cap, the event first, then the sidecar's commit.
-  defp fresh(actor, w, view, {thread, t, post, _author, glyph} = target, by) do
+  defp fresh(actor, w, view, {thread, _t, post, _author, glyph} = target, by) do
     with :ok <- under_cap(w.id, actor.id),
          {:ok, n} <- record(actor, w, target, by) do
-      _ = render(view, w, thread, t, by)
+      _ = render_held(view, w, actor, target, by)
       {:ok, answer(n, false, thread, post, glyph)}
     end
   end
@@ -203,7 +203,9 @@ defmodule Oneiroi.Seshat.Household.Reacts do
       glyph: glyph,
       by_name: by.name
     }
-    |> HouseReactRouter.dispatch_sited()
+    # Recorded with its read copy late, its number is read back from the
+    # stream (seshat/household#21).
+    |> HouseReactRouter.dispatch_recorded()
     |> case do
       {:ok, [%{number: n}]} ->
         {:ok, n}
@@ -215,6 +217,18 @@ defmodule Oneiroi.Seshat.Household.Reacts do
       {:error, _} = refused ->
         refused
     end
+  end
+
+  # The sidecar is rendered from the ledger's rows, so it waits for the
+  # react's own row, at once on time and up to SESHAT_LATE_ROW_WAIT_MS
+  # when its read copy is late (seshat/household#21); still unread, it is
+  # left to the next react on the thread, which renders it whole.
+  defp render_held(view, w, actor, {thread, t, post, _author, glyph}, by) do
+    held = fn -> repeat(w.id, actor.id, thread, post, glyph) end
+
+    if Oneiroi.Awaited.readable(held, Config.fetch!(:seshat, :late_row_wait_ms)),
+      do: render(view, w, thread, t, by),
+      else: :ok
   end
 
   # The sidecar rendered whole from the ledger and committed alone
@@ -365,6 +379,8 @@ defmodule Oneiroi.Seshat.Household.Reacts do
     |> HouseReactRouter.dispatch_sited()
     |> case do
       {:ok, _} -> :ok
+      # Recorded, its read copy late: the marker moved (seshat/household#21).
+      {:error, %{cause: :consistency_timeout}} -> :ok
       other -> other
     end
   end
