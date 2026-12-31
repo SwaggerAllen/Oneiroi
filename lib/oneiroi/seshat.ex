@@ -38,6 +38,8 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Sunna,
       Commanded,
       Commanded.Commands.Router,
+      # A connection the store closed during an index group (seshat/library#4).
+      DBConnection,
       Commanded.Event.Handler,
       Commanded.Middleware,
       Commanded.Projections.Ecto,
@@ -72,7 +74,6 @@ defmodule Oneiroi.Seshat do
       Citations.Code
     ]
 
-  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error, as: SeshatError
@@ -85,7 +86,6 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Sheet
   alias Oneiroi.Seshat.Sources
-  alias Oneiroi.Seshat.Sources.IndexWorker
   alias Oneiroi.Seshat.Store.Book
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Workspace
@@ -913,8 +913,14 @@ defmodule Oneiroi.Seshat do
         path,
         content,
         actor,
-        Keyword.take(opts, [:note, :provenance, :source, :base, :plugin_run])
+        Keyword.take(opts, [:note, :provenance, :source, :base, :plugin_run, :edit])
       )
+  )
+
+  @doc "Whether an edit request was applied already (seshat/library#8): the path's latest version came from the request `digest` names, and `words`, the file as read now, are still that version's; decided on the library aggregate, never the read copy."
+  @spec edit_applied?(String.t(), String.t(), String.t(), binary()) :: boolean()
+  defexport(edit_applied?(resident_id, path, digest, words),
+    do: Library.documents_edit_applied?(resident_id, path, digest, words)
   )
 
   @doc """
@@ -1374,11 +1380,11 @@ defmodule Oneiroi.Seshat do
   @spec book_rights() :: [String.t()]
   defexport(book_rights(), do: Sources.books_rights())
 
-  @doc "A route's landing (xenia#19): the reader's reading written as the platform writes, into the kind the route names; the route checked the kind is one she writes."
+  @doc "A route's landing (xenia#19): the reader's reading written as the platform writes, into the kind the route names; the route checked the kind is one she writes. A write that failed after its file landed with exactly these words counts as done (xenia#32)."
   @spec land(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(land(resident_id, path, content, actor),
-    do: Library.documents_write(resident_id, path, content, actor, core: true)
+    do: Library.documents_write_landed(resident_id, path, content, actor, core: true)
   )
 
   @doc "Every folder the library keeps for the resident, her own kinds' among them (sima-qian#48, seshat#51)."
@@ -1498,7 +1504,7 @@ defmodule Oneiroi.Seshat do
   @doc "Asks for one resident's index run within seconds (sima-qian#59): her repository changed from outside."
   @spec index_soon(String.t()) :: {:ok, term()} | {:error, term()}
   defexport(index_soon(resident_id),
-    do: Jobs.enqueue(IndexWorker, %{"resident_id" => resident_id}, schedule_in: 5)
+    do: Library.index_request(resident_id)
   )
 
   @doc "The latest index runs."

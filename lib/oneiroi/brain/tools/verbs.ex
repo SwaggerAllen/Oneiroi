@@ -43,8 +43,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     "traverse" => "Walk your memory's graph by an expression, or go on with a run.",
     "help" =>
       "Background on a tool or a kind; with neither, one line for each tool. Never needed to form a valid call.",
-    "write" => "Write a document whole, a state line or the free-time plan.",
-    "edit" => "Change parts of a document in your library by exact replacement.",
+    "write" =>
+      "Write a document whole, a state line or the free-time plan. For a document or a scene: If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
+    "edit" =>
+      "Change parts of a document in your library by exact replacement. If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
     "create" => "Make a new thing of one kind.",
     "post" => "Post to the house: a new thread, a document, or a document's thread.",
     "reply" => "Reply to a thread, a letter, a message from outside or a mark.",
@@ -120,15 +122,57 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         e = paged(e, spec, old)
         e = Map.merge(e, %{spec: spec, old: old, verb: verb_spec(e, spec, old)})
         # What the hand-kept rules are placed by (Rules reads them here).
-        Map.merge(e, %{
-          selector: selector(e),
-          carriers: Map.new(Map.keys(old.params), &{&1, carrier(e, &1)}),
-          carried: Map.new(Map.keys(old.params), &{&1, carried(e, &1)})
-        })
+        e =
+          Map.merge(e, %{
+            selector: selector(e),
+            carriers: Map.new(Map.keys(old.params), &{&1, carrier(e, &1)}),
+            carried: Map.new(Map.keys(old.params), &{&1, carried(e, &1)})
+          })
+
+        Map.put(e, :bounds, verb_bounds(e, spec))
       end
 
     %{entries: entries, by_tool: Enum.group_by(entries, & &1.tool), specs: specs}
   end
+
+  # The hand-kept bounds the structure check holds a verb call to
+  # (brain/tools#19), in the verb's names: a bound goes on the verb field
+  # that carries its handler field whole, under its own name or renamed,
+  # and its condition is read the same way or settled by a fixed value.
+  # A bound on a field an address or a shape holds is checked once the
+  # call is translated, on the handler's own definition.
+  defp verb_bounds(e, spec) do
+    offered = e.verb.params |> Map.keys() |> MapSet.new(&to_string/1)
+
+    for b <- Rules.bounds(spec),
+        field <- [whole_carrier(e, b.field)],
+        field != nil and MapSet.member?(offered, field),
+        {:ok, condition} <- [verb_condition(e, b.when)] do
+      %{b | field: field, when: condition}
+    end
+  end
+
+  defp whole_carrier(e, old) do
+    if e.carried[old] in [:same, :renamed], do: e.carriers[old]
+  end
+
+  defp verb_condition(_e, nil), do: {:ok, nil}
+
+  defp verb_condition(e, {param, values}) do
+    cond do
+      Map.has_key?(e.fixed, param) ->
+        if fixed_meets?(e.fixed[param], values), do: {:ok, nil}, else: :never
+
+      carrier = whole_carrier(e, param) ->
+        {:ok, {carrier, values}}
+
+      true ->
+        :never
+    end
+  end
+
+  defp fixed_meets?(v, :any), do: Toolkit.structure_given?(v)
+  defp fixed_meets?(v, values), do: to_string(v) in values
 
   # A read the runtime pages is given a `from` (brain#139); the verb's
   # name for it is `offset`, on every entry that reaches such a read
@@ -1090,7 +1134,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp fixed_kind?(_placeholder), do: false
 
   defp check(e, args, context) do
-    case Toolkit.structure_validate(e.verb, args, context) do
+    case Toolkit.structure_validate(e.verb, args, Map.put(context, :bounds, e.bounds)) do
       {:ok, normalized} ->
         {:ok, normalized}
 

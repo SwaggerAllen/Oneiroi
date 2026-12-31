@@ -13,13 +13,16 @@ defmodule OneiroiWeb.ReposWebhookTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
-  alias Oneiroi.Seshat.Sources.IndexWorker
+  alias Oneiroi.Seshat.Library.IndexWorker
   alias Oneiroi.SimaQian.Gitea
 
   @secret "gitea_test_suite"
   @store {Oneiroi.Config, :values}
 
   setup do
+    # The push's run is queued, not made at the request as the suite makes
+    # a write's (seshat/library#5), so the queue is what these tests read.
+    Process.put({IndexWorker, :queued}, true)
     account = Fixtures.account!()
     andrew = Actor.new(:witness, account.id)
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")

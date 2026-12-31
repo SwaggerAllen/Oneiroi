@@ -76,6 +76,9 @@ defmodule Oneiroi.Brain.Bookmarks do
     do: FreeTime.history(resident_id, limit, writes)
   )
 
+  @doc "See `Oneiroi.Brain.Bookmarks.FreeTime.missed/1`."
+  defexport(free_time_missed(resident_id), do: FreeTime.missed(resident_id))
+
   @doc "See `Oneiroi.Brain.Bookmarks.FreeTime.rounds/3`."
   defexport(round_history(resident_id, limit, writes),
     do: FreeTime.rounds(resident_id, limit, writes)

@@ -31,7 +31,19 @@ defmodule Oneiroi.Seshat.Journal.Errors do
        remedy:
          "write a correction with corrects: <the scene's number>, the turns and the corrected lines"},
       {:seshat_no_such_day, "the schedule never opened that day",
-       remedy: "a day opens at its first check-in or its first entry"}
+       remedy: "a day opens at its first check-in or its first entry"},
+      {:seshat_entry_exists,
+       "the day already holds a row with these words (seshat/journal#2): nothing was added, and the answer names it",
+       remedy: "nothing is needed; to add the same words again on purpose, word them differently"},
+      {:seshat_scene_exists,
+       "the day already holds this scene (seshat/journal#2): nothing was added, and the answer names it",
+       remedy: "nothing is needed"},
+      {:seshat_day_rows_late,
+       "a day's file waits for its rows: a change was recorded and the read copy had not caught up (seshat/journal#3)",
+       remedy: "nothing is needed: the render is tried again until the change is there"},
+      {:seshat_day_render_failed,
+       "a day's file raised in its render after its change was recorded (seshat/journal#3)",
+       remedy: "nothing is needed: the change is recorded and its job renders the file"}
     ]
   end
 end

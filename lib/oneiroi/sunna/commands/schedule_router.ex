@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.Commands.ScheduleRouter do
     prefix: "schedule-",
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
-      ~w(CutOverCheckins ConvertCheckins SetCheckin DeleteCheckin FireCheckin MissCheckin DeferWake OpenDay SetFreeTime AddFreeTimeOnce RecordFreeTime RestFreeTime StartRound RecordRound SetRounds PlanFreeTime RecordPlanningTurn SetQuietHours SetWorkInQuietHours SetDate RemoveDate MarkHour WakeForLetters SetHousePrompt ManifestWake ReadWake FailWake FailLettersWake)
+      ~w(CutOverCheckins ConvertCheckins SetCheckin DeleteCheckin FireCheckin MissCheckin DeferWake OpenDay SetFreeTime AddFreeTimeOnce RecordFreeTime RestFreeTime RecordFreeTimeMissed StartRound RecordRound SetRounds PlanFreeTime RecordPlanningTurn SetQuietHours SetWorkInQuietHours SetDate RemoveDate MarkHour WakeForLetters SetHousePrompt ManifestWake ReadWake FailWake FailLettersWake)
 
   alias Oneiroi.Sunna.Error
 
@@ -14,6 +14,13 @@ defmodule Oneiroi.Sunna.Commands.ScheduleRouter do
   defp failed(reason, command),
     do:
       Error.caught(:sunna_dispatch_failed, :sunna_router_dispatch, reason,
+        command: command.__struct__
+      )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:sunna_recorded_late, :sunna_router_late, :consistency_timeout,
         command: command.__struct__
       )
 end

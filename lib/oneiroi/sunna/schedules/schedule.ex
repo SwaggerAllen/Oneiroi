@@ -20,8 +20,13 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     claimed: %{},
     settled: MapSet.new(),
     free_times: nil,
+    # Every list she has had, newest first, each with the instant it came
+    # into force (sunna/free_time#3): which slots were owed when.
+    free_time_lists: [],
     free_time_surface_additions: %{},
     free_time_days: %{},
+    # The slots recorded missed, {day, slot} (sunna/free_time#3).
+    free_time_missed: MapSet.new(),
     free_time_once: MapSet.new(),
     quiet: nil,
     work_in_quiet_hours: nil,
@@ -526,6 +531,25 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
       }
   end
 
+  # Slots lost (sunna/free_time#3): the tick offers its candidates and
+  # this aggregate keeps the last word. A slot is recorded only if it was
+  # owed by the list in force at its due instant (a one-off: once added),
+  # and its day and label have no run and no miss, and its day no run from
+  # before slots. The default list comes on the command, since no event
+  # carries config; it answers only for instants before her first list.
+  def execute(%__MODULE__{} = s, %Commands.RecordFreeTimeMissed{} = c) do
+    {events, _seen} =
+      Enum.reduce(List.wrap(c.misses), {[], MapSet.new()}, fn miss, {acc, seen} ->
+        key = {miss.day, miss.slot}
+
+        if MapSet.member?(seen, key) or not missable?(s, miss, c.default_times),
+          do: {acc, seen},
+          else: {[missed_event(c, miss) | acc], MapSet.put(seen, key)}
+      end)
+
+    Enum.reverse(events)
+  end
+
   # ---- the plan for the next slot (sunna#31) ----
 
   def execute(%__MODULE__{}, %Commands.RecordPlanningTurn{} = c),
@@ -831,13 +855,20 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
     }
   end
 
-  def apply(%__MODULE__{} = s, %Events.FreeTimeScheduled{} = e),
-    do: %{
+  def apply(%__MODULE__{} = s, %Events.FreeTimeScheduled{} = e) do
+    times = e.times || List.wrap(e.time)
+
+    %{
       s
       | id: e.id,
-        free_times: e.times || List.wrap(e.time),
+        free_times: times,
+        free_time_lists: [{e.at, times} | s.free_time_lists],
         free_time_surface_additions: e.surface_additions || %{}
     }
+  end
+
+  def apply(%__MODULE__{} = s, %Events.FreeTimeMissed{} = e),
+    do: %{s | id: e.id, free_time_missed: MapSet.put(s.free_time_missed, {e.day, e.slot})}
 
   def apply(%__MODULE__{} = s, %Events.RoundStarted{} = e),
     do: %{s | id: e.id, rounds: MapSet.put(s.rounds, {e.day, e.slot})}
@@ -991,6 +1022,40 @@ defmodule Oneiroi.Sunna.Schedules.Schedule do
   defp quiet_of(%{from: from, to: to}), do: %{from: from, to: to}
 
   defp date_of(c), do: %{title: c.title, on: c.on, kind: c.kind}
+
+  defp missable?(s, %{day: day, slot: slot, due: %DateTime{} = due}, default)
+       when is_binary(day) and is_binary(slot) do
+    not Map.has_key?(s.free_time_days, {day, :all}) and
+      not Map.has_key?(s.free_time_days, {day, slot}) and
+      not MapSet.member?(s.free_time_missed, {day, slot}) and
+      owed?(s, day, slot, due, default)
+  end
+
+  defp missable?(_s, _miss, _default), do: false
+
+  defp owed?(s, day, "once " <> time, _due, _default),
+    do: MapSet.member?(s.free_time_once, {day, time})
+
+  defp owed?(s, _day, slot, due, default), do: slot in in_force(s.free_time_lists, due, default)
+
+  # The list in force at an instant: the latest set at or before it, or
+  # the default before the first.
+  defp in_force(lists, due, default) do
+    Enum.find_value(lists, List.wrap(default), fn {at, times} ->
+      if DateTime.compare(at, due) != :gt, do: times
+    end)
+  end
+
+  defp missed_event(c, miss),
+    do: %Events.FreeTimeMissed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      day: miss.day,
+      slot: miss.slot,
+      due: miss.due,
+      reason: to_string(miss.reason)
+    }
 
   defp invalid_free_time_count?(times),
     do: length(times) > @free_time_slots or length(Enum.uniq(times)) != length(times)

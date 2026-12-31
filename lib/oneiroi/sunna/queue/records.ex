@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Queue.Records do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Oneiroi.Ref
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Queue.Household
@@ -374,17 +375,12 @@ defmodule Oneiroi.Sunna.Queue.Records do
 
   defp pin(nil), do: nil
 
-  defp pin(citation) do
-    case String.split(citation, "@", parts: 2) do
-      [_path, pin] when pin != "" -> pin
-      _none -> nil
-    end
-  end
+  defp pin(citation), do: Ref.pin_of(citation)
 
   # The citation as written, without its pin; the key for an unfilled
   # slot.
   defp base(%{citation: nil, key: key}), do: key
-  defp base(%{citation: c}), do: c |> String.split("@", parts: 2) |> hd()
+  defp base(%{citation: c}), do: Ref.unpinned(c)
 
   defp cite(base, nil), do: base
   defp cite(base, pin), do: base <> "@" <> pin

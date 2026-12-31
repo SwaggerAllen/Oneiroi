@@ -237,6 +237,41 @@ describe('the bell', () => {
     expect(screen.getByText('WAITING ON YOU · 0')).toBeTruthy();
   });
 
+  // sunna/checkins#22: a missed check-in is a notice in the server's
+  // words, uncounted, opening hers on her Time tab and the house's on the
+  // house's.
+  it('lists missed check-ins uncounted in their words, each opening its Time tab', async () => {
+    const miss = (scope: 'house' | 'resident', what: string): NeedsYouEntry => ({
+      kind: 'checkin_missed',
+      ref: `${scope}:evening:2026-12-10`,
+      since: '2026-12-10T19:16:00Z',
+      screen: 'schedule',
+      long: false,
+      counted: false,
+      about: { what, key: 'evening', kind: scope, rings: true },
+    });
+    const house = miss('house', "The house's check-in Evening at 19:00 Etc/UTC on 2026-12-10 was missed: its template could not be opened.");
+    const hers = miss('resident', 'Her check-in Evening at 19:00 Etc/UTC on 2026-12-10 was missed.');
+    vi.spyOn(api, 'needsYou').mockResolvedValue([house, hers]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const theirs = (await screen.findByText(house.about.what as string)).closest('a') as HTMLAnchorElement;
+    expect(theirs.textContent).toContain('A check-in that was missed');
+    expect(theirs.getAttribute('href')).toBe('#/house/time');
+    const mine = screen.getByText(hers.about.what as string).closest('a') as HTMLAnchorElement;
+    expect(mine.getAttribute('href')).toBe('#/r/mira/time');
+    expect(screen.getByText('WAITING ON YOU · 0')).toBeTruthy();
+  });
+
   // brain#161 (the witness, 2026-12-04): the house queue's steps are a
   // backlog section of their own, in the queue's order, after the rest.
   it("shows the house's backlog as its own section, in the server's order, with each place", async () => {

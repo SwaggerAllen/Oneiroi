@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Ref
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
@@ -211,10 +212,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp prior_pins(_, _, _, _, _), do: []
 
   defp current_pin(h, citation, head) do
-    case String.split(citation, "@", parts: 2) do
-      [_, pin] when pin != "" -> pin
-      [_] when is_function(head, 2) -> head.(h, citation)
-      _ -> nil
+    case Ref.pin_of(citation) do
+      nil when is_function(head, 2) -> head.(h, citation)
+      pin -> pin
     end
   end
 

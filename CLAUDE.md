@@ -384,10 +384,13 @@ one fault (12-28):
   in its router's `awaiting:` waits for the named ones (apsu#41).
 - **A refusal names the check that fired** (janus#89, janus#106,
   sunna#130). One message per check, the missing argument or the held
-  domain named, never a catch-all reciting the rulebook; a store fault's
-  "retry" wording (`*_dispatch_failed`) is for store faults alone, and a
-  command the command layer refuses carries its own kind. A resident
-  told to retry a call that can never succeed loses runs to it.
+  domain named, never a catch-all reciting the rulebook; a command the
+  command layer refuses carries its own kind. A command bus's failure
+  (`*_dispatch_failed`) says it may have been recorded and to read before
+  sending it again, never that nothing was; a consistency timeout is
+  `*_recorded_late`, said as recorded (conventions §8). A resident told
+  to retry a call that can never succeed loses runs to it, and one told a
+  recorded call failed sends it twice.
 
 - **Pages are pushed to, not polled** (the witness, 2026-11-26). A page
   showing server state that changes subscribes to a Phoenix channel
@@ -449,7 +452,11 @@ and protection would refuse that; checks gate on the task PRs into
 whose protection and required `ci` check stand. Render previews only
 the release PR: `render.yaml`'s `previews` are `manual`, so only a pull
 request whose title carries `[render preview]` gets one, and the
-release PR the platform opens carries it (brain#170). Left automatic,
+release PR the platform opens carries it (brain#170). Its "What's merging"
+section, between `<!-- changelog:start -->` and `<!-- changelog:end -->`,
+is rewritten on every push to staging by `release-changelog.yml`: each
+pull request under the house task holding it, unticketed fixes and
+direct commits apart (apsu#100); edit outside the markers. Left automatic,
 Render previewed every task PR into `staging` too, counting each as
 stacked on the release PR. Never put the marker on a task PR. Any number of PRs may be open into
 `staging` at once, task PRs and unticketed fixes alike, each its own

@@ -281,14 +281,48 @@ the sixteen systems of spec §6.
   On 2026-11-01 the first real import answered a bare 500. It was found
   by reading the log by timestamp, and even a well-formed error could
   not have said which of a kind's 25 constructions it came from.
-- **A command's dispatch is sited once, in its router.** A router that
-  defines `failed/2` gets `dispatch_sited/1` from `use Oneiroi.Router`:
-  the aggregate's sited refusal passes through, and the command bus's
-  own failure is built by `failed/2`, whose kind and site are literals
-  in the router file, so both audits above still read them. Service
-  modules call `dispatch_sited/1`; they do not wrap `dispatch/1`
-  themselves: a hand copy of that wrapper in each service module, each
-  with its own site, is what it replaced.
+- **A command's dispatch is sited once, in its router.** Every router
+  defines `failed/2` and `late/1`, and one that lacks either does not
+  compile. `use Oneiroi.Router` gives it `dispatch_sited/1`: the
+  aggregate's sited refusal passes through; a consistency timeout
+  (Commanded's strong wait, or `Oneiroi.Awaited`'s) is built by
+  `late/1`; and the rest of what the command bus answers is built by
+  `failed/2`. Their kinds and sites are literals in the router file, so
+  both audits above still read them. Service modules call
+  `dispatch_sited/1`; they do not wrap `dispatch/1` themselves: a hand
+  copy of that wrapper in each service module, each with its own site,
+  is what it replaced.
+- **A consistency timeout means recorded.** Commanded appends the events
+  before it waits for the read copies, so a timeout means the command was
+  recorded and a read made at once may not see it. `late/1` builds the
+  system's `<system>_recorded_late` kind, with `:consistency_timeout`
+  kept as its cause. Its words are the same in every system: the command
+  was recorded and the read copy had not caught up in time; don't send
+  it again, read it in a moment. It stays an error, because a timeout
+  hands back no events, so a caller that needs a number or an id from
+  them has none, and a caller nobody updated stops and says truthfully
+  that the command was recorded. A caller that needs only to know the
+  command landed matches the kind or its cause and goes on. A caller that
+  would otherwise repeat a command or abandon work half done treats late
+  as recorded: a secret shown once is handed over with a word that it
+  may take a moment to work, a redemption goes on to grant its terms, a
+  wake goes on under its id, a turn's surface and capture go on. A login
+  is the exception that stays a failure: a session the read copy lacks
+  signs nobody in, so it says to log in again. A tool's answer for a late
+  kind begins "Recorded:", and the client shows it as recorded.
+- **What reaches `failed/2` may have been recorded.** The middleware's
+  refusal writes nothing, but an execution timeout leaves the aggregate's
+  process running the command, and a store failure's outcome is unknown.
+  So the `_dispatch_failed` kinds (and the `_failed` kinds of routers
+  without one) say that the command bus failed on the command and that,
+  unless the cause is a refusal, it may have been recorded, with the
+  remedy to read before sending it again; never that nothing was
+  recorded. A router that gives the middleware's refusal its own words
+  keeps them.
+- **Plain `dispatch/1,2` is called in `lib` only by the household
+  membership handler**, which waits on one named projection, **and by the
+  ledger's model-call record**, which retries under its own ref. Each
+  handles the timeout itself, and a test holds the list.
 - **Model-call failures follow the three-way taxonomy:** refusal (a fact
   about the work, shown as the resident's words, never styled as an error),
   transport (retryable), schema-invalid (cancelled). A refusal is captured
@@ -431,12 +465,16 @@ to a human, so a flaky suite defeats the automation.
   connection; a cross-tenant job sets the scope per resident explicitly and
   is named in its system doc.
 - **The event store is scoped by stream naming**, read only through
-  Commanded; nothing reads `eventstore.*` directly. One named exception:
+  Commanded; nothing reads `eventstore.*` directly. Two named exceptions:
   `Oneiroi.SimaQian.LogCopy` (sima-qian#72) writes a succession's fork
   and cutover straight into the store's tables, because a copy through
   the API puts her whole history in front of every subscription (it took
-  production down, 2026-11-26); its test pins the store's schema, so an
-  upgrade that changes the tables fails there first.
+  production down, 2026-11-26); and `Oneiroi.EventStore.sizes/3`
+  (sima-qian#101) reads each event's size and never its contents, so the
+  export can bound a read by its bytes before it reads, because a read
+  bounded by its count alone decoded most of two gigabytes at once and
+  killed the instance (2026-12-31). Each one's test pins the store's
+  schema, so an upgrade that changes the tables fails there first.
 - **A projector's query names its tenant.** Projectors run under the
   platform scope, so row-level security filters nothing they touch: a
   `where:` on a number, a ref, a slug or a session key alone reaches every

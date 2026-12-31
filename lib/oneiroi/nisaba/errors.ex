@@ -42,7 +42,7 @@ defmodule Oneiroi.Nisaba.Errors do
        "the subscription has lapsed and the insurance policy covers the witness's turns and free time only",
        remedy: "renew the subscription"},
       {:nisaba_not_recorded,
-       "the call was made and its record was not written, after it was sent three times under its own ref",
+       "the call was made and recording it failed three times under its own ref, so whether it was written isn't known",
        remedy:
          "the spend happened and the log line names the call (resident, purpose, model, tokens, cost, ref, turn), so the provider's own record of it can be found; reported loudly on purpose. A record whose projection only lagged is not this: it was written, and is a warning"},
       {:nisaba_budget_period_invalid, "a budget line's period is day, week or month",
@@ -57,9 +57,11 @@ defmodule Oneiroi.Nisaba.Errors do
        "a payment webhook whose signature does not verify against the endpoint's secret",
        remedy: "only the provider's own webhooks are acted on; check the endpoint's secret"},
       {:nisaba_dispatch_failed,
-       "the command did not reach the ledger or the subscription: the command middleware or the event store refused it",
+       "the command bus failed on a ledger or subscription command; unless the cause is a refusal, it may have been recorded",
        remedy:
-         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
+         "read before sending it again; if it repeats, an operator reads the log line carrying this error's site and cause"},
+      {:nisaba_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

@@ -23,6 +23,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
   """
   import Kernel, except: [apply: 2]
 
+  alias Oneiroi.Ref
   alias Oneiroi.Sunna.Backlog
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
@@ -694,7 +695,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
   document, never two on a task.
   """
   def doc_key(citation) when is_binary(citation) do
-    bare = citation |> String.split("@", parts: 2) |> hd() |> String.trim()
+    bare = citation |> Ref.unpinned() |> String.trim()
     if bare == "" or Path.extname(bare) != "", do: bare, else: bare <> ".md"
   end
 
@@ -774,8 +775,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
       :shape ->
         {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
 
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+      {:malformed, named} ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers, named: named)}
     end
   end
 
