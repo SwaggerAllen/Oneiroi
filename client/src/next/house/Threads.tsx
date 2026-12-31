@@ -510,10 +510,15 @@ function HouseComposer({ opened, onPosted, onClose, space }: { opened: HouseThre
   const where = space.kind === 'house' ? 'house' : space.residentId;
   const [title, setTitle] = useDraft(draftKey(where, 'thread-title'));
   const writes = spaceApi(space);
+  // The server's note on a mention that woke nobody is said under the box (client#68).
   const send = (words: string) =>
-    (opened ? writes.reply(opened.path, words).then(() => opened.path) : writes.post({ title: title.trim(), content: words }).then((p) => p.path)).then((path) => {
+    (opened
+      ? writes.reply(opened.path, words).then((r) => ({ path: opened.path, note: r.note }))
+      : writes.post({ title: title.trim(), content: words }).then((p) => ({ path: p.path, note: p.note }))
+    ).then(({ path, note }) => {
       setTitle('');
       onPosted(path);
+      return note;
     });
   return (
     <Composer
@@ -525,6 +530,8 @@ function HouseComposer({ opened, onPosted, onClose, space }: { opened: HouseThre
       keys={[[...spaceRoot(space)]]}
       ready={opened !== null || title.trim() !== ''}
       draft={draftKey(where, 'thread', opened?.path ?? 'new')}
+      // The house's threads offer the mention list; a succession's, where mentions do nothing, none (client#62).
+      mentions={space.kind === 'house' ? { kind: 'house' } : undefined}
       head={
         !opened && (
           <input className={chat.input} style={{ minHeight: 40, padding: '9px 14px' }} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="A new thread's title" aria-label="A new thread's title" />

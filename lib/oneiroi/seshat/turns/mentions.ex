@@ -112,10 +112,13 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
     if Regex.match?(~r/(?<![\w@])@all(?![\w-])/iu, text) do
       []
     else
-      for %{kind: "resident", id: id} = m <- Gaia.household_members(household_id),
+      members = Gaia.household_members(household_id)
+      handles = Gaia.household_member_handles(members)
+
+      for %{kind: "resident", id: id} <- members,
           id != actor.id,
           not Gaia.household_muted?(household_id, id, thread),
-          at = first_at(text, m),
+          at = first_at(text, Map.get(handles, id, [])),
           at != nil do
         {at, id}
       end
@@ -124,9 +127,8 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
     end
   end
 
-  defp first_at(text, m) do
-    m
-    |> handles()
+  defp first_at(text, handles) do
+    handles
     |> Enum.flat_map(fn h ->
       case Regex.run(~r/(?<![\w@])@#{Regex.escape(h)}(?![\w-])/iu, text, return: :index) do
         [{at, _len}] -> [at]
@@ -230,24 +232,20 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
   @doc false
   def named_in(household_id, text) do
     members = Gaia.household_members(household_id)
+    named_among(members, Gaia.household_member_handles(members), text)
+  end
 
+  @doc false
+  # Who `text` names among these members, each's handles by id
+  # (gaia#89's one source): every member for `@all`, else each with a
+  # handle the words mention. The house's reader of seshat/turns#4's
+  # grammar table.
+  def named_among(members, handles, text) do
     if Regex.match?(~r/(?<![\w@])@all(?![\w-])/iu, text),
       do: members,
-      else: Enum.filter(members, fn m -> Enum.any?(handles(m), &handle?(text, &1)) end)
+      else:
+        Enum.filter(members, fn m -> Enum.any?(Map.get(handles, m.id, []), &handle?(text, &1)) end)
   end
-
-  defp handles(%{kind: "resident", id: id, name: name}) do
-    slug =
-      case AgathosDaimon.fetch(id) do
-        {:ok, r} -> r.slug
-        _gone -> nil
-      end
-
-    Enum.reject([name, slug], &is_nil/1)
-  end
-
-  defp handles(%{kind: "witness", id: id, name: name}),
-    do: Enum.reject([name, Gaia.witness_folder(id)], &is_nil/1)
 
   defp handle?(text, handle),
     do: Regex.match?(~r/(?<![\w@])@#{Regex.escape(handle)}(?![\w-])/iu, text)
@@ -262,13 +260,15 @@ defmodule Oneiroi.Seshat.Turns.Mentions do
     with %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)),
          true <- member.kind != "witness" or Workspace.deliver?(household_id, member_id),
          {:ok, threads} <- house_threads(w, since) do
+      handles = Map.get(Gaia.household_member_handles([member]), member.id, [])
+
       for t <- threads,
           {post, at} <- [
             {t.trunk, t.trunk.meta["posted_at"]} | Enum.map(t.replies, &{&1, &1.meta["at"]})
           ],
           post.meta["by_id"] != member_id,
           later?(at, since),
-          Enum.any?(handles(member), &handle?(post.body, &1)) or
+          Enum.any?(handles, &handle?(post.body, &1)) or
             Regex.match?(~r/(?<![\w@])@all(?![\w-])/iu, post.body),
           do: %{path: t.path, title: t.trunk.meta["title"], by: post.meta["by"], at: at}
     else

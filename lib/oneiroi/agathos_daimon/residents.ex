@@ -97,6 +97,11 @@ defmodule Oneiroi.AgathosDaimon.Residents do
 
   def names(ids) when is_list(ids), do: Scope.platform(fn -> Store.names(ids) end)
 
+  @doc "Residents' slugs by id, those that exist: a house's mention handles (gaia#89), under the platform scope by name."
+  def slugs([]), do: %{}
+
+  def slugs(ids) when is_list(ids), do: Scope.platform(fn -> Store.slugs(ids) end)
+
   @doc "The resident a slug names, or nil: slugs are platform-wide, so read under the platform scope by name."
   def id_by_slug(slug) when is_binary(slug), do: Scope.platform(fn -> Store.id_by_slug(slug) end)
 

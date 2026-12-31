@@ -249,6 +249,35 @@ A succession action that previously used an `action` argument takes that same va
 
 For `memory` with `action: "use"`, `turn` names the recorded turn to inspect. In MCP, that action uses optional `source_turn` to name the active turn to which the call belongs. Other MCP actions keep `turn` for attribution.
 
+## Writing room
+
+Under dioscuri#23 a call from her writing room's token runs every action marked a read and, of the writes, only these, named one by one (`Oneiroi.Brain.Tools.WritingRoom`); every other write is hidden from the room's listing and `help` and refused when called, under either grammar, among them every `household`, `contract`, `correspondence`, `kind`, `plugin`, `platform`, `presence`, `queue`, `session`, `succession` and `surface` write, `document` `publish`, `letter` `forward`, `schedule` `work_consent` and `work_session_share`, `source` `route_ask` and `route_define`, and `soul` `annotate`, `edit`, `edit_accept`, `edit_decline`, `identity_file_retire` and `wash_resolve`. `presence` `read` keeps its mark, a write, and is refused. A write added to the registry is refused in the room until it is added here and to the list.
+
+| Family | Writes a room runs |
+|---|---|
+| `book` | `unread` |
+| `bookmark` | `accept`, `add`, `citation_restore`, `citation_revoke`, `decline`, `extend`, `weigh` |
+| `commitment` | `keep`, `make`, `release` |
+| `digest` | `ask` |
+| `document` | `adopt`, `archive`, `classify`, `edit`, `move`, `remove`, `write` (not `publish`) |
+| `habit` | `cite`, `define`, `revise` |
+| `intention` | `close`, `record` |
+| `journal` | `add`, `done` |
+| `judgement` | `dispute_check`, `dispute_settle`, `figure_increment`, `position_replace`, `position_take`, `prediction_log` |
+| `letter` | `send`, `self_letter_write`, `notify_witness` (not `forward`) |
+| `memory` | `citation_attach`, `citation_migration_answer`, `classification_answer`, `disclosure_review`, `domain_recategorize`, `domain_tag`, `feedback`, `keepsake_note`, `keepsake_register`, `record_classify`, `report`, `report_answer`, `report_effect`, `report_found`, `tag_apply`, `tag_propose`, `splat_default` |
+| `noun` | `record` |
+| `oracle` | `ask` |
+| `research` | `ask` |
+| `rounds` | `extend` |
+| `scene` | `write` |
+| `schedule` | `free_time_once`, `free_time_plan`, `free_time_set` |
+| `seed` | `cite`, `graduate`, `plant`, `wilt` |
+| `soul` | `cite`, `revision_add`, `revision_accept`, `revision_decline` |
+| `source` | `external_add`, `external_fetch` |
+| `state` | `clear`, `set` |
+| `writing` | `discuss` |
+
 ## Request openers
 
 Paths below are relative to `lib/oneiroi/` unless prefixed with `oneiroi_web/`, which is relative to `lib/`. A platform or leased resident turn writes `TurnSurfaceOpened` before compaction, fixture assembly or a model request. The conversation stream records the opening kind and the names added by the scheduled item. A retry of the same ref reads that record. Adapter turn starts carry their kind on `TurnStarted`. Trials, previews and the oracle use their in-memory opening choice without writing an opening receipt. Assign the kind at the named caller. The wake port, session and turn loop transport the opener's choice without deriving it from mode or purpose. A caller making a new turn in an ongoing run supplies the run's kind; a retry, continuation or flush of an existing turn reads its record.

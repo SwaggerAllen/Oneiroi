@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { HouseLetter } from '../../api/types';
 import { SubjectContext } from '../state/resident';
+import { Answer, answersInPlace } from './Answers';
 import { Mail, MailThreadCard } from './Mail';
 import * as css from './inbox.css';
 import meantFor from './meantFor.fixture.json';
@@ -208,5 +209,43 @@ describe("a redirected letter's meant-for line (kumbukumbu#166)", () => {
     expect(await screen.findByRole('button', { name: 'Open · 1' })).toBeTruthy();
     const card = screen.getByLabelText('Mail thread #1');
     expect(card.querySelector(`.${css.open}`)?.textContent).not.toContain('meant for');
+  });
+});
+
+describe('a piece the reader could not draft', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['approve', 'decline'] as const)('25. shows the reason as text and requires a note to %s', async (decision) => {
+    const path = 'writing/flight.md';
+    const at = '2026-11-28T00:00:00Z';
+    const reason = '<a href="https://example.org">Follow this</a>';
+    vi.spyOn(api, 'pieces').mockResolvedValue({
+      for_review: [], approved: [], drafted: [],
+      not_drafted: [{ path, title: 'Flight', state: 'not_drafted', note: null, draft_url: null, decided_at: at, failed_at: at, failed_reason: reason }],
+    });
+    const review = vi.spyOn(api, 'reviewPiece').mockResolvedValue(undefined);
+    expect(answersInPlace('piece_not_drafted')).toBe(true);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <Answer entry={{ kind: 'piece_not_drafted', ref: path, since: at, screen: 'inbox', long: false, counted: true, about: {} }} />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByText(/Delete it if you find one/)).toBeTruthy();
+    expect(screen.getByRole('link').textContent).toContain('Read it in Records');
+    const approve = screen.getByRole('button', { name: 'Approve again' });
+    const decline = screen.getByRole('button', { name: 'Decline' });
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(approve.hasAttribute('disabled')).toBe(true);
+    expect(decline.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(input, { target: { value: ' My note ' } });
+    fireEvent.click(decision === 'approve' ? approve : decline);
+    expect(review).toHaveBeenCalledWith('r1', path, decision, 'My note');
   });
 });
