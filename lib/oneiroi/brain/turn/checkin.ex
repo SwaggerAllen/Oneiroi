@@ -226,6 +226,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
   defp waiting_label("reply_to_send"), do: "approved reply(s) to send"
   defp waiting_label("ask"), do: "ask(s) to answer"
   defp waiting_label("piece_to_review"), do: "piece(s) to review"
+  defp waiting_label("piece_not_drafted"), do: "piece(s) the reader couldn't draft"
   defp waiting_label("piece_to_publish"), do: "drafted piece(s) to publish"
   defp waiting_label("plugin_proposal"), do: "plugin proposal(s) of hers to answer"
   defp waiting_label("kind_gate_proposal"), do: "kind gate proposal(s) of hers to answer"

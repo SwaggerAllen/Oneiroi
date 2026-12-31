@@ -469,6 +469,7 @@ Elixir.Oneiroi.Seshat.Events.NounHistoryWritten Oneiroi.Seshat.Events.NounHistor
 Elixir.Oneiroi.Seshat.Events.OracleAnswered Oneiroi.Seshat.Events.OracleAnswered
 Elixir.Oneiroi.Seshat.Events.OracleDispatched Oneiroi.Seshat.Events.OracleDispatched
 Elixir.Oneiroi.Seshat.Events.OracleFailed Oneiroi.Seshat.Events.OracleFailed
+Elixir.Oneiroi.Seshat.Events.PieceDraftFailed Oneiroi.Seshat.Events.PieceDraftFailed
 Elixir.Oneiroi.Seshat.Events.PieceDrafted Oneiroi.Seshat.Events.PieceDrafted
 Elixir.Oneiroi.Seshat.Events.PiecePublished Oneiroi.Seshat.Events.PiecePublished
 Elixir.Oneiroi.Seshat.Events.PieceReviewed Oneiroi.Seshat.Events.PieceReviewed

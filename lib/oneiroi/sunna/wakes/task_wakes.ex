@@ -334,7 +334,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     {ids, notes} =
       Enum.reduce(named, {[], []}, fn
         {:unknown, word}, {ids, notes} ->
-          {ids, notes ++ ["@T#{task}-#{word} names no resident of the house, so it woke nobody."]}
+          {ids, notes ++ [unknown_note(task, word)]}
 
         id, {ids, notes} ->
           if id in on,
@@ -349,6 +349,14 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
     {Enum.uniq(ids), notes}
   end
+
+  # A name after `@T<n>-` that is no resident's; nothing usable after
+  # the hyphen is said as such, never read as the bare `@T<n>`.
+  defp unknown_note(n, ""),
+    do: "@T#{n}- names no resident after the hyphen, so it woke nobody."
+
+  defp unknown_note(n, word),
+    do: "@T#{n}-#{word} names no resident of the house, so it woke nobody."
 
   # ---- a session's or the worker's post ----
 
@@ -436,7 +444,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     cond do
       match?({:unknown, _}, id) ->
         {:unknown, word} = id
-        {:note, "@T#{n}-#{word} names no resident of the house, so it woke nobody."}
+        {:note, unknown_note(n, word)}
 
       Queue.task(household_id, n) == nil ->
         {:note, "There is no task ##{n}, so @T#{n} woke nobody."}

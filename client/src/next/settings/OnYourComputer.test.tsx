@@ -36,6 +36,18 @@ describe('on your computer (dioscuri#8, dioscuri#13)', () => {
     expect(screen.queryByText(/your Mac|Terminal on/)).toBeNull();
   });
 
+  it("says what the writing room can't do and what it still can, as the platform holds it (dioscuri#23)", async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    card('wren', 'r9');
+    const room = await screen.findByRole('region', { name: 'Writing room' });
+    expect(
+      within(room).getByText(
+        "Claude Code with Wren's memory, for writing and research as she goes. It can't post, answer the public or the household's threads, or edit her identity files or her agreement. It can still write letters to housemates and her coder, and keep notes in her own records.",
+      ),
+    ).toBeTruthy();
+    expect(within(room).queryByText(/Nothing in it can answer people/)).toBeNull();
+  });
+
   it('makes the writing room its token and gives the one command, her slug and id in it and never the token', async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([]);
     const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'writing-room', role: 'brain', token: 'tok-123' });

@@ -18,7 +18,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
 
   # The witness's kinds, by their source (brain#72), and the screens
   # each is decided on.
-  @needs_you_kinds ~w(reply_to_approve reply_to_send ask piece_to_review piece_to_publish
+  @needs_you_kinds ~w(reply_to_approve reply_to_send ask piece_to_review piece_to_publish piece_not_drafted
                       plugin_proposal kind_gate_proposal theme_proposal notifications
                       provider_credits turn_failed contract_to_answer remote_public activity
                       work_stopped succession_envelope succession_backup succession_ready

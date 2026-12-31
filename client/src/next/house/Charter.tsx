@@ -11,6 +11,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
 import { meKey } from '../state/keys';
 import { LoadFailed } from '../ui/parts';
+import { WithMentions } from './mentions/Mentions';
 
 /**
  * The house's charter (screen:next-house), where its soul tab would be: the
@@ -183,7 +184,16 @@ function Ballots({ ballots }: { ballots: HouseBallot[] }) {
 function Ballot({ b }: { b: HouseBallot }) {
   const [words, setWords] = useDraft(draftKey('house', 'vote', b.number));
   const act = useAct();
-  const vote = (v: 'yes' | 'no') => void act.run(() => api.householdVote(b.thread, v, words.trim()).then(() => (setWords(''), `You voted ${v}.`)), [...HOUSE]);
+  // The words post in the ballot's house thread: the server's note on a mention there that woke nobody follows the vote (client#68).
+  const vote = (v: 'yes' | 'no') =>
+    void act.run(
+      () =>
+        api.householdVote(b.thread, v, words.trim()).then((r) => {
+          setWords('');
+          return r.note ? `You voted ${v}. ${r.note}` : `You voted ${v}.`;
+        }),
+      [...HOUSE],
+    );
   return (
     <article className={css.item} aria-label={`Ballot #${b.number}`}>
       <p className={css.text}>
@@ -199,7 +209,9 @@ function Ballot({ b }: { b: HouseBallot }) {
       </ol>
       <p className={css.meta}>{b.note}</p>
       {(b.votes ?? []).length > 0 && <p className={css.meta}>Voted: {(b.votes ?? []).map((v) => `${v.name} ${v.vote}`).join(' · ')}</p>}
-      <TextArea cite label="Words with your vote (optional)" value={words} onChange={(e) => setWords(e.target.value)} />
+      <WithMentions value={words} onChange={setWords} where={{ kind: 'house' }}>
+        <TextArea cite label="Words with your vote (optional)" value={words} onChange={(e) => setWords(e.target.value)} />
+      </WithMentions>
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={act.busy} onClick={() => vote('yes')}>
           Yes
@@ -340,19 +352,22 @@ function Propose({ catalog, items, setItems, current }: { catalog: HouseSetting[
           e.preventDefault();
           void act.run(
             () =>
-              api.householdPost({ title: (title.trim() || suggested).trim(), content: why.trim(), ballot: { bundle, term_days: Number(days), note: note.trim() } }).then(() => {
+              api.householdPost({ title: (title.trim() || suggested).trim(), content: why.trim(), ballot: { bundle, term_days: Number(days), note: note.trim() } }).then((posted) => {
                 setTitle('');
                 setWhy('');
                 setItems([]);
                 setNote('');
-                return 'The ballot is open.';
+                return posted.note ? `The ballot is open. ${posted.note}` : 'The ballot is open.';
               }),
             [...HOUSE],
           );
         }}
       >
         <Field label="Title" value={title} placeholder={suggested || undefined} onChange={(e) => setTitle(e.target.value)} />
-        <TextArea cite label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
+        {/* The Why is the ballot thread's first words: it offers the mention list; the title none (client#62). */}
+        <WithMentions value={why} onChange={setWhy} where={{ kind: 'house' }}>
+          <TextArea cite label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
+        </WithMentions>
         <BundleEditor items={items} setItems={setItems} catalog={catalog} current={current} />
         <Field label="Open for days" type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} />
         <Field label="A note for the record" value={note} onChange={(e) => setNote(e.target.value)} />

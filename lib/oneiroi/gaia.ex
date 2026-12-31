@@ -492,6 +492,16 @@ defmodule Oneiroi.Gaia do
   @spec household_members(String.t()) :: [map()]
   defexport(household_members(household_id), do: Households.members(household_id))
 
+  @doc """
+  Each member's handles (gaia#89), `%{id => [handle]}`: the words a
+  mention of them may use, in order of preference, a resident's slug then
+  her name, a witness's name as the house calls him then his name-folder
+  once he has given a name. The one source for the contract read and both
+  mention readers (seshat/turns#4).
+  """
+  @spec household_member_handles([map()]) :: %{String.t() => [String.t()]}
+  defexport(household_member_handles(members), do: Households.handles(members))
+
   @doc "The household's members (`household_members/1`) and its name (`household_slug/1`), read together: `{members, slug}`."
   @spec household_roster(String.t()) :: {[map()], String.t() | nil}
   defexport(household_roster(household_id), do: Households.roster(household_id))
