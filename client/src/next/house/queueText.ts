@@ -1171,7 +1171,7 @@ export function noteWords({ narrowed, stepFiltered, arranger, person, project, l
 /** Two spellings of one commit: one a prefix of the other, neither empty. */
 export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
 
-/** What an entry opens, in words (client#58): its pull request, the document, or nothing attached. */
+/** What an entry opens, in words (client#182): its pull request, the document, or nothing attached. */
 export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
   const pr = e.artifact?.match(/:pr\/(\d+)/);
   if (pr) return `PR #${pr[1]}`;
@@ -1179,7 +1179,7 @@ export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string 
   return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
 }
 
-/** An entry's line and its accessible name (client#58): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+/** An entry's line and its accessible name (client#182): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
 export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
   const target = reviewTarget(e);
   const sha = e.revision ? e.revision.slice(0, 7) : null;

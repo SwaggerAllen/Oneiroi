@@ -427,7 +427,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   input the Backlog lists apart, under **Outside the backlog**, those it
   has no entry for (a task in triage, one a schedule opened), each
   saying why; an empty list says `No open task is waiting on input`.
-  *Built on PR #472, made one button (sunna/queue#51, client#58):* a card
+  *Built on PR #472, made one button (sunna/queue#52, client#182):* a card
   carries one **Review →** button only while a review of the viewer's on
   it is hers to submit now, by the server's flag: its approval held by
   nothing, on a document the screen can display. It names that activity
@@ -435,8 +435,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   the document screen at that revision bound to that activity, where the
   review is submitted; a pull request's or an external page's opens the
   page its activity page's **Review it** opens (the document screen at
-  its artifact, bound to no activity; an artifact stored as its address
-  reaches it whole, client#181). A held review (an open question,
+  its artifact, bound to that activity, which submits it at its revision
+  without displaying it; an artifact stored as its address reaches it
+  whole, client#181). A held review (an open question,
   its layer still to open, blocked, waived, waiting on its merge, a pull
   request with no revision the platform can read) gives no button. With two or
   more hers to submit now, the first in the task's layer order (on the
@@ -749,7 +750,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   which rule the task matches and each move with its cause.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
-  with **Review it** on a review of yours (it opens the document screen)
+  with **Review it** on a review of yours (it opens the document screen
+  bound to that review, client#182)
   and the other moves under **More moves** (take, finish, failed, block
   with its reason alone, a task wait being the task's own (sunna#145),
   reopen, skip, assign; take only on a step the viewer may take, never

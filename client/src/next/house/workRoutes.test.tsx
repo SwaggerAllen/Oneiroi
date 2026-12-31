@@ -60,7 +60,7 @@ function cases(v: string, review: string | null): [string, WorkRoute][] {
   return [
     [workPath.doc(v), { page: 'doc', citation: v }],
     [workPath.doc(v, review), review ? { page: 'doc', citation: v, review } : { page: 'doc', citation: v }],
-    [workPath.reviewIt(v), { page: 'doc', citation: v }],
+    [workPath.reviewIt(v, review ?? '9.2'), { page: 'doc', citation: v, review: review ?? '9.2' }],
     [workPath.newTask(v), { page: 'new-task', citation: v }],
     [workPath.chat(v), { page: 'chat', thread: v }],
     [workPath.session(9, v), { page: 'chat', thread: null, session: { task: 9, who: v } }],
@@ -197,10 +197,10 @@ describe('a Work address carries its value whole (client#181)', () => {
 
   it('a pull request as its address and a page with a query and a fragment, by name', () => {
     for (const v of ['https://github.com/SwaggerAllen/Oneiroi/pull/503', 'https://example.com/essay?a=1&b=2#part-2@abc1234', 'https://medium.com/@lily/post/', 'a/./b/..']) {
-      const href = workHref(workPath.reviewIt(v));
+      const href = workHref(workPath.reviewIt(v, '1.4'));
       expect(href).not.toContain('//');
       expect(href.slice(1).split('/')).not.toContain('.');
-      expect(readBack(href.slice(1), '')).toEqual({ page: 'doc', citation: v });
+      expect(readBack(href.slice(1), '')).toEqual({ page: 'doc', citation: v, review: '1.4' });
     }
     // A thread whose path begins \`session\` is that thread, never a task's session.
     expect(readBack(workHref(workPath.chat('session/3/lily')).slice(1), '')).toEqual({ page: 'chat', thread: 'session/3/lily' });

@@ -390,7 +390,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {(a.reason || a.note) && <p className={css.meta}>{a.reason ?? a.note}</p>}
         {a.type === 'review' && live && mine && a.artifact && !a.artifact.startsWith('slot:') && (
           <div>
-            <button type="button" className={css.primary} onClick={() => nav(workPath.reviewIt(a.artifact as string))}>
+            <button type="button" className={css.primary} onClick={() => nav(workPath.reviewIt(a.artifact as string, a.act_id))}>
               Review it
             </button>
           </div>
