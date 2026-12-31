@@ -211,6 +211,25 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     expect(document.activeElement).toBe(articles()[1]);
   });
 
+  it('the reply box under the stream offers the mention list (client#62) and keeps its draft through a filter change', async () => {
+    const member = (kind: 'witness' | 'resident', id: string, name: string, handles: string[]) => ({ kind, id, name, handles, joined_at: '2026-12-01T00:00:00Z', signed_version: 1 });
+    const householdContract = { household_id: 'h1', in_force: null, versions: [], ballots: [], members: [member('witness', 'a1', 'Andrew', ['Andrew', 'andrew']), member('resident', 'r1', 'Lily', ['lily', 'Lily'])] };
+    mount({ householdContract, queueTask: page(event(1)), householdRead: doc(post(2)) });
+    await screen.findByRole('feed');
+    const composer = screen.getByLabelText('Your reply') as HTMLTextAreaElement;
+    expect(composer.getAttribute('role')).toBe('combobox');
+    act(() => composer.focus());
+    fireEvent.input(composer, { target: { value: '@l' }, inputType: 'insertText' });
+    await waitFor(() => expect(screen.queryAllByRole('option').map((o) => o.querySelector('span')?.textContent)).toEqual(['@lily']));
+    fireEvent.keyDown(composer, { key: 'Tab' });
+    await waitFor(() => expect(composer.value).toBe('@lily '));
+    click('Events only');
+    click('Posts only');
+    click('All');
+    expect(screen.getByLabelText('Your reply')).toBe(composer);
+    expect(composer.value).toBe('@lily ');
+  });
+
   it('12 names the task and omits a missing outcome for a late task note', async () => {
     const { queries } = mount({ householdRead: doc(post(12)) });
     await screen.findByRole('feed');
