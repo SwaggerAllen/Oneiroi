@@ -36,7 +36,11 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     # %{commit, at, actor, note}, the latest publish of it, gone once it
     # is unpublished (seshat/library#21). What a publish's checks and an
     # unpublish read, on the stream's own record, never the read copy.
-    publications: %{}
+    publications: %{},
+    # Each path's last unpublish instant (seshat/library#21): a publish
+    # older than it, one carried late from PUBLISHED.md (seshat/library#23),
+    # is withdrawn by it and moves nothing, as the tables read it.
+    unpublished: %{}
   ]
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -915,21 +919,17 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   # from an older record (its instant before the current one's) is a
   # publication of an older commit and moves nothing.
   def apply(%__MODULE__{} = l, %Events.DocumentPublished{} = e) do
-    publish = %{commit: e.commit, at: e.at, actor: e.actor, note: e.note}
-
-    case Map.get(l.publications, e.path) do
-      %{at: at} when not is_nil(at) and not is_nil(e.at) ->
-        if DateTime.compare(instant(e.at), instant(at)) == :lt,
-          do: l,
-          else: %{l | publications: Map.put(l.publications, e.path, publish)}
-
-      _none ->
-        %{l | publications: Map.put(l.publications, e.path, publish)}
-    end
+    if withdrawn?(Map.get(l.unpublished, e.path), e.at),
+      do: l,
+      else: published(l, e)
   end
 
   def apply(%__MODULE__{} = l, %Events.DocumentUnpublished{} = e),
-    do: %{l | publications: Map.delete(l.publications, e.path)}
+    do: %{
+      l
+      | publications: Map.delete(l.publications, e.path),
+        unpublished: Map.put(l.unpublished, e.path, e.at)
+    }
 
   def apply(%__MODULE__{} = l, %Events.DiscussionOpened{} = e),
     do: %{l | discussions: MapSet.put(l.discussions, {e.path, e.session_key})}
@@ -972,6 +972,29 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
 
   # Commissioning a source is a dyad act (seshat#46): either party.
   defp party?(%{kind: kind}), do: kind in [:resident, :witness]
+
+  defp published(l, e) do
+    publish = %{commit: e.commit, at: e.at, actor: e.actor, note: e.note}
+
+    case Map.get(l.publications, e.path) do
+      %{at: at} when not is_nil(at) and not is_nil(e.at) ->
+        if DateTime.compare(instant(e.at), instant(at)) == :lt,
+          do: l,
+          else: %{l | publications: Map.put(l.publications, e.path, publish)}
+
+      _none ->
+        %{l | publications: Map.put(l.publications, e.path, publish)}
+    end
+  end
+
+  # A publish whose instant is before the path's last unpublish: one
+  # carried late, withdrawn already. One at the same instant came after
+  # it on the stream, and stands.
+  defp withdrawn?(nil, _at), do: false
+  defp withdrawn?(_unpublished, nil), do: false
+
+  defp withdrawn?(unpublished, at),
+    do: DateTime.compare(instant(at), instant(unpublished)) == :lt
 
   defp instant(%DateTime{} = at), do: at
 

@@ -32,7 +32,11 @@ defmodule Oneiroi.Seshat.PublishingTest do
   setup do
     witness = Fixtures.account!()
     andrew = Actor.new(:witness, witness.id)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")
+    # Round robin, so a post is no turn on the sheet (seshat#153).
+    {:ok, _} =
+      Seshat.household_propose_contract(andrew, "We share this house.", "founding", [
+        %{"setting" => "conversation", "value" => "round_robin"}
+      ])
 
     resident = fn name ->
       slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
@@ -387,5 +391,96 @@ defmodule Oneiroi.Seshat.PublishingTest do
 
       assert readable? == MapSet.member?(model, c), "#{c} #{inspect(acts)}"
     end
+  end
+
+  test "a copy posted from her published file names the published draft, which her housemate opens",
+       ctx do
+    path = "writing/shared.md"
+    assert run("document_write", %{path: path, content: "Shared words.\n"}, ctx.lily) =~ path
+    {:ok, %{commit: sha}} = Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor)
+    # Her head is the publication's own commit, which is no draft.
+    refute hd(drafts(ctx.lily, path)) == sha
+
+    answer =
+      run(
+        "household_post",
+        %{kind: "design", path: "design/shared.md", from: "#{ctx.lily.slug}:#{path}"},
+        ctx.lily
+      )
+
+    source = "#{ctx.lily.slug}:#{path}@#{String.slice(sha, 0, 12)}"
+    assert answer =~ "Copied from #{source}", answer
+    {:ok, %{content: posted}} = Seshat.household_read(ctx.scarlett.actor, "design/shared.md")
+    assert posted =~ "\nsource: #{source}\n"
+    refute posted =~ "published: {"
+
+    # Followed as her housemate, through the citation read: the published words.
+    read = run("household_read", %{path: source}, ctx.scarlett)
+    assert read =~ "Shared words.", read
+    refute read =~ "published: {"
+
+    # The bare path, from her own library, names the same draft.
+    answer =
+      run("household_post", %{kind: "design", path: "design/bare.md", from: path}, ctx.lily)
+
+    assert answer =~ "Copied from #{source}", answer
+  end
+
+  test "a file made, adopted or moved holds no platform key it typed or carried; an author's own stays",
+       ctx do
+    id = ctx.lily.id
+
+    typed =
+      ~s(---\ntitle: Mine\npublished: {"commit":"0123456789abcdef","by":"resident:x"}\n---\n\nWords.\n)
+
+    plain = "---\npublished: false\n---\n\nWords.\n"
+
+    # Made by a write: the typed platform line dropped, her title kept;
+    # her own plain published: false is hers.
+    {:ok, _} = Seshat.write(id, "writing/typed.md", typed, ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/typed.md") == "---\ntitle: Mine\n---\n\nWords.\n"
+    {:ok, _} = Seshat.write(id, "writing/plain.md", plain, ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/plain.md") == plain
+
+    # Adopted as found, then the platform's line dropped.
+    {:ok, _} =
+      SimaQian.repo_write(
+        {:resident, id},
+        [{:put, "writing/found.md", typed, nil}],
+        "Found",
+        SimaQian.repo_author(ctx.lily.actor)
+      )
+
+    {:ok, _} = Seshat.adopt(id, "writing/found.md", ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/found.md") == "---\ntitle: Mine\n---\n\nWords.\n"
+
+    # Moved, a publication's front matter stays with the path it names.
+    assert run("document_write", %{path: "writing/m.md", content: "Moved words.\n"}, ctx.lily) =~
+             "writing/m.md"
+
+    {:ok, published} = Seshat.publish(id, "writing/m.md", nil, nil, ctx.lily.actor)
+    assert %{marked: :written} = published
+    assert PlatformMatter.get(Repos.text({:resident, id}, "writing/m.md"), "published")
+    {:ok, _} = Seshat.move(id, "writing/m.md", "writing/n.md", ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/n.md") == "Moved words.\n"
+    refute Seshat.published_latest(id, "writing/n.md")
+
+    # A later write of the cleaned file brings nothing back.
+    {:ok, _} = Seshat.write(id, "writing/found.md", "More words.\n", ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/found.md") == "More words.\n"
+  end
+
+  test "a journal day's citation is pinned at its draft, a publication's commit none", ctx do
+    id = ctx.lily.id
+    day = "2026-10-26"
+    path = Oneiroi.Ref.document_path("journal", day)
+    text = "# 2026-10-26\n\n- A row.\n"
+    {:ok, _} = Seshat.Library.documents_write(id, path, text, Actor.platform(), core: true)
+    [draft] = drafts(ctx.lily, path)
+    {:ok, %{marked: :written}} = Seshat.publish(id, path, nil, nil, ctx.lily.actor)
+    refute hd(drafts(ctx.lily, path)) == draft
+
+    assert [cite] = Brain.Bookmarks.journal_citations(id, day, text)
+    assert cite == "#{ctx.lily.slug}:journal/#{day}@#{draft}"
   end
 end

@@ -16,6 +16,10 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   @doc "A file's words without the platform's front matter (`Library.PlatformMatter.strip/1`)."
   @callback platform_matter_strip(text :: String.t()) :: String.t()
 
+  @doc "Her file's draft at its head: the newest commit that changed its words, a publication's front-matter commit none (`Library.Published.content_commit/2`, seshat/library#20)."
+  @callback head_draft(resident_id :: String.t(), path :: String.t()) ::
+              {:ok, String.t()} | {:error, term()}
+
   @doc "The noun book as a reader sees it (`Library.NounBook.read/3`)."
   @callback noun_book(resident_id :: String.t(), reader :: term(), room :: term()) ::
               {list(), term()}

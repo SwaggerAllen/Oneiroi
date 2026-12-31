@@ -6,7 +6,8 @@ defmodule Oneiroi.Seshat.PublishedMigrationTest do
   then one commit a repository that marks each published file and removes
   the file; run twice, nothing changes. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  # the seed upserts every tenant's events, beside other tests' rows
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
@@ -130,7 +131,8 @@ defmodule Oneiroi.Seshat.PublishedMigrationTest do
       Repo.query!("SET LOCAL ROLE NONE")
 
       try do
-        for statement <- Publications.seed_statements(), do: Repo.query!(statement)
+        for statement <- Publications.seed_statements(),
+            do: {:ok, _} = Repo.query(statement)
       after
         Repo.query!("SET LOCAL ROLE #{Repo.app_role()}")
       end
@@ -284,5 +286,50 @@ defmodule Oneiroi.Seshat.PublishedMigrationTest do
 
     assert {:ok, %{commit: ^sha}} =
              Seshat.household_read_published(scarlett.actor, "#{lily.slug}:#{a}")
+  end
+
+  test "an unpublish before the job withdraws an older line the job carries in", ctx do
+    %{lily: lily, scarlett: scarlett} = ctx
+    a = "writing/withdrawn.md"
+    cite = "#{lily.slug}:#{a}"
+    {:ok, _} = Seshat.write(lily.id, a, "Old.\n", lily.actor)
+    old = head(lily, a)
+    {:ok, _} = Seshat.write(lily.id, a, "New.\n", lily.actor)
+    new = head(lily, a)
+
+    # A line her stream never recorded, older than everything after it.
+    write_published!(lily, [line(a, old, ~U[2026-01-01 00:00:00Z], lily.actor, "carried")])
+
+    # On the stream: a later publish, then the path taken back, before the
+    # repository's job has run.
+    {:ok, %{commit: ^new}} = Seshat.publish(lily.id, a, nil, "later", lily.actor)
+    Clock.Fake.advance(60)
+    {:ok, _} = Seshat.unpublish(lily.id, a, "back", lily.actor)
+
+    :ok = PublishedMigration.migrate(lily.id)
+
+    # Unpublished everywhere: the tables, the aggregate, her list, the file
+    # and her housemate's reads, the carried line's commit included.
+    refute Seshat.published_latest(lily.id, a)
+    assert {[], 0} = Seshat.published_list(lily.id, 0, 50)
+    refute PlatformMatter.get(Repos.text({:resident, lily.id}, a), "published")
+    refute Repos.text({:resident, lily.id}, "PUBLISHED.md")
+
+    for c <- [cite, "#{cite}@#{old}", "#{cite}@#{new}"],
+        do: assert({:error, _} = Seshat.household_read_published(scarlett.actor, c))
+
+    assert {:error, %{kind: :seshat_unpublish_not_published}} =
+             Seshat.unpublish(lily.id, a, nil, lily.actor)
+
+    # A draft published again is accepted, the carried line's own included.
+    assert {:ok, %{commit: ^old}} = Seshat.publish(lily.id, a, old, "again", lily.actor)
+    assert {:ok, %{commit: ^old}} = Seshat.household_read_published(scarlett.actor, cite)
+
+    # Seeded again from the streams, which now hold one commit published
+    # twice (the carried line's and the new one): the latest of each wins.
+    wipe_rows!([lily.id])
+    seed!()
+    assert Seshat.published_latest(lily.id, a) == old
+    assert {[%{note: "again"}], 1} = Seshat.published_list(lily.id, 0, 50)
   end
 end

@@ -163,6 +163,22 @@ defmodule Oneiroi.Seshat.Library.Published do
     with {:ok, d} <- draft_index(repo, history, 0), do: {:ok, Enum.at(history, d).commit}
   end
 
+  @doc """
+  Her file's draft at its head (seshat/library#20): the newest commit of
+  `path` that changed its words, for a copy's or a citation's recorded
+  source, which a housemate opens at the published draft and never at a
+  publication's own front-matter commit. `{:error, _}` for a file with no
+  history or a blob that can't be read.
+  """
+  @spec head_draft(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  def head_draft(resident_id, path) do
+    repo = {:resident, resident_id}
+
+    with {:ok, history} <- history(repo, path),
+         {:ok, sha} when is_binary(sha) <- content_commit(repo, history),
+         do: {:ok, sha}
+  end
+
   defp index_of(history, nil), do: if(history == [], do: nil, else: 0)
   # A commit named in full or by a prefix of seven or more, as a log
   # names it.

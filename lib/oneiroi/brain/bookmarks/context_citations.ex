@@ -5,6 +5,7 @@ defmodule Oneiroi.Brain.Bookmarks.ContextCitations do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
+  alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
   def for_section(%{label: label, message: %{content: text}} = section, slug) do
@@ -124,10 +125,13 @@ defmodule Oneiroi.Brain.Bookmarks.ContextCitations do
     citation = "#{slug}:journal/#{day}"
     path = Ref.document_path("journal", day)
 
+    # Pinned to the draft her words are at: a publication's front-matter
+    # commit (seshat/library#20) is none, and its bytes are hers plus it.
     with {:ok, [%{commit: commit, blob: blob}]} when is_binary(blob) <-
            SimaQian.repo_history({:resident, resident_id}, path, 1),
-         {:ok, ^text} <- SimaQian.repo_blob({:resident, resident_id}, blob) do
-      citation <> "@" <> commit
+         {:ok, bytes} <- SimaQian.repo_blob({:resident, resident_id}, blob),
+         ^text <- Seshat.platform_matter_strip(bytes) do
+      citation <> "@" <> (Seshat.published_draft_of(resident_id, path, commit) || commit)
     else
       _uncommitted -> citation
     end

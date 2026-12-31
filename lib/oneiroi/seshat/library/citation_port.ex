@@ -17,6 +17,9 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   def platform_matter_strip(text), do: PlatformMatter.strip(text)
 
   @impl true
+  def head_draft(resident_id, path), do: Published.head_draft(resident_id, path)
+
+  @impl true
   def noun_book(resident_id, reader, room), do: NounBook.read(resident_id, reader, room)
 
   @impl true

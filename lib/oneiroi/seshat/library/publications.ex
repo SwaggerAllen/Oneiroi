@@ -197,7 +197,8 @@ defmodule Oneiroi.Seshat.Library.Publications do
     [
       """
       INSERT INTO seshat_publication (resident_id, path, sha, at, actor, note, seq)
-      SELECT (d->>'id')::uuid, d->>'path', d->>'commit', (d->>'at')::timestamptz,
+      SELECT DISTINCT ON ((d->>'id'), (d->>'path'), (d->>'commit'))
+             (d->>'id')::uuid, d->>'path', d->>'commit', (d->>'at')::timestamptz,
              coalesce(d->'actor'->>'kind', '') || ':' || coalesce(d->'actor'->>'id', ''), d->>'note', seq
         FROM (SELECT CASE jsonb_typeof(ev.data) WHEN 'string' THEN (ev.data #>> '{}')::jsonb ELSE ev.data END AS d,
                      se.stream_version AS seq
@@ -205,6 +206,7 @@ defmodule Oneiroi.Seshat.Library.Publications do
                 JOIN eventstore.events ev ON ev.event_id = se.event_id
                WHERE se.stream_id = 0 AND ev.event_type = '#{@published}') e
        WHERE d->>'path' IS NOT NULL AND d->>'commit' IS NOT NULL AND d->>'at' IS NOT NULL
+       ORDER BY (d->>'id'), (d->>'path'), (d->>'commit'), (d->>'at')::timestamptz DESC, seq DESC
       ON CONFLICT (resident_id, path, sha) DO UPDATE
          SET at = EXCLUDED.at, actor = EXCLUDED.actor, note = EXCLUDED.note, seq = EXCLUDED.seq
        WHERE (seshat_publication.at, seshat_publication.seq) < (EXCLUDED.at, EXCLUDED.seq)

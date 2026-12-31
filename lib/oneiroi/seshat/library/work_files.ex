@@ -26,6 +26,7 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.SimaQian
 
   @platform Actor.new(:job, "plugins")
@@ -117,6 +118,9 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
 
   defp at(repo, nil), do: SimaQian.repo_head(repo)
   defp at(_repo, commit), do: {:ok, commit}
+
+  defp words(text) when is_binary(text), do: PlatformMatter.strip(text)
+  defp words(none), do: none
 
   @doc "The latest commit that touched `folder`, full, or nil when none has (sunna/queue#40)."
   def pin(resident_id, folder) do
@@ -236,7 +240,9 @@ defmodule Oneiroi.Seshat.Library.WorkFiles do
     repo = {:resident, resident_id}
     then = Map.get(SimaQian.repo_texts_at(repo, base, [path]), path)
 
-    if then == SimaQian.repo_text(repo, path) do
+    # Her words, the platform's front matter no part of them: a publish
+    # since the base (seshat/library#20) moved nothing she wrote.
+    if words(then) == words(SimaQian.repo_text(repo, path)) do
       :ok
     else
       case SimaQian.repo_log(repo, path, 1) do

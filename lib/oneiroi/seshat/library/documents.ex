@@ -272,18 +272,50 @@ defmodule Oneiroi.Seshat.Library.Documents do
   end
 
   # A write keeps the platform's keys the file holds and never sets its
-  # own; a copy by reference is its source's bytes (seshat#177).
-  defp kept_matter(nil, content, _opts), do: content
-
+  # own: a new file holds none, whatever its words typed (seshat/library#20);
+  # a copy by reference is its source's bytes (seshat#177).
   defp kept_matter(current, content, opts) do
-    if Keyword.get(opts, :source) do
-      content
-    else
-      Enum.reduce(PlatformMatter.keys(), PlatformMatter.strip(content), fn key, text ->
-        kept_key(text, key, PlatformMatter.get(current, key))
-      end)
+    cond do
+      Keyword.get(opts, :source) -> content
+      current == nil -> PlatformMatter.strip(content)
+      true -> kept_from(current, content)
     end
   end
+
+  defp kept_from(current, content) do
+    Enum.reduce(PlatformMatter.keys(), PlatformMatter.strip(content), fn key, text ->
+      kept_key(text, key, PlatformMatter.get(current, key))
+    end)
+  end
+
+  # A file that came in outside a write (adopted as found, or moved to a
+  # path no publication names) holds no platform keys it did not earn
+  # there: they are dropped by a commit that is no new draft
+  # (seshat/library#20), the adoption or move itself as it was.
+  defp unmatter(_resident_id, [], _actor, _why), do: :ok
+
+  defp unmatter(resident_id, paths, actor, why) do
+    case write_matter(
+           resident_id,
+           Enum.map(paths, &{&1, fn t -> PlatformMatter.strip(t) end}),
+           actor,
+           why
+         ) do
+      {:ok, _written} ->
+        :ok
+
+      {:error, error} ->
+        Logger.warning(
+          "seshat: a file's platform front matter was not dropped",
+          [component: "seshat"] ++ Oneiroi.Error.metadata(error)
+        )
+
+        :ok
+    end
+  end
+
+  defp matterless(paths_contents),
+    do: for({path, text} <- paths_contents, PlatformMatter.strip(text) != text, do: path)
 
   defp kept_key(text, _key, nil), do: text
   defp kept_key(text, key, value), do: PlatformMatter.put(text, key, value)
@@ -335,6 +367,15 @@ defmodule Oneiroi.Seshat.Library.Documents do
              })
            ) do
       indexed = after_commit(resident_id, [{path, content}])
+
+      :ok =
+        unmatter(
+          resident_id,
+          matterless([{path, content}]),
+          actor,
+          "Adopted: #{path}, the platform's front matter dropped"
+        )
+
       {:ok, %{path: path, kind: kind.kind, adopted: events != [], indexed: indexed}}
     end
   end
@@ -437,7 +478,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
                bytes: byte_size(content)
              })
            ) do
-      :ok
+      unmatter(
+        resident_id,
+        matterless([{path, content}]),
+        actor,
+        "Adopted: #{path}, the platform's front matter dropped"
+      )
     else
       _refused -> :error
     end
@@ -947,6 +993,15 @@ defmodule Oneiroi.Seshat.Library.Documents do
       # new path and drops the old (kumbukumbu#53), in the run the move
       # asks for (seshat/library#5).
       _asked = request_index(resident_id, [], true)
+
+      :ok =
+        unmatter(
+          resident_id,
+          matterless([{to, content}]),
+          actor,
+          "Moved: #{to}, the platform's front matter dropped"
+        )
+
       {:ok, %{from: from, to: to, kind: to_kind.kind}}
     end
   end
