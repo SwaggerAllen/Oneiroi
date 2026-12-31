@@ -301,17 +301,29 @@ defmodule Oneiroi.Apsu do
        usage:
          "how many times Oban's Lifeline may rescue a job orphaned by its node before the job is discarded at its next start rather than run again (apsu#75)"},
       # Oban's finished jobs (completed, cancelled, discarded) are moved
-      # to the job archive after this long (apsu#74): the archive keeps
+      # to the job archive after this long (apsu#103): the archive keeps
       # each one's worker, queue, state, attempts, instants and last
       # error, never its args or meta. Without it the job table only grew,
-      # and every unique insert's check grew with it. Ninety days is the
-      # witness's choice; a bound, not measured.
+      # and every unique insert's check and the metrics poll's scan grew
+      # with it. Thirty days is the witness's choice; a bound, not
+      # measured.
       {:job_retention_days, "APSU_JOB_RETENTION_DAYS",
        cast: :integer,
-       default: "90",
+       default: "30",
        tag: :bound,
        usage:
-         "how long Oban keeps a finished job (completed, cancelled or discarded) before the archive pass moves it to the job archive, which keeps no arguments (apsu#74)"},
+         "how long Oban keeps a finished job (completed, cancelled or discarded) before the archive pass moves it to the job archive, which keeps no arguments (apsu#103)"},
+      # How much longer the archive keeps a job's row once Oban's table
+      # has let it go (apsu#103), counted on from the retention above:
+      # a row is deleted once its job finished longer ago than the two
+      # together. Sixty days is the witness's choice; a bound, not
+      # measured.
+      {:job_archive_days, "APSU_JOB_ARCHIVE_DAYS",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "how long the job archive keeps a job's row after APSU_JOB_RETENTION_DAYS; the archive pass deletes a row once its job finished longer ago than the two together (apsu#103)"},
       {:vault_key, "APSU_VAULT_KEY",
        cast: &Vault.cast_key/1,
        secret: true,
@@ -463,7 +475,7 @@ defmodule Oneiroi.Apsu do
   def pubsub_topics, do: [:notices, :handled]
 
   # The span rows' nightly prune (apsu#26), and the archive pass over
-  # Oban's finished jobs (apsu#74), one at a time: Oban's Cron inserts it
+  # Oban's finished jobs (apsu#103), one at a time: Oban's Cron inserts it
   # on the leader alone, and two at once would only skip each other's rows.
   @impl Oneiroi.Component
   def oban_queues,
@@ -584,7 +596,7 @@ defmodule Oneiroi.Apsu do
   the queues at the declared concurrency (a queue's own `concurrency:`,
   else `APSU_QUEUE_CONCURRENCY`) and the crontab from the
   queues' `cron:` entries (the archive pass over finished jobs among
-  them, apsu#74), and Lifeline's rescue of orphaned jobs. A
+  them, apsu#103), and Lifeline's rescue of orphaned jobs. A
   root artifact composed from declarations, never edited (conventions
   §4). In test Oban runs in manual mode and starts no queue and no
   plugin.

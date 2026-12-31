@@ -398,6 +398,8 @@ design: it is the record that outlives the retention. Its rows are
 small and fixed in shape, so it grows by the job rate alone; when its
 size matters, its own retention is a new decision.
 
+Text until PR #N.
+
 What readers see after the retention is stated in the decision
 because each reader was written when nothing was ever removed. The
 regression sweep, the work loop's liveness check, the backfill, the
@@ -766,3 +768,25 @@ Every reader split a stored citation at its first `@`. An address with an `@` in
 ## #102
 
 Four subscriptions whose handlers had been renamed or removed kept their rows, each read as the whole log behind, so the lag read showed four subscriptions far behind during an incident that had its own cause, and an operator had to establish by hand that no code ran under those names. Only the change that removes a name knows the name is gone; a later sweep would have to tell a row of a removed handler from one of a handler that is merely off, such as a rebuild not yet started (kumbukumbu#129).
+
+## #103
+
+Ninety days was too long. The job table had grown to 520,851 completed
+rows and 374 MB, and the metrics poll reads it in full on every pass,
+so its cost grew with every day of retention. Thirty days in Oban's
+table, then sixty in the archive, is the witness's choice of
+2026-12-31: a finished job stays fully readable for a month, and the
+record of what ran and how it ended, with nothing of what it ran on,
+outlives it by two more months rather than for ever. apsu#74's
+reasons for the archive, its shape and its bounded batches hold
+unchanged.
+
+The archive's days are counted from the job's finishing instant, not
+from when the pass archived it, so a job leaves the archive at the same
+age whether the pass ran on time or caught up late, and the whole span
+a job is kept is one sum of the two settings. The archive's deletion
+reads its rows by that instant alone, so it has an index of its own;
+the worker-and-instant index leads with the worker and cannot serve a
+pass that finds nothing to delete without reading the whole archive.
+The deletion is bounded apart from the move so a backlog of either
+never starves the other.
