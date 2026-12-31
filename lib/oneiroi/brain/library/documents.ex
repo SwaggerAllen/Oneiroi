@@ -23,7 +23,7 @@ defmodule Oneiroi.Brain.Library.Documents do
         "document_write",
         "Write a file into your library; the path says the kind (#{Enum.join(Seshat.kinds_writable(), ", ")}), as <kind>/<name>.md, or <name>.md alone at your root: a root document, yours or your witness's to write and rewrite (seshat#44), REACTIONS.md, the reacts' vocabulary, among them; it becomes a keepsake, never changed after, only when one of you registers it with keepsake_register. A writing piece carries status: draft, review or final in its frontmatter. Marked status: review in its frontmatter, a document of #{Enum.map_join(Enum.filter(Seshat.kinds_all(), &Seshat.kind_approvable?/1), " or ", & &1.kind)} kind waits on your witness to approve or decline, on his waiting list (seshat#49). Cite with <your slug>:<kind>/<id>, a keepsake as <your slug>:keepsake/<name>. " <>
           Toolkit.citable_from_sentence() <>
-          " Writing a plugin step's state file under work/, give base: the commit you read it at; a newer commit there refuses the write (sunna/queue#39).",
+          " Writing a plugin step's state file under work/, give base: the commit you read it at; a newer commit there refuses the write (sunna/queue#39). If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
         %{
           path: %{type: "string"},
           content: %{type: "string"},
@@ -36,7 +36,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "document_edit",
-        "Change a file of your library in place (brain#120): each edit replaces old, a run of its current words that occurs exactly once (copy it exactly, with enough around it to be unique), with new (empty deletes it). The edits apply in order, all or none, and the file is written as document_write writes it, with the same provenance. Use it for any change smaller than the whole: a section revised, a line fixed, review feedback folded in. Writing the whole file again with document_write is for a new file or a full rewrite.",
+        "Change a file of your library in place (brain#120): each edit replaces old, a run of its current words that occurs exactly once (copy it exactly, with enough around it to be unique), with new (empty deletes it). The edits apply in order, all or none, and the file is written as document_write writes it, with the same provenance. Use it for any change smaller than the whole: a section revised, a line fixed, review feedback folded in. Writing the whole file again with document_write is for a new file or a full rewrite. If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
         %{
           path: %{type: "string"},
           edits: %{
@@ -130,7 +130,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "journal_add",
-        "Add a row to your journal for today (or a given ISO day): a plan line for the day, notes and todos as it goes, a wrap line of what actually happened; register, when the row records a correction, praise, an instruction or play. Rows are the record; the day's file is rendered from them. The text has no length limit and is kept whole; your turn's journal section shows an entry over 2,000 characters by its summary (at most 2,000, yours to write) or, without one, by its opening.",
+        "Add a row to your journal for today (or a given ISO day): a plan line for the day, notes and todos as it goes, a wrap line of what actually happened; register, when the row records a correction, praise, an instruction or play. Rows are the record; the day's file is rendered from them. The text has no length limit and is kept whole; your turn's journal section shows an entry over 2,000 characters by its summary (at most 2,000, yours to write) or, without one, by its opening. The same words on the same day are the row already there, so a repeat adds nothing; a todo already done may be added again. If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe.",
         %{
           kind: %{type: "string", enum: ["plan", "note", "todo", "wrap"]},
           text: %{type: "string"},
@@ -157,7 +157,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "scene_write",
-        "Write one scene of a day (seshat#52), in order, one call a scene: its day (ISO), a title, the turns it covers by ref (from_turn, to_turn), its span (from_time, to_time: HH:MM on the day, or ISO instants), and a few lines of what happened in it (summary). Optional: mood, one honest phrase of yours, never inferred; register, whose words the scene is mostly (his, hers, or work); rounds_ran_out, true when your tool rounds ran out on it, which explains a terse scene; people, the persons in the scene by the names you use for them (him too, when you name him), at most 20 names of at most 80 characters each, repeats and blanks dropped: it is who the scene involves, so a later read can find a person's moments across days without re-reading them. The rows are the record and scenes/<day>.md is rendered from them. The day reads as not finished until a call carries final: true: put it on the day's last scene, or call with only day and final: true once the last is written. To correct: scene: <n> with the facts that were wrong (title, turns, times, register, rounds_ran_out, people, given whole), on any day, the old values kept in the history; or with mood, which moves freely on the day you wrote it and after that is marked as a correction. A summary is never overwritten: corrects: <n> with the turns it cites and the corrected lines adds a correction row beside it. Every correction says why in note.",
+        "Write one scene of a day (seshat#52), in order, one call a scene: its day (ISO), a title, the turns it covers by ref (from_turn, to_turn), its span (from_time, to_time: HH:MM on the day, or ISO instants), and a few lines of what happened in it (summary). Optional: mood, one honest phrase of yours, never inferred; register, whose words the scene is mostly (his, hers, or work); rounds_ran_out, true when your tool rounds ran out on it, which explains a terse scene; people, the persons in the scene by the names you use for them (him too, when you name him), at most 20 names of at most 80 characters each, repeats and blanks dropped: it is who the scene involves, so a later read can find a person's moments across days without re-reading them. The rows are the record and scenes/<day>.md is rendered from them. The day reads as not finished until a call carries final: true: put it on the day's last scene, or call with only day and final: true once the last is written. To correct: scene: <n> with the facts that were wrong (title, turns, times, register, rounds_ran_out, people, given whole), on any day, the old values kept in the history; or with mood, which moves freely on the day you wrote it and after that is marked as a correction. A summary is never overwritten: corrects: <n> with the turns it cites and the corrected lines adds a correction row beside it. Every correction says why in note. An identical scene on the same day is the one already there. If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe.",
         %{
           day: %{type: "string"},
           title: %{type: "string"},
@@ -194,14 +194,18 @@ defmodule Oneiroi.Brain.Library.Documents do
   def call("document_move", %{"from" => "nouns/" <> _}, _), do: legacy_portrait()
 
   def call("document_archive", args, turn) do
-    with {:ok, %{from: from, to: to}} <-
-           Seshat.archive(
-             turn.resident_id,
-             to_string(args["path"] || ""),
-             to_string(args["why"] || ""),
-             turn.resident
-           ),
-         do: "Archived: #{from} is at #{to} now; a tombstone at #{from} says where it went."
+    case Seshat.archive(
+           turn.resident_id,
+           to_string(args["path"] || ""),
+           to_string(args["why"] || ""),
+           turn.resident
+         ) do
+      {:ok, %{from: from, to: to}} ->
+        "Archived: #{from} is at #{to} now; a tombstone at #{from} says where it went."
+
+      other ->
+        outcome(other)
+    end
   end
 
   def call("keepsake_register", args, turn) do
@@ -235,7 +239,11 @@ defmodule Oneiroi.Brain.Library.Documents do
 
   def call("document_remove", args, turn) do
     path = to_string(args["path"] || "")
-    with :ok <- Seshat.remove(turn.resident_id, path, turn.resident), do: "Removed #{path}."
+
+    case Seshat.remove(turn.resident_id, path, turn.resident) do
+      :ok -> "Removed #{path}."
+      other -> outcome(other)
+    end
   end
 
   def call("document_publish", args, turn) do
@@ -280,9 +288,17 @@ defmodule Oneiroi.Brain.Library.Documents do
 
     with :ok <- portrait_earned(turn, path),
          {:ok, %{document: %{path: real}, content: content}} <-
-           Seshat.read(turn.resident_id, path),
-         {:ok, changed} <- edited(content, List.wrap(args["edits"])) do
-      write_document(%{"path" => real, "content" => changed}, turn)
+           Seshat.read(turn.resident_id, path) do
+      edits = List.wrap(args["edits"])
+      digest = edit_digest(real, edits)
+
+      # An exact repeat of the edit that made the file's latest version,
+      # the file still that version, is applied already (seshat/library#8):
+      # asked before any old is looked for, so an insertion is not
+      # inserted twice.
+      if Seshat.edit_applied?(turn.resident_id, real, digest, content),
+        do: "#{real}: this edit was already applied; nothing changed.",
+        else: apply_edits(turn, real, content, edits, digest)
     end
   end
 
@@ -341,6 +357,20 @@ defmodule Oneiroi.Brain.Library.Documents do
            turn.resident,
            Bookmarks.labelled(turn, args["text"])
          ) do
+      # The same words on the same day are the row there (seshat/journal#2).
+      {:ok, %{day: day, number: n, kind: kind, already: true}} ->
+        "Already there as #{kind} #{n} on #{day}; nothing was added."
+
+      # Recorded with the read copy late (seshat/journal#3).
+      {:ok, %{day: day, kind: kind, late: true} = added} ->
+        "Recorded: " <>
+          if(added.number,
+            do: "#{kind} #{added.number} of #{day}",
+            else: "the #{kind} on #{day}; its number isn't known yet"
+          ) <>
+          ". The day's file shows it once the library has caught up; don't add it again." <>
+          stored(added)
+
       {:ok, %{day: day, number: n, kind: kind} = added} ->
         "Added #{kind} #{n} to #{day}." <> stored(added)
 
@@ -381,7 +411,7 @@ defmodule Oneiroi.Brain.Library.Documents do
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered("document_write", args, turn),
-    do: {"Written #{library_path(args["path"])} and indexed.", turn}
+    do: {"Written #{library_path(args["path"])}. Search will find it shortly.", turn}
 
   def answered("document_adopt", args, turn),
     do: {"Adopted #{library_path(args["path"])}.", turn}
@@ -487,19 +517,48 @@ defmodule Oneiroi.Brain.Library.Documents do
       if(lease.kept_at,
         do: "; his unsaved draft is kept at #{lease.kept_at}, never lost.",
         else: "; he had no unsaved draft to keep."
-      ) <> if(written.indexed, do: " Indexed.", else: "") <> stored(written)
+      ) <> searchable(written.indexed) <> stored(written)
   end
 
-  defp written({:ok, %{path: path, changed: changed, indexed: indexed} = written}, _turn) do
-    "Written #{path}" <>
-      if(changed, do: "", else: " (unchanged)") <>
-      if(indexed,
-        do: " and indexed.",
-        else: "; the index did not run clean, it will again tonight."
-      ) <> stored(written)
+  # The answer is the file's (seshat/library#6): changed, the same words
+  # already there, or not known.
+  defp written({:ok, %{path: path, changed: false} = written}, _turn),
+    do: "#{path} already says this; nothing changed." <> stored(written)
+
+  defp written({:ok, %{path: path, indexed: indexed} = written}, _turn),
+    do: "Written #{path}." <> searchable(indexed) <> stored(written)
+
+  defp written(other, _turn), do: outcome(other)
+
+  # While it is true: the write asked for the index run that search reads.
+  defp searchable(true), do: " Search will find it shortly."
+  defp searchable(_not_asked), do: ""
+
+  @doc """
+  A document action's answer when its files' outcome is not "done" or
+  "not done" (seshat/library#6): the write may still land, or whether
+  anything changed is not known. Never "Not done:", which says nothing
+  was done (brain#10). Any other answer passes through.
+  """
+  def outcome({:error, %{kind: :seshat_write_may_land, details: details}}) do
+    paths = Keyword.get(details, :paths, [])
+
+    again =
+      if Keyword.get(details, :retry) == :write,
+        do: " Sending the same call again is safe.",
+        else: " Read it before trying again."
+
+    "#{named(paths)} had not changed when I checked, but the write may still land." <> again
   end
 
-  defp written(other, _turn), do: other
+  def outcome({:error, %{kind: :seshat_write_unknown, details: details}}),
+    do:
+      "It isn't known whether #{named(Keyword.get(details, :paths, []))} changed. Read it before trying again."
+
+  def outcome(other), do: other
+
+  defp named([path]), do: path
+  defp named(paths), do: Enum.join(paths, ", ")
 
   # Her write on a path her witness holds an edit lease on (seshat#55):
   # nothing written, the wait recorded, and when to write again.
@@ -524,6 +583,9 @@ defmodule Oneiroi.Brain.Library.Documents do
 
         "unchanged" ->
           "Scene #{done.number} of #{day} already says that; nothing moved."
+
+        "already" ->
+          "Scene #{done.number} of #{day} is already there, as written; nothing was added."
 
         "summary_corrected" ->
           "Added row #{done.number} of #{day}, correcting scene #{done.corrects}'s lines; its own stay as written."
@@ -581,15 +643,14 @@ defmodule Oneiroi.Brain.Library.Documents do
     end
   end
 
-  defp write_document(args, turn) do
+  defp write_document(args, turn, opts \\ []) do
     result =
       Seshat.write(
         turn.resident_id,
         to_string(args["path"] || ""),
         to_string(args["content"] || ""),
         turn.resident,
-        provenance: provenance(turn, args["content"]),
-        base: args["base"]
+        [provenance: provenance(turn, args["content"]), base: args["base"]] ++ opts
       )
 
     case result do
@@ -629,8 +690,20 @@ defmodule Oneiroi.Brain.Library.Documents do
            turn.resident
          ) do
       {:ok, %{from: from, to: to, kind: kind}} -> "Moved #{from} to #{to} (#{kind})."
-      other -> other
+      other -> outcome(other)
     end
+  end
+
+  defp apply_edits(turn, path, content, edits, digest) do
+    with {:ok, changed} <- edited(content, edits),
+         do: write_document(%{"path" => path, "content" => changed}, turn, edit: digest)
+  end
+
+  # The edit request's digest (seshat/library#8): the path and each
+  # edit's old and new, in order.
+  defp edit_digest(path, edits) do
+    pairs = for e <- edits, do: {to_string(e["old"] || ""), to_string(e["new"] || "")}
+    :sha256 |> :crypto.hash(:erlang.term_to_binary({path, pairs})) |> Base.encode16(case: :lower)
   end
 
   defp legacy_portrait, do: not_done() <> "Record a person with noun_record."

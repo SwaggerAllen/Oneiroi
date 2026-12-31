@@ -25,6 +25,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Journal.RenderWorker
   alias Oneiroi.Seshat.Journal.Scene
   alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
   alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
@@ -87,10 +88,61 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
 
     with {:ok, done} <- result,
          :ok <- if(final?, do: close(resident_id, day, actor), else: :ok),
-         :ok <- render_day(resident_id, day, actor) do
+         :ok <- rendered(resident_id, day, done, actor) do
       {:ok, Map.put(done, :complete, complete?(resident_id, day))}
     end
   end
+
+  # Recorded with the read copy late (seshat/journal#3): the day's file
+  # is rendered once the copy holds the row, here or by a retried job,
+  # never from rows that lack it.
+  defp rendered(resident_id, day, %{late: true} = done, actor) do
+    case render_when_held(resident_id, day, done[:number], actor) do
+      :queued -> :ok
+      other -> other
+    end
+  end
+
+  defp rendered(resident_id, day, _done, actor), do: render_day(resident_id, day, actor)
+
+  @doc "Renders a day's scenes once its rows hold `number` (seshat/journal#3); `:queued` when left to the job."
+  @spec render_when_held(String.t(), String.t(), pos_integer() | nil, Actor.t()) ::
+          :ok | :queued | {:error, term()}
+  def render_when_held(resident_id, day, number, %Actor{} = actor) do
+    if is_integer(number) and held?(resident_id, day, number),
+      do: render_day(resident_id, day, actor),
+      else: RenderWorker.queue(resident_id, "scenes", day, number)
+  end
+
+  @doc "Whether the read copy holds a day's scene row `number`."
+  @spec held?(String.t(), String.t(), pos_integer()) :: boolean()
+  def held?(resident_id, day, number),
+    do:
+      Enum.any?(Scope.resident(resident_id, fn -> Tables.scenes(day) end), &(&1.number == number))
+
+  @doc "How many rows the scenes aggregate holds for a day, the read copy aside."
+  @spec recorded_count(String.t(), String.t()) :: non_neg_integer()
+  def recorded_count(resident_id, day),
+    do:
+      resident_id
+      |> state()
+      |> Map.get(:days, %{})
+      |> Map.get(day, %{count: 0})
+      |> Map.get(:count)
+
+  defp state(resident_id),
+    do:
+      Commanded.aggregate_state(
+        Module.concat([Oneiroi, Commanded]),
+        Scene,
+        Router.__stream_prefix__() <> resident_id
+      )
+
+  # A recorded command whose read copy was late (seshat/journal#3).
+  defp late?({:error, %{cause: :consistency_timeout}}), do: true
+  defp late?(_other), do: false
+
+  defp recorded(result), do: if(late?(result), do: {:ok, :late}, else: result)
 
   defp nothing_to_do,
     do:
@@ -101,27 +153,52 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
 
   defp add(resident_id, day, args, zone, actor) do
     with {:ok, from_time} <- time(args["from_time"], day, zone),
-         {:ok, to_time} <- time(args["to_time"], day, zone),
-         {:ok, [event]} <-
-           Router.dispatch_sited(%Commands.WriteScene{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             day: day,
-             title: text(args["title"]),
-             from_turn: text(args["from_turn"]),
-             to_turn: text(args["to_turn"]),
-             from_time: from_time,
-             to_time: to_time,
-             summary: text(args["summary"]),
-             mood: blank_to_nil(args["mood"]),
-             rounds_ran_out: flag(args["rounds_ran_out"]),
-             register: blank_to_nil(args["register"]),
-             people: args["people"],
-             today: today(resident_id)
-           }) do
-      {:ok, %{day: day, number: event.number, done: "written"}}
+         {:ok, to_time} <- time(args["to_time"], day, zone) do
+      command = %Commands.WriteScene{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        day: day,
+        title: text(args["title"]),
+        from_turn: text(args["from_turn"]),
+        to_turn: text(args["to_turn"]),
+        from_time: from_time,
+        to_time: to_time,
+        summary: text(args["summary"]),
+        mood: blank_to_nil(args["mood"]),
+        rounds_ran_out: flag(args["rounds_ran_out"]),
+        register: blank_to_nil(args["register"]),
+        people: args["people"],
+        today: today(resident_id)
+      }
+
+      case Router.dispatch_sited(command) do
+        {:ok, [event]} ->
+          {:ok, %{day: day, number: event.number, done: "written"}}
+
+        # The same scene again is the one there (seshat/journal#2).
+        {:error, %{kind: :seshat_scene_exists} = e} ->
+          {:ok, %{day: day, number: Keyword.fetch!(e.details, :number), done: "already"}}
+
+        other ->
+          late_written(other, resident_id, command, day)
+      end
     end
+  end
+
+  defp late_written(result, resident_id, command, day) do
+    if late?(result),
+      do:
+        {:ok, %{day: day, number: late_number(resident_id, command), done: "written", late: true}},
+      else: result
+  end
+
+  defp late_number(resident_id, command) do
+    Scene.repeat(state(resident_id).days, command)
+  rescue
+    exception ->
+      _ = Error.caught(:seshat_day_rows_late, :seshat_scenes_number_unread, exception)
+      nil
   end
 
   defp correct(resident_id, day, args, zone, actor) do
@@ -129,22 +206,25 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
          {:ok, note} <- note(args["note"]),
          {:ok, changes} <- changes(args, day, zone),
          {:ok, events} <-
-           Router.dispatch_sited(%Commands.CorrectScene{
-             actor: actor,
-             at: Clock.now(),
-             note: note,
-             id: resident_id,
-             day: day,
-             number: number,
-             changes: changes,
-             today: today(resident_id)
-           }) do
+           recorded(
+             Router.dispatch_sited(%Commands.CorrectScene{
+               actor: actor,
+               at: Clock.now(),
+               note: note,
+               id: resident_id,
+               day: day,
+               number: number,
+               changes: changes,
+               today: today(resident_id)
+             })
+           ) do
       {:ok,
        %{
          day: day,
          number: number,
          done: if(events == [], do: "unchanged", else: "corrected"),
-         mood_correction: Enum.any?(events, &(&1.mood_correction == true))
+         mood_correction: is_list(events) and Enum.any?(events, &(&1.mood_correction == true)),
+         late: events == :late
        }}
     end
   end
@@ -152,25 +232,45 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   defp correct_summary(resident_id, day, args, actor) do
     with {:ok, corrects} <- number(args["corrects"]),
          {:ok, note} <- note(args["note"]),
-         {:ok, [event]} <-
-           Router.dispatch_sited(%Commands.CorrectSceneSummary{
-             actor: actor,
-             at: Clock.now(),
-             note: note,
-             id: resident_id,
+         {:ok, events} <-
+           recorded(
+             Router.dispatch_sited(%Commands.CorrectSceneSummary{
+               actor: actor,
+               at: Clock.now(),
+               note: note,
+               id: resident_id,
+               day: day,
+               corrects: corrects,
+               from_turn: text(args["from_turn"]),
+               to_turn: text(args["to_turn"]),
+               summary: text(args["summary"])
+             })
+           ) do
+      case events do
+        # One identical to the summary as it stands records nothing
+        # (seshat/journal#2).
+        [] ->
+          {:ok, %{day: day, number: corrects, done: "unchanged"}}
+
+        [event] ->
+          {:ok, %{day: day, number: event.number, done: "summary_corrected", corrects: corrects}}
+
+        :late ->
+          {:ok,
+           %{
              day: day,
+             number: nil,
+             done: "summary_corrected",
              corrects: corrects,
-             from_turn: text(args["from_turn"]),
-             to_turn: text(args["to_turn"]),
-             summary: text(args["summary"])
-           }) do
-      {:ok, %{day: day, number: event.number, done: "summary_corrected", corrects: corrects}}
+             late: true
+           }}
+      end
     end
   end
 
   defp close(resident_id, day, actor) do
     command = %Commands.CloseScenes{actor: actor, at: Clock.now(), id: resident_id, day: day}
-    with {:ok, _events} <- Router.dispatch_sited(command), do: :ok
+    with {:ok, _events} <- recorded(Router.dispatch_sited(command)), do: :ok
   end
 
   # The fields a correction names, as the history keeps them: text

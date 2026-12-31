@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Library.Published do
 
     with {:ok, %{path: path, commit: sha}} = ok <- check(resident_id, path, commit, actor),
          note = noted(note),
-         {:ok, _} <- dispatch(resident_id, path, sha, note, actor),
+         {:ok, _} <- recorded(dispatch(resident_id, path, sha, note, actor)),
          {:ok, _} <- record(repo, path, sha, note, actor) do
       ok
     end
@@ -207,6 +207,11 @@ defmodule Oneiroi.Seshat.Library.Published do
 
     Router.dispatch_sited(command)
   end
+
+  # Recorded with its read copy late is recorded (seshat/library#7): the
+  # line in PUBLISHED.md, which the house reads, is written all the same.
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, :late}
+  defp recorded(other), do: other
 
   defp record(repo, path, sha, note, actor) do
     {current, blob} =
