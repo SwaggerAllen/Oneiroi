@@ -438,7 +438,10 @@ defmodule Oneiroi.Sunna.Events do
   defmodule ActivityRunTurned do
     # A turn of a live run begun (sunna#163, brain#119): its number, or
     # `wrap` for its closing turn, so the line shows where each run is.
-    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+    # Version 2 adds `turn_ref` (sunna/work#13): the turn's own ref, recorded
+    # by the start the session sends as the turn begins; nil before, when
+    # the loop recorded the turn as it handed the wake over.
+    use Oneiroi.Event, version: 2, fields: [:id, :run_id, :turn, :turn_ref], added: [:turn_ref]
   end
 
   defmodule ActivityRunTurnEnded do

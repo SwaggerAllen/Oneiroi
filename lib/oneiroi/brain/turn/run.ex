@@ -101,6 +101,10 @@ defmodule Oneiroi.Brain.Turn.Run do
     tools: [],
     uses: [],
     wake_refs: %{},
+    # A work turn's lease deadline (sunna/work#13), an `:atomics` the session
+    # moves with each renewal: no model call and no tool call starts once
+    # it has passed. Nil for every other turn.
+    lease: nil,
     refused: %{},
     tool_round: 1,
     feedback_repair: :unused,
@@ -522,6 +526,7 @@ defmodule Oneiroi.Brain.Turn.Run do
       resident: Actor.new(:resident, resident_id, model),
       as: as,
       wake_refs: Keyword.get(opts, :wake_refs, %{}),
+      lease: Keyword.get(opts, :lease_deadline),
       surface:
         Tools.surface_state(
           Tools.surface_opened(opts, :session),
