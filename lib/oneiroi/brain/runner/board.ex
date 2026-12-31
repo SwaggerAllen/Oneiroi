@@ -99,7 +99,7 @@ defmodule Oneiroi.Brain.Runner.Board do
   newest held that is not stopped, nil when it holds none.
   """
   @spec held_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, Error.t()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, Error.t()} | {:safe_word, String.t() | nil} | nil
   def held_turn(resident_id, adapter, named, pinned \\ nil, label \\ nil),
     do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned, label})
 
@@ -263,7 +263,7 @@ defmodule Oneiroi.Brain.Runner.Board do
     end
   end
 
-  # Attribution and the first refusal are one board operation (brain#208).
+  # Attribution and the first refusal are one board operation (brain/runner#2).
   def handle_call({:held_turn, id, adapter, named, pinned, label}, _from, s) do
     case attributed(s, id, adapter, named, pinned) do
       {:ok, %{stopped: {:safe_word, _} = cause}} ->
@@ -309,8 +309,8 @@ defmodule Oneiroi.Brain.Runner.Board do
     s =
       update(s, id, fn r ->
         case Map.get(r.turns, ref) do
-          %{stopped: nil} = turn when is_map_key(surface, :dropped_call) ->
-            put_in(r, [:turns, ref], %{turn | stopped: {:safe_word, surface.dropped_call}})
+          %{stopped: nil} = turn when is_map_key(surface, :flush_stop) ->
+            put_in(r, [:turns, ref], %{turn | stopped: {:safe_word, dropped(surface.flush_stop)}})
 
           %{} = turn ->
             put_in(r, [:turns, ref], Map.merge(turn, surface))
@@ -320,7 +320,7 @@ defmodule Oneiroi.Brain.Runner.Board do
         end
       end)
 
-    {:reply, :ok, if(Map.has_key?(surface, :dropped_call), do: drop(s, id, ref), else: s)}
+    {:reply, :ok, if(Map.has_key?(surface, :flush_stop), do: drop(s, id, ref), else: s)}
   end
 
   def handle_call({:tool_called, id, ref, record}, _from, s) do
@@ -601,6 +601,11 @@ defmodule Oneiroi.Brain.Runner.Board do
       end
     end)
   end
+
+  # The flush's stop latches its cause (brain/runner#2): the dropped
+  # call's label, or none for a stop in her words.
+  defp dropped(%{cause: {:call, label}}), do: label
+  defp dropped(%{cause: :words}), do: nil
 
   defp resident(s, id),
     do:

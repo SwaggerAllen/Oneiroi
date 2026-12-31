@@ -219,7 +219,7 @@ defmodule Oneiroi.Brain do
 
   @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, refused by name when her witness stopped it (brain#157); else its newest held that is not stopped; nil when it holds none."
   @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t() | nil} | nil
   defexport(runner_turn(resident_id, adapter, named, pinned, label \\ nil),
     do: Runner.turn_for(resident_id, adapter, named, pinned, label)
   )

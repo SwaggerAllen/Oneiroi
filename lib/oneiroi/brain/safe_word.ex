@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.SafeWord do
   @moduledoc """
-  The call brake and stop line (brain#206, brain#209). A leaf boundary
+  The call brake and stop line (brain#206, brain/turn#3). A leaf boundary
   shared with memory so capture need not depend on the turn loop.
   """
   # oneiroi:allow not_a_subsystem a top-level leaf memory depends on, so it is no part of the brain's facade
@@ -51,6 +51,10 @@ defmodule Oneiroi.Brain.SafeWord do
     [{start, length}] = Regex.run(@match, text, return: :index)
     binary_part(text, 0, start + length)
   end
+
+  @doc "A call refused on a turn her safe word stopped: the dropped call named when there was one, none when she said it in words (brain/turn#3)."
+  def refusal(nil),
+    do: "Not done: this turn was stopped by your safe word. The call ran on no turn."
 
   def refusal(label),
     do:
