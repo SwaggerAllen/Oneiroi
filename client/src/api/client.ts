@@ -1810,6 +1810,8 @@ export const api = {
   // with the version a correction binds to (seshat#135).
   memoryReports: (residentId: string) => call<MemoryReports>('GET', `/v1/residents/${residentId}/memory-reports`),
   memoryReport: (residentId: string, n: number) => call<MemoryReadback>('GET', `/v1/residents/${residentId}/memory-reports/${n}`),
+  memoryConsent: (residentId: string, number: number, decision: 'give' | 'withdraw' | 'decline' | 'ask', confirm?: string) =>
+    call<{ text: string; body?: string; confirm?: string }>('POST', `/v1/residents/${residentId}/memory-reports/${number}/consent`, { decision, confirm }),
   moveMemoryEffect: (residentId: string, number: number, move: string, confirm?: string) =>
     call<{ text: string; confirm?: string }>('POST', '/v1/residents/' + residentId + '/memory-reports/' + number + '/effect', { move, confirm }),
   correctMemory: (residentId: string, correction: MemoryCorrection) => call<MemoryFilingAnswer>('POST', `/v1/residents/${residentId}/memory-reports/corrections`, correction),

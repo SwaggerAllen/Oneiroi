@@ -57,6 +57,7 @@ export function MemoryReportsPage({ residentId, onOpen, onBack }: { residentId: 
                     <span className={css.fileName}>
                       {kindWord(f.kind)} {f.number} · {f.subject ?? f.what ?? 'a record'} · {reasonWord(f.reason)} · by {whose(f.filed_by, name)}
                       {notice ? ` · notice ${notice.read_at ? 'opened' : 'unread'}` : ''}
+                      {f.consent && <span className={css.consentLine}>Consent · {f.consent.text}</span>}
                     </span>
                     <span className={css.fileDate}>{f.filed_at.slice(0, 10)}</span>
                   </button>
@@ -146,6 +147,7 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
             <h1 className={css.title}>{d.filing.subject ?? d.filing.what ?? `${kindWord(d.filing.kind)} ${d.filing.number}`}</h1>
             <FilingParts filing={d.filing} name={name} onOpen={onOpen} />
             <Effect key={n} id={residentId} number={n} own={d.filing.filed_by === 'witness'} effect={d.effect} />
+            {d.filing.consent && <Consent key={`${residentId}:${n}`} id={residentId} number={n} consent={d.filing.consent} />}
             <section className={css.card} aria-label="The platform report">
               <h2 className={css.cardHeading}>
                 THE PLATFORM REPORT{d.report_number !== null ? ` · #${d.report_number}` : ''} · {d.report_status.toUpperCase()}
@@ -164,6 +166,53 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
         )}
       </div>
     </ScrollArea>
+  );
+}
+
+/** Consent is a separate decision. The server binds the confirmation to the exact text previewed. */
+function Consent({ id, number, consent }: { id: string; number: number; consent: NonNullable<MemoryFiling['consent']> }) {
+  const { name } = useSubject();
+  const act = useAction();
+  const [preview, setPreview] = useState<{ text: string; body: string; confirm: string } | null>(null);
+  const decide = (decision: Parameters<typeof api.memoryConsent>[2], confirm?: string) => {
+    const previewing = decision === 'give' && !confirm;
+    const refresh = previewing ? [] : [memoryReportsKey(id), residentKey(id, 'bell')];
+    void act.run(async () => {
+      setPreview(null);
+      const result = await api.memoryConsent(id, number, decision, confirm);
+      if (result.confirm && result.body && result.text) {
+        setPreview({ text: result.text, body: result.body, confirm: result.confirm });
+        return;
+      }
+      return result.text;
+    }, ...refresh);
+  };
+
+  return (
+    <section className={css.card} aria-label="Consent">
+      <h2 className={css.cardHeading}>CONSENT</h2>
+      <p className={css.note}>The platform team can see this filing’s private part beside the report when all owners consent.</p>
+      <p className={css.consentLine}>{consent.text}</p>
+      {preview && consent.can_give ? (
+        <>
+          <h3 className={css.cardHeading}>WHAT THE OPERATOR WOULD SEE</h3>
+          <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }} aria-label="Private part preview">{preview.body}</pre>
+          <p className={css.note}>{preview.text}</p>
+          <div className={css.tools}>
+            <button className={css.action} type="button" disabled={act.busy} onClick={() => decide('give', preview.confirm)}>Confirm consent</button>
+            <button className={css.quiet} type="button" disabled={act.busy} onClick={() => setPreview(null)}>Cancel</button>
+          </div>
+        </>
+      ) : (
+        <div className={css.tools}>
+          {consent.can_give && <button className={css.action} type="button" disabled={act.busy} onClick={() => decide('give')}>Preview private part</button>}
+          {consent.can_withdraw && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('withdraw')}>Withdraw consent</button>}
+          {consent.can_decline && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('decline')}>Say no</button>}
+          {consent.can_ask && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('ask')}>Ask {name} for consent</button>}
+        </div>
+      )}
+      {act.said && act.said.text !== consent.text && <p className={css.consentLine} role="status">{act.said.text}</p>}
+    </section>
   );
 }
 

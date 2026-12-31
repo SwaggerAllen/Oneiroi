@@ -6,7 +6,7 @@ import { api, RequestFailed } from '../../api/client';
 import type { MemoryFilingAnswer } from '../../api/types';
 import { SubjectContext } from '../state/resident';
 import { Correct, MemoryReportsPage, Readback } from './MemoryReports';
-import { annotations, memoryReports, readback } from './storyData';
+import { annotations, filing, memoryReports, readback } from './storyData';
 
 function wrap(children: ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return (
@@ -50,7 +50,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     const proposals = screen.getByRole('region', { name: 'Your corrections of hers' });
     expect(proposals.textContent).toContain('waiting on Mira');
     expect(proposals.textContent).toContain('declined: “I saw it blue.”');
-    expect(screen.queryByRole('region', { name: 'Consents' })).toBeNull();
+    expect(filings.textContent).toContain('Consent · Andrew outstanding. Mira consented on 2026-12-11.');
     fireEvent.click(within(filings).getByRole('button', { name: /Correction 3/ }));
     expect(onOpen).toHaveBeenCalledWith('reports/3');
   });
@@ -86,6 +86,84 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     expect(screen.getByLabelText('Its notice').textContent).toMatch(/Its notice to you: opened/);
     await waitFor(() => expect(client.getQueryState(['resident', 'r1', 'bell'])?.isInvalidated).toBe(true));
     expect(bell).toHaveBeenCalledTimes(1);
+  });
+
+  it('previews the exact private part, confirms that preview and withdraws consent independently of the effect', async () => {
+    const shown = { text: 'Shown since 2026-12-11.', can_give: false, can_withdraw: true, can_ask: false, can_decline: false };
+    const own = filing({ number: 3, filed_by: 'witness', notice_to: null, consent: { ...shown, text: 'Andrew outstanding.', can_give: true, can_withdraw: false } });
+    const data = { ...readback(own), effect: { state: 'active', text: 'Active.' } };
+    const read = vi.spyOn(api, 'memoryReport').mockResolvedValue(data);
+    const move = vi.spyOn(api, 'moveMemoryEffect');
+    const body = 'notes/the-lake.md\n  a Monday → a Tuesday\n';
+    const text = 'Withdrawing cannot unread what was read. The operator sees each owner and their state after the first consent.';
+    const decide = vi.spyOn(api, 'memoryConsent')
+      .mockResolvedValueOnce({ text, body, confirm: 'confirmed-body' })
+      .mockResolvedValueOnce({ text: 'You consented.' })
+      .mockResolvedValueOnce({ text: 'You withdrew consent.' });
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
+    const block = within(await screen.findByRole('region', { name: 'Consent' }));
+    fireEvent.click(block.getByRole('button', { name: 'Preview private part' }));
+    expect((await block.findByLabelText('Private part preview')).textContent).toBe(body);
+    expect(block.getByText(text)).toBeTruthy();
+    expect(decide).toHaveBeenCalledWith('r1', 3, 'give', undefined);
+    read.mockResolvedValue({ ...data, filing: { ...own, consent: shown } });
+    fireEvent.click(block.getByRole('button', { name: 'Confirm consent' }));
+    const withdraw = await block.findByRole('button', { name: 'Withdraw consent' });
+    expect(decide).toHaveBeenLastCalledWith('r1', 3, 'give', 'confirmed-body');
+    expect(block.queryByLabelText('Private part preview')).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Effect' })).getByRole('button', { name: 'Withdraw' })).toBeTruthy();
+    read.mockResolvedValue({ ...data, filing: { ...own, consent: { ...shown, can_withdraw: false, can_give: true, text: 'Andrew withdrew on 2026-12-12.' } } });
+    fireEvent.click(withdraw);
+    expect(await block.findByText('You withdrew consent.')).toBeTruthy();
+    expect(decide).toHaveBeenLastCalledWith('r1', 3, 'withdraw', undefined);
+    expect(await block.findByText('Andrew withdrew on 2026-12-12.')).toBeTruthy();
+    expect(block.queryByRole('button', { name: 'Withdraw consent' })).toBeNull();
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('drops a cancelled or refused preview and never submits its code for a later preview', async () => {
+    vi.spyOn(api, 'memoryReport').mockResolvedValue(readback());
+    const decide = vi.spyOn(api, 'memoryConsent')
+      .mockResolvedValueOnce({ text: 'Read the preview.', body: 'First body', confirm: 'first' })
+      .mockResolvedValueOnce({ text: 'Read the preview.', body: 'Updated body', confirm: 'second' })
+      .mockRejectedValueOnce(refused(422, 'seshat_memory_args', 'This preview is out of date.'));
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
+    const block = within(await screen.findByRole('region', { name: 'Consent' }));
+    fireEvent.click(block.getByRole('button', { name: 'Preview private part' }));
+    fireEvent.click(await block.findByRole('button', { name: 'Cancel' }));
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(block.queryByText('First body')).toBeNull();
+    fireEvent.click(block.getByRole('button', { name: 'Preview private part' }));
+    expect(await block.findByText('Updated body')).toBeTruthy();
+    fireEvent.click(block.getByRole('button', { name: 'Confirm consent' }));
+    expect(await block.findByText('This preview is out of date.')).toBeTruthy();
+    expect(block.queryByRole('button', { name: 'Confirm consent' })).toBeNull();
+    expect(decide).toHaveBeenLastCalledWith('r1', 3, 'give', 'second');
+  });
+
+  it('can say no to an ask and refreshes the bell without previewing', async () => {
+    vi.spyOn(api, 'memoryReport').mockResolvedValue({ ...readback(), notice: null });
+    const decide = vi.spyOn(api, 'memoryConsent').mockResolvedValue({ text: 'You said no.' });
+    const client = new QueryClient();
+    const key = ['resident', 'r1', 'bell'];
+    client.setQueryData(key, []);
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />, client));
+    fireEvent.click(await screen.findByRole('button', { name: 'Say no' }));
+    expect(await screen.findByText('You said no.')).toBeTruthy();
+    expect(decide).toHaveBeenCalledWith('r1', 3, 'decline', undefined);
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
+  it('offers an ask on his filing and displays every reason for refusal', async () => {
+    const consent = { text: 'Mira outstanding.', can_ask: true, can_give: false, can_withdraw: false, can_decline: false };
+    vi.spyOn(api, 'memoryReport').mockResolvedValue(readback(filing({ number: 3, filed_by: 'witness', consent })));
+    const why = 'Filing turn transcript/t#1 undeclared.\nnotes/the-lake.md unclassified.';
+    const decide = vi.spyOn(api, 'memoryConsent').mockRejectedValue(refused(422, 'seshat_memory_args', why));
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask Mira for consent' }));
+    expect((await screen.findByRole('status')).textContent).toBe(why);
+    expect(decide).toHaveBeenCalledWith('r1', 3, 'ask', undefined);
+    expect(screen.queryByRole('button', { name: 'Preview private part' })).toBeNull();
   });
 
   it('previews an activation and confirms it on the same witness filing', async () => {

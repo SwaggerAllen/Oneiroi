@@ -137,13 +137,12 @@ header's bell and gear. Built 2026-11-10.
   waits on her lists "Your correction" (a proposal) and "Your notice,
   unread" with the server's title, each opening Records' memory
   reports; the read states are on that page.
-- **A consent ask** (proposed by task #77's decision transfer, not
-  built: brain/needs_you#2, seshat/memory_reports#10): her ask for his
-  consent to a filing's private part is one entry on the bell, opening
-  the filing's page in Records, pushed once; asked again it makes no
-  second entry. His ask of her is one entry in what waits on her. The
-  entry goes when the owner consents or says no.
-
+- **A consent ask** (brain/needs_you#2, seshat/memory_reports#10).
+  "She asks for your consent" names the memory filing by number and
+  kind and opens its page in Records. The bell pushes once, respecting
+  quiet hours. "You asked for her consent" appears in what waits on her
+  and opens the same page. Repeating the ask adds no entry. Consenting
+  or saying no clears it.
 - **A missed check-in** (sunna/checkins#22): an entry, "A check-in
   that was missed", for each occurrence recorded missed, hers or the
   house's, its line the server's words (which check-in, whose, its due

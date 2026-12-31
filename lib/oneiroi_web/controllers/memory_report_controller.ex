@@ -90,6 +90,48 @@ defmodule OneiroiWeb.MemoryReportController do
     end
   end
 
+  operation(:consent,
+    summary: "Ask, decline, preview or confirm consent, or withdraw consent to this filing",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"decision", "application/json",
+       %Schema{
+         type: :object,
+         required: [:decision],
+         additionalProperties: false,
+         properties: %{
+           decision: %Schema{type: :string, enum: ~w(give withdraw ask decline)},
+           confirm: %Schema{type: :string}
+         }
+       }},
+    responses: [
+      ok:
+        {"consent", "application/json",
+         %Schema{
+           type: :object,
+           required: [:text],
+           properties: %{
+             text: %Schema{type: :string},
+             body: %Schema{type: :string},
+             confirm: %Schema{type: :string}
+           }
+         }}
+    ]
+  )
+
+  def consent(conn, %{"id" => id, "number" => number}) do
+    turn = %{turn_ref: Logger.metadata()[:request_id]}
+
+    with {:ok, n} <- number(number),
+         {:ok, result} <-
+           Seshat.memory_consent(id, Map.put(conn.body_params, "number", n), actor(conn), turn) do
+      json(conn, result)
+    else
+      :bad -> bad_number(conn)
+      {:error, e} -> error(conn, status(e.kind), %{e | meaning: e.details[:named] || e.meaning})
+    end
+  end
+
   operation(:move,
     summary: "Move the effect of a filing of his own",
     parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],

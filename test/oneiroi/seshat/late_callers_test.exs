@@ -209,6 +209,30 @@ defmodule Oneiroi.Seshat.LateCallersTest do
     {path, Map.put(attrs, "confirm", p.confirm)}
   end
 
+  test "consent recorded late waits for its own decision and never dispatches it twice", c do
+    args = %{
+      "kind" => "not_found",
+      "what" => "a missing detail",
+      "looked_named" => ["my notes"],
+      "reason" => "never_found",
+      "account" => "I missed something."
+    }
+
+    {:ok, %{preview: p}} = Seshat.memory_report(c.id, args, c.lily, nil)
+
+    {:ok, %{filed: true}} =
+      Seshat.memory_report(c.id, Map.put(args, "confirm", p.confirm), c.lily, nil)
+
+    grant = %{"number" => 1, "decision" => "give"}
+    {:ok, p} = Seshat.memory_consent(c.id, grant, c.witness, nil)
+    late = late_for(Seshat.MemoryReports.Commands.ChangeMemoryConsent)
+    confirmed = Map.put(grant, "confirm", p.confirm)
+    assert {:ok, %{text: line}} = Seshat.memory_consent(c.id, confirmed, c.witness, nil)
+    assert line =~ "consented"
+    assert {:ok, _} = Seshat.memory_consent(c.id, confirmed, c.witness, nil)
+    assert dispatched(late) == 1
+  end
+
   test "his correction proposed late answers its number", ctx do
     {_path, confirmed} = his_correction(ctx)
     late = late_for(Seshat.MemoryReports.Commands.ProposeMemoryCorrection)

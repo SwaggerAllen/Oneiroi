@@ -140,8 +140,8 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   and no classification, since the records do not carry one to the
   client. None of the three is a record in this tab: a journal day file
   here is a document, classified as one.
-- **Corrections and memory reports** (seshat#134 to #141,
-  gaia#67, #68, kumbukumbu#147). The viewer shows a corrected
+- **Corrections and memory reports** (seshat/memory_reports#7,
+  seshat#135 to #141, gaia#67, gaia#90, kumbukumbu#147). The viewer shows a corrected
   document's Corrections line, and History keeps the words each
   correction replaced. On a document or record of hers, **Propose a
   correction** takes the exact words from the version shown, the new
@@ -160,12 +160,9 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   opens `reports`: the filings, hers and his, newest first, each with
   its notice's read state and opening `reports/<n>`; his corrections of
   hers with where each stands and her answer's note; the notices both
-  ways, unread first, his own unread one with **Mark opened**. As
-  built, no consent is listed or given here: a report goes with its
-  account whatever the domain (gaia#68). The consent to show a filing's
-  private part to the platform team is proposed below and not built.
-  Listing
-  marks nothing read; reading a filing whose notice is his opens it,
+  ways, unread first, his own unread one with **Mark opened**.
+  The account goes with the report whatever the domain (gaia#90).
+  Listing marks nothing read; reading a filing whose notice is his opens it,
   and the bell is read again. **Correct** shows on a `human/` document
   and **Propose a correction** on every other document and on a
   bookmark's peek (not a private session's); the server refuses what is
@@ -195,25 +192,21 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   **Activate** (previewed first, as a filing is) are offered by its
   state; her filings show none of them, since only the filer moves an
   effect. A refusal is the server's line, naming the state.
-- **Consent to show a filing's private part** (proposed by task #77's
-  decision transfer, not built: seshat/memory_reports#8 to #11,
-  gaia#91, brain/needs_you#2). `reports/<n>` gains a **Consent**
-  block, apart from the Effect block and sharing no label or control
-  with it: each owner of the filing's domains with their state
-  (consented and since when, outstanding, or withdrawn and when), the
-  periods the part was shown, and a no to an ask. Where he is an owner,
-  a control to consent previews the private part exactly as the
-  operator would see it, says that a withdrawal cannot unread what was
-  read and that once one owner has consented the operator's row names
-  the owners and their states, and its confirm sends the body that was
-  shown; once he has consented, one to withdraw his consent; while she
-  has asked, one to say no. On a filing of his where she is an owner,
-  one to ask her consent. A refusal is the server's line: not an owner,
-  naming who is, or every blocking piece with what clears it
-  (seshat/memory_reports#9). The **Memory reports** list shows each
-  filing's consent state. A bell entry appears only for her ask, and
-  opens the filing's page. Layout, wording and the confirm step are the
-  build's.
+- **Consent to show a filing's private part** (seshat/memory_reports#8
+  to #11, gaia#91, brain/needs_you#2). **Memory reports** lists each
+  filing's consent state. On `reports/<n>`, **Consent** has its own
+  block beside **Effect**. It names each owner, whether they consented
+  or withdrew and when, whose consent is outstanding, the periods the
+  part was shown and any no to an ask.
+  **Preview private part** shows an owner exactly what the operator
+  would see, warns that withdrawing cannot undo a reading, and says
+  the first consent reveals all owners and their states to the operator.
+  **Confirm consent** sends the code for those exact words. **Cancel**
+  closes the preview. An owner can **Withdraw consent** independently
+  of the effect or **Say no** to an ask. On a filing of his he can ask
+  her for consent when she is an owner. A refusal names the owners or
+  lists every blocking piece with what clears it. Her ask on his bell
+  opens this page.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

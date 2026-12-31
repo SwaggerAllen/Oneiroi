@@ -61,6 +61,29 @@ defmodule Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports do
     |> accepted(e)
   end)
 
+  fold(%Events.MemoryConsentChanged{} = e, _metadata, fn multi ->
+    entry = %{
+      "actor_id" => e.actor.id,
+      "decision" => e.decision,
+      "owner" => e.owner,
+      "revision" => e.revision,
+      "at" => DateTime.to_iso8601(e.at),
+      "request" => e.request,
+      "body" => e.body,
+      "showing" => e.showing
+    }
+
+    Multi.update_all(
+      multi,
+      :consent,
+      from(f in MemoryFiling, where: f.resident_id == ^e.id and f.number == ^e.number),
+      push: [consents: entry]
+    )
+    |> Multi.run(:record_file, fn _, _ ->
+      Oneiroi.SimaQian.queue_consent_record(e.id, e.number)
+    end)
+  end)
+
   fold(%Events.MemoryEffectMoved{} = e, _metadata, fn multi ->
     Multi.run(multi, :effect, fn repo, _ ->
       row =

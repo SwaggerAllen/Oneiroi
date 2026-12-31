@@ -24,11 +24,28 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 285
+    assert length(keys) == 286
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
     assert Enum.all?(Mapping.excluded(), fn {_k, why} -> why in [:witness_only, :resting] end)
+  end
+
+  test "consent_filing covers all four decisions apart from a filing's effect" do
+    words = said(defs(), "consent_filing")
+    assert words =~ "report_witness"
+    assert words =~ "effect's withdrawal"
+    assert words =~ "domain or contract change"
+
+    for decision <- ~w(give ask decline withdraw) do
+      args = %{"target" => "filing/3", "decision" => decision}
+
+      assert {:ok, %{key: "memory_report_consent"}, %{"number" => 3, "decision" => ^decision}} =
+               Verbs.translate("consent_filing", args)
+    end
+
+    assert {:ok, %{key: "memory_report_effect"}, %{"move" => "withdraw"}} =
+             Verbs.translate("withdraw", %{"target" => "filing/3"})
   end
 
   test "the work reads' two calls are tools a request carries" do

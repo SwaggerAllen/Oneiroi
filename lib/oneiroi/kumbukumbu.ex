@@ -809,6 +809,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.messages_between(resident_id, from, to)
   )
 
+  @doc "One turn's room as tagged now, without its words, or :missing before it has either messages or a tag."
+  @spec turn_domain(String.t(), String.t(), String.t()) :: {:ok, map() | nil} | :missing
+  defexport(turn_domain(id, key, ref), do: Domains.rooms_for_turn(id, key, ref))
+
   @doc "The current domain of a conversation (P23-R1, kumbukumbu#72): the last one named in it, as `%{person, domain}`, or nil for the common room."
   @spec domain_now(String.t(), String.t() | nil) :: map() | nil
   defexport(domain_now(resident_id, session_key),

@@ -21,18 +21,38 @@ defmodule Oneiroi.Seshat.MemoryReports do
       Oneiroi.Seshat.Journal,
       Oneiroi.Seshat.Kinds,
       Oneiroi.Seshat.Library,
-      Oneiroi.Seshat.Provenance
+      Oneiroi.Seshat.Provenance,
+      Oneiroi.SimaQian
     ],
     exports: []
 
   use Oneiroi.Subsystem, system: :seshat, slug: :memory_reports
 
   alias Oneiroi.Seshat.MemoryReports.AnnotationRefreshWorker
+  alias Oneiroi.Seshat.MemoryReports.Consent
   alias Oneiroi.Seshat.MemoryReports.Errors
   alias Oneiroi.Seshat.MemoryReports.MemoryReportSweepWorker
   alias Oneiroi.Seshat.MemoryReports.Notices
   alias Oneiroi.Seshat.MemoryReports.ReportMatches
   alias Oneiroi.Seshat.MemoryReports.Service
+
+  @doc "Preview or answer one filing’s consent (seshat/memory_reports#8)."
+  defexport(consent(id, attrs, actor, turn), do: Consent.decide(id, attrs, actor, turn))
+
+  @doc "The consent decisions for a filing’s reading copy."
+  defexport(consent_history(id, number), do: Consent.history(id, number))
+
+  @doc "The dyad’s consent readback."
+  defexport(consent_state(filing), do: Consent.state(filing))
+
+  @doc "Unanswered asks for one party (brain/needs_you#2)."
+  defexport(consent_asks(id, party), do: Consent.asks(id, party))
+
+  @doc "Whether the triage list should mention a consented part."
+  defexport(consented?(key), do: Consent.visible?(key))
+
+  @doc "The operator’s consent panel, filtered at read time (gaia#91)."
+  defexport(operator_consent(key), do: Consent.operator(key))
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).

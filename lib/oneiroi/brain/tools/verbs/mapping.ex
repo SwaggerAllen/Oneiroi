@@ -303,6 +303,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
      at: [correction: %{"number" => "n"}], fixed: %{"accept" => true}},
     {"memory_report_answer", "decline",
      at: [correction: %{"number" => "n"}], fixed: %{"accept" => false}},
+    {"memory_report_consent", "consent_filing", at: [filing: %{"number" => "n"}]},
     {"memory_report_effect", "activate_filing",
      at: [filing: %{"number" => "n"}], fixed: %{"move" => "activate"}},
     {"memory_report_effect", "withdraw",

@@ -18,7 +18,7 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
     r = Fixtures.resident!(account)
     Fixtures.agreed!(r.id, account.id)
 
-    turn = %Oneiroi.Brain.Turn.Run{
+    turn = %Turn.Run{
       resident_id: r.id,
       resident: Actor.new(:resident, r.id),
       started_at: Clock.now(),
@@ -226,6 +226,8 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
           ["memory", "report_effect", "memory_report_effect", "deny"],
           ["memory", "report_found", "memory_report_found", "deny"]
         ]
+
+    additions = additions ++ [["memory", "report_consent", "memory_report_consent", "deny"]]
 
     # Task #146 (brain#219) keeps reads under existing checks and allows coder writes.
     reads = ~w(labels batch_preview batch backlog)

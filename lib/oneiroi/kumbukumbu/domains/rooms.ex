@@ -114,6 +114,28 @@ defmodule Oneiroi.Kumbukumbu.Domains.Rooms do
     end)
   end
 
+  @doc """
+  One turn's current tag, including a tag awaiting capture (kumbukumbu#72).
+  An uncaptured, untagged turn is distinct from a captured common-room
+  turn. The caller may have kept its room while the turn was open.
+  """
+  @spec for_turn(String.t(), String.t(), String.t()) :: {:ok, t()} | :missing
+  def for_turn(id, key, ref) do
+    Scope.resident(id, fn ->
+      case Map.fetch(anchor_domains(id, [{key, ref}]), {key, ref}) do
+        {:ok, {person, domain}} -> {:ok, pair(person, domain)}
+        :error -> pending(id, key, ref)
+      end
+    end)
+  end
+
+  defp pending(id, key, ref) do
+    case Repo.one(from(s in Session, where: ^tenant(:both), where: s.key == ^key)) do
+      %{current_turn_ref: ^ref} = session -> {:ok, of_session(session, id)}
+      _ -> :missing
+    end
+  end
+
   # Each anchor turn's domain off any one of its messages: a turn's
   # messages share its domain, so one row answers for the turn. Read by
   # the resident's own index on (resident_id, turn_ref), one probe per

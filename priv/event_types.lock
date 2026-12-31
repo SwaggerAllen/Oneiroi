@@ -460,6 +460,7 @@ Elixir.Oneiroi.Seshat.Events.KindDefined Oneiroi.Seshat.Events.KindDefined
 Elixir.Oneiroi.Seshat.Events.KindGateAnswered Oneiroi.Seshat.Events.KindGateAnswered
 Elixir.Oneiroi.Seshat.Events.KindGateMoved Oneiroi.Seshat.Events.KindGateMoved
 Elixir.Oneiroi.Seshat.Events.KindGateProposed Oneiroi.Seshat.Events.KindGateProposed
+Elixir.Oneiroi.Seshat.Events.MemoryConsentChanged Oneiroi.Seshat.Events.MemoryConsentChanged
 Elixir.Oneiroi.Seshat.Events.MemoryCorrectionProposed Oneiroi.Seshat.Events.MemoryCorrectionProposed
 Elixir.Oneiroi.Seshat.Events.MemoryEffectMoved Oneiroi.Seshat.Events.MemoryEffectMoved
 Elixir.Oneiroi.Seshat.Events.MemoryFiled Oneiroi.Seshat.Events.MemoryFiled

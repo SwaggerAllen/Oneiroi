@@ -194,6 +194,7 @@ export const grid = style({ display: 'grid', gridTemplateColumns: '120px 1fr', g
 export const label = style({ color: vars.color.textMuted });
 
 export const note = style({ margin: 0, fontSize: 13, lineHeight: '19px', color: vars.color.textMuted });
+export const consentLine = style([note, { display: 'block', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }]);
 
 export const emptyPage = style({ margin: 'auto', color: vars.color.textMuted, fontSize: 14 });
 

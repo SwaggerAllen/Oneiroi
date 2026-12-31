@@ -282,6 +282,32 @@ describe('next Operator', () => {
     expect(within(open).getByRole('form', { name: 'Triage candidate for report 9' })).toBeTruthy();
   });
 
+  it('shows consented words as plain text beside the list row and opened report, and drops them after withdrawal', async () => {
+    const memory = { kind: 'not_found' as const, reason: 'never_found', other: null, record_kind: 'record', day: '2026-12-11', text: 'A date could not be found.' };
+    const filed = { ...report, number: 9, kind: 'memory_report' as const, body: memory.text, surface: null, trace_id: null, memory };
+    const consent = { text: 'Mira and Andrew consented on 2026-12-11.', body: 'When?\n  transcript/s#1\n[open](https://example.org)' };
+    const withdrawn = { ...filed, consent: { text: 'Andrew withdrew on 2026-12-12. Mira consented on 2026-12-11.' } };
+    vi.mocked(api.allFeedback).mockResolvedValueOnce([{ ...filed, consent }]).mockResolvedValue([withdrawn]);
+    vi.spyOn(api, 'feedbackReport').mockResolvedValueOnce({ ...filed, consent, failures: [] }).mockResolvedValue({ ...withdrawn, failures: [] });
+    mount();
+    tab('Triage');
+    const row = await screen.findByRole('button', { name: /#9 memory report/ });
+    const part = await screen.findByRole('region', { name: 'Private part consent' });
+    expect(part.textContent).toContain('Consented private part');
+    expect(part.textContent).toContain(consent.body);
+    expect(within(part).queryByRole('link')).toBeNull();
+    fireEvent.click(row);
+    const open = await screen.findByLabelText('Report 9');
+    expect(within(open).getByText(memory.text)).toBeTruthy();
+    expect(within(open).getByLabelText('Private part consent').textContent).toContain(consent.body);
+    fireEvent.click(row);
+    expect(await screen.findByText(withdrawn.consent.text)).toBeTruthy();
+    expect(screen.queryByText(/transcript\/s#1/)).toBeNull();
+    fireEvent.click(row);
+    expect((await screen.findByLabelText('Report 9')).textContent).toContain(withdrawn.consent.text);
+    expect(screen.queryByText(/transcript\/s#1/)).toBeNull();
+  });
+
   // gaia#66: a report converts into a triage candidate, shown where the report is read.
   it('converts an opened report into a triage candidate with what it names and a note, and shows it', async () => {
     vi.spyOn(api, 'feedbackReport').mockResolvedValue({ ...report, failures: [] });

@@ -13,8 +13,9 @@ const meta = {
 } satisfies Meta<typeof MemoryReportsPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+const subject = { id: 'r1', slug: 'mira', name: 'Mira' };
 
-export const Typical: Story = { parameters: env({ api: { memoryReports, me: { email: 'a@example.com', residents: ['r1'], account_id: 'a1' } } }) };
+export const Typical: Story = { parameters: env({ subject, api: { memoryReports, me: { email: 'a@example.com', residents: ['r1'], account_id: 'a1' } } }) };
 export const Empty: Story = { parameters: env({ api: { memoryReports: noMemoryReports, me: { email: 'a@example.com', residents: ['r1'] } } }) };
 export const Loading: Story = { parameters: env({ api: { memoryReports: PENDING } }) };
 export const Failed: Story = { parameters: env({ api: { memoryReports: fail(500) } }) };
@@ -22,7 +23,20 @@ export const Failed: Story = { parameters: env({ api: { memoryReports: fail(500)
 /** Her correction read whole: both parts, the report as sent, its notice opened by this read. */
 export const ReadWhole: Story = {
   render: () => <Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />,
-  parameters: env({ api: { memoryReport: readback() } }),
+  parameters: env({ subject, api: {
+    memoryReport: readback(),
+    memoryConsent: (_id, _n, decision, confirm) => decision === 'give' && !confirm
+      ? { text: 'Withdrawal stops future showing. It cannot unread what was read. The operator sees each owner and their state after the first consent.', body: 'Record: notes/the-lake.md\nOld: a Monday\nNew: a Tuesday\nReason: date', confirm: 'shown' }
+      : { text: decision === 'give' ? 'You consented.' : 'You said no.' },
+  } }),
+};
+
+export const Consented: Story = {
+  render: ReadWhole.render,
+  parameters: env({ subject, api: { memoryReport: readback(filing({
+    number: 3,
+    consent: { text: 'Andrew and Mira consented on 2026-12-11. Shown since 2026-12-11.', can_give: false, can_decline: false, can_withdraw: true, can_ask: false },
+  })) } }),
 };
 
 /** A not-found read whole: the platform got her account, screened, and none of the places she looked. */

@@ -47,6 +47,7 @@ defmodule OneiroiWeb.MemoryReportJSON do
   @spec filing(map()) :: map()
   def filing(f),
     do: %{
+      consent: Oneiroi.Seshat.memory_consent_state(f),
       number: f.number,
       kind: f.kind,
       subject: f.subject,
@@ -175,6 +176,17 @@ defmodule OneiroiWeb.MemoryReportJSON do
                    what looked found report notice_to proposal filed_by filed_at)a,
       properties: %{
         number: %Schema{type: :integer},
+        consent: %Schema{
+          type: :object,
+          required: ~w(text can_give can_withdraw can_decline can_ask)a,
+          properties: %{
+            text: string(),
+            can_give: %Schema{type: :boolean},
+            can_withdraw: %Schema{type: :boolean},
+            can_decline: %Schema{type: :boolean},
+            can_ask: %Schema{type: :boolean}
+          }
+        },
         kind: %Schema{type: :string, enum: ~w(correction not_found handling)},
         subject: %Schema{
           type: :string,

@@ -421,6 +421,7 @@ defmodule Oneiroi.Brain.TrialTest do
        reason: "never_found",
        account: "Not there."
      }},
+    {"memory_report_consent", %{number: 1, decision: "ask"}},
     {"memory_report_effect", %{number: 1, move: "withdraw"}},
     {"memory_report_found", %{number: 1, found: "bookmark/1"}},
     {"memory_report_answer", %{number: 1, accept: false, note: "no"}},

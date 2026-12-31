@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { TriageCandidate } from '../../api/types';
+import type { TriageCandidate, TriagedReport } from '../../api/types';
 import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, dispositionWord, memoryLine, reportKindWord, reportWords, statusWord } from './logic';
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
@@ -122,9 +122,14 @@ function Desk() {
  * candidate (gaia#66).
  */
 function Reports() {
-  const reports = useQuery({ queryKey: FEEDBACK, queryFn: api.allFeedback });
+  const reports = useQuery({ queryKey: FEEDBACK, queryFn: api.allFeedback, staleTime: 0, gcTime: 0 });
   const [status, setStatus] = useState<string>('new');
   const [open, setOpen] = useState<number | null>(null);
+  const toggle = (number: number) => {
+    // On returning to a row the owner might have withdrawn since the list was read.
+    if (open !== null) void reports.refetch();
+    setOpen(open === number ? null : number);
+  };
   const all = reports.data ?? [];
   // The open report stays in view after a move takes it out of the filter.
   const shown = status === 'all' ? all : all.filter((r) => r.status === status || r.number === open);
@@ -141,16 +146,32 @@ function Reports() {
       {reports.data && shown.length === 0 && <p className={css.note}>None.</p>}
       {shown.map((r) => (
         <div key={r.number} className={css.failure}>
-          <button type="button" className={css.link} aria-expanded={open === r.number} onClick={() => setOpen(open === r.number ? null : r.number)}>
+          <button type="button" className={css.link} aria-expanded={open === r.number} onClick={() => toggle(r.number)}>
             #{r.number} {reportKindWord(r.kind)}
             {r.surface ? ` · ${r.surface}` : ''} · {r.author_kind} · {statusWord(r.status)}
             {r.candidate ? ` · ${dispositionWord(r.candidate.disposition)}` : ''}
           </button>
           <span className={css.mono}>{new Date(r.filed_at).toLocaleString()}</span>
-          {open === r.number ? <Report n={r.number} /> : <span className={css.clip}>{reportWords(r)}</span>}
+          {open === r.number ? <Report key={r.number} n={r.number} /> : (
+            <>
+              <span className={css.clip}>{reportWords(r)}</span>
+              {reports.isSuccess && !reports.isFetching && r.consent && <Consent consent={r.consent} />}
+            </>
+          )}
         </div>
       ))}
     </Card>
+  );
+}
+
+/** Only the operator receives this separate field (gaia#91). Render citations as plain text. */
+function Consent({ consent }: { consent: NonNullable<TriagedReport['consent']> }) {
+  return (
+    <section className={css.stack} aria-label="Private part consent">
+      <strong>{consent.body ? 'Consented private part' : 'Private part consent'}</strong>
+      <p className={css.note} style={{ whiteSpace: 'pre-wrap' }}>{consent.text}</p>
+      {consent.body && <p className={css.reportBody}>{consent.body}</p>}
+    </section>
   );
 }
 
@@ -159,6 +180,8 @@ function Report({ n }: { n: number }) {
   const detail = useQuery({
     queryKey: key,
     queryFn: () => api.feedbackReport(n),
+    gcTime: 0,
+    staleTime: 0,
   });
   const op = useOp();
   const [note, setNote] = useState('');
@@ -167,13 +190,14 @@ function Report({ n }: { n: number }) {
   if (!d) return <p className={css.note}>…</p>;
   return (
     <div className={css.detail} aria-label={`Report ${n}`}>
-      {/* A memory report (gaia#67, #68): its entry and the account as the platform got it, never the private words. */}
+      {/* A memory report (gaia#67, #90) keeps its own text even when consent is given. */}
       {d.memory && (
         <p className={css.note} aria-label="Memory report">
           Memory report: {memoryLine(d.memory)}
         </p>
       )}
       {d.memory ? <p className={css.reportBody}>{d.memory.text}</p> : <p className={css.reportBody}>{d.body}</p>}
+      {!detail.isFetching && d.consent && <Consent consent={d.consent} />}
       <p className={css.note}>
         {statusWord(d.status)}
         {d.note ? `: ${d.note}` : ''}

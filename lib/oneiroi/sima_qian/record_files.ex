@@ -14,6 +14,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   - `records/transcripts/<session>/<turn>.md`: one turn;
   - `records/bookmarks/<number>.md`: one bookmark, with what its span
     said;
+  - `records/memory-consents/<number>.md`: the consent history without the private words;
   - `records/house-letters/<number>.md`: one letter;
   - `records/self-letters/<number>.md`: one letter to her next self.
 
@@ -45,7 +46,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian.Repos
 
-  @folders ~w(transcripts bookmarks house-letters self-letters)
+  @folders ~w(transcripts bookmarks house-letters self-letters memory-consents)
   @sealed "[sealed: her answer to a letter between residents; its words are the letter's parties' alone (kumbukumbu#95)]"
 
   @doc "The folders under `records/` these files live in."
@@ -98,6 +99,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   @doc "Where each record's file is."
   def path(:transcript, key), do: "records/transcripts/#{segment(key)}.md"
   def path(:turn, {key, turn}), do: "records/transcripts/#{segment(key)}/#{segment(turn)}.md"
+  def path(:memory_consent, n), do: "records/memory-consents/#{n}.md"
   def path(:bookmark, n), do: "records/bookmarks/#{n}.md"
   def path(:letter, n), do: "records/house-letters/#{n}.md"
   def path(:self_letter, n), do: "records/self-letters/#{n}.md"
@@ -245,6 +247,18 @@ defmodule Oneiroi.SimaQian.RecordFiles do
     case Enum.find(AgathosDaimon.self_letters(resident_id), &(&1.number == n)) do
       nil -> []
       l -> [{path(:self_letter, n), self_letter_file(l)}]
+    end
+  end
+
+  defp rendered(id, "memory_consent", %{"number" => n}) do
+    case Config.fetch!(:sima_qian, :library).memory_consent_history(id, n) do
+      [] ->
+        []
+
+      entries ->
+        header = front(record: "memory_consent", number: n, private: true)
+        text = Enum.map_join(entries, "", &consent_line/1)
+        [{path(:memory_consent, n), header <> "# Consent for memory filing #{n}\n\n" <> text}]
     end
   end
 
@@ -563,6 +577,20 @@ defmodule Oneiroi.SimaQian.RecordFiles do
       {:ok, _} -> {:ok, %{part | changes: [], count: 0, size: 0}}
       failed -> failed
     end
+  end
+
+  defp consent_line(e) do
+    version = if e["revision"] == 0, do: "original", else: "with the later addition"
+
+    act =
+      case e["decision"] do
+        "ask" -> "was asked"
+        "give" -> "consented"
+        "withdraw" -> "withdrew consent"
+        "decline" -> "said no"
+      end
+
+    "- #{e["at"]} — #{e["owner"]} #{act} (#{version})\n"
   end
 
   defp front(fields) do

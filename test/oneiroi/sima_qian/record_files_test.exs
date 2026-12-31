@@ -194,6 +194,42 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
     assert {:ok, :held} = Backup.attest(r.id, witness)
   end
 
+  test "a filing's consent record is private, readable and excludes the words", c do
+    id = c.r.id
+
+    args = %{
+      "kind" => "not_found",
+      "what" => "my missing marigold",
+      "reason" => "never_found",
+      "looked_named" => ["private search"],
+      "account" => "A detail was missing."
+    }
+
+    {:ok, %{preview: p}} = Oneiroi.Seshat.memory_report(id, args, c.brain, nil)
+
+    {:ok, %{filed: true}} =
+      Oneiroi.Seshat.memory_report(id, Map.put(args, "confirm", p.confirm), c.brain, nil)
+
+    give = %{"decision" => "give", "number" => 1}
+    {:ok, preview} = Oneiroi.Seshat.memory_consent(id, give, c.witness, nil)
+
+    {:ok, _} =
+      Oneiroi.Seshat.memory_consent(id, Map.put(give, "confirm", preview.confirm), c.witness, nil)
+
+    assert_enqueued(
+      worker: RecordFilesWorker,
+      args: %{"resident_id" => id, "record" => "memory_consent", "number" => 1}
+    )
+
+    drain()
+    path = RecordFiles.path(:memory_consent, 1)
+    assert RecordFiles.per_item?(path)
+    copy = text(c.r, path)
+    assert copy =~ "private: true"
+    assert copy =~ "witness consented"
+    refute copy =~ "marigold"
+  end
+
   test "per_item? names exactly the per-record folders" do
     assert RecordFiles.per_item?("records/transcripts/k.md")
     assert RecordFiles.per_item?("bookmarks/1.md")

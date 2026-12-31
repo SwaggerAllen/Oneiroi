@@ -69,6 +69,17 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
         kind: :write
       ),
       spec(
+        "memory_report_consent",
+        "Decide whether to show the operator one filing's whole private part beside its report. Set decision to give for an exact preview, then repeat with confirm to consent. Withdraw your consent with withdraw, say no to an ask with decline, or ask your witness once on your own filing with ask. This is not report_file, an effect's withdrawal, or a domain or contract change.",
+        %{
+          number: %{type: "integer"},
+          decision: %{type: "string", enum: ~w(give withdraw decline ask)},
+          confirm: %{type: "string"}
+        },
+        [:number, :decision],
+        kind: :write
+      ),
+      spec(
         "memory_report_effect",
         "Move your own filing’s effect by number. Withdraw stops it and restore resumes it immediately. Activate a filing from before effects by previewing it and repeating with confirm. Record changes stand.",
         %{
@@ -81,7 +92,7 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
       ),
       spec(
         "memory_report_list",
-        "Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Read its effect, active periods, moves and turns it acted in. Triage reads only the report.",
+        "Your memory door (seshat#141): your filings, newest first, your witness's correction proposals waiting on your answer, and the notices to you (a correction he made, a write of his to a document of yours), unread first. With number, one filing whole: both its parts, the report as the platform was sent it and its status, and its notice; reading a filing whose notice is yours opens it. With notice (filing:<n> or write:<n>), opens that notice. Read its effect, active periods, moves and turns it acted in. Read each owner's consent state separately. The triage resident sees only the report and whether the operator has a consented part.",
         %{number: %{type: "integer"}, notice: %{type: "string"}},
         [],
         kind: :read
@@ -112,6 +123,25 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   def call("memory_report_answer", args, _)
       when not is_map_key(args, "accept") or not is_boolean(:erlang.map_get("accept", args)),
       do: not_done() <> "accept must be a boolean."
+
+  def call("memory_report_consent", %{"confirm" => _, "decision" => d}, _) when d != "give",
+    do: not_done() <> "confirm is only for decision give."
+
+  def call("memory_report_consent", args, turn) do
+    case Seshat.memory_consent(turn.resident_id, args, turn.resident, turn) do
+      {:ok, %{text: line, body: body, confirm: code}} ->
+        "Preview only. #{line}\n#{Toolkit.delivery_stored(body)}\nRepeat with confirm: \"#{code}\"."
+
+      {:ok, %{text: line}} ->
+        line
+
+      {:error, %{details: [named: line]}} ->
+        not_done() <> consent_hints(line)
+
+      refusal ->
+        text(refusal)
+    end
+  end
 
   def call(name, args, turn) when name in ~w(memory_report_found memory_report_effect) do
     move = if name == "memory_report_found", do: "report_found", else: args["move"]
@@ -225,6 +255,32 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
     end
   end
 
+  # Use canonical family calls so Runtime can spell these in the turn’s
+  # own grammar (brain/tools#10). Only the server's remedy names a tool.
+  defp consent_hints(line) do
+    Regex.replace(
+      ~r/— use record_classify (journal|letter|self_letter)\/([0-9\/-]+)/,
+      line,
+      fn _, kind, id ->
+        ~s|— use memory (action: "record_classify", kind: "#{kind}", id: "#{id}", domain)|
+      end
+    )
+    |> String.replace(
+      "— use domain_tag",
+      ~s|— use memory (action: "domain_tag", session, turn, domain)|
+    )
+    |> String.replace(
+      "— use record_classify",
+      ~s|— use memory (action: "record_classify", kind, id, domain)|
+    )
+    |> String.replace(
+      "— use noun_record",
+      ~s|— use noun (action: "record", op: "narrow", noun, part, domain)|
+    )
+    |> String.replace("— use contract_propose", ~s|— use contract (action: "propose")|)
+    |> String.replace("— use classify", ~s|— use document (action: "classify", path, domain)|)
+  end
+
   defp file(attrs, turn) do
     case Seshat.memory_report(turn.resident_id, attrs, turn.resident, turn) do
       {:ok, %{filed: false, preview: p, how: how}} ->
@@ -285,14 +341,17 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   defp section(title, [], _line, none), do: "#{title}: #{none}."
   defp section(title, rows, line, _none), do: "#{title}:\n" <> Enum.map_join(rows, "\n", line)
 
-  defp filing_line(%{kind: "correction"} = f),
+  defp filing_line(f),
+    do: summary(f) <> "\nConsent: " <> consent_hints(Seshat.memory_consent_state(f).text)
+
+  defp summary(%{kind: "correction"} = f),
     do:
       "##{f.number} correction (#{f.reason}, #{f.how}) of #{f.subject}: “#{f.old}” should read “#{f.new}”"
 
-  defp filing_line(%{kind: "handling"} = f),
+  defp summary(%{kind: "handling"} = f),
     do: "##{f.number} handling (#{f.reason}) of #{f.subject}"
 
-  defp filing_line(f),
+  defp summary(f),
     do:
       "##{f.number} not-found (#{f.reason}): #{f.what}" <>
         if(f.found, do: ", found at #{f.found}", else: "")

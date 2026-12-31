@@ -36,6 +36,9 @@ defmodule Oneiroi.Seshat.Provenance do
   def ports,
     do: [{Oneiroi.Seshat.Citations.ProvenancePort, Oneiroi.Seshat.Provenance.Service}]
 
+  @doc "The document's classification, else its current version's labels, without reading the words."
+  defexport(current_labels(id, path), do: Service.current_labels(id, path))
+
   @doc "The kept ledger of the version holding `content` at `path`, or nil: what reading those words adds to a turn (kumbukumbu#84)."
   defexport(ledger_of(resident_id, path, content),
     do: Service.ledger_of(resident_id, path, content)

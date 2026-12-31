@@ -41,7 +41,7 @@
   "Files read (repo-relative, wt-t266-transfer):",
   "lib/oneiroi/brain/bookmarks/seeds.ex - seed_plant seed_cite seed_wilt seed_graduate seed_list seed_open seed_search intention_record intention_list intention_close",
   "lib/oneiroi/brain/bookmarks/schedule.ex - free_time_set free_time_once free_time_list round_list free_time_plan budget_read work_list",
-  "lib/oneiroi/brain/bookmarks/memory_reports.ex - memory_report memory_report_found memory_report_effect memory_report_list memory_report_answer",
+  "lib/oneiroi/brain/bookmarks/memory_reports.ex - memory_report memory_report_found memory_report_effect memory_report_consent memory_report_list memory_report_answer",
   "lib/oneiroi/brain/tools/soul.ex - soul_annotate identity_file_retire soul_edit wash_list wash_resolve soul_edit_list soul_edit_accept soul_edit_decline soul_cite",
   "lib/oneiroi/brain/toolkit/action.ex (registry) - all",
   "lib/oneiroi/brain/toolkit/args.ex, lib/oneiroi/brain/toolkit/common.ex (integer, blank, cited_turn, movement, text) - all",
@@ -5228,6 +5228,23 @@
     "account": "wrong"
    },
    "valid": null
+  },
+  {
+   "key": "memory_report_consent",
+   "rule": "{confirm} is only for {decision} give.",
+   "source": "lib/oneiroi/brain/bookmarks/memory_reports.ex:128",
+   "words": "confirm is only for decision give.",
+   "call": {
+    "action": "report_consent",
+    "number": 4,
+    "decision": "withdraw",
+    "confirm": "abc123"
+   },
+   "valid": {
+    "action": "report_consent",
+    "number": 4,
+    "decision": "withdraw"
+   }
   },
   {
    "key": "memory_report_effect",

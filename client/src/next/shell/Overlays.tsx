@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
-import type { NeedsYouEntry } from '../../api/types';
+import type { NeedsYouEntry, WaitingOnHerEntry } from '../../api/types';
 import { pausedRuns, stoppedRuns } from '../house/queueText';
 import { turnOn } from './push';
 import { HOUSE_SUBJECT, isResident, useSubject, WORK_SUBJECT } from '../state/resident';
@@ -114,6 +114,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   runner: 'Her runner',
   // A correction she made, or a proposal of his she accepted (seshat#139): unread until he opens it.
   memory_notice: 'A correction she made',
+  memory_consent: 'She asks for your consent',
   // A check-in recorded missed, hers or the house's (sunna/checkins#22): pushed, never counted.
   checkin_missed: 'A check-in that was missed',
   ...TRUSS_WORDS,
@@ -132,6 +133,7 @@ const HERS: Record<string, string> = {
   // His correction of hers, and the notices of his corrections and writes (seshat#136, #139).
   memory_proposal: 'Your correction',
   memory_notice: 'Your notice, unread',
+  memory_consent: 'You asked for her consent',
 };
 
 // Where an entry is decided, in the new client: nothing opens the old one.
@@ -156,9 +158,12 @@ const inHers = (hash: string, slug: string) => {
 };
 /** A task notice opens Work's Chat on its thread, filtered to the task (client#34). */
 const taskPostHref = (e: NeedsYouEntry) => workHref(workPath.chat(typeof e.about.thread === 'string' ? e.about.thread : null, { task: Number(e.about.task) }));
-/** A correction's notice opens the correction read whole, which opens the notice (seshat#139); its ref names it, `filing:<n>`. */
-const noticeHref = (e: NeedsYouEntry, slug: string) => {
-  const n = filingOf(e.ref);
+/** Reading a correction opens its notice. A consent ask stays until answered (brain/needs_you#2). */
+const entryHref = (e: NeedsYouEntry | WaitingOnHerEntry, slug: string) => {
+  if (e.kind === 'task_post') return taskPostHref(e);
+  if (e.kind === 'checkin_missed') return missedHref(e, slug);
+  if (e.kind !== 'memory_consent' && !(e.kind === 'memory_notice' && 'counted' in e)) return hrefFor(e.screen, slug, e.kind);
+  const n = e.about.filing ?? filingOf(e.ref);
   return inHers(n === null ? HREF.records : `#/records/reports/${n}`, slug);
 };
 /** A missed check-in opens its Time tab: hers, or the house's for a house check-in's (sunna/checkins#22). */
@@ -246,12 +251,12 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : e.kind === 'memory_notice' ? noticeHref(e, slug) : e.kind === 'checkin_missed' ? missedHref(e, slug) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={entryHref(e, slug)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
             </span>
-            <span>{e.kind === 'task_post' ? taskPostWords(e) : e.kind === 'memory_notice' ? noticeWords(e) : (e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref))}</span>
+            <span>{entryWords(e)}</span>
             {/* Why a merge's review into staging is not merged yet (sunna#182). */}
             {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             <span className={css.since}>since {new Date(e.since).toLocaleString()}</span>
@@ -280,7 +285,7 @@ export function Bell() {
       </h3>
       {theirs.length === 0 && <p className={css.note}>Nothing of yours waits on {name}.</p>}
       {theirs.map((e) => (
-        <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+        <a key={`${e.kind}-${e.ref}`} className={css.item} href={entryHref(e, slug)} onClick={() => setOverlay(null)}>
           <span className={css.itemKind}>
             {HERS[e.kind] ?? e.kind}
             {e.long ? ' · A WHILE' : ''}
@@ -326,8 +331,11 @@ function TrussItem({ entry, slug, onOpen }: { entry: NeedsYouEntry; slug: string
   );
 }
 
-/** A correction's notice in words: which correction, of what, and why (seshat#139). */
-const noticeWords = (e: NeedsYouEntry) => {
+/** A consent ask names only the filing and its kind (brain/needs_you#2). */
+const entryWords = (e: NeedsYouEntry) => {
+  if (e.kind === 'task_post') return taskPostWords(e);
+  if (e.kind === 'memory_consent') return `Memory report ${e.about.filing} · ${e.about.kind?.replace(/_/g, ' ')}`;
+  if (e.kind !== 'memory_notice') return titleOf(e);
   const n = filingOf(e.ref);
   return [n === null ? 'A correction' : `Correction ${n}`, e.about.subject, e.about.reason?.replace(/_/g, ' ')].filter(Boolean).join(' · ');
 };

@@ -205,6 +205,7 @@ defmodule Oneiroi.Brain.Tools.Platform do
     do:
       "##{f.number} memory_report, #{f.status}, from #{f.author_kind} #{f.author_id}:\n" <>
         Oneiroi.Gaia.memory_report_text(f) <>
+        consent_line(f) <>
         if(f.note, do: "\n(last note: #{f.note})", else: "") <> candidate_line(f)
 
   defp triage_entry(f),
@@ -213,6 +214,14 @@ defmodule Oneiroi.Brain.Tools.Platform do
         if(f.trace_id, do: ", trace #{f.trace_id}", else: "") <>
         ":\n#{f.body}" <>
         if(f.note, do: "\n(last note: #{f.note})", else: "") <> candidate_line(f)
+
+  # gaia#91. This path asks only whether it is showing. The consented
+  # words and owner list belong to the operator's response alone.
+  defp consent_line(f) do
+    if Oneiroi.Seshat.memory_consented?(f.memory_key),
+      do: "\nA consented private part is on the operator's screen.",
+      else: ""
+  end
 
   # A number as given, `#12` read as 12; anything else passed on as it
   # came, for the conversion to refuse by name.

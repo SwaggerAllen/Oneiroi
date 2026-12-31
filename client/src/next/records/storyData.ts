@@ -189,7 +189,7 @@ export const filing = (f: Partial<MemoryFiling> & { number: number }): MemoryFil
 export const memoryReports: MemoryReports = {
   filings: [
     filing({ number: 4, subject: 'human/andrew/trip.md', record_kind: 'human', how: 'in_place', old: '2019', new: '2018', reason: 'number', filed_by: 'witness', notice_to: null, filed_at: '2026-12-11T12:00:00Z' }),
-    filing({ number: 3 }),
+    filing({ number: 3, consent: { text: 'Andrew outstanding. Mira consented on 2026-12-11.', can_give: true, can_decline: true, can_withdraw: false, can_ask: false } }),
     filing({
       number: 2,
       kind: 'not_found',

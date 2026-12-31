@@ -55,6 +55,33 @@ defmodule Oneiroi.Seshat.Provenance.Service do
     end
   end
 
+  @doc "The current classification, else the birth ledger's labels (kumbukumbu#85)."
+  def current_labels(id, path) do
+    case Scope.resident(id, fn -> Tables.document(path) end) do
+      %{classified_at: %DateTime{}, class_domain: nil} ->
+        [%{"kind" => "common_room"}]
+
+      %{classified_at: %DateTime{}} = row ->
+        [%{"person" => row.class_person, "domain" => row.class_domain}]
+
+      %{missing_at: nil} ->
+        latest_labels(id, path)
+
+      _ ->
+        nil
+    end
+  end
+
+  # The document's hash belongs to the search index and can be stale or
+  # absent. Version rows are newest first on the stream.
+  defp latest_labels(id, path) do
+    case Scope.resident(id, fn -> List.first(Tables.versions(path)) end) do
+      %{act: "written"} = v -> Oneiroi.Kumbukumbu.ledger_labels(derived(v, id).ledger)
+      %{act: "adopted"} -> [%{"kind" => "common_room"}]
+      _ -> nil
+    end
+  end
+
   @doc "The kept ledger of the version holding `content` at `path`, or nil: what reading those words adds to a turn (kumbukumbu#84)."
   def ledger_of(resident_id, path, content) when is_binary(content) do
     case written(resident_id, path, Library.documents_hash(content)) do

@@ -180,7 +180,14 @@ defmodule OneiroiWeb.FeedbackController do
     end
   end
 
-  defp triaged(f), do: Map.put(row(f), :candidate, FeedbackJSON.candidate(f))
+  defp triaged(f) do
+    report = Map.put(row(f), :candidate, FeedbackJSON.candidate(f))
+
+    case Oneiroi.Seshat.memory_operator_consent(f.memory_key) do
+      nil -> report
+      consent -> Map.put(report, :consent, consent)
+    end
+  end
 
   defp row(f),
     do:

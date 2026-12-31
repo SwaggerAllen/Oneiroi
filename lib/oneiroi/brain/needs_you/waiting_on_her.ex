@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
           }
   end
 
-  @kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal classification_proposal letter lease_wait memory_proposal memory_notice)
+  @kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal classification_proposal letter lease_wait memory_proposal memory_notice memory_consent)
 
   @doc "The entry kinds this list can hold."
   @spec kinds() :: [String.t()]
@@ -52,7 +52,8 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
     "revision" => "revision_accept or revision_decline",
     "plugin_proposal" => "plugin_answer",
     "classification_proposal" => "classification_answer",
-    "memory_proposal" => "memory_report_answer"
+    "memory_proposal" => "memory_report_answer",
+    "memory_consent" => ~s|memory (action: "report_consent")|
   }
 
   @doc """
@@ -97,7 +98,8 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
         &letters/1,
         &leases/1,
         &memory_proposals/1,
-        &memory_notices/1
+        &memory_notices/1,
+        &consent_asks/1
       ])
 
   # The witness's proposals' sources, each a kind @answers answers, in
@@ -110,7 +112,8 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
       &revisions/1,
       &plugins/1,
       &classifications/1,
-      &memory_proposals/1
+      &memory_proposals/1,
+      &consent_asks/1
     ]
 
   # The sources of what waits, oldest first. The once-told line reads the
@@ -245,6 +248,19 @@ defmodule Oneiroi.Brain.NeedsYou.WaitingOnHer do
         since: l.sent_at,
         screen: "chat",
         about: %{to: l.to_name}
+      }
+    end
+  end
+
+  defp consent_asks(resident_id) do
+    for ask <- Seshat.memory_consent_asks(resident_id, "resident") do
+      %Entry{
+        kind: "memory_consent",
+        ref: ask.ref,
+        title: "Consent to show the private part of memory filing ##{ask.number} (#{ask.kind})",
+        since: ask.at,
+        screen: "records",
+        about: %{filing: ask.number, kind: ask.kind}
       }
     end
   end
