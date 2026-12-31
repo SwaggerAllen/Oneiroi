@@ -351,6 +351,9 @@ defmodule Oneiroi.Sunna.Work.Consent do
         :ok -> {:cont, :ok}
         # A row whose conversation is gone has nothing to lock.
         {:error, %{kind: :kumbukumbu_no_such_session}} -> {:cont, :ok}
+        # Recorded, its read copy behind (conventions §8): locked, so the
+        # pass goes on rather than failing and sending it again.
+        {:error, %{kind: :kumbukumbu_recorded_late}} -> {:cont, :ok}
         failed -> {:halt, failed}
       end
     end)
