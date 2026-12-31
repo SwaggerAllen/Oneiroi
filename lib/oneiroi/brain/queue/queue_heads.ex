@@ -254,7 +254,11 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
          {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path(rest), 1) do
       # Her draft at that commit: a publication's front-matter commit is
       # no new draft (seshat/library#20), so it moves no review's head.
-      Seshat.published_draft_of(id, path(rest), sha) || sha
+      # Kept at the log's own length, so a pin compares as it did.
+      case Seshat.published_draft_of(id, path(rest), sha) do
+        draft when is_binary(draft) -> String.slice(draft, 0, String.length(sha))
+        _ -> sha
+      end
     else
       _ -> nil
     end
