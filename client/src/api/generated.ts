@@ -329,6 +329,23 @@ export interface CorrespondenceMessage {
   verified: boolean;
 }
 
+/** The cutover refold's record for one resident (kumbukumbu#162, kumbukumbu/edges#4), read now off the refold, which also learns from each new turn, so its counts keep growing: the turns folded and those replayed, split live, from before feedback every turn and by outputs alone; the turns with no feedback given; duplicate feedback skipped; turns waiting on a citable identity; returns with their path missing; the use-citations and turn connections held; how many learned weights the generation set aside holds; and each of those the refold did not reconstruct, with its two ends and its old weight, in the server's order. */
+export interface CutoverRecord {
+  duplicates_skipped: number;
+  historical: number;
+  live: number;
+  not_given: number;
+  not_reconstructed: ({ from: number; to: number; w: number; })[];
+  outputs_only: number;
+  path_missing: number;
+  replayed: number;
+  set_aside: number;
+  turn_connections: number;
+  turns: number;
+  unresolved_identity: number;
+  use_citations: number;
+}
+
 /** A secondary's run ended (sunna#218), the first end's answer on a repeat: its outcome, her fallback switch and the late letter's fate, `none` while the delegating turn is open, else `sent`, `held` (its binding ended) or `bell` (the step's binding is gone). */
 export interface DelegationEnded {
   delegation_id: string;
@@ -434,13 +451,17 @@ export interface FeedbackReport {
   trace_id: string | null;
 }
 
-/** One free-time run or round remembered (brain#53, sunna#25, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened. */
+/** One free-time run or round remembered (brain#53, sunna/free_time#4, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened. */
 export interface FreeTimeRun {
   at: string;
   day: string;
   /** the receipts of what it made, the platform's words and never hers */
   did: ({ result: string; tool: string; })[];
-  /** "ran" or "failed: <reason>" */
+  /** a missed slot's due instant, equal to its `at`; null on every other row (sunna/free_time#3) */
+  due: string | null;
+  /** when a missed slot was noticed; null on every other row (sunna/free_time#3) */
+  noticed_at: string | null;
+  /** "ran", "rested: <reason>", "failed: <reason>", "missed" or "missed: <reason>" (sunna/free_time#3) */
   outcome: string;
   session_key: string | null;
   /** HH:MM in the resident's zone, null when it ran off a slot */
@@ -450,10 +471,12 @@ export interface FreeTimeRun {
 
 /** One free-time slot and what it did today (sunna#22). */
 export interface FreeTimeSlot {
+  /** the instant the slot is due today, so a client compares instants and not clock strings (sunna/free_time#3) */
+  due: string;
   surface_additions?: string[];
   surface_additions_by?: string | null;
   time: string;
-  /** "ran", "failed: <kind>", or null when it has not come yet */
+  /** "ran", "rested: <reason>", "failed: <kind>", "missed" or "missed: <reason>" (sunna/free_time#3), or null when nothing is recorded yet */
   today: string | null;
 }
 
@@ -1054,10 +1077,10 @@ export interface NeedsYouEntry {
   about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; blocked?: string[]; by?: string | null; change?: string; command?: string; conversation?: string | null; delegation_id?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; held_letters?: number; household?: string | null; key?: string; kind?: string; line?: string; machine?: string | null; merge_gate?: string | null; new_title?: string; note?: string | null; old_titles?: string[]; outcome?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; refused?: ({ reason?: string | null; step?: string; })[]; reply?: number; reset?: string | null; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; runtime?: string | null; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; since?: string | null; slug?: string | null; step?: string | null; steps?: string[]; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; turn_ref?: string | null; type?: string; what?: string; words?: string; };
   /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
   counted: boolean;
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post' | 'memory_notice' | 'coder_limit' | 'secondary_limited' | 'secondary_reset' | 'limit_reset_due' | 'binding_ended' | 'delegation_orphaned' | 'work_check_disagreed' | 'coder_superseded' | 'truss_offline' | 'truss_wrong_target' | 'truss_start_needed' | 'checkin_missed';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work' | 'records' | 'bell' | 'schedule';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -1305,6 +1328,12 @@ export interface QueueActivity {
   waived_by: string | null;
   /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
   waived_from: string | null;
+}
+
+/** An arrangement or a sort's Apply, answered with the backlog it wrote (sunna/backlog#14): its entries in the order and its revision, the one the next arrangement names. What finished is not in it: no arrangement changes it. */
+export interface QueueArranged {
+  backlog: { entries: BacklogEntry[]; revision: string; };
+  ok: true;
 }
 
 /** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
@@ -1560,6 +1589,7 @@ export interface QueueMergeFact {
   new_base: string | null;
   new_head: string | null;
   pr: string | null;
+  /** Why it came back or was held; `behind_staging` only on a return written before sunna/merge_pass#5, which makes none for it. */
   reason: 'conflict' | 'failing_checks' | 'behind_staging' | 'head_mismatch' | 'checks_not_green' | 'blocked' | 'mergeability_pending' | 'mergeability_unresolved' | 'rerun';
   runs: number[];
   words: string | null;
@@ -2075,6 +2105,8 @@ export interface ReviewBinding {
   authorizes: ReviewAuthorizes | null;
   controls: ReviewControls | null;
   hold: ReviewHold | null;
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
   /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
@@ -2093,7 +2125,7 @@ export interface ReviewControls {
   waive: ReviewHold | null;
 }
 
-/** One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words */
+/** One review of the viewer's a task's card carries (sunna/queue#52), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now */
 export interface ReviewEntry {
   act: string;
   artifact: string | null;
@@ -2103,6 +2135,8 @@ export interface ReviewEntry {
   layer: number;
   name: string | null;
   opens: { kind: 'document' | 'pull_request' | 'activity'; url: string | null; };
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   position: number;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
@@ -2110,6 +2144,8 @@ export interface ReviewEntry {
   revision: string | null;
   slot: string | null;
   state: ReviewHold | null;
+  /** hers to submit now (sunna/queue#52): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (own_page) and submitted on the screen bound to it at its revision; the card's one Review button goes to the first such entry */
+  submittable: boolean;
   task: number;
   /** why not, when not */
   unreadable: string | null;
@@ -3086,20 +3122,29 @@ export interface Turn {
   turn_ref: string;
 }
 
+/** One turn's learning record (kumbukumbu#161, kumbukumbu/edges#4), one of three answers. The record: a learning record the reader can read in full, with its facts and the run. Facts only: a turn with no learning record, with the facts the reader can read (a fact he cannot read is left out, so it can be partial) and the run. The reduced answer: the turn's ref, empty facts and the run, for a learning record withheld whole or a turn with no learning record and no fact he can read. The run is sent only when the turn recorded one, the turn is not withheld and every route in it is readable; it is never sent in part. */
 export interface TurnLearning {
   at?: string;
   changes?: ({ after: number | null; before: number | null; from: string | number; step: string; to: string | number; })[];
   cited?: ({ source: string; target: string; })[];
   duplicates?: number;
   facts: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; routes?: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; score?: number | null; span?: (string | null)[]; } | null; via: string; })[]; score?: number | null; span?: (string | null)[]; } | null; stage: string; target: string; via: string; })[];
+  feedback_given?: boolean;
   identity?: string | null;
   missing?: ({ kind: string; target?: string; targets?: string[]; })[];
+  outputs?: ({ kind: string; ref: string; })[];
   paths?: Record<string, (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]>;
+  present?: ({ citations: string[]; records: (string | number)[]; section: string; })[];
   provenance?: string | null;
   reading?: string;
-  refused?: unknown[];
+  refused?: ({ name: string; reason: string; })[];
+  /** The turn's retrieval run as recorded (kumbukumbu#250), read back whole; a body not stored reads as its digest and status */
+  retrieval_run?: unknown;
   returned?: Record<string, string>;
+  returned_records?: ({ filing?: string | null; origin?: string; paths?: string | (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]; reports?: unknown[]; stage?: string; target: string; via?: string; })[];
   session_key?: string;
+  /** Her feedback could not be settled (kumbukumbu#184): why, when, and whether and how it was resolved since */
+  settlement_failure?: { failed_at: string | null; how: string | null; reason: string | null; resolved_at: string | null; };
   turn_ref: string;
   used?: ({ source: string; target: string; })[];
 }

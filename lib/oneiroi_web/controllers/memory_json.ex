@@ -17,7 +17,8 @@ defmodule OneiroiWeb.MemoryJSON do
       "Tag" => tag_schema(),
       "IndexNow" => index_now_schema(),
       "RetrievalCount" => retrieval_count_schema(),
-      "TurnLearning" => turn_learning_schema()
+      "TurnLearning" => turn_learning_schema(),
+      "CutoverRecord" => cutover_record_schema()
     }
   end
 
@@ -214,13 +215,55 @@ defmodule OneiroiWeb.MemoryJSON do
     endpoint = %Schema{oneOf: [word, %Schema{type: :integer}]}
     weight = %Schema{type: :number, nullable: true}
     change = object(%{from: endpoint, to: endpoint, step: word, before: weight, after: weight})
+    optional_instant = %{instant | nullable: true}
 
     %Schema{
       title: "TurnLearning",
+      description:
+        "One turn's learning record (kumbukumbu#161, kumbukumbu/edges#4), one of three answers. The record: a learning record the reader can read in full, with its facts and the run. Facts only: a turn with no learning record, with the facts the reader can read (a fact he cannot read is left out, so it can be partial) and the run. The reduced answer: the turn's ref, empty facts and the run, for a learning record withheld whole or a turn with no learning record and no fact he can read. The run is sent only when the turn recorded one, the turn is not withheld and every route in it is readable; it is never sent in part.",
       type: :object,
       additionalProperties: false,
       required: [:turn_ref, :facts],
       properties: %{
+        settlement_failure: %Schema{
+          type: :object,
+          description:
+            "Her feedback could not be settled (kumbukumbu#184): why, when, and whether and how it was resolved since",
+          additionalProperties: false,
+          required: [:reason, :failed_at, :resolved_at, :how],
+          properties: %{
+            reason: %{word | nullable: true},
+            failed_at: optional_instant,
+            resolved_at: optional_instant,
+            how: %{word | nullable: true}
+          }
+        },
+        feedback_given: %Schema{type: :boolean},
+        # A section's records as its plugin names them: the pins, the
+        # timeline and the promises by number, state by its key.
+        present:
+          array(object(%{section: word, citations: array(word), records: array(endpoint)})),
+        returned_records:
+          array(%Schema{
+            type: :object,
+            description: "A record the turn returned, as its feedback record keeps it",
+            required: [:target],
+            properties: %{
+              target: word,
+              stage: word,
+              via: word,
+              origin: word,
+              filing: %{word | nullable: true},
+              paths: %Schema{oneOf: [word, array(array(hop_schema()))]},
+              reports: array(%Schema{type: :object})
+            }
+          }),
+        outputs: array(object(%{kind: word, ref: word})),
+        retrieval_run: %Schema{
+          type: :object,
+          description:
+            "The turn's retrieval run as recorded (kumbukumbu#250), read back whole; a body not stored reads as its digest and status"
+        },
         turn_ref: word,
         facts: array(fact),
         session_key: word,
@@ -234,13 +277,43 @@ defmodule OneiroiWeb.MemoryJSON do
         duplicates: %Schema{type: :integer},
         returned: %Schema{type: :object, additionalProperties: word},
         paths: %Schema{type: :object, additionalProperties: array(array(hop_schema()))},
-        refused: array(%Schema{type: :object}),
+        refused: array(object(%{name: word, reason: word})),
         missing:
           array(%Schema{
             type: :object,
             required: [:kind],
             properties: %{kind: word, target: word, targets: array(word)}
           })
+      }
+    }
+  end
+
+  defp cutover_record_schema do
+    int = %Schema{type: :integer}
+
+    %Schema{
+      title: "CutoverRecord",
+      description:
+        "The cutover refold's record for one resident (kumbukumbu#162, kumbukumbu/edges#4), read now off the refold, which also learns from each new turn, so its counts keep growing: the turns folded and those replayed, split live, from before feedback every turn and by outputs alone; the turns with no feedback given; duplicate feedback skipped; turns waiting on a citable identity; returns with their path missing; the use-citations and turn connections held; how many learned weights the generation set aside holds; and each of those the refold did not reconstruct, with its two ends and its old weight, in the server's order.",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(turns replayed live historical outputs_only not_given duplicates_skipped use_citations
+           turn_connections unresolved_identity path_missing set_aside not_reconstructed)a,
+      properties: %{
+        turns: int,
+        replayed: int,
+        live: int,
+        historical: int,
+        outputs_only: int,
+        not_given: int,
+        duplicates_skipped: int,
+        use_citations: int,
+        turn_connections: int,
+        unresolved_identity: int,
+        path_missing: int,
+        set_aside: int,
+        not_reconstructed: array(object(%{from: int, to: int, w: %Schema{type: :number}}))
       }
     }
   end

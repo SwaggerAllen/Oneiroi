@@ -16,7 +16,8 @@ defmodule Oneiroi.Seshat.Commands do
         :turn_ref,
         :ledger,
         :composed_for,
-        :source
+        :source,
+        :edit
       ]
   end
 

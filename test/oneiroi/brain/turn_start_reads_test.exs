@@ -50,8 +50,11 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # every bounded read runs in a savepoint of its own (apsu#83), so a
   # read cancelled outside its statements' own leaves the turn's
   # transaction usable: its savepoint and its release, two a bounded
-  # read.
-  @budget 660
+  # read. At 662 with a cold face (654 without the event nouns) with
+  # event memory's come-round notice (kumbukumbu/memory#20): her event
+  # nouns found by their recorded entries and read by name, eight
+  # statements a turn.
+  @budget 668
 
   setup do
     witness = Fixtures.account!()

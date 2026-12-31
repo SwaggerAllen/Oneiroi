@@ -16,6 +16,8 @@ defmodule Oneiroi.Sunna.BatchSortTest do
   alias Oneiroi.Sunna.Events.Queue.BatchSorted
   alias Oneiroi.Sunna.Queue.Service
   alias Oneiroi.Sunna.Store.Queue, as: S
+  alias Oneiroi.Sunna.Work.Loop
+  alias Oneiroi.Sunna.Work.Worker
 
   @timeout 15_000
 
@@ -251,18 +253,24 @@ defmodule Oneiroi.Sunna.BatchSortTest do
     assert %{batch: 1, rank: 0} = Enum.find(rows(c, S.Task), &(&1.number == hidden))
   end
 
-  test "Apply checks even a line that joined after the hand arrangement", c do
+  # sunna/backlog#14: Apply asks only the lines whose next step it could
+  # move, so a resident who joined holding nothing is not asked, and one
+  # whose next step moved is.
+  test "Apply asks the lines whose order it moved, never one that holds nothing", c do
     ready(c)
     newcomer = Fixtures.resident!(%{id: c.h})
 
-    job = [
-      worker: Oneiroi.Sunna.Work.Worker,
-      args: %{"resident_id" => newcomer.id, "turn" => "check"}
-    ]
+    job = fn id ->
+      [worker: Worker, args: %{"resident_id" => id, "turn" => "check"}]
+    end
 
-    refute_enqueued(job)
+    next = fn -> Map.get(Loop.next_card(c.me.id) || %{}, :act) end
+    mine = next.()
+    Scope.platform(fn -> Repo.delete_all(Oban.Job) end)
+
     assert :ok = sort(c, preview(c))
-    assert_enqueued(job)
+    refute_enqueued(job.(newcomer.id))
+    if next.() != mine, do: assert_enqueued(job.(c.me.id))
   end
 
   test "an outside prerequisite reopened with a leftover wait invalidates the preview", c do

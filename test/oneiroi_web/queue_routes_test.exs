@@ -117,7 +117,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
              "mine" => nil
            } =
              conn
-             |> get("/v1/documents/context", %{citation: citation <> "@abc123"})
+             |> get("/v1/documents/context", %{citation: citation <> "@abc1234"})
              |> json_response(200)
 
     :ok = Oneiroi.Sunna.queue_finish(ctx.account.id, n, "#{n}.1", %{}, ctx.lily_actor)
@@ -152,7 +152,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
       ctx.conn |> get("/v1/documents/context", %{citation: citation}) |> json_response(200)
     end
 
-    assert %{"revision" => "abc123"} = context.("lily:notes/x.md@abc123")
+    assert %{"revision" => "abc1234"} = context.("lily:notes/x.md@abc1234")
 
     assert %{"revision" => "feedface0123"} =
              context.("https://github.com/SwaggerAllen/Oneiroi/pull/132")

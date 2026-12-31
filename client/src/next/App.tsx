@@ -296,8 +296,9 @@ export function Home({ residentId, residentName }: { residentId: string; residen
     <Shell
       residentId={residentId}
       residentName={residentName}
-      // A backlog step rings once in the house (brain#161): counted on the bell it rings on.
-      waiting={(bell.data ?? []).filter((e) => e.kind !== 'notifications' && e.about.rings !== false).length + (notifications.ask ? 1 : 0) + operatorItems.length}
+      // A backlog step or a house check-in's miss rings once in the house (brain#161, sunna/checkins#22): counted on the bell it
+      // rings on. A task's post is a notice, never counted (brain#174).
+      waiting={(bell.data ?? []).filter((e) => e.kind !== 'notifications' && e.about.rings !== false && e.counted !== false).length + (notifications.ask ? 1 : 0) + operatorItems.length}
       failing={(bell.data ?? []).some(isFailure)}
       onReconnect={() => void live?.reconnect()}
       renderTab={(tab, path) =>

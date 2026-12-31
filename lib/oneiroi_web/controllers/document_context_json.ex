@@ -208,6 +208,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
         description: "whether the document screen can display the content at that revision"
       },
       unreadable: %Schema{type: :string, nullable: true, description: "why not, when not"},
+      own_page: %Schema{
+        type: :boolean,
+        description:
+          "read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it"
+      },
       authorizes: nullable_ref("ReviewAuthorizes"),
       state: nullable_ref("ReviewHold"),
       controls: nullable_ref("ReviewControls")
@@ -250,6 +255,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         :revision,
         :readable,
         :unreadable,
+        :own_page,
         :authorizes,
         :state,
         :controls
@@ -262,11 +268,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
     %Schema{
       title: "ReviewEntry",
       description:
-        "One review of the viewer's a task's card carries (sunna/queue#4), read as the document screen reads it: its target and revision, whether readable there, where a tap opens it, and its hold in words",
+        "One review of the viewer's a task's card carries (sunna/queue#52), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now",
       type: :object,
       additionalProperties: false,
       required:
-        ~w(task act name layer position artifact slot revision readable unreadable authorizes state controls hold opens)a,
+        ~w(task act name layer position artifact slot revision readable unreadable own_page authorizes state controls hold opens submittable)a,
       properties:
         binding_properties()
         |> Map.delete(:activity)
@@ -279,6 +285,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
           artifact: %Schema{type: :string, nullable: true},
           slot: %Schema{type: :string, nullable: true},
           hold: nullable_ref("ReviewHold"),
+          submittable: %Schema{
+            type: :boolean,
+            description:
+              "hers to submit now (sunna/queue#52): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (own_page) and submitted on the screen bound to it at its revision; the card's one Review button goes to the first such entry"
+          },
           opens: %Schema{
             type: :object,
             additionalProperties: false,

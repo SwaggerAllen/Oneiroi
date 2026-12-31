@@ -2,6 +2,8 @@
 paths:
   - lib/oneiroi/sunna/rules.ex
   - lib/oneiroi/sunna/rules/**
+  - test/oneiroi/sunna/refusal_length_test.exs
+  - test/oneiroi/sunna/layer_step_faults_test.exs
 scope: Pure decisions on the queue's and the work line's shapes: task shapes, the layer graph, assignees, slots and the work line's next step.
 ---
 

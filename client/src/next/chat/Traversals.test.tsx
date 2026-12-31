@@ -42,7 +42,7 @@ describe('traversal runs under "What she was given"', () => {
     open();
     expect(read).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Memory evidence'));
-    expect(await screen.findByText(/Feedback · list · live/)).toBeTruthy();
+    expect(await screen.findByText(/Feedback · A list · live/)).toBeTruthy();
     expect(read).toHaveBeenCalledWith('r1', 't-2');
     expect(screen.getByText(/commitment.*carried/)).toBeTruthy();
     fireEvent.click(screen.getByText(/journal.*considered · returned · read · used/));
@@ -61,7 +61,7 @@ describe('traversal runs under "What she was given"', () => {
   it('37 · drops stale evidence when a new read is denied', async () => {
     vi.spyOn(api, 'injections').mockResolvedValue(given);
     vi.spyOn(api, 'traversals').mockResolvedValue(traversals);
-    vi.spyOn(api, 'turnLearning').mockResolvedValueOnce(turnLearning).mockRejectedValue(new Error('denied'));
+    vi.spyOn(api, 'turnLearning').mockResolvedValueOnce(turnLearning).mockRejectedValue(new RequestFailed(404, null));
     open();
     const toggle = screen.getByText('Memory evidence');
     fireEvent.click(toggle);
@@ -69,7 +69,7 @@ describe('traversal runs under "What she was given"', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(screen.queryByText(/tick ·/)).toBeNull());
     fireEvent.click(toggle);
-    expect(await screen.findByText('No record available.')).toBeTruthy();
+    expect(await screen.findByText('No learning record you can read for this turn.')).toBeTruthy();
     expect(screen.queryByText(/tick ·/)).toBeNull();
   });
 

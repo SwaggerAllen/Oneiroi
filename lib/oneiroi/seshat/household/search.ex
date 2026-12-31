@@ -10,6 +10,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.HouseIndexWorker
   alias Oneiroi.Seshat.Household.PassageIndex
@@ -29,7 +30,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   # The succession workspace retains its own deliberate phrase search.
   # In the house the same canonical units supply both kinds of hit.
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
-    terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
+    terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/u, trim: true)
 
     case Keyword.get(opts, :space, :house) do
       :house -> house(actor, q, scope, terms)
@@ -183,7 +184,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp drift(%{kind: "shared", source: source} = hit, %Actor{kind: :resident, id: id}) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id),
          [^slug, rest] <- String.split(source, ":", parts: 2),
-         [file, pin] <- String.split(rest, "@", parts: 2) do
+         {file, pin} when is_binary(pin) <- Ref.split_pin(rest) do
       repo = {:resident, id}
       old = SimaQian.repo_text_at(repo, pin, file)
 
@@ -361,16 +362,16 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   # About 160 characters around the first match, on one line.
   defp snippet(text, term) do
-    flat = String.replace(text, ~r/\s+/, " ")
+    flat = String.replace(text, ~r/\s+/u, " ")
 
-    case :binary.match(String.downcase(flat), term) do
-      {at, _} ->
-        from = max(at - 60, 0)
-        piece = flat |> binary_slice(from, 160) |> String.trim()
+    case Regex.run(~r/#{Regex.escape(term)}/iu, flat, return: :index) do
+      [{at, _}] ->
+        from = max(String.length(binary_part(flat, 0, at)) - 60, 0)
+        piece = flat |> String.slice(from, 160) |> String.trim()
         if from > 0, do: "…" <> piece <> "…", else: piece <> "…"
 
-      :nomatch ->
-        flat |> binary_slice(0, 160) |> String.trim()
+      nil ->
+        flat |> String.slice(0, 160) |> String.trim()
     end
   end
 end

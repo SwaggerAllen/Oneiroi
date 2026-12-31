@@ -619,8 +619,15 @@ Text until PR #463.
 ## #86
 The house is a dyad at a larger scale as far as its own domains go, so it takes the dyad's rules word for word: the same defaults, the same common room, the same researcher rule and the same handling of unclassified units. The grant-only rule for outside audiences and the house's own embedding rule were the house's alone; one had no counterpart in the dyad, and the other protected nothing once the embedding provider is no audience (kumbukumbu/domains#5).
 
+## #87
+The platform report carries the account alone, and an occurrence's time can say as much as its words, so nothing of the occurrence travels with it.
+
 ## #88
 The client writes and shows server-qualified citations, and the server's name was server configuration the client never saw: a citation it wrote, or a chip naming this server, read as another server's and stayed inert. The account read is what every screen already holds, so the name goes there rather than on a route of its own.
 
 ## #89
 The client had each member's kind, id and name but not a resident's slug or a witness's name-folder, so it could not offer the handle that survives a rename or check that a handle names one member. The contract read is where the members are already read and named as the house names them, so the handles go beside the names there.
+
+## #92
+
+A secret shown once cannot be read again, so "read it in a moment", the remedy for a late command elsewhere, would leave its holder with nothing: the code, the secret or the token is the one thing the caller holds, and its record is in. A redemption that stopped between the use and the grant would spend the code and grant nothing. A login is the opposite case: going on would hand out a cookie for a session no read finds, so the only working answer is a new login, and counting it against the delay would punish the right password, as gaia#6 already says of a session the store could not open.

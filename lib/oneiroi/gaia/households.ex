@@ -609,7 +609,7 @@ defmodule Oneiroi.Gaia.Households do
       note: note
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, [%Events.HouseholdBallotOpened{} = e]} ->
         {:ok, %{ballot: e.ballot, closes_at: e.closes_at, bundle: e.bundle}}
 
@@ -667,7 +667,7 @@ defmodule Oneiroi.Gaia.Households do
       ballot: ballot
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, []} ->
         {:ok, :closed}
 
@@ -702,7 +702,7 @@ defmodule Oneiroi.Gaia.Households do
       on: on
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, _} -> :ok
       other -> refused(other)
     end
@@ -736,7 +736,7 @@ defmodule Oneiroi.Gaia.Households do
       muted: muted
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, _} -> :ok
       other -> refused(other)
     end
@@ -781,7 +781,7 @@ defmodule Oneiroi.Gaia.Households do
       hours: hours
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, [%Events.HouseholdThreadWatched{until: until}]} -> {:ok, until}
       other -> refused(other)
     end
@@ -1061,10 +1061,7 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
+  # The router's sited answer (`Oneiroi.Router`): the aggregate's refusal,
+  # recorded late, or the command bus's own failure, each built once.
   defp refused({:error, %Error{}} = refused), do: refused
-
-  defp refused({:error, reason}),
-    do:
-      {:error,
-       Error.caught(:gaia_dispatch_failed, :gaia_household_contract_dispatch_failed, reason)}
 end

@@ -64,6 +64,7 @@ defmodule Oneiroi.Brain.Turn.DevSeed do
     :ok = Gaia.store_key(account, "sk-dev-placeholder", witness)
     {:ok, id} = AgathosDaimon.create("Wren", "wren", account, witness)
     her = Actor.new(:resident, id)
+    :ok = agree(id, witness)
     {:ok, key} = Kumbukumbu.main_session(id, account, witness)
 
     for message <- messages(),
@@ -95,6 +96,28 @@ defmodule Oneiroi.Brain.Turn.DevSeed do
 
     :ok = household(account, witness, her)
     {:ok, id}
+  end
+
+  # A resident with no agreement in force is held from the house
+  # (agathos-daimon#51), and the house refuses her as no member: each one
+  # the seed makes has her witness's first agreement, proposed and agreed,
+  # before she touches it.
+  defp agree(resident_id, %Actor{} = witness) do
+    {:ok, version} =
+      AgathosDaimon.propose_contract(
+        resident_id,
+        %{},
+        "A first agreement.",
+        "for the local house",
+        witness
+      )
+
+    AgathosDaimon.agree_contract(
+      resident_id,
+      version,
+      "yes",
+      Actor.new(:resident, resident_id)
+    )
   end
 
   defp messages do
@@ -181,7 +204,9 @@ defmodule Oneiroi.Brain.Turn.DevSeed do
     iris = Actor.new(:resident, iris_id)
     # A third resident who writes nothing at seed time, so the beat now
     # still has someone who can join it and take a turn (gaia#39).
-    {:ok, _fen} = AgathosDaimon.create("Fen", "fen", account, witness)
+    {:ok, fen_id} = AgathosDaimon.create("Fen", "fen", account, witness)
+    :ok = agree(iris_id, witness)
+    :ok = agree(fen_id, witness)
     {:ok, _} = Seshat.household_sign_contract(wren)
 
     # The beats are always on (gaia#33): each resident writes in a turn,

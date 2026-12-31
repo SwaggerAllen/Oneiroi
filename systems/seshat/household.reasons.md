@@ -266,3 +266,9 @@ A review approves the revision it names, so the screen it is made on has to show
 A task's thread is the record of the task, so every post in its document threads should be findable from it, whoever wrote it; the worker is new as a poster, so it is named. A link line still points without being a post, so it starts no round and wakes nobody.
 ## #8
 The picker's filter offers what could be shared with an input's readers, and nothing answered whether she could promote a document without promoting it. Running the promotion's own check, not a copy of it, keeps the answer from drifting from the act; saying only the verdict, and only to her own witness, keeps the read from telling anyone more than the promotion would have.
+
+## #21
+A react recorded late was answered as recorded and stopped there: its number unheard and the thread's sidecar not rendered, though the ledger held the react. A sidecar rendered before the read copy holds the react would commit the thread's reacts without it, so it waits for the row, and a later react's render, which is whole, is the backstop.
+
+## #22
+The copy is the promotion's own act, made from the commit the stream recorded as published, and it reads nothing from `PUBLISHED.md`; stopping it for a line the platform is still writing would answer a recorded publication as a failure and leave her to send it again.

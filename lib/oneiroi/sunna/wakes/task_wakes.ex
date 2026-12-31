@@ -33,10 +33,12 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   step's, and waits on the holds the check waits on; held, the letter
   waits in her session for her next run of the task; so too when her line
   would not run her step now (its backlog entry closed, or her coder's
-  step handed off). A resident whose only step on the task is an open
-  question is told in her chat, where her questions are answered
-  (sunna#157, #197). The witness: a pushed notice on his bell, never
-  counted (brain#174).
+  step handed off). A resident whose only part in the task is an open
+  question of it is woken in her task session, by a post's turn of its
+  own (sunna/wakes#7), never in her main chat; a mention naming her
+  reaches the same session. A task no longer open, or a resident not
+  active or not open to the house, is told in her chat as before. The
+  witness: a pushed notice on his bell, never counted (brain#174).
   """
 
   require Logger
@@ -48,6 +50,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
+  alias Oneiroi.Ref
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Coder
@@ -252,14 +255,19 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   defp person(household_id, task, post, own, others) do
     TaskRounds.person_posted(household_id, post.thread)
     on = TaskRounds.on_task(household_id, task)
-    {singles, notes} = known(household_id, task, own.sessions ++ own.plain, on)
+
+    {singles, notes} =
+      known(household_id, task, own.sessions ++ own.plain, mention_reach(household_id, task, on))
+
     {coders, coder_notes} = known(household_id, task, own.coders, on)
 
     cond do
       # `@T<n>` starts the round, anyone named first, the worker in its
-      # first pass (seshat/turns#3).
+      # first pass (seshat/turns#3); one named who only answers its
+      # question takes no turn in the round but her mention's turn
+      # (sunna/wakes#7).
       own.bare ->
-        {%{woken: [], round: start(household_id, task, post, singles, true)},
+        {%{woken: [], round: bare_round(household_id, task, post, singles, on)},
          notes ++ coder_notes}
 
       # Single sessions named: one turn each, and no round.
@@ -281,6 +289,13 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       true ->
         {%{woken: [], round: start(household_id, task, post, [], false)}, notes ++ coder_notes}
     end
+  end
+
+  # A person's `@T<n>`: the round, and a mention's turn for each named
+  # who only answers the task's question (sunna/wakes#7).
+  defp bare_round(household_id, task, post, singles, on) do
+    for id <- singles -- on, do: mention_turn(household_id, task, post, id, 0)
+    start(household_id, task, post, singles, true)
   end
 
   defp start(household_id, task, post, named, worker?) do
@@ -305,6 +320,14 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       :none -> nil
     end
   end
+
+  # Whom a mention of a single session on the task reaches: the residents
+  # on it and the answerers of its open questions (sunna/wakes#7).
+  defp mention_reach(household_id, task, on),
+    do:
+      Enum.uniq(
+        on ++ for(q <- answering(household_id, task), id = resident_of_member(q.answerer), do: id)
+      )
 
   # The residents named who are on the task, and a note for each who is not.
   defp known(household_id, task, named, on) do
@@ -429,7 +452,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       not TaskRounds.open?(household_id, n) ->
         {:note, "Task ##{n} is closed, so a mention of its sessions woke nobody."}
 
-      id not in TaskRounds.on_task(household_id, n) ->
+      id not in mention_reach(household_id, n, TaskRounds.on_task(household_id, n)) ->
         {:note,
          "#{name(household_id, "resident:" <> id)} is not on task ##{n}, so naming her woke nobody."}
 
@@ -666,7 +689,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp same_doc?(_artifact, _doc), do: false
 
-  defp strip(citation), do: citation |> String.split("@") |> List.first()
+  defp strip(citation), do: Ref.unpinned(citation)
 
   defp enqueue(household_id, task, ref, recipient, kind, about) do
     _ =
@@ -787,10 +810,47 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     end
   end
 
+  # Her open question alone on the task: a post's turn of her task
+  # session (sunna/wakes#7); anything else for her there, a task no longer
+  # open, or a resident not active or not open to the house, her chat as
+  # before (sunna/questions#6's rule).
   defp question_or_nobody(id, h, task, w) do
-    if answers_question?(id, h, task),
-      do: id |> chat_letter(text(w)) |> where(:chat),
-      else: {:ok, :nobody}
+    cond do
+      not answers_question?(id, h, task) -> {:ok, :nobody}
+      w["kind"] == "post" and reachable?(id, h, task) -> post_turn(id, h, task, w)
+      true -> id |> chat_letter(text(w)) |> where(:chat)
+    end
+  end
+
+  defp reachable?(id, h, task) do
+    TaskRounds.open?(h, task) and
+      match?(
+        {:ok, %{state: "active", admission: a}} when a in ["open", nil],
+        Wake.wake_resident(id)
+      )
+  end
+
+  # The post's own turn of her task session, opened for it if she has
+  # none, held and waited for as a mention's turn is (sunna/work#5,
+  # sunna#193): one turn a post.
+  defp post_turn(id, h, task, %{"about" => about}) do
+    TaskRounds.enqueue_turn(%{
+      household_id: h,
+      task: task,
+      resident_id: id,
+      kind: "post",
+      thread: about["thread"],
+      reply: about["reply"],
+      by: about["poster"],
+      round_id: nil,
+      chain: 0,
+      note:
+        "Your part in this task is an open question of it, yours to answer; a reply in the thread is not its answer."
+    })
+    |> case do
+      :ok -> {:ok, :session_turn}
+      failed -> failed
+    end
   end
 
   defp held_step(id, h, task) do
@@ -810,10 +870,18 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   defp where(other, _how), do: other
 
   defp letter(resident_id, key, text),
-    do: Kumbukumbu.letter_to_session(resident_id, key, text, @actor)
+    do: resident_id |> Kumbukumbu.letter_to_session(key, text, @actor) |> sent()
 
   defp chat_letter(resident_id, text),
-    do: Kumbukumbu.send_letter(resident_id, nil, %{to: "Oneiroi chat", text: text}, @actor)
+    do:
+      resident_id
+      |> Kumbukumbu.send_letter(nil, %{to: "Oneiroi chat", text: text}, @actor)
+      |> sent()
+
+  # A letter recorded with its read copy behind is sent (conventions §8):
+  # the wake is delivered, and the run it starts goes on.
+  defp sent({:error, %{cause: :consistency_timeout}}), do: {:ok, :recorded_late}
+  defp sent(result), do: result
 
   defp resident(id) do
     case AgathosDaimon.fetch(id) do

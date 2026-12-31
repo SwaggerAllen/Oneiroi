@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.Work.Brief do
 
   alias Oneiroi.Config
   alias Oneiroi.Nisaba
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Store
@@ -129,17 +130,17 @@ defmodule Oneiroi.Sunna.Work.Brief do
   defp frozen_pin(_port, _h, _none), do: []
 
   defp head(port, household_id, citation) do
-    case String.split(citation, "@", parts: 2) do
-      [_cite, pin] when pin != "" ->
-        pin
-
-      _unpinned ->
+    case Ref.pin_of(citation) do
+      nil ->
         if Code.ensure_loaded?(port) and function_exported?(port, :task_artifact_head, 2),
           do: port.task_artifact_head(household_id, citation)
+
+      pin ->
+        pin
     end
   end
 
-  defp base(citation), do: citation |> String.split("@", parts: 2) |> hd()
+  defp base(citation), do: Ref.unpinned(citation)
 
   # ---- where it stands now ----
 

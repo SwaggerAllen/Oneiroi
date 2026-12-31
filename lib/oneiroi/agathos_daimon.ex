@@ -471,9 +471,13 @@ defmodule Oneiroi.AgathosDaimon do
 
   # ---- adapters (spec §8) ----
 
-  @doc "Registers an adapter with a role; returns its bearer token, shown once."
+  @doc """
+  Registers an adapter with a role; returns its bearer token, shown once.
+  Recorded with the read copy late, the token is returned all the same,
+  marked `:not_ready_yet`: it works once the copy catches up.
+  """
   @spec register_adapter(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t()} | {:error, term()}
+          {:ok, String.t()} | {:ok, String.t(), :not_ready_yet} | {:error, term()}
   defexport(register_adapter(id, adapter, role, actor),
     do: Residents.register_adapter(id, adapter, role, actor)
   )

@@ -380,7 +380,14 @@ defmodule Oneiroi.AgathosDaimon.Residents do
       token_hash: hash(raw)
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, raw}
+    # A token shown once (conventions §8): recorded with the read copy late
+    # counts as recorded, and the token is handed over, since it can never
+    # be read again; it works once the copy catches up.
+    case Router.dispatch_sited(command) do
+      {:ok, _} -> {:ok, raw}
+      {:error, %{cause: :consistency_timeout}} -> {:ok, raw, :not_ready_yet}
+      {:error, _} = failed -> failed
+    end
   end
 
   def revoke_adapter(id, adapter, %Actor{} = actor) do

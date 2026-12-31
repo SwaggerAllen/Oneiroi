@@ -55,9 +55,12 @@ defmodule Oneiroi.Gaia.Handlers.Witnessing do
   defp start_if_account(_other, _e), do: :ok
 
   defp dispatch(command) do
-    case Router.dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, _events} -> :ok
       {:error, %{kind: :gaia_no_such_account}} -> :ok
+      # Recorded; only the wait for the read copy ran out, which folds it
+      # when it catches up, as in the household handler (conventions §8).
+      {:error, %{cause: :consistency_timeout}} -> :ok
       {:error, reason} -> {:error, reason}
     end
   end

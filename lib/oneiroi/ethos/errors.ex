@@ -78,9 +78,11 @@ defmodule Oneiroi.Ethos.Errors do
        remedy:
          "set ETHOS_EMBEDDING_WIDTH to the model's width, or pin a model that answers it; the refresh retries on the next turn"},
       {:ethos_dispatch_failed,
-       "the command did not reach the character aggregate: the command middleware or the event store refused it",
+       "the command bus failed on a character command; unless the cause is a refusal, it may have been recorded",
        remedy:
-         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
+         "read before sending it again; if it repeats, an operator reads the log line carrying this error's site and cause"},
+      {:ethos_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

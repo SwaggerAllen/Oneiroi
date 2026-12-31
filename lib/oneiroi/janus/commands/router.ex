@@ -44,6 +44,13 @@ defmodule Oneiroi.Janus.Commands.Router do
         command: command.__struct__
       )
 
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:janus_recorded_late, :janus_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
+
   defp problem_words(:note_required), do: "this decision carries your note, and none was given"
   defp problem_words(:actor_required), do: "the command named no one acting"
   defp problem_words(:at_required), do: "the command carried no instant"

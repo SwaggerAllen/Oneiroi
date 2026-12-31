@@ -23,9 +23,12 @@ defmodule Oneiroi.Glitnir.Errors do
       {:glitnir_outcome_invalid, "a resolution is no_action or strike",
        remedy: "give one of the two"},
       {:glitnir_dispatch_failed,
-       "the command was not recorded: the command bus refused it or failed before the report decided",
+       "the command bus failed on a governance command; unless the cause is a refusal, it may have been recorded",
        remedy:
-         "the cause names the class: refused is a command without its actor, instant or note, or with a field past its bound (its `_too_long` names the field), a bug in the caller or an over-long value; anything else is the event store's"}
+         "read before sending it again. The cause names the class: refused is a command without its actor, instant or note, or with a field past its bound (its `_too_long` names the field), a bug in the caller or an over-long value, and nothing was recorded; anything else is the event store's"},
+      {:glitnir_recorded_late,
+       "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end
