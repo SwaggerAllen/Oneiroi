@@ -774,8 +774,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
       :shape ->
         {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
 
-      :error ->
-        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers)}
+      {:malformed, named} ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_layers, named: named)}
     end
   end
 
