@@ -31,6 +31,9 @@ defmodule Oneiroi.Seshat.Library do
 
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.Errors
+  alias Oneiroi.Seshat.Library.EventRecall
+  alias Oneiroi.Seshat.Library.Events
+  alias Oneiroi.Seshat.Library.EventTime
   alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.Leases
@@ -428,6 +431,51 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "Delegates to `Library.Nouns.write/3`."
   defexport(nouns_write(id, attrs, actor), do: Nouns.write(id, attrs, actor))
+
+  @doc "Where an occurrence's time comes from now (seshat/memory_reports#5), or nil."
+  defexport(events_derivation(id, noun, occurrence), do: Events.derivation(id, noun, occurrence))
+
+  @doc "Whether her own act has settled a placement since it was made (seshat/memory_reports#6)."
+  defexport(events_settled?(id, noun, placement), do: Events.settled?(id, noun, placement))
+
+  @doc "The come-round notice's lines for a reader of her book (kumbukumbu/memory#20)."
+  defexport(events_notice(id, reader, room), do: Events.notice(id, reader, room))
+
+  @doc "A local day's span in a zone, as instants (kumbukumbu/memory#17)."
+  defexport(events_day_span(day, zone),
+    span: false,
+    do: EventTime.day_span(day, zone)
+  )
+
+  @doc "Her zone, the one her schedule uses (kumbukumbu/memory#17, #20)."
+  defexport(events_home(id), do: Events.home(id))
+
+  @doc "Occurrences meeting a span, each once (kumbukumbu/memory#17)."
+  defexport(events_by_time(docs, home, a, b, opts),
+    span: false,
+    do: EventRecall.by_time(docs, home, a, b, opts)
+  )
+
+  @doc "The events citing a noun (kumbukumbu/memory#17, #18)."
+  defexport(events_by_linked(docs, noun, retired),
+    span: false,
+    do: EventRecall.by_linked(docs, noun, retired)
+  )
+
+  @doc "An event's page as the reader's view reaches it (screen:next-records)."
+  defexport(events_page(doc, home), span: false, do: EventRecall.page(doc, home))
+
+  @doc "One occurrence read directly (kumbukumbu/memory#14, #16)."
+  defexport(events_occurrence(doc, id, home),
+    span: false,
+    do: EventRecall.occurrence(doc, id, home)
+  )
+
+  @doc "What a recall shows of an event (kumbukumbu/memory#17)."
+  defexport(events_summary(doc, home, now, dates),
+    span: false,
+    do: EventRecall.summary(doc, home, now, dates)
+  )
 
   @doc "GOALS.md rendered from his statements for `reader` (`:dyad` or an audience), agathos-daimon#78."
   defexport(goals_render(id, reader), do: Goals.render(id, reader))

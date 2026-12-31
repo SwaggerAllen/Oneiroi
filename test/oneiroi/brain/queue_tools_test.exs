@@ -44,6 +44,44 @@ defmodule Oneiroi.Brain.QueueToolsTest do
     %{h: witness.id, andrew: andrew, lily: lily, scarlett: scarlett, turn: turn}
   end
 
+  # brain/tools#18 under the noun spelling: a question named with the
+  # verbs' address prefix is refused with the call naming it by its
+  # citation, and one the task has none of shows how one is named.
+  test "a question named question/<citation> is refused with the call that names it; an unknown one shows the shape",
+       ctx do
+    assert run("queue_project_open", %{slug: "q", name: "Q"}, ctx.turn) =~ "Opened project q"
+
+    assert run(
+             "queue_task_open",
+             %{
+               project: "q",
+               slug: "q1",
+               title: "Q",
+               outcome: "asked",
+               template: "doc-to-pr",
+               slots: %{"design" => "lily:design/q"}
+             },
+             ctx.turn
+           ) =~ "Opened task #1."
+
+    named = run("queue_answer", %{task: 1, question: "question/1.1/q1", answer: "yes"}, ctx.turn)
+
+    assert named ==
+             ~s{Not done: question is "question/1.1/q1", which names no question: a question is named by its citation alone. The call is queue (action: "answer", task: 1, question: "1.1/q1", answer: "…").}
+
+    withdrawn =
+      run("queue_question_withdraw", %{task: 1, question: "question/1.1/q1", note: "x"}, ctx.turn)
+
+    assert withdrawn =~
+             ~s{queue (action: "question_withdraw", task: 1, question: "1.1/q1", note: "…")}
+
+    absent = run("queue_answer", %{task: 1, question: "q1", answer: "yes"}, ctx.turn)
+    assert absent =~ "q1 is not a question of this task"
+
+    assert absent =~
+             ~s{as in queue (action: "answer", task: 54, question: "54.8/q1", answer: "…")}
+  end
+
   test "labels and previews are canonical actions, unknown arguments name the bad field", ctx do
     call = fn args -> elem(Tools.execute("queue", Jason.encode!(args), ctx.turn), 0) end
     assert call.(%{action: "labels"}) =~ "future-work"

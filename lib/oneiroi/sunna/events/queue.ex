@@ -477,7 +477,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   # A pull request returned by the merge pass (sunna#202), or by the
   # witness's answer to an escalation (sunna#203): `reason` conflict,
-  # failing_checks or behind_staging; `pr` its citation; `head` the head
+  # failing_checks, or behind_staging on a return written before
+  # sunna/merge_pass#5, which folds as written; `pr` its citation; `head` the head
   # that lost approval and `approved_base` the base it was approved on;
   # `failed_base` staging's tip it failed against; `ahead` the pull
   # request that merged ahead of it, when known. `reopened` the

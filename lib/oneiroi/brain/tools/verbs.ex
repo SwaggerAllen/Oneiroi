@@ -704,12 +704,37 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end)
   end
 
+  # Every form the target takes, each with its example (brain/tools#18),
+  # an address field carried as target included.
   defp forms_sentence(entries) do
     forms =
-      for e <- entries, {form, _} <- e.at, uniq: true, do: form_words(form, e)
+      for e <- entries, {form, _} <- target_forms(e), uniq: true, do: form_shown(form, e)
 
-    "One of: " <> Enum.join(forms, ", ") <> "."
+    "One of: " <> Enum.join(forms, "; ") <> "."
   end
+
+  defp target_forms(e), do: e.at ++ Map.get(e.addr, "target", [])
+
+  @doc """
+  An address form as it is offered (brain/tools#18): its words and one
+  concrete address of it, `question/<step>/q<n> (as question/54.8/q1)`.
+  """
+  def form_shown(form, e \\ nil) do
+    words = form_words(form, e)
+
+    case form_example(form, e) do
+      nil -> words
+      ^words -> words
+      example -> words <> " (as " <> example <> ")"
+    end
+  end
+
+  @doc "The concrete address shown for a form, as the entry takes it; it parses back to the form."
+  def form_example(:house_path, e) when e != nil do
+    if thread_only?(e), do: "threads/garden", else: Address.example(:house_path)
+  end
+
+  def form_example(form, _e), do: Address.example(form)
 
   @doc "How an address form is written, for definitions and refusals."
   def form_words(:library), do: "a path in your library"
@@ -718,9 +743,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     do: "a house path (threads/…, tasks/…, shared/…, CONTRACT.md, SHEET.md, or house:<path>)"
 
   def form_words(:reply), do: "a house thread's reply, threads/<id>#<n>"
-  def form_words(:question_alias), do: "an old question's id, question/<step>"
+  def form_words(:question), do: "a question by its citation, question/<step>/q<n>"
+  def form_words(:question_alias), do: "an old question by its old id, question/<old id>"
   def form_words(:citation_house), do: "a house's or succession's citation"
-  def form_words(:citation_own), do: "a citation of yours"
+  def form_words(:citation_own), do: "a citation of yours, <your slug>:<kind>/<ref>"
   def form_words(:citation_source), do: "a web/ or doc/ citation of yours"
   def form_words(:repo), do: "repo/<path>"
   def form_words(:code), do: "code/<path>"
@@ -733,9 +759,13 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   def form_words(form) do
     case Address.template(form) do
       nil -> to_string(form)
-      t -> Regex.replace(~r/\{([a-z_]+)(?::[a-z]+)?\*?\}/, t, "<\\1>")
+      t -> Regex.replace(~r/\{([a-z_]+)(?::([a-z]+))?\*?\}/, t, &placeholder_words/3)
     end
   end
+
+  # A question's placeholder is its citation's two parts.
+  defp placeholder_words(_whole, _name, "question"), do: "<step>/q<n>"
+  defp placeholder_words(_whole, name, _kind), do: "<" <> name <> ">"
 
   @doc "How an address form is written for one entry, as its handler takes it."
   def form_words(form, nil), do: form_words(form)
@@ -781,6 +811,15 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     if forms == "", do: e.tool <> extra, else: forms <> extra
   end
 
+  # help's selector: each form with its example (brain/tools#18).
+  defp help_selector(%{kind: kind} = e) when is_binary(kind), do: selector(e)
+
+  defp help_selector(e) do
+    forms = Enum.map_join(e.at, " or ", fn {form, _} -> form_shown(form, e) end)
+    extra = Enum.map_join(e.match, "", fn {f, v} -> " with #{f} #{v}" end)
+    if forms == "", do: e.tool <> extra, else: forms <> extra
+  end
+
   defp selectors(entries), do: entries |> Enum.map(&selector/1) |> Enum.uniq() |> Enum.join("; ")
 
   # ---- translate a verb call ----
@@ -813,6 +852,17 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   """
   def address_refusal(tool, "target", text) do
     entries = entries_of(tool)
+
+    # A tool whose target is an address field (stage_presence's) reads it
+    # as any address field.
+    if Enum.all?(entries, &(&1.at == [])),
+      do: field_address_refusal(tool, "target", text),
+      else: target_refusal(tool, entries, text)
+  end
+
+  def address_refusal(tool, field, text), do: field_address_refusal(tool, field, text)
+
+  defp target_refusal(tool, entries, text) do
     address = Address.parse(text)
 
     case Enum.filter(entries, &Keyword.has_key?(&1.at, address.form)) do
@@ -828,7 +878,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     end
   end
 
-  def address_refusal(tool, field, text) do
+  defp field_address_refusal(tool, field, text) do
     entries = entries_of(tool)
     taking = Enum.filter(entries, &Map.has_key?(&1.addr, field))
     results = Enum.map(taking, &addr_field(&1, field, Map.fetch!(&1.addr, field), text))
@@ -877,7 +927,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp target_missing(tool, entries) do
     forms =
       entries
-      |> Enum.flat_map(fn e -> Enum.map(e.at, &form_words(elem(&1, 0), e)) end)
+      |> Enum.flat_map(fn e -> Enum.map(e.at, &form_shown(elem(&1, 0), e)) end)
       |> Enum.uniq()
       |> Enum.join("; ")
 
@@ -975,16 +1025,69 @@ defmodule Oneiroi.Brain.Tools.Verbs do
       Toolkit.not_done() <>
         "classify takes a house thread or document at its current revision, by the exact citation read(target: #{inspect(t)}) gives it (house/<house>:thread/<id>@<commit> or house/<house>:doc/<path>@<commit>); a plain path is refused."
 
+  # A text one of the tool's forms takes once its prefix is written is
+  # refused with that call (brain/tools#18), which never runs; any other
+  # text with every form the tool takes, each with its example.
   defp form_refusal(tool, entries, address) do
-    forms =
-      entries
-      |> Enum.flat_map(fn e -> Enum.map(e.at, &form_words(elem(&1, 0), e)) end)
-      |> Enum.uniq()
+    given =
+      "#{inspect(address.text)} is #{form_words(address.form)}, which #{tool} does not take."
 
-    Toolkit.not_done() <>
-      "#{inspect(address.text)} is #{form_words(address.form)}, which #{tool} does not take. #{tool} takes target as: " <>
-      Enum.join(forms, "; ") <> "."
+    taken = Enum.flat_map(entries, fn e -> Enum.map(e.at, &{elem(&1, 0), e}) end)
+
+    case near_miss(taken, address.text) do
+      {form, e, whole} ->
+        Toolkit.not_done() <>
+          given <>
+          " Written as #{form_words(form, e)}, the call is #{tool}(target: #{inspect(whole)}, …)."
+
+      nil ->
+        forms = taken |> Enum.map(fn {form, e} -> form_shown(form, e) end) |> Enum.uniq()
+
+        Toolkit.not_done() <>
+          given <> " #{tool} takes target as: " <> Enum.join(forms, "; ") <> "."
+    end
   end
+
+  # The one form whose literal prefix, written before `text`, makes an
+  # address of that form, when only a value of a fixed shape (a number,
+  # a step, a question's citation, a day, a notice) follows the prefix:
+  # free text after a prefix fits any form, and an old question's id is
+  # a step's shape, so neither names a call. Several fits name none.
+  defp near_miss(taken, text) do
+    fits =
+      for {form, e} <- taken,
+          form != :question_alias,
+          prefix = fixed_prefix(Address.template(form)),
+          prefix != nil,
+          not String.starts_with?(text, prefix),
+          whole = prefix <> text,
+          Address.parse(whole).form == form,
+          uniq: true,
+          do: {form, e, whole}
+
+    case Enum.uniq_by(fits, &elem(&1, 2)) do
+      [one] -> one
+      _none_or_several -> nil
+    end
+  end
+
+  # A template's literal head, when every placeholder after it has a
+  # fixed shape.
+  defp fixed_prefix(nil), do: nil
+
+  defp fixed_prefix(template) do
+    with [head | _] when head != "" <- String.split(template, "{", parts: 2),
+         true <- String.contains?(template, "{"),
+         kinds = Regex.scan(~r/\{[a-z_]+(?::([a-z]+))?(\*)?\}/, template),
+         true <- Enum.all?(kinds, &fixed_kind?/1) do
+      head
+    else
+      _ -> nil
+    end
+  end
+
+  defp fixed_kind?([_, kind]) when kind in ~w(int step question day notice), do: true
+  defp fixed_kind?(_placeholder), do: false
 
   defp check(e, args, context) do
     case Toolkit.structure_validate(e.verb, args, context) do
@@ -1140,11 +1243,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         {:ok, %{old => raw(text)}}
 
       {:error, _} ->
-        words = Enum.map_join(forms, "; ", &form_words(elem(&1, 0), e))
-
-        {:refused,
-         Toolkit.structure_opening() <>
-           "\n- #{f} is #{inspect(text)}; #{e.tool} takes #{f} as: #{words}."}
+        {:refused, Toolkit.structure_opening() <> "\n- " <> field_refusal(e, f, forms, text)}
     end
   end
 
@@ -1152,6 +1251,18 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     {:refused,
      Toolkit.structure_opening() <>
        "\n- #{f} is #{inspect(other)}; it is an address, written as text."}
+  end
+
+  # An address field's refusal: the call a near miss makes, or every
+  # form the field takes with its example (brain/tools#18).
+  defp field_refusal(e, f, forms, text) do
+    case near_miss(Enum.map(forms, &{elem(&1, 0), e}), text) do
+      {form, _e, whole} ->
+        "#{f} is #{inspect(text)}; written as #{form_words(form, e)}, the call is #{e.tool}(#{f}: #{inspect(whole)}, …)."
+
+      nil ->
+        "#{f} is #{inspect(text)}; #{e.tool} takes #{f} as: #{Enum.map_join(forms, "; ", &form_shown(elem(&1, 0), e))}."
+    end
   end
 
   defp raw(text) do
@@ -1915,7 +2026,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
   defp placeholder(:repo, _e), do: "repo/<path>"
   defp placeholder(:code, _e), do: "code/<path>"
   defp placeholder(:url, _e), do: "https://<page>"
-  defp placeholder(:question_alias, _e), do: "question/<step>"
+  defp placeholder(:question, _e), do: "question/<step>/q<n>"
+  defp placeholder(:question_alias, _e), do: "question/<old id>"
   defp placeholder(form, _e), do: form_words(form)
 
   # ---- help ----
@@ -1936,7 +2048,7 @@ defmodule Oneiroi.Brain.Tools.Verbs do
 
         lines =
           for e <- entries do
-            "- #{selector(e)}#{session_name(e)}: " <>
+            "- #{help_selector(e)}#{session_name(e)}: " <>
               Toolkit.structure_details(e.verb) <> background(e)
           end
 

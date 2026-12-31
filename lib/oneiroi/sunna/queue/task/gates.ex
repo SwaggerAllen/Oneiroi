@@ -722,12 +722,21 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
     do: "#{id} was dropped by the gate act (#{drop}); a decision on it is refused"
 
   defp note_ok(note) do
-    if Rules.words?(note, Rules.words()),
-      do: :ok,
-      else:
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        :ok
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_gate_note_required, :sunna_queue_gate_note_required,
            named: "a gate change carries a note saying why"
          )}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_queue_gate_note_long,
+           named: Rules.too_long_words("a gate change's note", n, Rules.words())
+         )}
+    end
   end
 end
