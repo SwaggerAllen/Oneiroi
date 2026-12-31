@@ -901,7 +901,7 @@ export interface MemoryFiling {
   account: string;
   /** the version it corrected */
   base: string | null;
-  consent?: { can_ask: boolean; can_decline: boolean; can_give: boolean; can_withdraw: boolean; text: string; };
+  consent?: { can_ask: boolean; can_decline: boolean; can_give: boolean; can_revoke: boolean; text: string; };
   filed_at: string;
   /** resident or witness */
   filed_by: string;

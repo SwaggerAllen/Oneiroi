@@ -196,17 +196,19 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   to #11, gaia#91, brain/needs_you#2). **Memory reports** lists each
   filing's consent state. On `reports/<n>`, **Consent** has its own
   block beside **Effect**. It names each owner, whether they consented
-  or withdrew and when, whose consent is outstanding, the periods the
-  part was shown and any no to an ask.
+  or revoked consent and when, whose consent is outstanding, the
+  periods the part was shown and any no to an ask. Dates and times
+  use the same local format as document history.
   **Preview private part** shows an owner exactly what the operator
-  would see, warns that withdrawing cannot undo a reading, and says
+  would see, warns that revoking consent cannot undo a reading, and says
   the first consent reveals all owners and their states to the operator.
   **Confirm consent** sends the code for those exact words. **Cancel**
-  closes the preview. An owner can **Withdraw consent** independently
+  closes the preview. An owner can **Revoke consent** independently
   of the effect or **Say no** to an ask. On a filing of his he can ask
   her for consent when she is an owner. A refusal names the owners or
-  lists every blocking piece with what clears it. Her ask on his bell
-  opens this page.
+  lists every blocking piece with what clears it, such as **Propose a
+  domain** in Records or asking her to tag the turn. Her ask on his
+  bell opens this page.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

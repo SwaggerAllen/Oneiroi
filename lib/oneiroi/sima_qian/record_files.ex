@@ -586,7 +586,7 @@ defmodule Oneiroi.SimaQian.RecordFiles do
       case e["decision"] do
         "ask" -> "was asked"
         "give" -> "consented"
-        "withdraw" -> "withdrew consent"
+        "withdraw" -> "revoked consent"
         "decline" -> "said no"
       end
 

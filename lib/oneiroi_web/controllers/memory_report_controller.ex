@@ -91,7 +91,7 @@ defmodule OneiroiWeb.MemoryReportController do
   end
 
   operation(:consent,
-    summary: "Ask, decline, preview or confirm consent, or withdraw consent to this filing",
+    summary: "Ask, decline, preview or confirm consent, or revoke consent to this filing",
     parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
     request_body:
       {"decision", "application/json",
@@ -100,7 +100,7 @@ defmodule OneiroiWeb.MemoryReportController do
          required: [:decision],
          additionalProperties: false,
          properties: %{
-           decision: %Schema{type: :string, enum: ~w(give withdraw ask decline)},
+           decision: %Schema{type: :string, enum: ~w(give revoke ask decline)},
            confirm: %Schema{type: :string}
          }
        }},

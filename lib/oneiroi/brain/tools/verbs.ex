@@ -57,7 +57,8 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     "accept" => "Accept what is proposed to you.",
     "decline" => "Decline what is proposed to you.",
     "close" => "Close a thing, with how it went.",
-    "withdraw" => "Take back something you gave.",
+    "withdraw" =>
+      "Take back something you gave. On filing/<n>, withdraw moves the filing's effect, never consent. Use consent_filing with decision revoke to take back consent.",
     "restore" => "Bring back something taken back.",
     "archive" => "Archive a document, a task, or GOALS.md or LINKS.md.",
     "remove" => "Remove a scratch file or a state line.",

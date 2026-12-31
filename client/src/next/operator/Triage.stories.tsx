@@ -21,6 +21,8 @@ const memory = {
 };
 const consented = { ...memory, consent: { text: 'Mira and Andrew consented on 2026-12-11.', body: 'Record: journal/2026-12-10#2\nOld: Monday\nNew: Tuesday\nReason: date' } };
 const waiting = { ...memory, consent: { text: 'Mira consented on 2026-12-11. Andrew outstanding.' } };
+const withheld = { ...memory, consent: { text: 'Mira — consented since 2026-12-11T08:02:03Z\nWithheld: the filing’s owners or classifications have changed since consent.' } };
+export const Withheld: Story = { parameters: env({ api: { platform, allFeedback: [withheld], feedbackReport: { ...withheld, failures: [] } } }) };
 export const Consented: Story = { parameters: env({ api: { platform, allFeedback: [consented], feedbackReport: { ...consented, failures: [] } } }) };
 export const AwaitingConsent: Story = { parameters: env({ api: { platform, allFeedback: [waiting], feedbackReport: { ...waiting, failures: [] } } }) };
 export const NobodyAtTheDesk: Story = {

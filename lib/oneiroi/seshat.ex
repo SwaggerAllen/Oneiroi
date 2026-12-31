@@ -841,8 +841,8 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "The dyad’s consent readback."
-  @spec memory_consent_state(map()) :: map()
-  defexport(memory_consent_state(filing), do: MemoryReports.consent_state(filing))
+  @spec memory_consent_state(map(), :resident | :witness) :: map()
+  defexport(memory_consent_state(filing, viewer), do: MemoryReports.consent_state(filing, viewer))
 
   @doc "Unanswered asks for one party (brain/needs_you#2)."
   @spec memory_consent_asks(String.t(), String.t()) :: [map()]

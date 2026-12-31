@@ -8,7 +8,7 @@ import { useSubject } from '../state/resident';
 import { useAction } from '../state/useAction';
 import { BackBar } from './BackBar';
 import { memoryReportsKey, recordsKey } from './keys';
-import { REASONS, annotationsKey, correctionOf, emptyDraft, filingOf, howWord, isHis, kindWord, noticeLine, reasonWord, unreadFirst, useAnnotations, whose, type CorrectionDraft } from './memory';
+import { REASONS, annotationsKey, correctionOf, emptyDraft, filingOf, howWord, isHis, kindWord, localInstant, localReportTimes, noticeLine, reasonWord, unreadFirst, useAnnotations, whose, type CorrectionDraft } from './memory';
 import * as css from './records.css';
 
 const listKey = (id: string) => memoryReportsKey(id, 'list');
@@ -57,7 +57,7 @@ export function MemoryReportsPage({ residentId, onOpen, onBack }: { residentId: 
                     <span className={css.fileName}>
                       {kindWord(f.kind)} {f.number} · {f.subject ?? f.what ?? 'a record'} · {reasonWord(f.reason)} · by {whose(f.filed_by, name)}
                       {notice ? ` · notice ${notice.read_at ? 'opened' : 'unread'}` : ''}
-                      {f.consent && <span className={css.consentLine}>Consent · {f.consent.text}</span>}
+                      {f.consent && <span className={css.consentLine}>Consent · {localReportTimes(f.consent.text)}</span>}
                     </span>
                     <span className={css.fileDate}>{f.filed_at.slice(0, 10)}</span>
                   </button>
@@ -142,7 +142,7 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
         {d && (
           <>
             <div className={css.meta}>
-              {kindWord(d.filing.kind)} {d.filing.number} · by {whose(d.filing.filed_by, name)} · {new Date(d.filing.filed_at).toLocaleString()}
+              {kindWord(d.filing.kind)} {d.filing.number} · by {whose(d.filing.filed_by, name)} · {localInstant(d.filing.filed_at)}
             </div>
             <h1 className={css.title}>{d.filing.subject ?? d.filing.what ?? `${kindWord(d.filing.kind)} ${d.filing.number}`}</h1>
             <FilingParts filing={d.filing} name={name} onOpen={onOpen} />
@@ -159,7 +159,7 @@ export function Readback({ residentId, n, onOpen, onBack }: { residentId: string
             </section>
             {d.notice && (
               <p className={css.note} aria-label="Its notice">
-                Its notice to {whose(d.notice.to, name)}: {d.notice.read_at ? `opened ${new Date(d.notice.read_at).toLocaleString()}` : 'not yet opened'}.
+                Its notice to {whose(d.notice.to, name)}: {d.notice.read_at ? `opened ${localInstant(d.notice.read_at)}` : 'not yet opened'}.
               </p>
             )}
           </>
@@ -192,7 +192,7 @@ function Consent({ id, number, consent }: { id: string; number: number; consent:
     <section className={css.card} aria-label="Consent">
       <h2 className={css.cardHeading}>CONSENT</h2>
       <p className={css.note}>The platform team can see this filing’s private part beside the report when all owners consent.</p>
-      <p className={css.consentLine}>{consent.text}</p>
+      <p className={css.consentLine}>{localReportTimes(consent.text)}</p>
       {preview && consent.can_give ? (
         <>
           <h3 className={css.cardHeading}>WHAT THE OPERATOR WOULD SEE</h3>
@@ -206,12 +206,12 @@ function Consent({ id, number, consent }: { id: string; number: number; consent:
       ) : (
         <div className={css.tools}>
           {consent.can_give && <button className={css.action} type="button" disabled={act.busy} onClick={() => decide('give')}>Preview private part</button>}
-          {consent.can_withdraw && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('withdraw')}>Withdraw consent</button>}
+          {consent.can_revoke && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('revoke')}>Revoke consent</button>}
           {consent.can_decline && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('decline')}>Say no</button>}
           {consent.can_ask && <button className={css.quiet} type="button" disabled={act.busy} onClick={() => decide('ask')}>Ask {name} for consent</button>}
         </div>
       )}
-      {act.said && act.said.text !== consent.text && <p className={css.consentLine} role="status">{act.said.text}</p>}
+      {act.said && act.said.text !== consent.text && <p className={css.consentLine} role="status">{localReportTimes(act.said.text)}</p>}
     </section>
   );
 }
@@ -231,11 +231,11 @@ function Effect({ id, number, own, effect }: { id: string; number: number; own: 
   return (
     <section className={css.card} aria-label="Effect">
       <h2 className={css.cardHeading}>EFFECT</h2>
-      <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }}>{effect.text}</pre>
+      <pre className={css.diff} style={{ whiteSpace: 'pre-wrap' }}>{localReportTimes(effect.text)}</pre>
       {preview && <p className={css.note}>{preview.text}</p>}
       {own && move && <button className={css.action} type="button" disabled={act.busy} onClick={apply}>{preview ? 'Confirm activation' : move}</button>}
       {preview && <button type="button" className={css.quiet} onClick={() => setPreview(null)}>Cancel</button>}
-      {act.said && <p className={css.note} role="status">{act.said.text}</p>}
+      {act.said && <p className={css.note} role="status">{localReportTimes(act.said.text)}</p>}
     </section>
   );
 }
@@ -358,7 +358,7 @@ export function Correct({ residentId, subject, onOpen }: { residentId: string; s
           if (a.state === 'filed') {
             void queries.invalidateQueries({ queryKey: recordsKey(residentId) });
             const n = a.filing?.filing.number ?? null;
-            setDone({ text: n === null ? `Corrected ${howWord(a.how)}.` : `Corrected ${howWord(a.how)}: correction ${n}.` + ' ' + (a.filing?.effect.text ?? ''), filing: n });
+            setDone({ text: n === null ? `Corrected ${howWord(a.how)}.` : `Corrected ${howWord(a.how)}: correction ${n}.` + ' ' + localReportTimes(a.filing?.effect.text ?? ''), filing: n });
           } else {
             setDone({ text: `Proposed to ${name} as proposal #${a.proposal}: it waits on her answer.`, filing: null });
           }

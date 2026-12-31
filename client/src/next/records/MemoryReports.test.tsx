@@ -50,7 +50,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     const proposals = screen.getByRole('region', { name: 'Your corrections of hers' });
     expect(proposals.textContent).toContain('waiting on Mira');
     expect(proposals.textContent).toContain('declined: “I saw it blue.”');
-    expect(filings.textContent).toContain('Consent · Andrew outstanding. Mira consented on 2026-12-11.');
+    expect(filings.textContent).toContain(`Consent · Andrew outstanding. Mira consented since ${new Date('2026-12-11T08:02:03.123456Z').toLocaleString()}`);
     fireEvent.click(within(filings).getByRole('button', { name: /Correction 3/ }));
     expect(onOpen).toHaveBeenCalledWith('reports/3');
   });
@@ -88,18 +88,18 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     expect(bell).toHaveBeenCalledTimes(1);
   });
 
-  it('previews the exact private part, confirms that preview and withdraws consent independently of the effect', async () => {
-    const shown = { text: 'Shown since 2026-12-11.', can_give: false, can_withdraw: true, can_ask: false, can_decline: false };
-    const own = filing({ number: 3, filed_by: 'witness', notice_to: null, consent: { ...shown, text: 'Andrew outstanding.', can_give: true, can_withdraw: false } });
+  it('previews the exact private part, confirms that preview and revokes consent independently of the effect', async () => {
+    const shown = { text: 'Shown since 2026-12-11.', can_give: false, can_revoke: true, can_ask: false, can_decline: false };
+    const own = filing({ number: 3, filed_by: 'witness', notice_to: null, consent: { ...shown, text: 'Andrew outstanding.', can_give: true, can_revoke: false } });
     const data = { ...readback(own), effect: { state: 'active', text: 'Active.' } };
     const read = vi.spyOn(api, 'memoryReport').mockResolvedValue(data);
     const move = vi.spyOn(api, 'moveMemoryEffect');
-    const body = 'notes/the-lake.md\n  a Monday → a Tuesday\n';
-    const text = 'Withdrawing cannot unread what was read. The operator sees each owner and their state after the first consent.';
+    const body = 'notes/the-lake.md\n2026-12-11T08:02:03Z  a Monday → a Tuesday\n';
+    const text = 'Revoking consent cannot unread what was read. The operator sees each owner and their state after the first consent.';
     const decide = vi.spyOn(api, 'memoryConsent')
       .mockResolvedValueOnce({ text, body, confirm: 'confirmed-body' })
       .mockResolvedValueOnce({ text: 'You consented.' })
-      .mockResolvedValueOnce({ text: 'You withdrew consent.' });
+      .mockResolvedValueOnce({ text: 'You revoked consent.' });
     render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
     const block = within(await screen.findByRole('region', { name: 'Consent' }));
     fireEvent.click(block.getByRole('button', { name: 'Preview private part' }));
@@ -108,17 +108,36 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     expect(decide).toHaveBeenCalledWith('r1', 3, 'give', undefined);
     read.mockResolvedValue({ ...data, filing: { ...own, consent: shown } });
     fireEvent.click(block.getByRole('button', { name: 'Confirm consent' }));
-    const withdraw = await block.findByRole('button', { name: 'Withdraw consent' });
+    const revoke = await block.findByRole('button', { name: 'Revoke consent' });
     expect(decide).toHaveBeenLastCalledWith('r1', 3, 'give', 'confirmed-body');
     expect(block.queryByLabelText('Private part preview')).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Effect' })).getByRole('button', { name: 'Withdraw' })).toBeTruthy();
-    read.mockResolvedValue({ ...data, filing: { ...own, consent: { ...shown, can_withdraw: false, can_give: true, text: 'Andrew withdrew on 2026-12-12.' } } });
-    fireEvent.click(withdraw);
-    expect(await block.findByText('You withdrew consent.')).toBeTruthy();
-    expect(decide).toHaveBeenLastCalledWith('r1', 3, 'withdraw', undefined);
-    expect(await block.findByText('Andrew withdrew on 2026-12-12.')).toBeTruthy();
-    expect(block.queryByRole('button', { name: 'Withdraw consent' })).toBeNull();
+    read.mockResolvedValue({ ...data, filing: { ...own, consent: { ...shown, can_revoke: false, can_give: true, text: 'Andrew revoked on 2026-12-12.' } } });
+    fireEvent.click(revoke);
+    expect(await block.findByText('You revoked consent.')).toBeTruthy();
+    expect(decide).toHaveBeenLastCalledWith('r1', 3, 'revoke', undefined);
+    expect(await block.findByText('Andrew revoked on 2026-12-12.')).toBeTruthy();
+    expect(block.queryByRole('button', { name: 'Revoke consent' })).toBeNull();
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it('formats instants in consent periods, effect history and ask replies while keeping citations intact', async () => {
+    const start = '2026-12-11T08:02:03.123456Z';
+    const end = '2026-12-12T09:03:04Z';
+    const from = new Date(start).toLocaleString();
+    const to = new Date(end).toLocaleString();
+    const consent = { text: `Shown from ${start} to ${end}.\nnotes/${start}.md unclassified.`, can_give: false, can_revoke: false, can_ask: true, can_decline: false };
+    vi.spyOn(api, 'memoryReport').mockResolvedValue({
+      ...readback(filing({ number: 3, filed_by: 'witness', consent })),
+      effect: { state: 'active', text: `Active. Since ${start}.\n${end} witness restore → active` },
+    });
+    vi.spyOn(api, 'memoryConsent').mockResolvedValue({ text: `First asked on ${end}.` });
+    render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
+    const block = await screen.findByRole('region', { name: 'Consent' });
+    expect(block.textContent).toContain(`Shown from ${from} to ${to}.\nnotes/${start}.md unclassified.`);
+    expect(screen.getByRole('region', { name: 'Effect' }).textContent).toContain(`Since ${from}.\n${to} witness restore → active`);
+    fireEvent.click(within(block).getByRole('button', { name: 'Ask Mira for consent' }));
+    expect((await screen.findByRole('status')).textContent).toBe(`First asked on ${to}.`);
   });
 
   it('drops a cancelled or refused preview and never submits its code for a later preview', async () => {
@@ -126,7 +145,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     const decide = vi.spyOn(api, 'memoryConsent')
       .mockResolvedValueOnce({ text: 'Read the preview.', body: 'First body', confirm: 'first' })
       .mockResolvedValueOnce({ text: 'Read the preview.', body: 'Updated body', confirm: 'second' })
-      .mockRejectedValueOnce(refused(422, 'seshat_memory_args', 'This preview is out of date.'));
+      .mockRejectedValueOnce(refused(422, 'seshat_memory_consent_refused', 'This preview is out of date.'));
     render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
     const block = within(await screen.findByRole('region', { name: 'Consent' }));
     fireEvent.click(block.getByRole('button', { name: 'Preview private part' }));
@@ -155,10 +174,10 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
   });
 
   it('offers an ask on his filing and displays every reason for refusal', async () => {
-    const consent = { text: 'Mira outstanding.', can_ask: true, can_give: false, can_withdraw: false, can_decline: false };
+    const consent = { text: 'Mira outstanding.', can_ask: true, can_give: false, can_revoke: false, can_decline: false };
     vi.spyOn(api, 'memoryReport').mockResolvedValue(readback(filing({ number: 3, filed_by: 'witness', consent })));
-    const why = 'Filing turn transcript/t#1 undeclared.\nnotes/the-lake.md unclassified.';
-    const decide = vi.spyOn(api, 'memoryConsent').mockRejectedValue(refused(422, 'seshat_memory_args', why));
+    const why = 'Filing turn transcript/t#1 undeclared. Ask Mira to tag it.\nnotes/the-lake.md unclassified. Propose a classification in Records.';
+    const decide = vi.spyOn(api, 'memoryConsent').mockRejectedValue(refused(422, 'seshat_memory_consent_refused', why));
     render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
     fireEvent.click(await screen.findByRole('button', { name: 'Ask Mira for consent' }));
     expect((await screen.findByRole('status')).textContent).toBe(why);

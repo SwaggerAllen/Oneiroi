@@ -1878,7 +1878,7 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
       configure(%{{:gaia, :triage_resident} => triage.slug, {:brain, :tool_grammar} => :verbs})
       assert {^shown, _} = Tools.execute("list_triage", "{}", reader)
       configure(%{{:gaia, :triage_resident} => triage.slug, {:brain, :tool_grammar} => :nouns})
-      assert move(c, %{args | decision: "withdraw"}, "stop") =~ "withdrawn"
+      assert move(c, %{args | decision: "revoke"}, "stop") =~ "revoked"
       assert list.() == original
       assert Kumbukumbu.letters(triage.id) == []
     end
@@ -1901,7 +1901,9 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         assert {:error, e} = Seshat.memory_consent(c.id, attrs, actor, nil)
         assert e.details[:named] =~ "outside this dyad"
         assert e.details[:named] =~ "journal/#{day}#1"
-        assert e.details[:named] =~ "record_classify"
+
+        assert e.details[:named] =~
+                 if(actor == c.lily, do: "record_classify", else: "Propose a domain")
       end
 
       assert hd(Seshat.memory_filings(c.id)).consents == []
@@ -2010,7 +2012,8 @@ defmodule Oneiroi.Seshat.MemoryReportsTest do
         assert preview =~ ~s|memory (action: "report_answer")|
         [_, code] = Regex.run(~r/confirm: "([^"]+)"/, preview)
         assert call.("give", %{confirm: code}) =~ "consented"
-        assert call.("withdraw", %{}) =~ "withdrawn"
+        assert call.("withdraw", %{}) =~ "decision"
+        assert call.("revoke", %{}) =~ "revoked"
         assert events(c) == []
       end
     end

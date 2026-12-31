@@ -5232,18 +5232,19 @@
   {
    "key": "memory_report_consent",
    "rule": "{confirm} is only for {decision} give.",
-   "source": "lib/oneiroi/brain/bookmarks/memory_reports.ex:128",
+   "verb": "{confirm} takes the preview code only when giving consent.",
+   "source": "lib/oneiroi/brain/bookmarks/memory_reports.ex:133",
    "words": "confirm is only for decision give.",
    "call": {
     "action": "report_consent",
     "number": 4,
-    "decision": "withdraw",
+    "decision": "revoke",
     "confirm": "abc123"
    },
    "valid": {
     "action": "report_consent",
     "number": 4,
-    "decision": "withdraw"
+    "decision": "revoke"
    }
   },
   {

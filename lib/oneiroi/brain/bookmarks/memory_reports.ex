@@ -70,10 +70,15 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
       ),
       spec(
         "memory_report_consent",
-        "Decide whether to show the operator one filing's whole private part beside its report. Set decision to give for an exact preview, then repeat with confirm to consent. Withdraw your consent with withdraw, say no to an ask with decline, or ask your witness once on your own filing with ask. This is not report_file, an effect's withdrawal, or a domain or contract change.",
+        "Decide whether to show the operator one filing's whole private part beside its report. Set decision to give for an exact preview, then repeat with confirm to consent. Take back your consent with revoke, say no to an ask with decline, or ask your witness once on your own filing with ask. This is not report_file, an effect's withdrawal, or a domain or contract change.",
         %{
           number: %{type: "integer"},
-          decision: %{type: "string", enum: ~w(give withdraw decline ask)},
+          decision: %{
+            type: "string",
+            enum: ~w(give revoke decline ask),
+            description:
+              "Use give to preview or grant consent, revoke to take it back, decline to say no to an ask, or ask to request your witness’s consent."
+          },
           confirm: %{type: "string"}
         },
         [:number, :decision],
@@ -342,7 +347,8 @@ defmodule Oneiroi.Brain.Bookmarks.MemoryReports do
   defp section(title, rows, line, _none), do: "#{title}:\n" <> Enum.map_join(rows, "\n", line)
 
   defp filing_line(f),
-    do: summary(f) <> "\nConsent: " <> consent_hints(Seshat.memory_consent_state(f).text)
+    do:
+      summary(f) <> "\nConsent: " <> consent_hints(Seshat.memory_consent_state(f, :resident).text)
 
   defp summary(%{kind: "correction"} = f),
     do:

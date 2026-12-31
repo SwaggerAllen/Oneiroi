@@ -44,7 +44,7 @@ defmodule Oneiroi.Seshat.MemoryReports.MemoryReportLedger do
 
       MapSet.size(requests) != c.expected or revision != c.revision ->
         {:error,
-         Error.new(:seshat_memory_moved, :seshat_memory_consent_moved,
+         Error.new(:seshat_memory_consent_refused, :seshat_memory_consent_moved,
            named: "The filing or consent changed. Read it again."
          )}
 

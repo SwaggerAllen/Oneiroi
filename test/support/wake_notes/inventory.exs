@@ -709,6 +709,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       note("lib/oneiroi/seshat/memory_reports/errors.ex", "all/0"),
 
       # oneiroi/seshat/memory_reports/consent_owners.ex
+      other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "hint/2", @consent_blockers),
       other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "remedy/1", @consent_blockers),
       other("lib/oneiroi/seshat/memory_reports/consent_owners.ex", "pieces/3", @consent_blockers),
       other(

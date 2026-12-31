@@ -37,7 +37,11 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     assert words =~ "effect's withdrawal"
     assert words =~ "domain or contract change"
 
-    for decision <- ~w(give ask decline withdraw) do
+    assert words =~ "revoke"
+    assert said(defs(), "withdraw") =~ "filing/<n>"
+    assert said(defs(), "withdraw") =~ "consent_filing"
+
+    for decision <- ~w(give ask decline revoke) do
       args = %{"target" => "filing/3", "decision" => decision}
 
       assert {:ok, %{key: "memory_report_consent"}, %{"number" => 3, "decision" => ^decision}} =
@@ -46,6 +50,12 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
     assert {:ok, %{key: "memory_report_effect"}, %{"move" => "withdraw"}} =
              Verbs.translate("withdraw", %{"target" => "filing/3"})
+  end
+
+  test "decision describes the four choices apart from confirmation" do
+    words = said(defs(), "consent_filing", "decision")
+    for choice <- ~w(give revoke ask decline), do: assert(words =~ choice)
+    refute words == said(defs(), "consent_filing", "confirm")
   end
 
   test "the work reads' two calls are tools a request carries" do

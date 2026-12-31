@@ -97,8 +97,10 @@ own (client#30), over the last resident (its heartbeats are hers);
   states and dates. When all current owners consent, **Consented
   private part** shows the words they previewed. Citations, traversals
   and splat runs are plain text and open nothing. A later addition
-  stays hidden until it has its own consents. Withdrawal stops the
-  showing and leaves who withdrew and when beside the report.
+  stays hidden until it has its own consents. Revoking consent stops the
+  showing and leaves who revoked consent and when beside the report. A blocked
+  part or a change of owners that stops showing it adds a **Withheld**
+  line without identifying any domain or record.
 
 - **Retrieval pattern counts** (kumbukumbu#196 through kumbukumbu#197).
   In Triage, open Retrieval patterns and choose a resident to read

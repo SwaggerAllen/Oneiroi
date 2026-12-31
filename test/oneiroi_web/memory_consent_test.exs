@@ -214,7 +214,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
     act =
       frequency([
         {4, tuple({constant(:give), party})},
-        {4, tuple({member_of([:withdraw, :ask, :decline, :bad_confirm]), party})},
+        {4, tuple({member_of([:revoke, :ask, :decline, :bad_confirm]), party})},
         {2, tuple({constant(:tag), integer(0..4), domain})}
       ])
 
@@ -308,16 +308,18 @@ defmodule OneiroiWeb.MemoryConsentTest do
         if "retired" not in domains and party in owners(domains) do
           grant_preview(m, party, decide)
         else
-          assert {:error, %{kind: :seshat_memory_args}} = decide.(full, %{"decision" => "give"})
+          assert {:error, %{kind: :seshat_memory_consent_refused}} =
+                   decide.(full, %{"decision" => "give"})
+
           m
         end
 
-      :withdraw ->
-        for n <- m.numbers, do: decision_result(decide.(n, %{"decision" => "withdraw"}))
+      :revoke ->
+        for n <- m.numbers, do: decision_result(decide.(n, %{"decision" => "revoke"}))
         %{m | grants: Map.drop(m.grants, [{0, party}, {1, party}])}
 
       :bad_confirm ->
-        assert {:error, %{kind: :seshat_memory_args}} =
+        assert {:error, %{kind: :seshat_memory_consent_refused}} =
                  decide.(full, %{"decision" => "give", "confirm" => "wrong"})
 
         m
@@ -329,7 +331,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
   end
 
   defp decision_result({:ok, _}), do: :ok
-  defp decision_result({:error, %{kind: :seshat_memory_args}}), do: :ok
+  defp decision_result({:error, %{kind: :seshat_memory_consent_refused}}), do: :ok
 
   defp grant_preview(m, party, decide) do
     previews =
@@ -356,7 +358,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
   end
 
   # Recount each revision independently. A partial addition leaves the
-  # original eligible, and a withdrawal removed both grants.
+  # original eligible, and a revocation removed both grants.
   defp expected_bodies(m) do
     Enum.find_value(length(m.addition)..0//-1, fn revision ->
       domains = m.domains ++ Enum.take(m.addition, revision)
@@ -429,6 +431,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
     assert row["consent"]["text"] =~ "Andrew — consented since"
     assert row["consent"]["body"] == p["body"]
     assert p["body"] =~ "missing marigold"
+    assert p["body"] =~ "Reason: never found"
     refute Jason.encode!(read(c.witness, "/v1/me/feedback")) =~ "marigold"
   end
 
@@ -437,24 +440,24 @@ defmodule OneiroiWeb.MemoryConsentTest do
     refute Map.has_key?(hidden(c), "consent")
   end
 
-  test "3 withdrawal closes the shown period and stale retries never reopen it", c do
+  test "3 revocation closes the shown period and stale retries never reopen it", c do
     recovery(c)
     p = give(c)
     from = DateTime.to_iso8601(Clock.now())
     Clock.Fake.advance(86_400)
-    decide(c, %{decision: "withdraw"})
-    decide(c, %{decision: "withdraw"})
+    decide(c, %{decision: "revoke"})
+    decide(c, %{decision: "revoke"})
     decide(c, %{decision: "give", confirm: p["confirm"]})
-    assert hidden(c)["consent"]["text"] =~ "withdrawn on"
+    assert hidden(c)["consent"]["text"] =~ "revoked on"
     assert page(c)["text"] =~ "Shown from #{from} to #{DateTime.to_iso8601(Clock.now())}"
     assert length(hd(Seshat.memory_filings(c.id)).consents) == 2
   end
 
-  test "a late projection cannot return a withdrawn snapshot on either operator route", c do
+  test "a late projection cannot return a revoked snapshot on either operator route", c do
     recovery(c)
     give(c)
     [before] = Seshat.memory_filings(c.id)
-    decide(c, %{decision: "withdraw"})
+    decide(c, %{decision: "revoke"})
 
     # Reproduce the interval between an append and the eventual fold.
     [afterwards] = Seshat.memory_filings(c.id)
@@ -476,17 +479,17 @@ defmodule OneiroiWeb.MemoryConsentTest do
     assert hd(Seshat.memory_filings(c.id)).consents == []
   end
 
-  test "5 duet and secrets need both owners, her withdrawal stops both operator payloads", c do
+  test "5 duet and secrets need both owners, her revocation stops both operator payloads", c do
     file(c, [cite(c, "place", "duet"), journal(c, "secrets")])
     give(c)
     hidden(c)
     hers(c)
     assert operator(c)["consent"]["body"] =~ "journal/"
-    {:ok, _} = her(c, "withdraw")
+    {:ok, _} = her(c, "revoke")
     hidden(c)
   end
 
-  test "5a three domains, two people, one grant each and the other grant survives withdrawal",
+  test "5a three domains, two people, one grant each and the other grant survives revocation",
        c do
     file(c, [book(c, "duet"), cite(c, "turn", "recovery"), journal(c, "secrets")])
     give(c)
@@ -495,8 +498,8 @@ defmodule OneiroiWeb.MemoryConsentTest do
     hers(c)
     body = operator(c)["consent"]["body"]
     assert body =~ "bookmark/1"
-    decide(c, %{decision: "withdraw"})
-    assert hidden(c)["consent"]["text"] =~ "Andrew — withdrawn"
+    decide(c, %{decision: "revoke"})
+    assert hidden(c)["consent"]["text"] =~ "Andrew — revoked"
     assert page(c)["text"] =~ "consented since"
     give(c)
     assert operator(c)["consent"]["body"] == body
@@ -514,7 +517,9 @@ defmodule OneiroiWeb.MemoryConsentTest do
     p = decide(c, %{decision: "give"})
     assert p["text"] =~ "cannot unread"
     assert p["text"] =~ "name and state"
-    decide(c, %{decision: "give", confirm: "wrong"}, 422)
+    error = decide(c, %{decision: "give", confirm: "wrong"}, 422)["error"]
+    assert error["remedy"] =~ "consent"
+    refute error["remedy"] =~ "filed"
     hidden(c)
     decide(c, %{decision: "give", confirm: p["confirm"]})
     assert operator(c)["consent"]["body"] == p["body"]
@@ -551,7 +556,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
     give(c)
     operator(c)
     assert snapshot.() == before
-    decide(c, %{decision: "withdraw"})
+    decide(c, %{decision: "revoke"})
     assert snapshot.() == before
   end
 
@@ -610,17 +615,19 @@ defmodule OneiroiWeb.MemoryConsentTest do
     assert hd(Seshat.memory_filings(c.id)).consents == []
   end
 
-  test "11 withdrawing an effect and withdrawing consent are independent", c do
+  test "11 withdrawing an effect and revoking consent are independent", c do
     recovery(c)
     add_found(c)
     give(c)
     hers(c)
     row = operator(c)
     assert row["consent"]["body"]
+    assert decide(c, %{decision: "withdraw"}, 422)["error"]["meaning"] =~ "revoke"
+    assert operator(c) == row
     {:ok, _} = move(c, "withdraw", %{})
     assert operator(c) == row
     effect = read(c.witness, c.page)["effect"]
-    decide(c, %{decision: "withdraw"})
+    decide(c, %{decision: "revoke"})
     hidden(c)
     assert read(c.witness, c.page)["effect"] == effect
   end
@@ -639,8 +646,20 @@ defmodule OneiroiWeb.MemoryConsentTest do
     Fixtures.declare_domains!(c.id, c.him.id, ~w(recovery duet))
     refusal = decide(c, %{decision: "give"}, 422) |> Jason.encode!()
 
-    for piece <- ["filing turn", "secrets", "domain_tag", path, "unclassified", "classify"],
-        do: assert(refusal =~ piece)
+    for text <- [refusal, page(c)["text"]] do
+      for piece <- [
+            "filing turn",
+            "secrets",
+            "ask her to tag",
+            path,
+            "unclassified",
+            "Propose a domain"
+          ],
+          do: assert(text =~ piece)
+
+      refute text =~ "domain_tag"
+      refute text =~ "use classify"
+    end
 
     refute refusal =~ "#place"
     assert {:error, _} = her(c, "ask")
@@ -660,11 +679,31 @@ defmodule OneiroiWeb.MemoryConsentTest do
     give(c)
     assert operator(c)["consent"]["body"] =~ path
     {:ok, _} = Seshat.classify(c.id, path, "resident:" <> c.id, "duet", "hers", c.her)
-    hidden(c)
+    assert hidden(c)["consent"]["text"] =~ "Withheld:"
     assert page(c)["text"] =~ "Currently withheld"
     hers(c)
     assert operator(c)["consent"]["body"] =~ path
     Fixtures.declare_domains!(c.id, c.him.id, ~w(recovery))
-    hidden(c)
+    assert hidden(c)["consent"]["text"] =~ "Withheld:"
+  end
+
+  test "a change of owners can also withhold a partial grant before the first showing", c do
+    file(c, [])
+    give(c)
+    refute hidden(c)["consent"]["text"] =~ "Withheld:"
+    tag(c, "filed", "duet")
+    assert hidden(c)["consent"]["text"] =~ "Withheld:"
+  end
+
+  test "both operator routes explain a block even when all remaining owners consented", c do
+    file(c, [cite(c, "place", "duet")], "recovery")
+    give(c)
+    hers(c)
+    assert operator(c)["consent"]["body"]
+    Fixtures.declare_domains!(c.id, c.him.id, ~w(duet))
+    text = hidden(c)["consent"]["text"]
+    assert text =~ "consented since"
+    assert text =~ "Withheld:"
+    refute text =~ "duet"
   end
 end

@@ -20,6 +20,18 @@ export const REASONS: MemoryReports['reasons'] = {
 
 export const reasonWord = (r: string) => r.replace(/_/g, ' ');
 
+/** Full instants as on Records' History and document pages. */
+export function localInstant(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString();
+}
+
+/** The server embeds UTC instants in status lines and at the start of effect moves.
+ * Never format a preview, a private body or the report itself. */
+export function localReportTimes(text: string): string {
+  return text.replace(/(?<=\b(?:[Ss]ince|on|from|to) |^)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z(?=\.(?:\s|$)|$| to | resident | witness )/gm, localInstant);
+}
+
 /** A filing's kind in words. */
 export const kindWord = (k: MemoryFiling['kind']) => (k === 'correction' ? 'Correction' : k === 'handling' ? 'Noun handling' : 'Not found');
 
@@ -40,7 +52,7 @@ export const whose = (party: string, name: string) => (party === 'witness' ? 'yo
 /** A notice in a line (seshat#139): what it names, to whom, and its read state, which its two parties alone see. */
 export function noticeLine(n: MemoryNotice, name: string): string {
   const what = n.kind === 'write' ? `a write to ${n.path ?? 'a document'}` : `${n.filing === null ? 'a correction' : `correction ${n.filing}`} to ${n.subject ?? 'a record'}`;
-  const read = n.read_at ? `opened ${new Date(n.read_at).toLocaleString()}` : 'unread';
+  const read = n.read_at ? `opened ${localInstant(n.read_at)}` : 'unread';
   return `To ${whose(n.to, name)} · ${what} · ${read}`;
 }
 

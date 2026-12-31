@@ -17,7 +17,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ConsentOwners do
   @common %{"kind" => "common_room"}
 
   @doc "The dyad, current owners and every piece that cannot be released."
-  def resolve(%{resident_id: id} = f, addition) do
+  def resolve(%{resident_id: id} = f, addition, viewer) do
     {:ok, resident} = AgathosDaimon.fetch(id)
     ids = %{"resident" => id, "witness" => resident.account_id}
 
@@ -36,7 +36,7 @@ defmodule Oneiroi.Seshat.MemoryReports.ConsentOwners do
     checks =
       f
       |> pieces(resident.slug, addition)
-      |> Enum.flat_map(&check(&1, people, declared))
+      |> Enum.flat_map(&check(&1, people, declared, viewer))
       |> Enum.uniq()
 
     owners = for {:owner, role} <- checks, do: role
@@ -45,14 +45,14 @@ defmodule Oneiroi.Seshat.MemoryReports.ConsentOwners do
     %{ids: ids, names: names, owners: Enum.sort(owners), blockers: blockers}
   end
 
-  defp check({name, {labels, call}}, people, declared) do
+  defp check({name, {labels, call}}, people, declared, viewer) do
     for label <- present(labels), label != @common do
       case owner(label, people, declared) do
         {:undeclared, domain} ->
-          {:blocked, "#{name} (undeclared domain #{domain}) — use #{remedy(call)}."}
+          {:blocked, "#{name} (undeclared domain #{domain}) — #{hint(viewer, remedy(call))}."}
 
         {:blocked, why} ->
-          {:blocked, "#{name} (#{why}) — use #{call}."}
+          {:blocked, "#{name} (#{why}) — #{hint(viewer, call)}."}
 
         owner ->
           owner
@@ -63,6 +63,13 @@ defmodule Oneiroi.Seshat.MemoryReports.ConsentOwners do
   # A noun's narrowing adds labels and cannot erase an undeclared one.
   defp remedy("noun_record"), do: "contract_propose"
   defp remedy(call), do: call
+
+  defp hint(:resident, call), do: "use " <> call
+  defp hint(:witness, "domain_tag"), do: "ask her to tag this turn"
+  defp hint(:witness, "domain_tag on " <> source), do: "ask her to tag " <> source
+  defp hint(:witness, "contract_propose"), do: "propose declaring this domain in the agreement"
+  defp hint(:witness, "noun_record"), do: "ask her to narrow this noun part"
+  defp hint(:witness, _), do: "choose Propose a domain in Records"
 
   defp present([_ | _] = labels), do: labels
   defp present(_), do: [:unclassified]

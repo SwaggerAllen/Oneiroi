@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.MemoryReports do
   defexport(consent_history(id, number), do: Consent.history(id, number))
 
   @doc "The dyad’s consent readback."
-  defexport(consent_state(filing), do: Consent.state(filing))
+  defexport(consent_state(filing, viewer), do: Consent.state(filing, viewer))
 
   @doc "Unanswered asks for one party (brain/needs_you#2)."
   defexport(consent_asks(id, party), do: Consent.asks(id, party))

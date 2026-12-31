@@ -18,7 +18,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
   alias Oneiroi.Seshat.Store.MemoryFiling
 
-  @warning "The operator will see this whole private part once all owners consent. Withdrawing stops future showing but cannot unread what was read. Once one owner consents, the operator sees every owner’s name and state, even before the others agree."
+  @warning "The operator will see this whole private part once all owners consent. Revoking consent stops future showing but cannot unread what was read. Once one owner consents, the operator sees every owner’s name and state, even before the others agree."
 
   def decide(id, attrs, actor, turn) do
     with :ok <- party(id, actor),
@@ -26,7 +26,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
          %MemoryFiling{} = f <- filing(id, attrs["number"]) do
       by = Atom.to_string(actor.kind)
       owner = if attrs["decision"] == "ask", do: other(by), else: by
-      c = context(f)
+      c = context(f, actor.kind)
 
       with :ok <- authorize(c, attrs["decision"], owner) do
         answer(c, attrs, owner, actor, turn)
@@ -58,8 +58,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
       not is_integer(a["number"]) ->
         refuse("number must be a filing number")
 
-      a["decision"] not in ~w(give withdraw ask decline) ->
-        refuse("decision must be give, withdraw, ask or decline")
+      a["decision"] not in ~w(give revoke ask decline) ->
+        refuse("decision must be give, revoke, ask or decline")
 
       Map.has_key?(a, "confirm") and (a["decision"] != "give" or not is_binary(a["confirm"])) ->
         refuse("confirm must be the preview code for give only")
@@ -69,8 +69,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     end
   end
 
-  defp authorize(c, "withdraw", owner) do
-    if latest(c, owner), do: :ok, else: refuse("There is no consent of yours to withdraw.")
+  defp authorize(c, "revoke", owner) do
+    if latest(c, owner), do: :ok, else: refuse("There is no consent of yours to revoke.")
   end
 
   defp authorize(c, "decline", owner) do
@@ -126,6 +126,8 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   end
 
   defp answer(c, %{"decision" => decision}, owner, actor, turn) do
+    # Keep the recorded decision and retry key compatible with earlier events.
+    decision = if decision == "revoke", do: "withdraw", else: decision
     key = digest({owner, decision, (turn && Map.get(turn, :turn_ref)) || length(c.f.consents)})
 
     if repeated?(c, owner, key) or
@@ -190,7 +192,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
          )}
 
       f ->
-        {:ok, context(f)}
+        {:ok, context(f, command.actor.kind)}
     end
   end
 
@@ -198,7 +200,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   defp readback(c), do: {:ok, %{text: describe(c)}}
 
   defp refuse(text),
-    do: {:error, Error.new(:seshat_memory_args, :seshat_memory_consent_refused, named: text)}
+    do:
+      {:error,
+       Error.new(:seshat_memory_consent_refused, :seshat_memory_consent_refusal, named: text)}
 
   defp other("resident"), do: "witness"
   defp other("witness"), do: "resident"
@@ -216,13 +220,10 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     end
   end
 
-  defp context(f) do
-    addition = f.effect && f.effect["citation"]
-    context(f, addition)
-  end
+  defp context(f, viewer), do: version(f, get_in(f.effect, ["citation"]), viewer)
 
-  defp context(f, addition) do
-    ConsentOwners.resolve(f, addition)
+  defp version(f, addition, viewer) do
+    ConsentOwners.resolve(f, addition, viewer)
     |> Map.merge(%{f: f, revision: if(addition, do: 1, else: 0), addition: addition})
   end
 
@@ -239,7 +240,12 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     do: lines(["Record: " <> f.subject, "Old: " <> f.old, "New: " <> f.new, reason(f)])
 
   defp private_part(f, _), do: lines(["Subject: " <> f.subject, reason(f)])
-  defp reason(f), do: "Reason: " <> f.reason <> if(f.other, do: " — " <> f.other, else: "")
+
+  defp reason(f),
+    do:
+      "Reason: " <>
+        String.replace(f.reason, "_", " ") <> if(f.other, do: " — " <> f.other, else: "")
+
   defp found(nil), do: nil
   defp found(citation), do: "Where it turned up: " <> citation
   defp lines(parts), do: parts |> Enum.reject(&is_nil/1) |> Enum.join("\n")
@@ -301,7 +307,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
 
     case {c.blockers, bodies, c.revision} do
       {[], [body], _} when is_binary(body) -> {c, body}
-      {_, _, 1} -> released(context(c.f, nil))
+      {_, _, 1} -> released(version(c.f, nil, :resident))
       _ -> nil
     end
   end
@@ -316,10 +322,24 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   def operator(key) do
     if c = consented_filing(key) do
       case released(c) do
-        nil -> %{text: statuses(c)}
+        nil -> %{text: withheld(c)}
         {shown, body} -> %{text: statuses(shown), body: body}
       end
     end
+  end
+
+  defp withheld(c) do
+    # An ask or decline changes no grant. A grant can fall outside the
+    # current owner set even before the first unanimous release.
+    last = Enum.find(Enum.reverse(c.f.consents), &(&1["decision"] in ~w(give withdraw)))
+    displaced = Enum.any?(~w(resident witness) -- c.owners, &grant(c, &1))
+
+    note =
+      if c.blockers != [] or displaced or last["showing"] do
+        "Withheld: the filing’s owners or classifications have changed since consent."
+      end
+
+    lines([statuses(c), note] -- [""])
   end
 
   defp consented_filing(nil), do: nil
@@ -330,7 +350,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
          %MemoryFiling{} = f <- filing(id, n),
          true <- Enum.any?(f.consents, &(&1["decision"] == "give")),
          true <- caught_up?(f) do
-      context(f)
+      context(f, :resident)
     else
       _ -> nil
     end
@@ -347,13 +367,13 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     ledger.consents[f.number] == MapSet.new(f.consents, & &1["request"])
   end
 
-  def state(f) do
-    c = context(f)
+  def state(f, viewer) do
+    c = context(f, viewer)
 
     %{
       text: describe(c),
       can_give: ("witness" in c.owners or c.blockers != []) and is_nil(grant(c, "witness")),
-      can_withdraw: match?(%{"decision" => "give"}, latest(c, "witness")),
+      can_revoke: match?(%{"decision" => "give"}, latest(c, "witness")),
       can_decline: not is_nil(pending(c, "witness")),
       can_ask:
         f.filed_by == "witness" and ("resident" in c.owners or c.blockers != []) and
@@ -365,7 +385,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     Enum.map_join(c.owners, "\n", fn owner ->
       status =
         case latest(c, owner) do
-          %{"decision" => "withdraw", "at" => at} -> "withdrawn on #{at}"
+          %{"decision" => "withdraw", "at" => at} -> "revoked on #{at}"
           %{"revision" => rev, "at" => at} when rev == c.revision -> "consented since #{at}"
           _ -> "outstanding"
         end
@@ -378,7 +398,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
     addition =
       if c.addition && (c.blockers != [] or not Enum.all?(c.owners, &grant(c, &1))) do
         "Where it turned up needs separate consent.\nOriginal filing:\n" <>
-          statuses(context(c.f, nil))
+          statuses(version(c.f, nil, :resident))
       end
 
     answers =

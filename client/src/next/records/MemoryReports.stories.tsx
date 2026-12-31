@@ -26,7 +26,7 @@ export const ReadWhole: Story = {
   parameters: env({ subject, api: {
     memoryReport: readback(),
     memoryConsent: (_id, _n, decision, confirm) => decision === 'give' && !confirm
-      ? { text: 'Withdrawal stops future showing. It cannot unread what was read. The operator sees each owner and their state after the first consent.', body: 'Record: notes/the-lake.md\nOld: a Monday\nNew: a Tuesday\nReason: date', confirm: 'shown' }
+      ? { text: 'Revoking consent stops future showing. It cannot unread what was read. The operator sees each owner and their state after the first consent.', body: 'Record: notes/the-lake.md\nOld: a Monday\nNew: a Tuesday\nReason: date', confirm: 'shown' }
       : { text: decision === 'give' ? 'You consented.' : 'You said no.' },
   } }),
 };
@@ -35,8 +35,8 @@ export const Consented: Story = {
   render: ReadWhole.render,
   parameters: env({ subject, api: { memoryReport: readback(filing({
     number: 3,
-    consent: { text: 'Andrew and Mira consented on 2026-12-11. Shown since 2026-12-11.', can_give: false, can_decline: false, can_withdraw: true, can_ask: false },
-  })) } }),
+    consent: { text: 'Andrew and Mira consented since 2026-12-11T08:02:03Z. Shown since 2026-12-11T08:02:03Z.', can_give: false, can_decline: false, can_revoke: true, can_ask: false },
+  })), memoryConsent: { text: 'You revoked consent.' } } }),
 };
 
 /** A not-found read whole: the platform got her account, screened, and none of the places she looked. */

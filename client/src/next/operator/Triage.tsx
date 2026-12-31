@@ -6,6 +6,7 @@ import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, 
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { localReportTimes } from '../records/memory';
 import { PatternCounts } from '../records/RetrievalPatterns';
 import { operatorKey } from './keys';
 
@@ -169,7 +170,7 @@ function Consent({ consent }: { consent: NonNullable<TriagedReport['consent']> }
   return (
     <section className={css.stack} aria-label="Private part consent">
       <strong>{consent.body ? 'Consented private part' : 'Private part consent'}</strong>
-      <p className={css.note} style={{ whiteSpace: 'pre-wrap' }}>{consent.text}</p>
+      <p className={css.note} style={{ whiteSpace: 'pre-wrap' }}>{localReportTimes(consent.text)}</p>
       {consent.body && <p className={css.reportBody}>{consent.body}</p>}
     </section>
   );

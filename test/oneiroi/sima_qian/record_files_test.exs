@@ -227,6 +227,10 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
     copy = text(c.r, path)
     assert copy =~ "private: true"
     assert copy =~ "witness consented"
+    {:ok, _} = Oneiroi.Seshat.memory_consent(id, %{give | "decision" => "revoke"}, c.witness, nil)
+    drain()
+    copy = text(c.r, path)
+    assert copy =~ "witness revoked consent"
     refute copy =~ "marigold"
   end
 

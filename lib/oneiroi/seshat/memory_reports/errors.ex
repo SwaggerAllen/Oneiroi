@@ -9,6 +9,10 @@ defmodule Oneiroi.Seshat.MemoryReports.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      {:seshat_memory_consent_refused,
+       "the requested consent decision could not be recorded (seshat/memory_reports#8, #9)",
+       remedy:
+         "Review the filing’s consent status and address the reason given before trying again."},
       {:seshat_memory_args,
        "a memory report's arguments name what it is, each in its shape: kind, reason, account and, for a correction, subject, old and new, or for a not-found, what and where you looked (seshat#134)",
        remedy: "give the one named, in the shape named; nothing was filed"},
