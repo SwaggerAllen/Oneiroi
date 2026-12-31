@@ -314,11 +314,13 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
       # the transcript search's (its approximate argument), seshat#198 the
       # library search's, and task #150 presence's (brain/bookmarks#3: both
       # actions name their pass) and the queue's (its edit cites
-      # sunna/queue#31, its opening and templates the plugins' fields).
+      # sunna/queue#31, its opening and templates the plugins' fields), and
+      # task #256 the journal's and the scene's (seshat/journal#2: a repeat is
+      # the row there, and the same call again is safe).
       # definitions_golden pins their current bytes.
       for original <- rebuilt[style],
           name = original["function"]["name"],
-          name not in ~w(contract platform document household transcript library presence queue),
+          name not in ~w(contract platform document household transcript library presence queue journal scene),
           style == "folded" or name not in ~w(book household memory seed) do
         old =
           if style == "expanded" and name == "bookmark", do: staging_bookmark(), else: original

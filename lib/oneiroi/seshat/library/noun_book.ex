@@ -169,6 +169,11 @@ defmodule Oneiroi.Seshat.Library.NounBook do
       {:ok, _events} ->
         :ok
 
+      # Recorded, its read copy late: the rows are recorded, and nothing
+      # is said to have failed (seshat/library#7).
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
       {:error, e} = error ->
         Logger.warning(
           "seshat: a noun history save's rows were not recorded (Oneiroi.Seshat.Library.NounBook.record/6); the next import mends them (seshat/library#2)",

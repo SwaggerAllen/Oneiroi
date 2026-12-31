@@ -477,6 +477,13 @@ defmodule OneiroiWeb.ResidentController do
          {:ok, token} <- Oneiroi.AgathosDaimon.register_adapter(id, name, role, actor(conn)) do
       conn |> put_status(201) |> json(%{adapter: name, role: role, token: token})
     else
+      # Recorded, its read copy behind: the token is shown this once all
+      # the same, with a word that it works in a moment (conventions §8).
+      {:ok, token, :not_ready_yet} ->
+        conn
+        |> put_status(201)
+        |> json(%{adapter: name, role: role, token: token, note: not_ready_yet()})
+
       false ->
         error(
           conn,

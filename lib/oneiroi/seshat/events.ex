@@ -29,8 +29,11 @@ defmodule Oneiroi.Seshat.Events do
     # reference was copied from, `%{citation, commit}` for a document or
     # code, `%{citation, render, digest}` for a record, never its words;
     # nil on every earlier write and on every write that copied nothing.
+    # Version 6 adds `edit` (seshat/library#8): the digest of the edit
+    # request this version came from, so an exact repeat of it is known
+    # in the aggregate; nil on every earlier write and on a whole write.
     use Oneiroi.Event,
-      version: 5,
+      version: 6,
       fields: [
         :id,
         :path,
@@ -44,7 +47,8 @@ defmodule Oneiroi.Seshat.Events do
         :composed_for,
         :lineage,
         :registers,
-        :source
+        :source,
+        :edit
       ],
       added: [
         :note,
@@ -54,7 +58,8 @@ defmodule Oneiroi.Seshat.Events do
         :composed_for,
         :lineage,
         :registers,
-        :source
+        :source,
+        :edit
       ]
   end
 

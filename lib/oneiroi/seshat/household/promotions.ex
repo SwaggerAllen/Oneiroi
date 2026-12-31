@@ -52,7 +52,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
          :ok <- Workspace.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
-         {:ok, path, sha} <- published(id, from, attrs["commit"], attrs["note"], actor),
+         {:ok, path, sha, pending} <- published(id, from, attrs["commit"], attrs["note"], actor),
          {:ok, title, words} <- words_at(id, path, sha),
          copy = "shared/#{slug}/#{path}",
          {:ok, _view} <- Workspace.provision_for_write(w) do
@@ -68,6 +68,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
       Workspace.under_lock(w, &mirrored(actor, w, &1, snapshot))
       |> thread(actor, w, copy, {title, attrs["task"]})
+      |> line_pending(pending)
     end
   end
 
@@ -222,8 +223,14 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   defp terms_ok(_terms),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_terms)}
 
+  # A publication recorded whose PUBLISHED.md line is pending is one
+  # (seshat/library#7): the copy is made, and its answer says the line is.
+  defp line_pending({:ok, %{} = p}, pending), do: {:ok, Map.put(p, :line_pending, pending)}
+  defp line_pending(other, _pending), do: other
+
   # The commit published: the one named, or her latest draft; one she
-  # published already is promoted as it stands.
+  # published already is promoted as it stands; `pending` when the
+  # publication's line in PUBLISHED.md is not written yet.
   defp published(resident_id, from, commit, note, actor) do
     case Library.published_publish(
            resident_id,
@@ -232,13 +239,13 @@ defmodule Oneiroi.Seshat.Household.Promotions do
            note || "Promoted to the house.",
            actor
          ) do
-      {:ok, %{path: path, commit: sha}} ->
-        {:ok, path, sha}
+      {:ok, %{path: path, commit: sha} = p} ->
+        {:ok, path, sha, Map.get(p, :pending, false)}
 
       {:error, %{kind: :seshat_publish_already}} = already ->
         case Library.published_latest(resident_id, from) do
           nil -> already
-          sha -> {:ok, from, sha}
+          sha -> {:ok, from, sha, false}
         end
 
       refused ->

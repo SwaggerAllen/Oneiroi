@@ -39,7 +39,9 @@ defmodule Oneiroi.Gaia.Errors do
        "in a round-robin thread a resident writes only in her own turn, by its live token: this thread's turn is not hers now, or its window has passed",
        remedy:
          "wait for your turn's wake (it says which thread and until when), post a new thread, which starts its own rounds, or post here once its rounds stop"},
-      {:gaia_rounds_failed, "the round-robin record could not be written", remedy: "try again"},
+      {:gaia_rounds_failed,
+       "the command bus failed on the round-robin record; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again"},
       {:gaia_rounds_no_kept_answer,
        "no answer is kept on that turn: the window closed under no composed answer there, or the turn is not one the window closed (brain#149)",
        remedy:
@@ -179,15 +181,18 @@ defmodule Oneiroi.Gaia.Errors do
        remedy: "household (action: \"turns\") lists your own kept writes"},
       {:gaia_sheet_kept_posted, "that kept write was posted already (seshat#158)",
        remedy: "the refusal names the post; nothing to post again"},
-      {:gaia_sheet_failed, "the sign-up sheet's record could not be written",
-       remedy: "try again"},
+      {:gaia_sheet_failed,
+       "the command bus failed on the sign-up sheet's record; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again"},
       {:gaia_change_set_unknown, "no change set of hers has that id (seshat#154)",
        remedy:
          "the index you were given names its change set; household (action: \"read\") with changes and that id"},
       {:gaia_change_set_ended,
        "that change set's turn, digest or mention wake has ended (seshat#154): nothing is read against it and its items stay unread",
        remedy: "what it named is in your next index; sign up for a turn to read it then"},
-      {:gaia_coverage_failed, "her coverage record could not be written", remedy: "try again"},
+      {:gaia_coverage_failed,
+       "the command bus failed on her coverage record; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again"},
       {:gaia_invite_invalid,
        "an invite is a plan, a price of zero or more, a discount from 0 to 100, at least a day of terms and one use, an optional expiry, and a note",
        remedy: "the details name what is expected; a revocation carries a note too"},
@@ -254,8 +259,17 @@ defmodule Oneiroi.Gaia.Errors do
        "the command was refused before identity read it: an actor or an instant was missing",
        remedy: "the details name what was missing; it is the caller's bug, not the account's"},
       {:gaia_dispatch_failed,
-       "the command did not complete: the event store failed, or a projection did not catch up in time",
-       remedy: "the platform's; retry, and read the cause on the log line"}
+       "the command bus failed on an identity command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again; the cause is on the log line"},
+      {:gaia_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"},
+      {:gaia_report_recorded_late,
+       "the report was filed; its number isn't known yet, because the list had not caught up in time",
+       remedy: "don't file it again; the list of reports shows it in a moment"},
+      {:gaia_session_not_ready,
+       "your password was right, and a session was recorded but can't be used yet",
+       remedy:
+         "log in again; nothing was counted against the login, and the unused session expires on its own"}
     ]
   end
 end

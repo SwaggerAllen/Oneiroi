@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.FreeTimeMissedShownTest do
     Clock.Fake.put(at)
 
     assert {:ok, _} =
-             Commands.schedule_dispatch(%Commands.RecordFreeTime{
+             Commands.schedule_dispatch_sited(%Commands.RecordFreeTime{
                actor: Actor.platform(),
                at: at,
                id: id,

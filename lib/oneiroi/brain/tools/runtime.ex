@@ -1130,20 +1130,38 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp record_reach(_turn, nil), do: :ok
 
+  # The reach's record comes after the call's work, its answer already
+  # given (brain/tools#20): recorded with the read copy late is recorded, and a
+  # record that failed is logged, never the call's failure.
   defp record_reach(turn, action) do
     ref = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
-    Kumbukumbu.record_context(
-      turn.resident_id,
-      turn.session_key,
-      turn.turn_ref,
-      [],
-      turn.resident,
-      reach_evidence: %{
-        append: Map.put(action, :capture_id, ref),
-        fallback: Toolkit.reach_context_incomplete(turn.slug)
-      }
-    )
+    case Kumbukumbu.record_context(
+           turn.resident_id,
+           turn.session_key,
+           turn.turn_ref,
+           [],
+           turn.resident,
+           reach_evidence: %{
+             append: Map.put(action, :capture_id, ref),
+             fallback: Toolkit.reach_context_incomplete(turn.slug)
+           }
+         ) do
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning(
+          "brain: a tool call's reach was not recorded",
+          [component: "brain"] ++
+            if(match?(%{kind: _, site: _}, reason), do: Oneiroi.Error.metadata(reason), else: [])
+        )
+
+        :ok
+
+      _recorded ->
+        :ok
+    end
   end
 
   defp apply_turn_update({:turn_update, words, turn}, _original), do: {words, turn}
@@ -1929,13 +1947,30 @@ defmodule Oneiroi.Brain.Tools.Runtime do
       mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)
 
+      # The exception's class and its stack (brain/tools#20), never its message
+      # or the call's arguments, which can hold private words.
       Logger.error(
         "brain: a tool raised in its handler",
         error_kind: failure.kind,
-        error_site: failure.site
+        error_site: failure.site,
+        error_class: inspect(exception.__struct__),
+        error_stack: Exception.format_stacktrace(__STACKTRACE__)
       )
 
+      raised_answer(name, match?(%Spec{kind: :write}, spec(name)))
+  end
+
+  # A tool that writes may have written before it raised, so its answer
+  # never opens "Not done:", which means nothing was done (brain#10): it
+  # says whether anything changed isn't known. One that only reads did
+  # nothing, and says so.
+  @doc false
+  def raised_answer(name, true),
+    do:
+      "It isn't known whether #{name} changed anything: it failed inside the platform after it started, not by anything you did, and it is logged for the platform's team. Read what it was writing before trying again."
+
+  def raised_answer(name, false),
+    do:
       Toolkit.not_done() <>
         "the tool #{name} failed inside the platform, not by anything you did; it is logged for the platform's team. Carry on without it."
-  end
 end
