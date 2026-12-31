@@ -37,6 +37,9 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
   @doc "Her library aggregate's state, read from its stream."
   @callback state(resident_id :: String.t()) :: map()
 
+  @doc "Parsed conversation sections and the first damaged marker (seshat/citations#25)."
+  @callback message_sections(binary()) :: map()
+
   @doc "Writes many documents in one commit (`Library.Documents.write_all/4`)."
   @callback write_all(
               resident_id :: String.t(),

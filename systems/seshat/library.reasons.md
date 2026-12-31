@@ -358,6 +358,7 @@ these conversations; she writes into her own kind with her own tool.
 The listing answering her shelf is what makes the folder visible to
 him at all: the tree read only the system's kinds, so a kind of hers
 with documents in it never showed.
+Text until PR #541.
 
 ## seshat#66
 An exchange with a person goes on, and she reads it best as one
@@ -371,6 +372,7 @@ dates inside the pasted text are the conversation's own and stay as he
 pasted them. Nothing earlier is touched, so every version is the one
 before plus a section, and an edit to earlier words is the editor's
 (seshat#55), a separate act with its own note.
+Text until PR #541.
 
 ## seshat#85
 Public by explicit act, one commit at a time, because a folder setting

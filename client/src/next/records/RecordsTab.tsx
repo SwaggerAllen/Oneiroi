@@ -12,7 +12,7 @@ import { FolderSettings } from './FolderSettings';
 import { History } from './History';
 import { ImportBook } from './ImportBook';
 import { MemoryReportsPage, Readback } from './MemoryReports';
-import { PasteConversation } from './PasteConversation';
+import { AddMessage } from './AddMessage';
 import * as css from './records.css';
 import { Nouns } from './Nouns';
 import { Tree } from './Tree';
@@ -58,7 +58,7 @@ export function RecordsTab({ residentId, path }: { residentId: string; path: str
   } else if (path === 'new') {
     page = <AddDocument residentId={residentId} onAdded={(p) => push(`doc/${p}`)} onBack={back} />;
   } else if (path === 'paste') {
-    page = <PasteConversation residentId={residentId} onAdded={(p) => push(`doc/${p}`)} onBack={back} />;
+    page = <AddMessage key={residentId} residentId={residentId} onCite={openCite} onBack={back} />;
   } else if (path === 'book') {
     page = <ImportBook residentId={residentId} onImported={(p) => push(`doc/${p}`)} onBack={back} />;
   } else if (path === 'reports') {

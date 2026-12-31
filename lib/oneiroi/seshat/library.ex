@@ -540,7 +540,7 @@ defmodule Oneiroi.Seshat.Library do
   defexport(passage_splitter_chunk(text, bound), do: PassageSplitter.chunk(text, bound))
 
   @doc """
-  Pastes a conversation. `%{"path" => p, "text" => t}` appends to the conversation at `p`, under `human-correspondence/`; `%{"with" => who, "title" => title, "text" => t}` starts a new one, its path made from the title (or from whom it is with), never over a document already there. `{:ok, %{path, kind, created, changed, indexed}}`.
+  Adds one message to a witness conversation (seshat/library#25).
   """
   defexport(pastes_paste(resident_id, attrs, actor), do: Pastes.paste(resident_id, attrs, actor))
 

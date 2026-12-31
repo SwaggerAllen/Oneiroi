@@ -201,7 +201,7 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   (gaia#45) before anything else. A record
   just written or moved is read again for a moment until it is
   registered.
-- **Import a book** (`book`, under Paste a conversation, seshat#98; the
+- **Import a book** (`book`, under Add a message, seshat#98; the
   witness, 2026-11-19: an upload button, his alone): a DRM-free EPUB and
   its rights note (public domain, shareable in the house, or bought
   DRM-free), a caveat optional; Import it sends the file and opens the
@@ -209,26 +209,10 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   each and her place. The book lands in books/, a chapter a document,
   shown in the tree like any folder. Not built: removing a book, and
   reading it in the client beyond the documents themselves.
-- **Paste a conversation** (`paste`, under Add a document, seshat#65,
-  #66): an exchange you are having with someone, pasted into her
-  human-correspondence/ folder. Choose a new conversation (who it is
-  with, and a title, optional) or one already there, paste, and save; a
-  paste into an existing one is added at its end under the date, and the
-  document opens. Each paste is a version of yours with its note. While
-  she has no human-correspondence kind the page says so and saves
-  nothing. Her own kinds' folders show in the tree now that the library
-  listing carries her shelf. A document in human-correspondence/ shows
-  each line on its own line (markdown would join a conversation's lines
-  into one paragraph); the file itself is kept as pasted. Checked in a
-  browser on the local server: a new conversation saved, a second paste
-  added under its date, and a repeat of an existing conversation's name
-  refused rather than overwritten.
-- **Add a message** (proposed by task #202's decision transfer, not built;
-  client#190, seshat/library#25 to #34): it takes Paste a conversation's
-  place, under Add a document, and Import a book then sits under Add a
-  message. One message an add: a new conversation (who it is with, and a
+- **Add a message** (`paste`, under Add a document, client#190,
+  seshat/library#25 to #34). Choose a new conversation (who it is with, and a
   title, optional) or one already there; From, a plain line of text;
-  Written, the browser's now with its offset on open; an optional link;
+  Written, a text field with the browser's offset and a Now button; an optional link;
   the text. The server builds the message's section and places it in
   written order; the document opens on the first add. States:
   - *Batch warning* on text that looks like several messages, "about n",
@@ -250,10 +234,9 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
     "Added at the end: this conversation was edited by hand at line N,
     so it couldn't be placed in order."
   - *Refused*: nothing cleared, focus on the message that explains it.
-  - Narrow screens, keyboard and focus as the rest of the page. Not
-    decided: a sticky Add on long conversations (the build's).
-- **A message in the viewer** (proposed by task #202's decision
-  transfer, not built, and accepted by its review; client#191): in a
+  - Add stays visible while a long conversation scrolls. Without her
+    human-correspondence kind, the form explains what is missing.
+- **A message in the viewer** (client#191): in a
   human-correspondence/ document, each message section's marker line is
   not shown, and its added line reads as plain small text without its
   `<sub>` tags; the file is unchanged.

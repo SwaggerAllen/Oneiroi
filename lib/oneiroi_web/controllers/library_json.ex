@@ -13,12 +13,99 @@ defmodule OneiroiWeb.LibraryJSON do
 
   alias OpenApiSpex.{Reference, Schema}
 
+  @section %Schema{
+    type: :object,
+    required: [:id, :from, :written, :added],
+    properties: %{
+      id: %Schema{type: :string, format: :uuid},
+      from: %Schema{type: :string},
+      written: %Schema{type: :string},
+      added: %Schema{type: :string}
+    }
+  }
+  @paste_error %Schema{
+    type: :object,
+    required: [:error],
+    properties: %{
+      error: %Schema{
+        type: :object,
+        required: [:kind, :site, :meaning, :remedy],
+        properties: %{
+          kind: %Schema{type: :string},
+          site: %Schema{type: :string},
+          meaning: %Schema{type: :string},
+          remedy: %Schema{type: :string},
+          details: %Schema{
+            type: :object,
+            properties: %{
+              path: %Schema{type: :string},
+              section: @section,
+              earlier: %Schema{
+                type: :object,
+                required: [:from, :written, :path],
+                properties: %{
+                  from: %Schema{type: :string},
+                  written: %Schema{type: :string},
+                  path: %Schema{type: :string}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  @paste_request %Schema{
+    type: :object,
+    required: [:text, :from, :written_at, :submission],
+    properties: %{
+      text: %Schema{type: :string},
+      from: %Schema{type: :string, maxLength: 200},
+      written_at: %Schema{
+        type: :string,
+        description: "RFC 3339 with offset, seconds optional"
+      },
+      submission: %Schema{type: :string, format: :uuid},
+      link: %Schema{type: :string, maxLength: 2000},
+      confirm_duplicate: %Schema{type: :boolean},
+      path: %Schema{type: :string},
+      with: %Schema{type: :string, maxLength: 200},
+      title: %Schema{type: :string, maxLength: 200}
+    }
+  }
+  @paste_answer %Schema{
+    type: :object,
+    required: [:path, :kind, :created, :changed, :indexed, :section, :placement],
+    properties: %{
+      path: %Schema{type: :string},
+      kind: %Schema{type: :string},
+      created: %Schema{type: :boolean},
+      changed: %Schema{type: :boolean},
+      indexed: %Schema{type: :boolean, description: "An index run was requested"},
+      replayed: %Schema{type: :boolean},
+      section: @section,
+      placement: %Schema{
+        type: :object,
+        required: [:at],
+        properties: %{
+          at: %Schema{type: :string, enum: ["between", "end"]},
+          later: %Schema{type: :integer},
+          reason: %Schema{type: :string, enum: ["unparseable"]},
+          line: %Schema{type: :integer}
+        }
+      }
+    }
+  }
+
   @doc "The named schemas this module's shapes are, for the document's `components`."
   @spec schemas() :: %{String.t() => Schema.t()}
   def schemas do
     %{
       "LibraryDocument" => document_schema(),
       "ShelfKind" => shelf_kind_schema(),
+      "PasteRequest" => @paste_request,
+      "PasteAnswer" => @paste_answer,
+      "PasteError" => @paste_error,
       "LibraryIndex" => index_schema(),
       "LibraryHit" => hit_schema(),
       "Pieces" => pieces_schema(),

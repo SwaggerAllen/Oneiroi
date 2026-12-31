@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -23,6 +24,7 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
   alias Oneiroi.Seshat.Citations.IdentityRebuild
   alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Citations.RewriteMaps
+  alias Oneiroi.Seshat.Library.MessageSections
   alias Oneiroi.SimaQian
 
   setup do
@@ -153,5 +155,187 @@ defmodule Oneiroi.Seshat.CitationMigrationTest do
     assert entry.new == "#{s}@new.example:writing/target.md"
     assert words(w.id, "writing/full.md") == "At #{s}@new.example:writing/target.md.\n"
     assert List.last(RewriteMaps.all(repo)).act == "rename"
+  end
+
+  defp conversation(w, andrew, text) do
+    FakeClock.put(~U[2026-12-15 20:00:00.000000Z])
+    {:ok, _} = Seshat.define_kind(w.id, %{"kind" => "human-correspondence"}, "for Sam", w.actor)
+
+    attrs = %{
+      "with" => "Sam",
+      "from" => "Sam",
+      "text" => text,
+      "written_at" => "2026-12-14T09:05-08:00",
+      "submission" => Ecto.UUID.generate()
+    }
+
+    {:ok, %{path: path}} = Seshat.paste_correspondence(w.id, attrs, andrew)
+    path
+  end
+
+  test "36 restore keeps Sam’s section byte for byte and still checks the preamble",
+       %{wren: w, andrew: andrew} do
+    {:ok, _} = Seshat.write(w.id, "writing/target.md", "# Target\n", w.actor)
+    short = "#{w.slug}:writing/target"
+    missing = "#{w.slug}:writing/no-such-piece"
+
+    path =
+      conversation(
+        w,
+        andrew,
+        "see #{w.slug}:bookmark/42, #{missing} and sunna#151. Also #{short}"
+      )
+
+    original = words(w.id, path)
+    {:ok, %{current: hash}} = Seshat.versions(w.id, path)
+
+    # These versions predate enforcement. A string inside and outside
+    # the message must be treated differently, even when identical.
+    {:ok, _} = Seshat.write(w.id, path, "See #{short}\n" <> original, w.actor)
+    {:ok, %{current: rewrite}} = Seshat.versions(w.id, path)
+    {:ok, _} = Seshat.write(w.id, path, "See #{missing}\n" <> original, w.actor)
+    {:ok, %{current: refuse}} = Seshat.versions(w.id, path)
+    {:ok, _} = Seshat.write(w.id, path, "removed by hand\n", w.actor)
+    {:ok, _} = IdentityRebuild.run_all()
+    configure(%{{:apsu, :server_name} => "home.example"})
+    {:ok, %{done: true}} = CitationMigration.run_all()
+    assert AtWrite.enforced?()
+
+    assert {:error, %{kind: :seshat_citation_refused}} =
+             Seshat.restore(w.id, path, refuse, nil, w.actor)
+
+    assert {:ok, _} = Seshat.restore(w.id, path, hash, nil, w.actor)
+    assert words(w.id, path) == original
+    {:ok, _} = Seshat.write(w.id, path, "removed again\n", w.actor)
+    assert {:ok, _} = Seshat.restore(w.id, path, rewrite, nil, w.actor)
+    assert words(w.id, path) == "See #{w.slug}@home.example:writing/target.md\n" <> original
+  end
+
+  test "36 migration, server rename and import respell the preamble and report kept messages and damaged tails",
+       %{wren: w, andrew: andrew} do
+    repo = {:resident, w.id}
+    {:ok, _} = Seshat.write(w.id, "writing/target.md", "# Target\n", w.actor)
+    short = "#{w.slug}:writing/target"
+    full = "#{w.slug}@home.example:writing/target.md"
+    renamed = "#{w.slug}@next.example:writing/target.md"
+
+    text =
+      "see #{w.slug}:bookmark/42, #{w.slug}:writing/no-such-piece and sunna#151. #{short} #{full} #{renamed}."
+
+    path = conversation(w, andrew, text)
+    original = words(w.id, path)
+    tail = "\n---\n\n<!-- oneiroi:message broken -->\n#{text}\n"
+    damaged = "human-correspondence/damaged.md"
+    {:ok, _} = Seshat.write(w.id, damaged, "Edited\n" <> tail, w.actor)
+    {:ok, _} = Seshat.write(w.id, path, "See #{short}\n" <> original, w.actor)
+    kept = %{path => original, damaged => "Edited\n" <> tail}
+    {:ok, _} = IdentityRebuild.run_resident(w.id)
+    configure(%{{:apsu, :server_name} => "home.example"})
+
+    {:ok, %{state: "asked"}} = CitationMigration.ask(w.id)
+    {:ok, _} = CitationMigration.answer(w.id, "yes", nil, w.actor)
+    {:ok, migration} = CitationMigration.run(repo)
+    assert_kept(w, path, migration, full, kept)
+
+    {:ok, rename} = Seshat.citation_rename(repo, "home.example", "next.example")
+    assert_kept(w, path, rename, renamed, kept)
+
+    {:ok, imported} =
+      CitationMigration.import_rename(repo, {w.slug, "next.example"}, {"wren", "else.example"})
+
+    assert_kept(w, path, imported, "wren@else.example:writing/target.md", kept)
+  end
+
+  defp assert_kept(w, path, result, citation, kept) do
+    assert [%{line: 1, new: ^citation}] = result.entries
+    content = words(w.id, path)
+    assert content == "See #{citation}\n" <> kept[path]
+    assert %{sections: [%{section: %{id: id}}], bad: nil} = MessageSections.parse(content)
+    assert %{file: path, string: nil, why: "kept: message #{id}"} in result.report
+
+    damaged = "human-correspondence/damaged.md"
+    assert words(w.id, damaged) == kept[damaged]
+    assert %{file: damaged, string: nil, why: "kept: unparseable from line 5"} in result.report
+  end
+
+  defp enforce_messages(w) do
+    FakeClock.put(~U[2026-12-15 20:00:00.000000Z])
+    {:ok, _} = Seshat.define_kind(w.id, %{"kind" => "human-correspondence"}, "for Sam", w.actor)
+    {:ok, _} = IdentityRebuild.run_all()
+    configure(%{{:apsu, :server_name} => "home.example"})
+    {:ok, %{done: true}} = CitationMigration.run_all()
+    assert AtWrite.enforced?()
+
+    %{
+      "with" => "Sam",
+      "from" => "Sam",
+      "written_at" => "2026-12-14T09:05-08:00",
+      "submission" => Ecto.UUID.generate(),
+      "text" => "see #{w.slug}:bookmark/42, #{w.slug}:writing/no-such-piece and sunna#151"
+    }
+  end
+
+  test "34 only the built section carries citation-shaped words, From and link", %{
+    wren: w,
+    andrew: a
+  } do
+    first = enforce_messages(w)
+
+    assert {:error, %{kind: :seshat_citation_refused}} =
+             Seshat.paste_correspondence(
+               w.id,
+               Map.put(first, "title", "#{w.slug}:writing/missing"),
+               a
+             )
+
+    assert {:ok, %{path: path} = answer} = Seshat.paste_correspondence(w.id, first, a)
+    refute Map.has_key?(answer, :rewrites)
+    original = words(w.id, path)
+    assert original =~ first["text"]
+
+    next =
+      Map.merge(first, %{
+        "path" => path,
+        "from" => "Andrew",
+        "written_at" => "2026-12-14T09:20-08:00",
+        "submission" => Ecto.UUID.generate()
+      })
+
+    assert {:ok, _} = Seshat.paste_correspondence(w.id, next, a)
+    assert String.starts_with?(words(w.id, path), original)
+    assert %{bad: nil, sections: [_, _]} = MessageSections.parse(words(w.id, path))
+    from = "#{w.slug}:writing/missing"
+    link = "https://example.org/#{from}"
+
+    assert {:ok, _} =
+             Seshat.paste_correspondence(
+               w.id,
+               Map.merge(next, %{
+                 "from" => from,
+                 "link" => link,
+                 "submission" => Ecto.UUID.generate()
+               }),
+               a
+             )
+
+    assert words(w.id, path) =~ "## #{from} ·"
+    assert words(w.id, path) =~ link
+  end
+
+  test "35 ordinary edits and hand-built markers get the normal check", %{wren: w, andrew: a} do
+    first = enforce_messages(w)
+    assert {:ok, %{path: path}} = Seshat.paste_correspondence(w.id, first, a)
+    original = words(w.id, path)
+    missing = "#{w.slug}:writing/other-missing-piece"
+
+    for content <- [
+          missing <> "\n" <> original,
+          String.replace(original, "no-such-piece", "other-piece!!")
+        ] do
+      assert {:error, %{kind: :seshat_citation_refused}} = Seshat.write(w.id, path, content, a)
+    end
+
+    assert {:ok, _} = Seshat.write(w.id, path, "A note\n" <> original, a)
+    assert words(w.id, path) == "A note\n" <> original
   end
 end

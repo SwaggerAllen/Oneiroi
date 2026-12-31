@@ -253,28 +253,36 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:paste,
     summary:
-      "Paste a conversation of yours with another person into her human-correspondence/ (seshat#65): `with` (whom it is with) and an optional `title` start a new document, never over one there; `path` names one there to add to, under a dated heading (seshat#66). Written as you with a note; it answers once the file and its own row are written, and indexing for search follows in a job (seshat/library#5)",
+      "Add one message as the witness to a conversation in her human-correspondence/. Supply path for an existing conversation or with and an optional title to start one. Reuse submission on retry.",
     parameters: [id: [in: :path, type: :string]],
     request_body:
-      {"the paste", "application/json",
-       %Schema{
-         type: :object,
-         required: [:text],
-         properties: %{
-           text: %Schema{type: :string},
-           path: %Schema{type: :string},
-           with: %Schema{type: :string},
-           title: %Schema{type: :string}
-         }
-       }},
-    responses: [ok: {"what happened", "application/json", %Schema{type: :object}}]
+      {"One message", "application/json", %Reference{"$ref": "#/components/schemas/PasteRequest"}},
+    responses: [
+      ok:
+        {"Written or replayed", "application/json",
+         %Reference{"$ref": "#/components/schemas/PasteAnswer"}},
+      not_found:
+        {"No such conversation", "application/json",
+         %Reference{"$ref": "#/components/schemas/PasteError"}},
+      conflict:
+        {"seshat_paste_duplicate, seshat_paste_busy or seshat_paste_submission_used",
+         "application/json", %Reference{"$ref": "#/components/schemas/PasteError"}},
+      unprocessable_entity:
+        {"Invalid message, missing kind, path taken or write outcome uncertain (seshat_write_may_land or seshat_write_unknown)",
+         "application/json", %Reference{"$ref": "#/components/schemas/PasteError"}},
+      internal_server_error:
+        {"Section verification failed", "application/json",
+         %Reference{"$ref": "#/components/schemas/PasteError"}}
+    ]
   )
 
   def paste(conn, %{"id" => id} = params) do
-    attrs = Map.take(params, ["text", "path", "with", "title"])
+    attrs =
+      Map.take(params, ~w(text path with title from written_at link submission confirm_duplicate))
 
     case Seshat.paste_correspondence(id, attrs, actor(conn)) do
       {:ok, result} -> json(conn, result)
+      {:error, %{kind: :seshat_paste_bytes} = e} -> error(conn, 500, e)
       other -> respond(conn, other)
     end
   end

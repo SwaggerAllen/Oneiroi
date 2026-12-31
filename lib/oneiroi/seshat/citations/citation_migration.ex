@@ -139,11 +139,12 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   end
 
   defp plan_file(repo, path, sha, text, decide) do
+    {visible, kept} = visible(repo, path, text)
     bindings = bindings(repo, path)
     decided = fn span -> decide.(span, Map.get(bindings, span.string)) end
 
     {rewritten, entries} =
-      Canonical.rewrite(text, fn span ->
+      Canonical.rewrite(text, visible, fn span ->
         case decided.(span) do
           {:rewrite, new} -> {:rewrite, new}
           _kept -> :keep
@@ -151,7 +152,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
       end)
 
     reported =
-      for span <- Canonical.spans(text),
+      for span <- Canonical.spans(visible),
           {:report, why} <- [decided.(span)],
           uniq: true,
           do: %{file: path, string: span.string, why: why}
@@ -161,9 +162,30 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
       sha: sha,
       text: rewritten,
       entries: Enum.map(entries, &Map.put(&1, :file, path)),
-      report: reported
+      report: reported ++ kept
     }
   end
+
+  # Migration, server rename and import all use this scan. In a hand
+  # edit we cannot know where the damaged message ends, so keep the
+  # entire tail and say where it begins (seshat/citations#25).
+  defp visible({:resident, _}, "human-correspondence/" <> _ = path, text) do
+    parsed = library().message_sections(text)
+
+    messages =
+      for s <- parsed.sections, s.section, do: {{s.start, s.stop}, "message #{s.section.id}"}
+
+    ranges =
+      case parsed.bad do
+        nil -> messages
+        bad -> messages ++ [{{bad.offset, byte_size(text)}, "unparseable from line #{bad.line}"}]
+      end
+
+    reported = for {_, why} <- ranges, do: %{file: path, string: nil, why: "kept: #{why}"}
+    {Canonical.visible(text, Enum.map(ranges, &elem(&1, 0))), reported}
+  end
+
+  defp visible(_repo, _path, text), do: {text, []}
 
   # The migration's decision: bind first (#149), then the canonical form.
   defp migrated(span, binding) do
@@ -478,11 +500,11 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
   defp full_name({slug, nil}), do: slug
   defp full_name({slug, server}), do: "#{slug}@#{server}"
 
-  defp commit(repo, %{entries: []}, act, _message) do
+  defp commit(repo, %{entries: []} = plan, act, _message) do
     if act == "migration",
       do: :ok = put(PathHistory.key(repo), "migrated", migrated_at: Clock.now())
 
-    {:ok, %{commit: nil, entries: []}}
+    {:ok, %{commit: nil, entries: [], report: plan.report}}
   end
 
   defp commit(repo, plan, act, message) do
@@ -494,7 +516,7 @@ defmodule Oneiroi.Seshat.Citations.CitationMigration do
       if act == "migration",
         do: :ok = put(PathHistory.key(repo), "migrated", commit: sha, migrated_at: Clock.now())
 
-      {:ok, %{commit: sha, entries: plan.entries}}
+      {:ok, %{commit: sha, entries: plan.entries, report: plan.report}}
     end
   end
 

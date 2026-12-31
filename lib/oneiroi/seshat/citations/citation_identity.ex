@@ -140,6 +140,6 @@ defmodule Oneiroi.Seshat.Citations.CitationIdentity do
 
   defp renamed(resident_id, old, new) do
     with {:ok, done} <- CitationMigration.import_rename({:resident, resident_id}, old, new),
-         do: {:ok, %{renamed: %{from: old, to: new, commit: done.commit}}}
+         do: {:ok, %{renamed: %{from: old, to: new, commit: done.commit, report: done.report}}}
   end
 end

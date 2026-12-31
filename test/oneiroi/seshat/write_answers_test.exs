@@ -97,6 +97,11 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
       {:error, Error.new(:sima_qian_gitea_unavailable, :sima_qian_repos_test_other)}
     end
 
+    defp faulted(hook, repo, changes, message, author) when is_function(hook, 1) do
+      hook.(changes)
+      Local.write(repo, changes, message, author)
+    end
+
     defp faulted(fault, repo, changes, message, author) do
       case fault do
         # The repository answers with a status nobody expected.
@@ -111,6 +116,11 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
           {:error, Error.new(:sima_qian_gitea_unavailable, :sima_qian_repos_test_unread)}
 
         :conflict ->
+          for {:put, "human-correspondence/" <> _, body, _} <- changes do
+            id = Regex.scan(~r/"id":"([^"]+)"/, body) |> List.last() |> List.last()
+            Process.put(:attempted_ids, [id | Process.get(:attempted_ids, [])])
+          end
+
           {:error, Error.new(:sima_qian_repos_conflict, :sima_qian_repos_test_conflict)}
 
         # One path's writes refused, every other written.
@@ -1130,5 +1140,211 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     # No passage of the version the run read was put.
     {:ok, hits, _} = Seshat.search(ctx.id, "second words", ctx.brain)
     refute Enum.any?(hits, &(inspect(&1) =~ "Second words"))
+  end
+
+  # The adapter interposes after both reads and the command preflight,
+  # just before Local checks the actual put condition.
+  @sam "human-correspondence/conversation-with-sam.md"
+  defp sam(ctx) do
+    Oneiroi.Apsu.Clock.Fake.put(~U[2026-12-15 20:00:00.000000Z])
+
+    {:ok, _} =
+      Seshat.define_kind(ctx.id, %{"kind" => "human-correspondence"}, "messages", ctx.brain)
+
+    queued()
+
+    %{
+      "with" => "Sam",
+      "from" => "Sam",
+      "text" => "Signed.",
+      "written_at" => "2026-12-14T09:05-08:00",
+      "submission" => Ecto.UUID.generate()
+    }
+  end
+
+  defp send_message(ctx, body), do: Seshat.paste_correspondence(ctx.id, body, ctx.actor)
+
+  defp ongoing(ctx) do
+    first = sam(ctx)
+    {:ok, _} = send_message(ctx, first)
+
+    first
+    |> Map.delete("with")
+    |> Map.merge(%{
+      "path" => @sam,
+      "text" => "Ready.",
+      "written_at" => "2026-12-14T10:00-08:00",
+      "submission" => Ecto.UUID.generate()
+    })
+  end
+
+  defp record(ctx) do
+    {:ok, %{versions: versions}} = Seshat.versions(ctx.id, @sam)
+    stream = Commanded.EventStore.stream_forward(Oneiroi.Commanded, "library-" <> ctx.id)
+
+    %{
+      versions: versions,
+      events: Enum.to_list(stream),
+      head: Oneiroi.SimaQian.repo_head({:resident, ctx.id}),
+      file: words(ctx, @sam),
+      jobs: jobs(ctx.id)
+    }
+  end
+
+  defp interpose(ctx, winner) do
+    faulty(fn _changes ->
+      healthy()
+      {:ok, added} = send_message(ctx, winner)
+      Process.put(:winner, {added, record(ctx)})
+      Oneiroi.Apsu.Clock.Fake.advance(2)
+    end)
+  end
+
+  test "18 stale add recomputes after Sam wins the put", ctx do
+    sam = ongoing(ctx)
+    before = record(ctx)
+    interpose(ctx, sam)
+
+    andrew = %{
+      sam
+      | "from" => "Andrew",
+        "written_at" => "2026-12-14T10:01-08:00",
+        "text" => "Thanks.",
+        "submission" => Ecto.UUID.generate()
+    }
+
+    assert {:ok, %{section: %{added: "2026-12-15T20:00:02+00:00"}}} = send_message(ctx, andrew)
+    current = record(ctx)
+    assert current.file =~ ~r/Ready\..*Thanks\./s
+    assert length(current.versions) == length(before.versions) + 2
+    assert length(current.events) == length(before.events) + 2
+  end
+
+  test "19 racing identical fields return duplicate", ctx do
+    sam = ongoing(ctx)
+    before = record(ctx)
+    interpose(ctx, sam)
+
+    assert {:error, %{kind: :seshat_paste_duplicate}} =
+             send_message(ctx, %{sam | "submission" => Ecto.UUID.generate()})
+
+    {_, winner} = Process.get(:winner)
+    assert record(ctx) == winner
+    assert length(winner.versions) == length(before.versions) + 1
+    assert length(winner.events) == length(before.events) + 1
+  end
+
+  test "20 and 22 three lost conditions leave only the other writer's records", ctx do
+    sam = ongoing(ctx)
+    before = record(ctx)
+
+    faulty(fn _ ->
+      healthy()
+      n = Process.get(:races, 0) + 1
+      Process.put(:races, n)
+
+      {:ok, _} =
+        send_message(ctx, %{sam | "submission" => Ecto.UUID.generate(), "text" => "Other #{n}"})
+
+      Process.put(:last, record(ctx))
+      Process.put({Repos, :fault}, Process.get(:interpose))
+    end)
+
+    Process.put(:interpose, Process.get({Repos, :fault}))
+    assert {:error, %{kind: :seshat_paste_busy}} = send_message(ctx, sam)
+    assert Process.get(:races) == 3
+    current = record(ctx)
+    assert current == Process.get(:last)
+    assert length(current.events) == length(before.events) + 3
+    assert length(current.versions) == length(before.versions) + 3
+    refute current.file =~ "Ready."
+  end
+
+  test "21 and 22 race to create returns taken and leaves just the winner", ctx do
+    sam = sam(ctx)
+    interpose(ctx, sam)
+
+    assert {:error, %{site: :seshat_pastes_taken, details: details}} =
+             send_message(ctx, %{sam | "submission" => Ecto.UUID.generate(), "text" => "Other."})
+
+    assert details[:shown].path == @sam
+    {_, winner} = Process.get(:winner)
+    assert record(ctx) == winner
+    assert length(winner.versions) == 1
+
+    assert Enum.count(
+             winner.events,
+             &match?(%{data: %Oneiroi.Seshat.Events.DocumentWritten{path: @sam}}, &1)
+           ) == 1
+
+    assert Path.wildcard(Path.join(ctx.dir, "human-correspondence/*.md")) == [
+             Path.join(ctx.dir, @sam)
+           ]
+  end
+
+  test "28 busy leaves nothing and a resend uses the same computed id", ctx do
+    sam = ongoing(ctx)
+    before = record(ctx)
+    faulty(:conflict)
+    assert {:error, %{kind: :seshat_paste_busy}} = send_message(ctx, sam)
+    healthy()
+    assert before == record(ctx)
+    assert {:ok, %{section: %{id: id}}} = send_message(ctx, sam)
+    assert [^id, ^id, ^id] = Process.get(:attempted_ids)
+    assert length(record(ctx).versions) == length(before.versions) + 1
+  end
+
+  test "30 racing same submission replays the winner", ctx do
+    sam = ongoing(ctx)
+    before = record(ctx)
+    interpose(ctx, sam)
+    assert {:ok, %{replayed: true, section: section}} = send_message(ctx, sam)
+    {%{section: ^section}, winner} = Process.get(:winner)
+    assert record(ctx) == winner
+    assert length(winner.versions) == length(before.versions) + 1
+    assert length(winner.events) == length(before.events) + 1
+  end
+
+  for {fault, kind} <- [no_answer: :seshat_write_may_land, unreadable: :seshat_write_unknown] do
+    test "resend after #{kind} leaves one section", ctx do
+      first = sam(ctx)
+      faulty(unquote(fault))
+      assert {:error, %{kind: unquote(kind)}} = send_message(ctx, first)
+      healthy()
+      assert {:ok, %{section: section}} = send_message(ctx, first)
+      assert {:ok, %{replayed: true, section: ^section}} = send_message(ctx, first)
+      assert length(record(ctx).versions) == 1
+      assert length(String.split(words(ctx, @sam), "<!-- oneiroi:message")) == 2
+    end
+  end
+
+  test "a second add sees the recorded first add with its document row late", ctx do
+    first = sam(ctx)
+
+    handler =
+      stale_after(WriteDocument, fn -> row(ctx, @sam) end, fn ->
+        Oneiroi.Scope.platform(fn ->
+          Repo.delete_all(
+            from(d in Oneiroi.Seshat.Store.Document,
+              where: d.resident_id == ^ctx.id and d.path == @sam
+            )
+          )
+        end)
+      end)
+
+    assert {:ok, %{created: true, indexed: true}} = send_message(ctx, first)
+    :telemetry.detach(handler)
+    refute row(ctx, @sam)
+
+    next =
+      Map.merge(first, %{
+        "path" => @sam,
+        "submission" => Ecto.UUID.generate(),
+        "text" => "Thanks."
+      })
+
+    assert {:ok, %{created: false, changed: true}} = send_message(ctx, next)
+    assert words(ctx, @sam) =~ ~r/Signed\..*Thanks\./s
+    assert length(record(ctx).versions) == 2
   end
 end
