@@ -46,8 +46,8 @@ const openTasks = (tasks: { number: number; title: string; opened_at: string; st
  * active, or a tap puts the mention and one space in through the input's
  * own setter, once. It only types. A combobox on the box: focus stays
  * there, Up and Down move the active row, and the list sits just above
- * the caret's line. Pasted or tool-inserted text opens nothing, nor does
- * an input method's composition; Esc closes it for that @.
+ * the caret's line. Composed text offers matches but leaves keys to the input
+ * method. Paste and tool inserts open nothing. Esc closes it for that @.
  */
 export function Mentions({ target, value, onChange, where }: { target: RefObject<HTMLTextAreaElement | null>; value: string; onChange: (text: string) => void; where: Where }) {
   const id = useId();
@@ -57,12 +57,16 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [chosen, setChosen] = useState<{ key: string; i: number }>({ key: '', i: 0 });
   const [focused, setFocused] = useState(false);
+  // Keep listening for live updates after the first focus, even between visits.
+  const [started, setStarted] = useState(false);
+  const activeRow = useRef<HTMLLIElement>(null);
+  const composing = useRef(false);
   const restore = useRef<number | null>(null);
   const [anchor, setAnchor] = useState<{ left: number; top: number; width: number } | null>(null);
 
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
-  const contract = useQuery({ queryKey: CONTRACT, queryFn: api.householdContract, staleTime: STALE_MS, retry: false });
-  const queue = useQuery({ queryKey: queueKey(HOUSE_SPACE), queryFn: () => api.queue(), staleTime: STALE_MS, retry: false });
+  const contract = useQuery({ queryKey: CONTRACT, queryFn: api.householdContract, enabled: started, staleTime: STALE_MS, retry: false });
+  const queue = useQuery({ queryKey: queueKey(HOUSE_SPACE), queryFn: () => api.queue(), enabled: started, staleTime: STALE_MS, retry: false });
 
   const span = typedValue === value && focused ? spanAt(value, caret) : null;
   const typed = span && span.at !== dismissed ? span.typed : null;
@@ -71,7 +75,7 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
   const number = typed ? /^[Tt]([0-9]+)(?:-|$)/.exec(typed)?.[1] : undefined;
   const asked = number !== undefined ? Number(number) : null;
   const own = where.kind === 'task' ? where.task : null;
-  const ownSessions = useQuery({ queryKey: taskSessions(own ?? 0), queryFn: () => api.householdTaskSessions(own!), enabled: own !== null, staleTime: STALE_MS, retry: false });
+  const ownSessions = useQuery({ queryKey: taskSessions(own ?? 0), queryFn: () => api.householdTaskSessions(own!), enabled: started && own !== null, staleTime: STALE_MS, retry: false });
   const tasks = useMemo(() => (queue.data ? openTasks(queue.data.tasks) : null), [queue.data]);
   const typedOpen = asked !== null && asked !== own && Number.isSafeInteger(asked) && !!tasks?.some((t) => t.number === asked);
   const otherSessions = useQuery({ queryKey: taskSessions(asked ?? 0), queryFn: () => api.householdTaskSessions(asked!), enabled: typedOpen, staleTime: STALE_MS, retry: false });
@@ -96,11 +100,17 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
   const current = rows.length ? Math.min(active, rows.length - 1) : -1;
   const setActive = (i: number) => setChosen({ key: spanKey, i });
 
+  useLayoutEffect(() => {
+    activeRow.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [current, spanKey, rows.length]);
+
   const complete = (row: Row) => {
     if (!span) return;
     const insert = '@' + row.insert + ' ';
     const next = value.slice(0, span.at) + insert + value.slice(caret);
     setTypedValue(null);
+    // Replacing the composed span can end composition without a compositionend event.
+    composing.current = false;
     restore.current = span.at + insert.length;
     onChange(next);
   };
@@ -118,17 +128,16 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
   }, [value, target]);
 
   // The box's own events: typing, a paste, composition, the caret moving, focus.
-  const latest = useRef({ open, rows, current, complete, span, dismissed, contract, ownSessions, own, setActive });
+  const latest = useRef({ open, rows, current, complete, span, dismissed, started, contract, queue, ownSessions, own, setActive });
   useLayoutEffect(() => {
-    latest.current = { open, rows, current, complete, span, dismissed, contract, ownSessions, own, setActive };
+    latest.current = { open, rows, current, complete, span, dismissed, started, contract, queue, ownSessions, own, setActive };
   });
   useEffect(() => {
     const el = target.current;
     if (!el) return;
-    let composing = false;
     const onInput = (e: Event) => {
       const kind = (e as InputEvent).inputType ?? 'insertText';
-      if (composing || (e as InputEvent).isComposing || /^(insertFrom|insertReplacement|historyUndo|historyRedo)/.test(kind)) {
+      if (kind !== 'insertFromComposition' && /^(insertFrom|insertReplacement|historyUndo|historyRedo)/.test(kind)) {
         setTypedValue(null);
         return;
       }
@@ -141,15 +150,14 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
     };
     const onCaret = () => setCaret(el.selectionStart ?? el.value.length);
     const onStart = () => {
-      composing = true;
-      setTypedValue(null);
+      composing.current = true;
     };
     const onEnd = () => {
-      composing = false;
+      composing.current = false;
     };
     const onKey = (e: KeyboardEvent) => {
       const l = latest.current;
-      if (!l.open || e.isComposing || composing) return;
+      if (!l.open || e.isComposing || composing.current) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -173,11 +181,19 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
       setFocused(true);
       // Read again on focus when the copy is over a minute old (client#67).
       const l = latest.current;
+      if (!l.started) {
+        setStarted(true);
+        return;
+      }
       const old = (at: number) => Date.now() - at > STALE_MS;
       if (old(l.contract.dataUpdatedAt)) void l.contract.refetch();
+      if (old(l.queue.dataUpdatedAt)) void l.queue.refetch();
       if (l.own !== null && old(l.ownSessions.dataUpdatedAt)) void l.ownSessions.refetch();
     };
-    const onBlur = () => setFocused(false);
+    const onBlur = () => {
+      composing.current = false;
+      setFocused(false);
+    };
     const on: [string, EventListener][] = [
       ['input', onInput],
       ['keydown', onKey as EventListener],
@@ -190,7 +206,7 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
       ['blur', onBlur],
     ];
     for (const [k, f] of on) el.addEventListener(k, f);
-    if (document.activeElement === el) setFocused(true);
+    if (document.activeElement === el) onFocus();
     return () => {
       for (const [k, f] of on) el.removeEventListener(k, f);
     };
@@ -237,7 +253,7 @@ export function Mentions({ target, value, onChange, where }: { target: RefObject
     >
       <ul id={listId} role="listbox" aria-label="Mentions" className={css.rows}>
         {rows.map((row, i) => (
-          <li key={row.insert + '|' + row.who} id={optionId(i)} role="option" aria-selected={i === current} className={i === current ? css.rowActive : css.row} onMouseEnter={() => setActive(i)} onClick={() => complete(row)}>
+          <li ref={i === current ? activeRow : null} key={row.insert + '|' + row.who} id={optionId(i)} role="option" aria-selected={i === current} className={i === current ? css.rowActive : css.row} onMouseEnter={() => setActive(i)} onClick={() => complete(row)}>
             <span className={css.insert}>@{row.insert}</span>
             <span className={css.who}>{row.who}</span>
             <span className={css.does}>

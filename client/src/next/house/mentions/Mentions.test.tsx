@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type HouseContract } from '../../../api/client';
 import type { QueueOverview, TaskSessions } from '../../../api/types';
+import { houseKeys } from '../../live/notices';
 import { Composer } from '../Composer';
 import type { Where } from './list';
 
@@ -30,15 +31,16 @@ const sessions194 = {
 
 const TICK = String.fromCharCode(96);
 
-function mount(where?: Where, send = vi.fn().mockResolvedValue(undefined)) {
+function mount(where?: Where, send = vi.fn().mockResolvedValue(undefined), focus = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <Composer label="Reply in the thread" wordsLabel="Your reply" sendLabel="Reply" placeholder="Reply" send={send} draft="test|mentions" mentions={where} />
     </QueryClientProvider>,
   );
   const box = screen.getByLabelText('Your reply') as HTMLTextAreaElement;
-  act(() => box.focus());
-  return { box, send };
+  if (focus) act(() => box.focus());
+  return { box, send, client };
 }
 
 /** A keystroke's result: the value as typing leaves it, the caret at its end. */
@@ -97,6 +99,83 @@ describe('in a house thread', () => {
     fireEvent.change(box, { target: { value: '@sc' } });
     await settle();
     expect(options()).toEqual([]);
+  });
+
+  it('a word character before @ blocks the list even outside the BMP', async () => {
+    const { box } = mount({ kind: 'house' });
+    type(box, '😀@l');
+    await waitFor(() => expect(texts()).toEqual(['@lily']));
+    for (const prefix of ['𐐀', '²', '\u0301', '‿']) {
+      type(box, prefix + '@l');
+      expect(options()).toEqual([]);
+    }
+  });
+
+  it('(32) composition filters matches, keeps its keys and allows a tap', async () => {
+    vi.mocked(api.householdContract).mockResolvedValue({ ...contract, members: [...contract.members, member('resident', 'lou', 'Lou', ['lou'])] });
+    const { box } = mount({ kind: 'house' });
+    type(box, 'hi @!');
+    box.setSelectionRange(4, 4);
+    fireEvent.compositionStart(box);
+    const compose = (data: string) => {
+      const end = 4 + data.length;
+      fireEvent.input(box, { inputType: 'insertCompositionText', isComposing: true, data, target: { value: 'hi @' + data + '!', selectionStart: end, selectionEnd: end } });
+    };
+    compose('l');
+    await waitFor(() => expect(texts()).toEqual(['@lily', '@lou']));
+    for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape']) {
+      expect(fireEvent.keyDown(box, { key, isComposing: true })).toBe(true);
+      expect(fireEvent.keyDown(box, { key })).toBe(true);
+      expect(options()[0].getAttribute('aria-selected')).toBe('true');
+    }
+    compose('li');
+    expect(texts()).toEqual(['@lily']);
+    fireEvent.pointerDown(options()[0], { pointerType: 'touch' });
+    fireEvent.click(options()[0]);
+    fireEvent.compositionEnd(box, { data: 'li' });
+    expect(box.value).toBe('hi @lily !');
+    expect([box.selectionStart, box.selectionEnd]).toEqual([9, 9]);
+    expect(document.activeElement).toBe(box);
+    expect(options()).toEqual([]);
+  });
+
+  it('starting and committing composition keep matching rows open', async () => {
+    const { box } = mount({ kind: 'house' });
+    type(box, '@l');
+    await waitFor(() => expect(texts()).toEqual(['@lily']));
+    fireEvent.compositionStart(box);
+    expect(texts()).toEqual(['@lily']);
+    fireEvent.compositionEnd(box, { data: 'li' });
+    type(box, '@li', 'insertFromComposition');
+    expect(texts()).toEqual(['@lily']);
+    fireEvent.keyDown(box, { key: 'Tab' });
+    expect(box.value).toBe('@lily ');
+  });
+
+  it('a tap without compositionend leaves the next mention usable', async () => {
+    const { box } = mount({ kind: 'house' });
+    fireEvent.compositionStart(box);
+    fireEvent.input(box, { inputType: 'insertCompositionText', isComposing: true, target: { value: '@l' } });
+    fireEvent.click(await screen.findByRole('option'));
+    expect(box.value).toBe('@lily ');
+    type(box, '@lily @sc');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(box.value).toBe('@lily @scarlett ');
+  });
+
+  it('scrolls the seventh active row into view before Enter', async () => {
+    const members = Array.from({ length: 8 }, (_, i) => member('resident', String(i), 'L' + i, ['l' + i]));
+    vi.mocked(api.householdContract).mockResolvedValue({ ...contract, members });
+    const { box } = mount({ kind: 'house' });
+    type(box, '@l');
+    await waitFor(() => expect(options()).toHaveLength(8));
+    const seventh = options()[6];
+    seventh.scrollIntoView = vi.fn();
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(seventh.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(box.getAttribute('aria-activedescendant')).toBe(seventh.id);
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(box.value).toBe('@l6 ');
   });
 
   it('(4) Esc closes it for that @, and it stays closed as typing goes on', async () => {
@@ -194,6 +273,40 @@ describe('in a house thread', () => {
 });
 
 describe("in task 194's thread", () => {
+  it('reads members, open tasks and sessions on first focus and stale refocus', async () => {
+    const { box } = mount({ kind: 'task', task: 194 }, undefined, false);
+    const reads = [api.householdContract, api.queue, api.householdTaskSessions];
+    for (const read of reads) expect(read).not.toHaveBeenCalled();
+    act(() => box.focus());
+    type(box, '@l');
+    await waitFor(() => expect(texts()).toEqual(['@lily']));
+    act(() => box.blur());
+    act(() => box.focus());
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
+    act(() => box.blur());
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    act(() => box.focus());
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('household and thread notices refresh all mention reads, queue notices only open tasks', async () => {
+    const { box, client } = mount({ kind: 'task', task: 194 });
+    type(box, '@l');
+    await waitFor(() => expect(texts()).toEqual(['@lily']));
+    act(() => box.blur());
+    for (const stream of ['household-h1', 'threads-h1', 'queue-h1', 'household-reacts-h1']) {
+      vi.clearAllMocks();
+      const keys = houseKeys({ stream, position: 1, kind: 'X', ref: null });
+      await act(async () => {
+        await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+      });
+      const all = stream === 'household-h1' || stream === 'threads-h1';
+      expect(api.householdContract).toHaveBeenCalledTimes(all ? 1 : 0);
+      expect(api.householdTaskSessions).toHaveBeenCalledTimes(all ? 1 : 0);
+      expect(api.queue).toHaveBeenCalledTimes(all || stream === 'queue-h1' ? 1 : 0);
+    }
+  });
+
   it('(14) @l: her session only, no round, and what it does is part of the row', async () => {
     const { box } = mount({ kind: 'task', task: 194 });
     type(box, '@l');
@@ -254,7 +367,7 @@ describe('everywhere', () => {
     await waitFor(() => expect(options()).toEqual([]));
   });
 
-  it("(13, 68) the server's note on a mention that woke nobody is said under the box", async () => {
+  it("(13) the server's note on a mention that woke nobody is said under the box", async () => {
     const { box } = mount({ kind: 'house' }, vi.fn().mockResolvedValue('Task #191 is closed, so @T191 woke nobody.'));
     fireEvent.change(box, { target: { value: '@T191 still?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));

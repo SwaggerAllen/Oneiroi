@@ -113,7 +113,8 @@ function nameRows(typed: string, r: Reads, offer: Offer) {
   if (own !== null) {
     // In a task's threads a plain name reaches the residents on it (and
     // only while it is open) and the witnesses (seshat/turns#3).
-    const open = r.tasks?.some((t) => t.number === own) ?? false;
+    if (!r.tasks) offer.lines.push(TASKS_NOT_LOADED);
+    const open = r.tasks?.some((t) => t.number === own);
     const s = open ? r.sessions(own) : null;
     if (open && !s) offer.lines.push(sessionsNotLoaded(own));
     const on = new Set(s?.residents.map((e) => e.resident_id) ?? []);

@@ -1373,17 +1373,17 @@ In task 194's thread:
 19. `@T19` → the same rows as example 10, and 194's own row says it starts a round here.
 20. The worker is released → no `-coder` row, here or in a house thread.
 21. In 194's work document thread, 14 to 20 behave the same.
-22. Task 194 closes, and Lily's witness Ben joins the house → in its thread `@l` gives no list and `@b` offers `@ben`.
+22. Task 194 closes, and Lily's witness Ben joins the house → in its thread `@l` gives no list and `@b` offers `@Ben`.
 
 Everywhere:
 
 23. The same post, completed from the list and typed by hand → identical bodies and identical wakes.
 24. The members read fails, then `@sc` → the "not loaded" line; Enter adds a new line; `@scarlett` typed whole still names her.
 25. The members load and task 194's sessions read fails, in a house thread, then `@T194` → the `@T194` row and a line saying its sessions are not loaded.
-26. A witness named Scarlett joins, so her name-folder is `scarlett` too. `@sc` → two rows, resident and witness, both inserting `@scarlett ` and each saying it also names the other; sent, it reaches both. In 194's thread `@T194-scarlett` is offered with no such line, since an `@T` form names only residents.
+26. A witness named Scarlett joins, so her name-folder is `scarlett` too. `@sc` → two rows, resident and witness, inserting `@scarlett ` and `@Scarlett ` respectively, each saying it also names the other; sent, it reaches both. In 194's thread `@T194-scarlett` is offered with no such line, since an `@T` form names only residents.
 27. A witness named Mary Ann → her row inserts `@mary-ann `. A witness who has given no name is called "Lily's witness" and has no folder → the row inserts `@Lily's witness ` and says it also names Lily, since the server finds `@Lily` in it.
 28. Lily is renamed Lilian after `@lily ` was completed → it still names her, since her slug did not change.
 29. In a succession's thread, in Lily's session on 194 and in her chat, `@l` and `@T194` → no list.
 30. The client's word-character class is changed to ASCII `\w` → the shared table's `é@lily` row fails on the client (seshat/turns#4).
 31. `@T٣`, `@T9٣` and `@T99999999999999999999` are sent in a house thread → each post lands once and he gets an ordinary answer. The first two are plain text; the third's note says there is no such task (seshat/turns#4).
-32. On a phone with the keyboard up, and with a screen reader: `@l` shows its list above the caret, a tap completes it, and the row's text and what it does are announced while focus stays in the box.
+32. On a phone with the keyboard up, and with a screen reader: `@l` shows its list above the caret even during composition, a tap completes it once with the caret after the space, and the row's text and what it does are announced while focus stays in the box.

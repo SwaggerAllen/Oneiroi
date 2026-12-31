@@ -151,7 +151,7 @@ A completed name in a task's thread changes who hears the post (naming one sessi
 In a task's thread a name is a choice about who hears the post, so each row says what it will do there, not only who it is. Combinations are left to the server's rule, because describing every combination would make rows harder to read than the rule they describe.
 
 ## #65
-The list must never get in the way of writing: it opens only where the server could read a mention, Enter keeps its usual meaning unless a row is active, and closing leaves the text as typed. Pasted and tool-inserted text opens nothing because the writer did not type it, and a mention there still counts as typed.
+The list must never get in the way of writing: it opens only where the server could read a mention, Enter keeps its usual meaning unless a row is active, and closing leaves the text as typed. Pasted and tool-inserted text opens nothing because the writer did not type it, and a mention there still counts as typed. Phone keyboards can compose even ordinary Latin letters. Hiding matches until composition ends would leave the writer without a row to tap, while taking the keys could interrupt the input method’s own choices.
 
 ## #66
 A handle that names someone else as well would reach both, which the writer did not choose, so the client checks each candidate by the same grammar the server reads. The slug comes first because it survives a rename. A shared plain name is offered with the other named, because hiding it would hide a real way to reach them; an `@T` form is left out because it reaches only the first match.

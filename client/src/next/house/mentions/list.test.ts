@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offer, MEMBERS_NOT_LOADED, sessionsNotLoaded, TYPE_A_NUMBER, type Member, type Reads, type Sessions, type Where } from './list';
+import { offer, MEMBERS_NOT_LOADED, TASKS_NOT_LOADED, sessionsNotLoaded, TYPE_A_NUMBER, type Member, type Reads, type Sessions, type Where } from './list';
 
 // screen:next-house's mention examples at the list's own reading
 // (client#63, client#64, client#66, client#67). The house: Andrew
@@ -143,6 +143,13 @@ describe('not loaded (client#67)', () => {
     expect(o.lines).toEqual([sessionsNotLoaded(194)]);
   });
 
+  it('missing open tasks leave a line and matching witnesses in a task thread', () => {
+    const ben: Member = { kind: 'witness', id: 'ben', name: 'Ben', handles: ['Ben', 'ben'] };
+    const pending = reads({ where: T194, tasks: null, members: [...house, ben] });
+    expect(offer('l', pending)).toEqual({ rows: [], lines: [TASKS_NOT_LOADED] });
+    expect(offer('b', pending)).toEqual({ rows: [expect.objectContaining({ insert: 'Ben' })], lines: [TASKS_NOT_LOADED] });
+  });
+
   it("in a task thread, its sessions not loaded: the witnesses, and a line", () => {
     const ben: Member = { kind: 'witness', id: 'ben', name: 'Ben', handles: ['Ben', 'ben'] };
     const o = offer('b', reads({ where: T194, members: [...house, ben], sessions: () => null }));
@@ -156,7 +163,7 @@ describe('the handle a row inserts (client#66)', () => {
     const scarlettW: Member = { kind: 'witness', id: 'sw', name: 'Scarlett', handles: ['Scarlett', 'scarlett'] };
     const withHer = { members: [...house, scarlettW] };
     const rows = offer('sc', reads(withHer)).rows;
-    expect(rows.map((r) => r.insert.toLowerCase())).toEqual(['scarlett', 'scarlett']);
+    expect(rows.map((r) => r.insert)).toEqual(['scarlett', 'Scarlett']);
     expect(rows[0].also).toBe('also names Scarlett (witness)');
     expect(rows[1].also).toBe('also names Scarlett (resident)');
     const t = offer('T194-s', reads({ ...withHer, where: T194 })).rows;
