@@ -172,19 +172,27 @@ defmodule Oneiroi.RouterCallersLateTest do
 
     assert note =~ "recorded"
 
-    code = NimbleTOTP.verification_code(Base.decode32!(secret, padding: false))
-
-    assert {:ok, _raw, _p} =
+    # Waited on the read copy itself, then one login: a login retried
+    # while the copy is behind is throttled, each failure longer.
+    assert %{second_factor: factor} =
              caught_up(fn ->
-               case Gaia.login(
-                      ctx.witness.email,
-                      Fixtures.password(),
-                      Secret.wrap(code)
-                    ) do
-                 {:ok, _, _} = ok -> ok
+               case Oneiroi.Scope.platform(fn ->
+                      Oneiroi.Gaia.Store.account_by_email(ctx.witness.email)
+                    end) do
+                 %{second_factor: f} = account when not is_nil(f) -> account
                  _not_yet -> nil
                end
              end)
+
+    assert factor
+
+    # The code for the platform's clock, which the login checks it against.
+    code =
+      NimbleTOTP.verification_code(Base.decode32!(secret, padding: false),
+        time: DateTime.to_unix(Clock.now())
+      )
+
+    assert {:ok, _raw, _p} = Gaia.login(ctx.witness.email, Fixtures.password(), Secret.wrap(code))
   end
 
   test "a token issued late is returned, and works once the copy catches up", ctx do
