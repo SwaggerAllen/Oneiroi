@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns, waitingOverview } from './storyData';
+import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPage, taskPageQuestions, taskPageRunning, twoRuns, waitingOverview } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -14,6 +14,28 @@ const at = (pagePath: string, api = queueApi, width?: 'narrow') => env({ subject
 
 export const TaskList: Story = { parameters: at('') };
 export const ATask: Story = { parameters: at('task/1') };
+export const AProjectMoveRefused: Story = {
+  parameters: at('task/1', {
+    ...queueApi,
+    queueTask: { ...taskPage, move_projects: ['ui'] },
+    queueTaskProject: fail(422, 'Task #12 in ui already holds this slug.'),
+  }),
+};
+export const AnUnfinishedIndexMove: Story = {
+  parameters: at('task/1', {
+    ...queueApi,
+    queueTask: {
+      ...taskPage,
+      move_projects: [],
+      task: { ...taskPage.task, index_doc: 'tasks/oneiroi/t1.md' },
+      index_citation: 'house/rookery:doc/tasks/oneiroi/t1.md',
+      unfinished_move: {
+        id: 'm1', old_project: 'ui', new_project: 'oneiroi', old_path: 'tasks/ui/t1.md', new_path: 'tasks/oneiroi/t1.md',
+        phase: 'record', since: '2026-11-30T10:00:00Z', actor: 'resident:r1', stopped: true, last_failure: 'The path history could not be written.',
+      },
+    },
+  }, 'narrow'),
+};
 /** Work's header counts what waits on input beside triage, and the cards say on whom (client#61). */
 export const WaitingOnInput: Story = { parameters: at('', { ...queueApi, queue: waitingOverview }) };
 export const AnActivity: Story = { parameters: at('task/1/act/1.2') };

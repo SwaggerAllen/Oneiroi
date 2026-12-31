@@ -210,11 +210,17 @@ defmodule OneiroiWeb.QueueController do
         error(conn, 404, SunnaError.new(:sunna_queue_no_such_task, :sunna_web_queue_task_absent))
 
       page ->
+        h = conn.assigns.household_id
+        view = Sunna.task_move_view(h, page.task)
+
         json(conn, %{
+          move_projects: Sunna.task_move_projects(h, page.task, actor(conn)),
+          unfinished_move: view.unfinished_move,
+          index_citation: index_citation(conn, view.index_doc),
           task:
             hd(
               with_documents(conn.assigns.household_id, [
-                task(page.task, %{page.task.number => page.closed})
+                task(page.task, %{page.task.number => page.closed}, view.index_doc)
               ])
             ),
           layers:
@@ -250,6 +256,14 @@ defmodule OneiroiWeb.QueueController do
           folders: Map.get(page, :folders, %{})
         })
     end
+  end
+
+  defp index_citation(%{path_params: %{"id" => _}}, _), do: nil
+  defp index_citation(_, nil), do: nil
+
+  defp index_citation(conn, path) do
+    with slug when is_binary(slug) <- Gaia.household_slug(conn.assigns.household_id),
+         do: Oneiroi.Ref.house(slug, "doc", path)
   end
 
   # A coder's step's runs of her secondary (sunna#218), as the page lists
@@ -861,6 +875,39 @@ defmodule OneiroiWeb.QueueController do
       conn,
       Sunna.queue_route_question(h, int(number), q, blank(p["assignee"]), p["note"], a)
     )
+  end
+
+  operation(:task_project,
+    summary: "Move a task to another open project on the house queue (sunna/queue#100)",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body:
+      {"destination and optional note", "application/json",
+       %Schema{
+         type: :object,
+         required: [:project],
+         properties: %{project: %Schema{type: :string}, note: %Schema{type: :string}}
+       }},
+    responses: [
+      ok:
+        {"project change", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueProjectChanged"}}
+    ]
+  )
+
+  def task_project(%{path_params: %{"id" => _}} = conn, _),
+    do: done(conn, Sunna.task_project_house_only())
+
+  def task_project(conn, %{"number" => number} = p) do
+    case Sunna.move_task_project(
+           conn.assigns.household_id,
+           int(number),
+           p["project"],
+           p["note"],
+           actor(conn)
+         ) do
+      {:ok, answer} -> json(conn, answer)
+      other -> done(conn, other)
+    end
   end
 
   operation(:note,
@@ -1483,7 +1530,12 @@ defmodule OneiroiWeb.QueueController do
     Enum.map(tasks, &task(&1, lines))
   end
 
-  defp task(t, lines),
+  # Overview and Waiting also expose the index. Their task rows carry
+  # the same move record as the page (sunna/queue#103).
+  defp task(%{project_move: nil} = t, lines), do: task(t, lines, t.index_doc)
+  defp task(t, lines), do: task(t, lines, Sunna.task_move_view(t.household_id, t).index_doc)
+
+  defp task(t, lines, index),
     do:
       t
       |> Map.take([
@@ -1498,7 +1550,6 @@ defmodule OneiroiWeb.QueueController do
         :title,
         :outcome,
         :owner,
-        :index_doc,
         :template,
         :template_version,
         :forked,
@@ -1521,6 +1572,7 @@ defmodule OneiroiWeb.QueueController do
         :triage_decided_at,
         :owes
       ])
+      |> Map.put(:index_doc, index)
       |> Map.put(:closed, Map.get(lines, t.number))
       # What opened it when a schedule did, and its timing (sunna/queue#36).
       |> Map.put(:schedule, QueuePluginJSON.schedule(t))

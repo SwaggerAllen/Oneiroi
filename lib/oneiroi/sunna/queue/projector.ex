@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue.Household
+  alias Oneiroi.Sunna.Queue.ProjectChange
   alias Oneiroi.Sunna.Queue.Task.Marks
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
@@ -1666,6 +1667,40 @@ defmodule Oneiroi.Sunna.Queue.Projector do
 
   fold(%E.LabelRetired{} = e, _metadata, fn multi ->
     multi |> state(e.id, backlog_revision: e.revision) |> Backlog.board_projection_change(e)
+  end)
+
+  fold(%E.TaskProjectChanged{} = e, _metadata, fn multi ->
+    pending = if e.old_path != e.new_path, do: ProjectChange.record(e)
+
+    multi
+    |> state(e.id, backlog_revision: e.revision)
+    |> Multi.update_all(
+      :project_change,
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: [project: e.new_project, project_move: pending]
+    )
+    |> history(
+      e,
+      nil,
+      "moved from project #{e.old_project} to #{e.new_project}",
+      nil,
+      nil,
+      e.note
+    )
+    |> Backlog.board_projection_change(e)
+    |> Backlog.board_projection_scheduled(e)
+  end)
+
+  fold(%E.TaskProjectMoveCompleted{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :project_complete,
+      from(t in S.Task,
+        where:
+          t.household_id == ^e.id and t.number == ^e.task and t.project_move["id"] == ^e.move_id
+      ),
+      set: [index_doc: e.new_path, project_move: nil]
+    )
   end)
 
   fold(%E.TaskLabelsChanged{} = e, _metadata, fn multi ->

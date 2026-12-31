@@ -5,7 +5,6 @@ defmodule Oneiroi.Sunna.Checkins.History do
   alias Oneiroi.Gaia.Events.HouseCheckinScheduled
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.Checkins.Claims
   alias Oneiroi.Sunna.Checkins.Conversion
   alias Oneiroi.Sunna.Checkins.Steps
   alias Oneiroi.Sunna.Error
@@ -96,7 +95,7 @@ defmodule Oneiroi.Sunna.Checkins.History do
   defp outcome(e) do
     s = e.snapshot |> Jason.decode!() |> Conversion.upgrade()
 
-    case Queue.scheduled_task(s["household"], s["project"], Claims.slug(s)) do
+    case Queue.scheduled_task(s["household"], s) do
       nil -> %{status: "claimed"}
       t -> %{task: t.number, status: status(t), snapshot: s}
     end

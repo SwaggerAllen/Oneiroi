@@ -88,6 +88,22 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Wake
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.Work
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(move_task_project(h, n, project, note, actor),
+    do: Queue.move_task_project(h, n, project, note, actor)
+  )
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_move_view(h, t), do: Queue.task_move_view(h, t))
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_move_projects(h, t, actor), do: Queue.task_move_projects(h, t, actor))
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(unfinished_task_moves(h), do: Queue.unfinished_task_moves(h))
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_project_house_only(), do: Queue.task_project_house_only())
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]

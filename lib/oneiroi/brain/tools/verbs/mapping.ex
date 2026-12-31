@@ -365,6 +365,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     # queue
     {"queue_labels", "list", kind: "labels"},
     {"queue_task_labels", "label_task", at: @task},
+    {"queue_task_project", "set_project", at: @task},
     {"queue_mark", "create",
      kind: "mark",
      rename: %{"text" => "question", "to" => "answerer"},

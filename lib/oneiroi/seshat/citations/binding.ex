@@ -45,6 +45,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Citations.SourcesPort
+  alias Oneiroi.Seshat.Citations.TaskMove
   alias Oneiroi.SimaQian
 
   defp library, do: LibraryPort.impl()
@@ -170,13 +171,20 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   def house_segments(ctx, nil, path),
     do: {ctx, [%{path: path, from: nil, to: nil, opening: "post"}]}
 
-  def house_segments(ctx, lineage, path) do
-    {ctx, intervals} = placed(ctx, path)
+  def house_segments(ctx, lineage, _path) do
+    rows = PathHistory.house_history(ctx.repo, lineage)
+    paths = Enum.uniq_by(rows, & &1.path)
+
+    {segments, ctx} =
+      Enum.map_reduce(paths, ctx, fn row, acc ->
+        {acc, intervals} = placed(acc, row.path)
+        {Enum.filter(intervals, &(&1.lineage == lineage)), acc}
+      end)
 
     {ctx,
-     intervals
-     |> Enum.filter(&(&1.lineage == lineage))
-     |> Enum.reverse()
+     segments
+     |> List.flatten()
+     |> Enum.sort_by(& &1.opened.sequence, :desc)
      |> Enum.map(&segment/1)}
   end
 
@@ -340,6 +348,7 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   @spec bind_rows(t(), (t() -> {t(), [map()]}), [map()], keyword()) :: {t(), [map()]}
   def bind_rows(ctx, segments, rows, opts \\ []) do
     fixed = Keyword.get(opts, :moment)
+    fresh = Keyword.get(opts, :fresh, not is_nil(fixed))
 
     {rows, {ctx, _segs}} =
       Enum.map_reduce(rows, {ctx, nil}, fn row, {ctx, segs} ->
@@ -349,13 +358,49 @@ defmodule Oneiroi.Seshat.Citations.Binding do
 
           cited ->
             {ctx, segs, moment} = moment_of(ctx, segments, segs, row, fixed)
-            {ctx, outcome} = bind(ctx, cited, moment)
+            {ctx, outcome} = bind_occurrence(ctx, cited, moment, fresh)
+            outcome = reserved_binding(row, cited, outcome, moment)
             {bound_row(row, outcome, moment), {ctx, segs}}
         end
       end)
 
     {ctx, rows}
   end
+
+  # A forced rebind can find a gap between holders. Git dates the
+  # move, but only the stored occurrence can attest that this exact
+  # string was written during the reservation (seshat/citations#21).
+  # Check its moment and the move itself before accepting that evidence.
+  defp reserved_binding(
+         %{prior: {lineage, at}, identity: lineage},
+         %{repo: {:household, _} = repo, path: "tasks/" <> _ = path, pin: nil},
+         :unbound,
+         moment
+       )
+       when is_binary(lineage) and is_binary(at) do
+    if at == encode_moment(moment) and
+         Enum.any?(
+           PathHistory.house_rows(repo, path),
+           &(&1.lineage == lineage and &1.event in ["moved_out", "moved_in"])
+         ) do
+      {:bound, lineage}
+    else
+      :unbound
+    end
+  end
+
+  defp reserved_binding(_, _, outcome, _), do: outcome
+
+  # Only a new occurrence sees an unfinished move. Rebuilding older
+  # occurrences still considers the exact commit they were written at.
+  defp bind_occurrence(ctx, %{repo: repo, path: path, pin: nil} = cited, moment, true) do
+    case TaskMove.pending(repo, path) do
+      nil -> bind(ctx, cited, moment)
+      m -> {ctx, {:bound, m.lineage}}
+    end
+  end
+
+  defp bind_occurrence(ctx, cited, moment, _), do: bind(ctx, cited, moment)
 
   defp cited(ctx, %{path: path, binding: nil} = row) when is_binary(path) do
     with true <- here?(row[:server]),

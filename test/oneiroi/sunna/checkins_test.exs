@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Queue.ProjectMoveWorker
 
   setup do
     Clock.Fake.put(~U[2026-12-10 06:00:00.000000Z])
@@ -803,5 +804,120 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     # The templates are ordinary household templates (sunna/checkins#9).
     assert ["house-checkin", "resident-checkin"] = Enum.map(Sunna.queue_templates(c.h), & &1.name)
     assert [_] = tasks(c)
+  end
+
+  describe "changing the project of an occurrence (sunna/queue#105)" do
+    setup c do
+      on_exit(fn -> File.rm_rf!(Oneiroi.SimaQian.Household.dir(c.h)) end)
+      configure(%{{:sunna, :task_move_wait_ms} => 0})
+      :ok = Sunna.queue_open_project(c.h, %{slug: "oneiroi", name: "Oneiroi"}, c.a)
+      tick(c)
+      [t] = tasks(c)
+      {:ok, n: t.number}
+    end
+
+    test "an older occurrence recorded only on TaskOpened still identifies the moved number", c do
+      move_checkin(c)
+      n = c.n
+      task = Sunna.queue_task(c.h, n).task
+      # Reproduce a pre-v3 row with no corresponding TaskNumbered occurrence.
+      old = Map.put(task.checkin, "day", "2026-12-09")
+      Oneiroi.Scope.platform(fn -> Repo.update!(Ecto.Changeset.change(task, checkin: old)) end)
+      assert %{number: ^n, project: "oneiroi"} = Sunna.Queue.scheduled_task(c.h, old)
+      refute Sunna.Queue.scheduled_task(c.h, Map.put(old, "key", "evening"))
+      refute Sunna.Queue.scheduled_task(c.h, Map.put(old, "scope", c.h))
+    end
+
+    test "8. The calendar keeps the moved task, off the backlog, and the next opens in check-ins",
+         c do
+      rule = %{"rule" => "project = oneiroi"}
+      {:ok, p} = Sunna.queue_action(c.h, "batch_preview", rule, c.a)
+      {:ok, _} = Sunna.queue_action(c.h, "batch_make", Map.put(rule, "preview", p.preview), c.a)
+      :ok = perform(c)
+      move_checkin(c)
+      n = c.n
+      assert [%{status: "happened", task: ^n}] = occurrences(c)
+      assert [%{kind: "batch", tasks: []}] = Sunna.queue_backlog(c.h).entries
+      assert %{task: %{project: "oneiroi", rank: nil, batch: nil}} = Sunna.queue_task(c.h, n)
+      tick(c, 86_400)
+      assert [%{checkin: %{"day" => "2026-12-11"}}] = tasks(c)
+    end
+
+    for state <- [:open, :complete, :dropped, :archived] do
+      @tag state: state
+      test "9. Claim recovery after restart finds the same moved #{state} task", c do
+        move_checkin(c)
+
+        case c.state do
+          :open -> :ok
+          :complete -> :ok = perform(c)
+          :dropped -> :ok = Sunna.queue_drop(c.h, c.n, "not today", c.a)
+          :archived -> :ok = Sunna.queue_archive(c.h, c.n, "archived", c.a)
+        end
+
+        task = Sunna.queue_task(c.h, c.n).task
+        assert task.project == "oneiroi"
+        :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue.Household, "queue-" <> c.h)
+        :ok = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Schedules.Schedule, "schedule-" <> c.id)
+        assert :ok = Claims.resident_tick(c.id)
+        assert tasks(c) == []
+        assert Sunna.queue_task(c.h, c.n).task == task
+        assert [%{task: n}] = occurrences(c)
+        assert n == c.n
+
+        if c.state == :open do
+          assert :ok = perform(c)
+          assert Sunna.queue_task(c.h, n).task.status == "complete"
+        end
+      end
+    end
+
+    test "10. Retry reopens the moved step and the next claim expires it", c do
+      move_checkin(c)
+      r = fail(c)
+      assert :ok = retry(c, r)
+      assert run(c).task == c.n
+      assert run(c).act == r.act
+      assert run(c).number > r.number
+      tick(c, 86_400)
+      n = c.n
+      assert [%{status: "expired", task: ^n}, %{status: "open", task: next}] = occurrences(c)
+      assert [%{number: ^next}] = tasks(c)
+      assert Sunna.queue_task(c.h, n).task.status == "dropped"
+    end
+  end
+
+  test "9. A matching project and slug give a claim no right to another task's number", c do
+    tick(c, 0)
+    Clock.Fake.advance(3600)
+    [checkin] = Sunna.Schedules.Service.checkins(c.id)
+    snapshot = Claims.snapshot("resident", c.id, c.h, checkin, Clock.now())
+    slug = Claims.slug(Jason.decode!(Jason.encode!(snapshot)))
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        c.h,
+        %{
+          project: "check-ins",
+          slug: slug,
+          title: "Unrelated",
+          outcome: "Kept apart",
+          layers: [[%{type: "draft", assignee: "resident:#{c.id}"}]]
+        },
+        c.a
+      )
+
+    assert {:error, %{site: :sunna_queue_task_exists}} =
+             Claims.resident(c.id, checkin, snapshot.day, Actor.new(:job, "checkins"), :fire)
+
+    assert [%{status: "claimed"}] = occurrences(c)
+    assert [%{number: ^n, checkin: nil}] = tasks(c)
+  end
+
+  defp move_checkin(c) do
+    assert {:ok, %{unfinished_move: %{id: id}}} =
+             Sunna.move_task_project(c.h, c.n, "oneiroi", nil, c.a)
+
+    assert :ok = ProjectMoveWorker.run(%{"household_id" => c.h, "move_id" => id})
   end
 end

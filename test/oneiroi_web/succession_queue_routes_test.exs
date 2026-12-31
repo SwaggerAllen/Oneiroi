@@ -100,6 +100,57 @@ defmodule OneiroiWeb.SuccessionQueueRoutesTest do
     assert is_nil(Sunna.queue_task(ctx.household, 1))
   end
 
+  test "38: the project move is the house queue's alone in both grammars and over HTTP", ctx do
+    for slug <- ~w(c0 c1) do
+      :ok = Sunna.queue_open_project(ctx.id, %{slug: slug, name: slug}, ctx.lily.actor)
+    end
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        ctx.id,
+        %{
+          project: "c0",
+          slug: "test",
+          title: "Test",
+          outcome: "done",
+          layers: [[%{type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+        },
+        ctx.lily.actor
+      )
+
+    path = ctx.base <> "/tasks/#{n}"
+    before = ctx.judge |> get(path) |> json_response(200)
+    assert is_nil(before["move_projects"])
+    assert is_nil(before["index_citation"])
+    assert {:error, refusal} = Sunna.task_project_house_only()
+
+    assert %{"error" => %{"meaning" => words, "site" => site}} =
+             ctx.judge |> post(path <> "/project", %{project: "c1"}) |> json_response(422)
+
+    assert site == Atom.to_string(refusal.site)
+    assert words =~ "house queue alone"
+
+    turn = %{
+      resident_id: ctx.lily.id,
+      session_key: ctx.lily.chat,
+      turn_ref: "t-project",
+      resident: ctx.lily.actor
+    }
+
+    for {grammar, name, args} <- [
+          {:nouns, "queue", %{action: "task_project", task: n, space: "succession"}},
+          {:verbs, "set_project", %{target: "succession:task/#{n}"}}
+        ] do
+      configure(%{{:brain, :tool_grammar} => grammar})
+      call = Map.put(args, :project, "c1")
+      assert {words, _} = Tools.execute(name, Jason.encode!(call), turn)
+      assert words =~ "house queue alone"
+    end
+
+    assert before == ctx.judge |> get(path) |> json_response(200)
+    assert [] = Sunna.unfinished_task_moves(ctx.id)
+  end
+
   test "a witness on the roster reads and moves its queue over its routes; one off it is refused by name",
        ctx do
     :ok = Sunna.queue_open_project(ctx.id, %{slug: "c0", name: "C0"}, ctx.lily.actor)

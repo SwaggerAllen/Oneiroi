@@ -10,6 +10,14 @@ defmodule Oneiroi.Sunna.Commands.Queue do
   rules.
   """
 
+  defmodule ChangeTaskProject do
+    use Oneiroi.Command, fields: [:id, :task, :project, :move_id, :note, :context, :prepared]
+  end
+
+  defmodule CompleteTaskProjectMove do
+    use Oneiroi.Command, fields: [:id, :task, :move_id, :note, :verified]
+  end
+
   defmodule OpenProject do
     use Oneiroi.Command, fields: [:id, :slug, :name, :owner], bounds: [slug: 64, name: 120]
   end

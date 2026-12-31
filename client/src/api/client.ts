@@ -28,6 +28,7 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  QueueProjectChanged,
   GateAct,
   GateSheet,
   ActivityPluginListed,
@@ -1015,6 +1016,8 @@ export function queueRoutes(base: string) {
       if (filter.task) q.set('task', String(filter.task));
       return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
+    queueTaskProject: (n: number, project: string, note?: string) =>
+      call<QueueProjectChanged>('POST', `${base}/tasks/${n}/project`, { project, note }),
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
     /** The viewer's reviews the backlog's cards carry (sunna/queue#52), in each task's layer order. The house's queue alone. */
     queueReviewEntries: () => call<{ entries: ReviewEntry[] }>('GET', `${base}/reviews`),

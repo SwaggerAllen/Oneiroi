@@ -169,14 +169,14 @@ export interface CitationFollow {
   label: string | null;
   notices: CitationNotice[];
   opens: { act: string | null; commit: string | null; key: string | null; kind: string; number: number | null; path: string | null; question: string | null; ref: string | null; reply: number | null; respell: string | null; scope: string | null; section: string | null; session: string | null; turn: string | null; } | null;
-  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft' | null;
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'index_moving' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft' | null;
   resolved: boolean;
   words: string | null;
 }
 
 /** A notice on a citation that still resolves (seshat#146, #151, #152): changed since its pin, followed from a path (`to` where it is now), archived or removed, anchor not found, refetched since; `words` as the reader reads them. */
 export interface CitationNotice {
-  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft';
+  reason: 'no_such_document' | 'no_document_holds' | 'unbound' | 'ambiguous' | 'removed' | 'archived' | 'no_such_revision' | 'no_such_commit' | 'ambiguous_commit' | 'malformed_pin' | 'anchor_not_found' | 'changed_since' | 'index_moving' | 'followed_from' | 'refetched' | 'turn_not_found' | 'private_to_her' | 'unreachable_record' | 'not_published' | 'not_yours' | 'witnesses_read_off' | 'no_house' | 'workspace_removed' | 'unknown_scope' | 'unreachable_server' | 'unreachable_scope' | 'unreachable_repository' | 'unreachable_commit' | 'code_needs_pin' | 'commissioned_no_copy' | 'no_copy_at' | 'malformed_ref' | 'no_such_task' | 'no_such_step' | 'no_such_question' | 'step_removed_by_edit' | 'step_removed_by_reset' | 'no_before_record' | 'asking_step_removed' | 'question_withdrawn' | 'task_archived' | 'task_dropped' | 'no_such_decision' | 'decision_superseded' | 'decision_retired' | 'decision_proposed' | 'decision_changed_since' | 'no_such_section' | 'no_section_now' | 'section_renamed' | 'section_ambiguous' | 'section_was_ambiguous' | 'no_such_reply' | 'no_such_reply_at_pin' | 'no_such_message' | 'no_such_reply_draft';
   to: string | null;
   words: string;
 }
@@ -1614,6 +1614,17 @@ export interface QueueOverview {
   waiting_on_input?: { count: number; tasks: number[]; };
 }
 
+export interface QueueProjectChanged {
+  closed: number[];
+  joined: number | null;
+  left: number | null;
+  message: string;
+  new_project: string;
+  old_project: string;
+  opened: number[];
+  unfinished_move: TaskProjectMove | null;
+}
+
 /** A question (sunna#197): its own object attached to one step of its task, never an activity. */
 export interface QueueQuestion {
   /** The old question activity's id it was migrated from (sunna#157), which still opens it; null for one asked since sunna#197. */
@@ -1846,9 +1857,11 @@ export interface QueueTaskPage {
   /** Its gate sheet (sunna/queue#29, #30), as the viewer may act on it. */
   gates: GateSheet | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
+  index_citation?: string | null;
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  move_projects?: string[] | null;
   /** Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue. */
   priority?: { offered: boolean; reason: string | null; } | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
@@ -1862,6 +1875,7 @@ export interface QueueTaskPage {
   task: QueueTask;
   /** The task's one thread's path (seshat#128), opened on its first reply when not yet. */
   thread: string;
+  unfinished_move?: TaskProjectMove | null;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];
   /** Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready. */
@@ -2782,6 +2796,19 @@ export interface TagDefinition {
   definition: string;
   slug: string;
   tag_id: string;
+}
+
+export interface TaskProjectMove {
+  actor: string;
+  id: string;
+  last_failure: string | null;
+  new_path: string;
+  new_project: string;
+  old_path: string;
+  old_project: string;
+  phase: 'index' | 'record' | 'finish' | 'unknown';
+  since: string;
+  stopped: boolean;
 }
 
 /** One round running in a task's thread (seshat/turns#2): `thread` the thread's path, `pass` its pass, `current` the resident whose turn is out now (null between turns), `by` who started it. */

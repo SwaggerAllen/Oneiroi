@@ -58,6 +58,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   alias Oneiroi.Seshat.Citations.ReplyTargets
   alias Oneiroi.Seshat.Citations.SectionTargets
   alias Oneiroi.Seshat.Citations.SourcesPort
+  alias Oneiroi.Seshat.Citations.TaskMove
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
@@ -1145,7 +1146,13 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     read? = pinned?(opts, pin)
 
     with {:ok, cite} <- parse(form, name, kind, c.ref),
-         {:ok, at, notices0} <- shared_path(reader, c, cite, read?),
+         {:ok, at, notices0} <-
+           shared_path(
+             reader,
+             c,
+             Map.merge(cite, %{at: pin, writing: opts[:write] == true}),
+             read?
+           ),
          {:ok, doc} <- shared_read(reader, %{cite | path: at, at: if(read?, do: pin)}),
          {:ok, then} <- shared_then(reader, cite, pin, read?, doc) do
       notices =
@@ -1180,24 +1187,67 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp parse(:succession, name, kind, ref),
     do: Ref.parse_succession(Ref.succession(name, kind, ref))
 
-  # A document bound to a house lineage is read where that lineage is
-  # now (a house records no move, so a removed lineage reads removed).
+  # Membership (including the house's read switch) comes first. A
+  # pending move is private to readers of this particular scope.
   defp shared_path(reader, %{kind: "doc", slug: slug} = c, cite, read?) do
-    with {:bound, lineage} <- Binding.decode(c[:binding]),
-         {^slug, repo} <-
-           Enum.find(household().citing_scopes(reader.actor), &(elem(&1, 0) == slug)) do
-      case PathHistory.house_now(repo, lineage) do
-        {:held, at} when at == cite.path -> {:ok, at, []}
-        {:held, at} -> {:ok, at, [followed(cite.path, at)]}
-        {:removed, row} -> removed_house(cite, row, read?)
-        nil -> {:ok, cite.path, []}
-      end
-    else
-      _not_bound -> {:ok, cite.path, []}
+    case List.keyfind(household().citing_scopes(reader.actor), slug, 0) do
+      {^slug, repo} -> shared_document(repo, cite, Binding.decode(c[:binding]), read?)
+      _ -> {:ok, cite.path, []}
     end
   end
 
   defp shared_path(_reader, _c, cite, _read?), do: {:ok, cite.path, []}
+
+  defp shared_document(repo, cite, binding, read?) do
+    move = TaskMove.pending(repo, cite.path)
+
+    if move && !read?,
+      do: moving(repo, move, cite.path),
+      else: shared_lineage(repo, cite, binding, read?)
+  end
+
+  defp shared_lineage(repo, cite, {:bound, lineage}, read?) do
+    case PathHistory.house_now(repo, lineage) do
+      {:held, at} when at == cite.path or read? -> {:ok, cite.path, []}
+      {:held, at} -> {:ok, at, [followed(cite.path, at)]}
+      {:removed, row} -> removed_house(cite, row, read?)
+      nil -> {:ok, cite.path, []}
+    end
+  end
+
+  defp shared_lineage(repo, %{path: "tasks/" <> _, at: pin} = cite, nil, false)
+       when is_binary(pin) do
+    case PathHistory.house_lineage_at(repo, cite.path, pin) do
+      {:ok, lineage} -> shared_lineage(repo, cite, {:bound, lineage}, false)
+      _ -> {:ok, cite.path, []}
+    end
+  end
+
+  defp shared_lineage(repo, %{path: "tasks/" <> _} = cite, nil, false) do
+    case List.last(PathHistory.house_intervals(repo, cite.path)) do
+      %{closed: %{event: "moved_out"}, lineage: lineage} ->
+        if cite.writing,
+          do: reason(:no_document_holds),
+          else: shared_lineage(repo, cite, {:bound, lineage}, false)
+
+      _ ->
+        {:ok, cite.path, []}
+    end
+  end
+
+  defp shared_lineage(_, cite, _, _), do: {:ok, cite.path, []}
+
+  defp moving(repo, m, path) do
+    facts = [old: m.old_path, new: m.new_path]
+
+    case TaskMove.phase(repo, m) do
+      "index" -> {:ok, m.old_path, [notice(:index_moving, facts)]}
+      "record" -> {:ok, m.new_path, [notice(:index_moving, facts)]}
+      "finish" when path == m.old_path -> {:ok, m.new_path, [followed(path, m.new_path)]}
+      "finish" -> {:ok, m.new_path, []}
+      "unknown" -> reason(:index_moving, facts)
+    end
+  end
 
   # A removed house lineage reads removed; pinned, the house as it stood
   # at the pin still reads, saying so.
@@ -1440,5 +1490,15 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
       {n, ""} -> {:ok, n}
       _other -> :error
     end
+  end
+
+  @doc "Where a member's direct, unpinned house citation opens, using the same check as a follow."
+  def task_index_path(actor, %{house: house} = cite) do
+    shared_path(
+      reader(actor),
+      %{kind: "doc", slug: "house/" <> house},
+      Map.put(cite, :writing, false),
+      false
+    )
   end
 end

@@ -259,6 +259,10 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   def house_rows(repo, path),
     do: Scope.platform(fn -> Tables.house_path_history(key(repo), path) end)
 
+  @doc "The paths a house document has held in order."
+  def house_history(repo, lineage),
+    do: Scope.platform(fn -> Tables.house_lineage_history(key(repo), lineage) end)
+
   @doc "A house's intervals at a path, oldest first."
   @spec house_intervals(tuple(), String.t()) :: [interval()]
   def house_intervals(repo, path), do: repo |> house_rows(path) |> to_intervals()
@@ -293,12 +297,11 @@ defmodule Oneiroi.Seshat.Citations.PathHistory do
   @doc """
   Where a house's or a workspace's lineage is now, as `now/2` answers
   for hers: `{:held, path}`, `{:removed, row}` (its `author` and `at`
-  who and when), or nil for a lineage the scope never recorded. A house
-  records no move, so a lineage holds one path.
+  who and when), or nil for a lineage the scope never recorded.
   """
   @spec house_now(tuple(), String.t()) :: {:held, String.t()} | {:removed, map()} | nil
   def house_now(repo, lineage) do
-    case Scope.platform(fn -> Tables.house_lineage_history(key(repo), lineage) end) do
+    case house_history(repo, lineage) do
       [] -> nil
       rows -> house_ended(List.last(rows))
     end

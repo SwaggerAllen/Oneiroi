@@ -22,8 +22,9 @@ defmodule Oneiroi.Sunna.Queue.Snapshot do
   def pairs(map) when is_map(map), do: map |> Enum.sort() |> Enum.map(fn {k, v} -> [k, v] end)
 
   @doc "A list of `[key, value]` entries back as a map, each key read by `key`."
-  @spec unpairs([list()] | nil, (term() -> term())) :: map()
+  @spec unpairs([list()] | map() | nil, (term() -> term())) :: map()
   def unpairs(nil, _key), do: %{}
+  def unpairs(map, _key) when is_map(map), do: map
   def unpairs(entries, key), do: Map.new(entries, fn [k, v] -> {key.(k), v} end)
 
   @doc "A map whose values carry their own key, as the list of its values in key order."
@@ -71,6 +72,8 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue.Household do
         templates: S.pairs(s.templates),
         next_task: s.next_task,
         tasks: S.values(s.tasks),
+        project_moves: S.pairs(s.project_moves),
+        occurrences: S.pairs(s.occurrences),
         cut_over: s.cut_over,
         paused: s.paused,
         orders: S.pairs(s.orders),
@@ -99,6 +102,8 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue.Household 
       | projects: S.unpairs(s.projects, &S.same/1),
         templates: S.unpairs(s.templates, &S.same/1),
         tasks: S.keyed(s.tasks, :number),
+        project_moves: S.unpairs(s.project_moves, &S.same/1),
+        occurrences: S.unpairs(s.occurrences, &S.same/1),
         orders: S.unpairs(s.orders, &S.same/1),
         labels: if(is_list(s.labels), do: S.unpairs(s.labels, &S.same/1), else: s.labels),
         batches:

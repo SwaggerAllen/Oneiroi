@@ -523,4 +523,17 @@ defmodule Oneiroi.Seshat.Workspace do
   @doc "Whether a unit her recall reaches waits for its passages; `waiting` answers for units stored under another basis."
   @spec house_units_waiting?(String.t(), ([map()] -> [map()])) :: boolean()
   defexport(house_units_waiting?(house, waiting), do: HouseUnits.waiting?(house, waiting))
+
+  @doc "Commits an index move whose identity is recorded separately (seshat/citations#20)."
+  @spec move_task_index(view(), [tuple()], String.t(), map()) ::
+          {:ok, String.t() | nil} | refusal()
+  defexport(move_task_index(view, changes, message, by),
+    do: Files.commit(view, changes, message, by, :task_move)
+  )
+
+  @doc "Repairs the space's commit events if the job died directly after git accepted the move."
+  @spec recover_task_commit(Space.t(), [tuple()], String.t(), String.t(), map()) :: :ok
+  defexport(recover_task_commit(w, changes, sha, message, by),
+    do: Files.recover_task_commit(w, changes, sha, message, by)
+  )
 end

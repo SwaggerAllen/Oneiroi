@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 285
+    assert length(keys) == 286
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
@@ -100,6 +100,21 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     # The label definitions stay the witness's.
     assert Mapping.excluded()["queue_label_define"] == :witness_only
     assert Mapping.excluded()["queue_label_retire"] == :witness_only
+  end
+
+  test "set_project targets a task and keeps its destination, note and space" do
+    {defs, _} = Verbs.definitions(%{"queue_task_project" => :offered})
+    assert Enum.map(defs, & &1.function.name) -- ["help"] == ["set_project"]
+
+    assert said(defs(), "set_project") =~ "House queue only"
+
+    for fields <- [%{}, %{"note" => "this belongs here"}, %{"space" => "succession"}] do
+      target = if fields["space"], do: "succession:task/205", else: "task/205"
+      args = Map.merge(Map.drop(fields, ["space"]), %{"project" => "oneiroi", "target" => target})
+      old = Map.merge(fields, %{"project" => "oneiroi", "task" => 205})
+      assert {:ok, %{key: "queue_task_project"}, ^old} = Verbs.translate("set_project", args)
+      assert {"set_project", ^args} = Verbs.verb_args("queue_task_project", old)
+    end
   end
 
   test "the mapping holds for the live specs" do

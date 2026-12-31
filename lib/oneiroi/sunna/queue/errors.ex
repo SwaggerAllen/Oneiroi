@@ -9,6 +9,8 @@ defmodule Oneiroi.Sunna.Queue.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      {:sunna_project_move_refused, "the task project change failed the named check",
+       remedy: "correct the named problem and try again"},
       # Delegated sessions (sunna#264 to #268, agathos-daimon#75).
       {:sunna_session_switched_off,
        "delegated sessions are switched off in her agreement with her witness (agathos-daimon#75)",

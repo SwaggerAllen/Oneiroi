@@ -2,6 +2,9 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
+import { useAction } from '../state/useAction';
+import { placeHref } from '../state/routes';
+import { citationHref } from '../shell/paths';
 import { TaskClassification } from './Classification';
 import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { PluginFacts, StepSettings, TaskGates } from './Gates';
@@ -98,6 +101,78 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
   );
 }
 
+// The offer and the index's current location come from the same task
+// read. Neither the viewer's role nor the project implies either one.
+export function TaskProject({ page, names }: { page: QueueTaskPage; names: Names }) {
+  const { space, api: queue, key } = useQueueSpace();
+  const { task, move_projects: projects, unfinished_move: pending } = page;
+  const act = useAction(key);
+  const [open, setOpen] = useState(false);
+  const [project, setProject] = useState('');
+  const [answeredMove, setAnsweredMove] = useState<string>();
+  const [note, setNote] = useDraft(draftKey('work', 'task', task.number, 'project'));
+  const status = task.status !== 'open' && !task.closed ? ` · ${task.status}` : '';
+  if (space.kind !== 'house') return (
+    <span className={w.meta}>#{task.number} · {task.project}{status} · Only the house queue allows project changes.</span>
+  );
+
+  const path = task.index_doc;
+  const href = page.index_citation ? citationHref({ kind: 'work' }, { doc: page.index_citation })
+    : path && placeHref({ at: 'house', tab: 'records', path: `doc/${path}` });
+  const move = () => void act.run(async () => {
+    const answer = await queue.queueTaskProject(task.number, pending?.new_project ?? project, pending ? undefined : note.trim() || undefined);
+    setAnsweredMove(answer.unfinished_move?.id);
+    setOpen(false);
+    setProject('');
+    if (!pending) setNote('');
+    return answer.message;
+  });
+
+  return (
+    <div className={css.column}>
+      <span className={w.meta}>
+        #{task.number} · {projects && !pending ? (
+          <button type="button" className={css.linkButton} aria-expanded={open} onClick={() => { setOpen(!open); act.clear(); }}>
+            {task.project} · Move…
+          </button>
+        ) : task.project}{status}
+        {path && href && <> · <a href={href} className={css.link}>Index</a></>}
+      </span>
+      {open && projects && !pending && (
+        <section className={css.card} aria-label="Change project">
+          {projects.length === 0 ? <p className={css.note}>There is no other open project this task can move to.</p> : (
+            <>
+              <Select label="Move to project" value={projects.includes(project) ? project : ''} onChange={setProject}>
+                <option value="" disabled>Choose a project</option>
+                {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+              <TextArea cite label="Move note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </>
+          )}
+          <div className={css.row}>
+            {projects.length > 0 && <button type="button" className={css.primary} disabled={act.busy || !projects.includes(project)} onClick={move}>Move task</button>}
+            <button type="button" className={css.quiet} disabled={act.busy} onClick={() => { setOpen(false); act.clear(); }}>Cancel</button>
+          </div>
+        </section>
+      )}
+      {pending && (
+        <section className={css.card} aria-label="Unfinished index move">
+          <p className={css.text}>
+            {nameOf(names, pending.actor)} moved this task from {pending.old_project} to {pending.new_project} on <time dateTime={pending.since}>{when(pending.since)}</time>.
+            {' '}The index move is unfinished (phase {pending.phase}).
+          </p>
+          <p className={css.mono}>{pending.old_path} → {pending.new_path}</p>
+          {pending.stopped && <p className={css.refused}>Recovery stopped. {pending.last_failure}</p>}
+          {pending.stopped && projects && <div className={css.row}>
+            <button type="button" className={css.secondary} disabled={act.busy} onClick={move}>Resume index move</button>
+          </div>}
+        </section>
+      )}
+      <Said said={act.said?.refused || answeredMove === pending?.id ? act.said : null} />
+    </div>
+  );
+}
+
 /**
  * A task's page (the queue mocks' Task): its documents first (each with
  * its role, an empty slot "not yet", and Add a document), then its
@@ -124,10 +199,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   return (
     <>
       <WorkBack parent="" />
-      <span className={w.meta}>
-        #{task.number} · {task.project}
-        {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
-      </span>
+      <TaskProject key={`project-${number}`} page={page.data} names={names} />
       <h1 className={w.pageTitle}>{task.title}</h1>
       {!scheduled && <TaskClassification key={number} page={page.data} overview={overview} names={names} />}
       {scheduled && history.filter((line) => line.what === 'check-in start' && line.note?.includes('end unrecorded')).map((line) => (

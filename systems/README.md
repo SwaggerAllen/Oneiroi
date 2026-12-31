@@ -118,6 +118,4 @@ above (apsu#66). The transfer adds each entry, and the
 build that declares the setting takes it off.
 
 ```oneiroi:proposed-settings
-SUNNA_TASK_MOVE_RETRIES sunna/queue#104
-SUNNA_TASK_MOVE_WAIT_MS sunna/queue#104
 ```

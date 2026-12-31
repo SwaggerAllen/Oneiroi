@@ -2257,4 +2257,17 @@ defmodule Oneiroi.Seshat do
 
   @doc "The exact day file grouped by owner row, including appended corrections."
   defexport(scene_file_parts(resident_id, day), do: Journal.scenes_file_parts(resident_id, day))
+
+  @doc "Readies the index and checks its destination (seshat/household#20)."
+  @spec prepare_task_move(String.t(), pos_integer(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, Oneiroi.Seshat.Error.t()}
+  defexport(prepare_task_move(h, n, old, new), do: Household.prepare_task_move(h, n, old, new))
+
+  @doc "Runs the next unfinished index operation under the repository lock."
+  @spec advance_task_move(String.t(), map()) :: :ok | {:error, term()}
+  defexport(advance_task_move(h, move), do: Household.advance_task_move(h, move))
+
+  @doc "Reads the unfinished move's phase from the repository and path history."
+  @spec task_move_phase(String.t(), map()) :: String.t()
+  defexport(task_move_phase(h, move), do: Citations.task_move_phase(h, move))
 end

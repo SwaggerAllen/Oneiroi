@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   with the house and checked against the household audience before they
   run (`Oneiroi.Brain.Tools`).
 
-  Every one takes `space` the way the house's tools do (brain#144,
+  Except for a house-only project move (brain/queue#10), each takes `space` the way the house's tools do (brain#144,
   brain#146): `succession`, with `resident` naming whose for a judge on
   her panel, works the queue of a succession's workspace instead, keyed
   on the workspace (sunna#135), its roster the members it reaches and the
@@ -26,6 +26,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   import Oneiroi.Brain.Toolkit
 
   @board ~w(queue_labels queue_label_define queue_label_retire queue_task_labels queue_mark queue_mark_concern queue_mark_answer queue_mark_refer queue_mark_withdraw queue_batch queue_batch_make queue_batch_edit queue_batch_open queue_batch_close queue_batch_delete queue_batch_preview queue_backlog queue_task_priority queue_task_list queue_batch_place queue_batch_unplace queue_backlog_move queue_bulk queue_restore queue_task_reset)
+
+  @check_space ["queue_task_project" | @board]
 
   @doc "The words a call carries, for the house audience's check."
   def candidate(args),
@@ -75,6 +77,16 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         kind: :write,
         holds: :house,
         audience: :house
+      ),
+      spec(
+        "queue_task_project",
+        "House queue only. Move a task you own to another open project by its slug, with an optional note. The task keeps its number. For an unfinished index move, repeat the same request to resume.",
+        %{task: %{type: "integer"}, project: %{type: "string"}, note: %{type: "string"}},
+        [:task, :project],
+        kind: :write,
+        holds: :house,
+        audience: :house,
+        coerce: %{"task" => :hash}
       ),
       spec(
         "queue_task_labels",
@@ -707,12 +719,15 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   def answered(_name, _args, turn), do: {"Done.", turn}
 
   @doc "Runs a queue tool for the turn's resident."
+  def call("queue_task_project", %{"space" => "succession"}, _),
+    do: Sunna.task_project_house_only()
+
   def call(name, %{"space" => space}, _)
-      when name in @board and space not in ["house", "succession"],
+      when name in @check_space and space not in ["house", "succession"],
       do: not_done() <> "Invalid space, use house or succession"
 
   def call(name, %{"resident" => resident} = args, _)
-      when name in @board and
+      when name in @check_space and
              (not is_binary(resident) or not is_map_key(args, "space") or
                 :erlang.map_get("space", args) != "succession"),
       do: not_done() <> "Supply resident as a name only with space succession"
@@ -1127,6 +1142,18 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
+  defp run("queue_task_project", args, h, actor, _me) do
+    with {:ok, answer} <-
+           Sunna.move_task_project(
+             h,
+             numbered(args["task"]),
+             args["project"],
+             args["note"],
+             actor
+           ),
+         do: Jason.encode!(answer)
+  end
+
   defp run("queue_task_note", args, h, actor, _me) do
     task = numbered(args["task"])
 
@@ -1376,6 +1403,16 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   defp request("external", n, actor), do: Seshat.external(actor.id, n)
   defp request(_kind, _n, _actor), do: nil
 
+  defp index_line(h, task) do
+    view = Sunna.task_move_view(h, task)
+    index = view.index_doc || "location unknown"
+
+    case view.unfinished_move do
+      nil -> index
+      move -> index <> "\nUnfinished move: " <> Jason.encode!(move)
+    end
+  end
+
   defp task_text(%{task: t, layers: layers, history: history} = page, names, docs, h) do
     from =
       cond do
@@ -1388,7 +1425,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     closed = if page[:closed], do: "#{page.closed}\n", else: ""
 
     head =
-      "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status}#{classification(t)} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
+      "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status}#{classification(t)} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{index_line(h, t)}" <>
         docs_line(docs) <>
         waits_on_line(Map.get(page, :waits_on, [])) <>
         triage_line(t) <>
@@ -1681,7 +1718,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
   defp pin(nil), do: ""
   defp pin(p), do: "@" <> String.slice(p, 0, 7)
 
-  # Every queue tool reaches a succession workspace's queue too (brain#146).
+  # The shared space selector (brain#146, brain/queue#10).
   @space %{
     space: %{
       type: "string",
@@ -1695,6 +1732,9 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
         "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
     }
   }
+
+  defp spec("queue_task_project" = name, description, params, required, rules),
+    do: Toolkit.spec_new(name, description, Map.merge(params, @space), required, rules)
 
   defp spec(name, description, params, required, rules),
     do:

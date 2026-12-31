@@ -23,6 +23,8 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
   alias Oneiroi.Sunna.Queue.Plugins, as: QueuePlugins
+  alias Oneiroi.Sunna.Queue.ProjectMoves
+  alias Oneiroi.Sunna.Queue.ProjectMoveWorker
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Records
   alias Oneiroi.Sunna.Queue.Restream
@@ -37,6 +39,37 @@ defmodule Oneiroi.Sunna.Queue do
   alias Oneiroi.Sunna.Queue.TriageSort
   alias Oneiroi.Sunna.Rules
 
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(move_task_project(h, n, project, note, actor),
+    do:
+      ProjectMoves.move_task_project(
+        h,
+        n,
+        project,
+        note,
+        actor,
+        &ProjectMoveWorker.enqueue/3
+      )
+  )
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_move_view(h, t), do: ProjectMoves.task_move_view(h, t))
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_move_projects(h, t, actor),
+    do: ProjectMoves.task_move_projects(h, t, actor)
+  )
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(unfinished_task_moves(h),
+    do: ProjectMoves.unfinished_task_moves(h)
+  )
+
+  @doc "Task project moves (sunna/queue#100 to #104)."
+  defexport(task_project_house_only(),
+    do: ProjectMoves.task_project_house_only()
+  )
+
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Sunna.errors/0` (apsu#93).
   def errors, do: Errors.all()
@@ -45,6 +78,18 @@ defmodule Oneiroi.Sunna.Queue do
   # The settings this subsystem reads, gathered by `Oneiroi.Sunna.config/0` (apsu#93).
   def config do
     [
+      {:task_move_retries, "SUNNA_TASK_MOVE_RETRIES",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "attempts to finish a task index move before alerting the owner and witnesses (sunna/queue#104)"},
+      {:task_move_wait_ms, "SUNNA_TASK_MOVE_WAIT_MS",
+       cast: :integer,
+       default: "5000",
+       tag: :bound,
+       usage:
+         "milliseconds a project change waits for its index before returning the unfinished move (sunna/queue#104)"},
       {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
        cast: :integer,
        default: "1",
@@ -64,6 +109,7 @@ defmodule Oneiroi.Sunna.Queue do
   # The subscriptions this subsystem runs, gathered by `Oneiroi.Sunna.children/0` (apsu#93).
   def children,
     do: [
+      Oneiroi.Sunna.Queue.ProjectMoveHandler,
       Oneiroi.Sunna.Queue.Projector,
       Oneiroi.Sunna.Queue.Release
     ]
@@ -177,8 +223,8 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.backlog/1`."
   defexport(backlog(household_id), do: Reads.backlog(household_id))
 
-  @doc "See `Reads.scheduled_task/3`."
-  defexport(scheduled_task(h, project, slug), do: Reads.scheduled_task(h, project, slug))
+  @doc "See `Reads.scheduled_task/2`."
+  defexport(scheduled_task(h, snapshot), do: Reads.scheduled_task(h, snapshot))
 
   @doc "See `Reads.template/2`."
   defexport(template(household_id, name), do: Reads.template(household_id, name))

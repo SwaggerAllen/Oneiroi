@@ -416,7 +416,7 @@ defmodule Oneiroi.Seshat.Citations.Service do
         {:unresolved, %{reason: nil, words: words}}
 
       {:ok, [%{target: ^trimmed} = occ]} ->
-        Resolution.follow(reader, with_occurrence(occ, opts[:from]), opts)
+        Resolution.follow(reader, with_occurrence(occ, opts[:from], reader.actor), opts)
 
       _not_one ->
         {:unresolved, %{reason: nil, words: Reasons.unnamed_words(:malformed, text: trimmed)}}
@@ -425,7 +425,17 @@ defmodule Oneiroi.Seshat.Citations.Service do
 
   # The citing document's stored occurrence of the string, when she
   # names one: its binding and moment are what the follow reads by.
-  defp with_occurrence(occ, {id, from}) when is_binary(id) and is_binary(from) do
+  defp with_occurrence(occ, {{:household, _} = repo, file}, actor) when is_binary(file) do
+    with true <- household().readable?(actor, repo, file),
+         rows <- Scope.platform(fn -> Tables.house_references(PathHistory.key(repo), file) end),
+         row when not is_nil(row) <- Enum.find(rows, &(&1.target == occ.target)) do
+      Map.merge(occ, %{binding: row.binding, moment: row.moment})
+    else
+      _ -> occ
+    end
+  end
+
+  defp with_occurrence(occ, {id, from}, _actor) when is_binary(id) and is_binary(from) do
     case Scope.resident(id, fn -> Tables.references(from) end)
          |> Enum.find(&(&1.target == occ.target)) do
       nil -> occ
@@ -433,7 +443,7 @@ defmodule Oneiroi.Seshat.Citations.Service do
     end
   end
 
-  defp with_occurrence(occ, _from), do: occ
+  defp with_occurrence(occ, _from, _actor), do: occ
 
   @doc """
   Each of `citations` in one identifying line as she can open it now

@@ -42,16 +42,42 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :key, :version]
   end
 
+  defmodule TaskProjectChanged do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :move_id,
+        :old_project,
+        :new_project,
+        :old_path,
+        :new_path,
+        :lineage,
+        :note,
+        :revision,
+        :left,
+        :joined,
+        :opened,
+        :closed
+      ]
+  end
+
+  defmodule TaskProjectMoveCompleted do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :move_id, :new_path, :note]
+  end
+
   # A task's number given by the household (sunna#124), with the project
   # and slug it keeps unique there; the task's own stream opens it.
   defmodule TaskNumbered do
+    # Version 3 reserves the occurrence before its task stream opens (sunna/checkins#20).
     # Version 2 adds `placed`: false for a task a schedule opened, which
     # has no backlog place (sunna/checkins#5); nil on version 1, read as
     # placed.
     use Oneiroi.Event,
-      version: 2,
-      added: [:placed],
-      fields: [:id, :number, :project, :slug, :placed]
+      version: 3,
+      added: [:placed, :occurrence],
+      fields: [:id, :number, :project, :slug, :placed, :occurrence]
   end
 
   defmodule TaskOpened do

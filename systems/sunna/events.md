@@ -15,7 +15,7 @@ Every sunna event and its versions; the coder alias's upcast (the old Claude Cod
 
 ## Decisions
 
-- **#3 A task's project move is recorded as two events on the household's stream, the move and its completion, and nothing else records a project change.** (Proposed by task #205's decision transfer, not built. Carries sunna/queue#100 and #102.) The move's event names the move's id, the task, the old and new project, the old and new index path, the index's lineage and the note, with its actor and instant; the completion event names the move's id and the task's new index path. A stream from before them holds neither and folds as before. The task's own stream gets no event for a move.
+- **#3 A task's project move is recorded as two events on the household's stream, the move and its completion, and nothing else records a project change.** (Carries sunna/queue#100 and #102.) `TaskProjectChanged` names the move's id, the task, the old and new project, the old and new index path, the index's lineage and the note, with its actor and instant; `TaskProjectMoveCompleted` names the move's id and the task's new index path, with the job actor, instant and verification note. A stream from before them holds neither and folds as before. The task's own stream gets no event for a move.
 
 Besides #3, the system-wide rules it carries are the top file's.
 

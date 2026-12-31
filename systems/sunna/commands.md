@@ -15,7 +15,7 @@ Every sunna command and the four routers.
 
 ## Decisions
 
-- **#3 A task's project move is one command to the household's aggregate and its completion another, each checked there under the household's queue lock.** (Proposed by task #205's decision transfer, not built. Carries sunna/queue#100 to #104.) The move's command runs every check sunna/queue#101 lists in the aggregate and writes the move's event, opening the unfinished move; the completion's command is accepted only for that task's unfinished move, by its id, and writes the completion event, closing it. Asking for the same move again while it is unfinished writes nothing.
+- **#3 A task's project move is one command to the household's aggregate and its completion another, each checked there under the household's queue lock.** (Carries sunna/queue#100 to #104.) `ChangeTaskProject` runs every check sunna/queue#101 lists in the aggregate and writes the move's event, opening the unfinished move; `CompleteTaskProjectMove` is accepted only for that task's unfinished move, by its id, and writes the completion event, closing it. Asking for the same move again while it is unfinished writes nothing.
 
 Besides #3, the system-wide rules it carries are the top file's.
 

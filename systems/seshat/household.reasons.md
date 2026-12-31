@@ -139,6 +139,7 @@ A task's rows are the queue's truth, but a record a person cannot read
 outside the client is not repo first. Rendering after the projection,
 not inside it, keeps the queue below the library; a render that changes
 nothing committing nothing keeps the history to real changes.
+Text until PR #524.
 
 ## seshat#105
 A record in the repository that the Records view does not show is
