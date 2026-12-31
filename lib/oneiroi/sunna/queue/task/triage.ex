@@ -1362,13 +1362,22 @@ defmodule Oneiroi.Sunna.Queue.Task.Triage do
   defp unmarked(_t, _what), do: :ok
 
   defp reason("dropped", note) do
-    if Rules.words?(note, Rules.words()),
-      do: :ok,
-      else:
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        :ok
+
+      :blank ->
         {:error,
          Error.new(:sunna_queue_invalid, :sunna_triage_invalid_2,
            named: "a drop from triage needs a reason"
          )}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_triage_drop_reason_long,
+           named: Rules.too_long_words("a drop's reason", n, Rules.words())
+         )}
+    end
   end
 
   defp reason(_what, _note), do: :ok

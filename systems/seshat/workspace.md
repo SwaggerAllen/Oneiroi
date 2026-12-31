@@ -82,6 +82,7 @@ Each space's files as events on its own stream, `house-files-<space_kind>-<space
   - A read reads what it shares with its layers once and hands it down: the members with their names (gaia#77) are the workspace's, and the contract, a thread's ballot, the turns' wake profiles and an owner's name are answered from them; the shelf reads only its ballots' marks, the turns the house's settings once, and the unread both its counts' posts and marks in one read each.
   - An imported space's read never builds the space's whole path map: a reader that needs a file's place reads it on its first ask, held for that request, and the files list asks only for the paths it names.
   - Answers are unchanged: the transaction changes no read's rows and no scope a read is made under.
+- **#2 A space's files recorded with the read copy late are recorded.** (Adds to seshat#162 and seshat#163.) A commit's record, a space's import or units refold, and a removed workspace's rows dropped, recorded with the read copy late, count as done: a commit's record is not handed to the re-record job and logs no failure, an import's or a refold's job ends, and the removal logs nothing. The write that waits for the projection by name goes on as seshat#162's freshness has it.
 
 ## Depends on
 

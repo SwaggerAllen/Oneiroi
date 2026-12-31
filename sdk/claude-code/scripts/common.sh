@@ -177,12 +177,20 @@ oneiroi_label() {
 # word from an adapter; a server since opens an adapter's token's
 # session as its own kind whatever the body says (kumbukumbu#40), and
 # reads the folder's name and the runtime from it.
+#
+# After an open that failed it opens again only once a pause has passed
+# (kumbukumbu/conversations#6): ONEIROI_OPEN_PAUSE seconds (60) after the
+# first failure, doubling with each one after it up to thirty minutes,
+# `open.failed` holding the count and the instant of the last. Without it
+# every hook opened another conversation while the platform was slow,
+# and each opening made it slower.
 oneiroi_session_key() {
   local state="$1" out status
   if [ -s "$state/key" ]; then
     cat "$state/key"
     return 0
   fi
+  oneiroi_open_paused "$state" && return 1
   out="$(mktemp)"
   # `label` is jq 1.6's keyword, as a key and as `$label`, and refused
   # the whole expression there, so the session opened with no name: the
@@ -194,12 +202,38 @@ oneiroi_session_key() {
   status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/sessions" "$out.body" "$out")"
   if [ "$status" = 201 ] && jq -ej '.key' "$out" > "$state/key.new" 2>/dev/null; then
     mv "$state/key.new" "$state/key"
-    rm -f "$out" "$out.body"
+    rm -f "$out" "$out.body" "$state/open.failed"
     cat "$state/key"
   else
     rm -f "$out" "$out.body" "$state/key.new"
+    oneiroi_open_failed "$state"
     return 1
   fi
+}
+
+# Whether this session is in its pause after a failed open. STATE.
+oneiroi_open_paused() {
+  local count at pause now
+  [ -s "$1/open.failed" ] || return 1
+  read -r count at < "$1/open.failed" 2>/dev/null || return 1
+  case "$count$at" in '' | *[!0-9]*) return 1 ;; esac
+  pause="${ONEIROI_OPEN_PAUSE:-60}"
+  case "$pause" in '' | *[!0-9]*) pause=60 ;; esac
+  while [ "$count" -gt 1 ] && [ "$pause" -lt 1800 ]; do
+    pause=$((pause * 2))
+    count=$((count - 1))
+  done
+  [ "$pause" -gt 1800 ] && pause=1800
+  now="$(date -u +%s)"
+  [ $((now - at)) -lt "$pause" ]
+}
+
+# Counts a failed open, with its instant in epoch seconds. STATE.
+oneiroi_open_failed() {
+  local count=0 at
+  [ -s "$1/open.failed" ] && read -r count at < "$1/open.failed" 2>/dev/null
+  case "$count" in '' | *[!0-9]*) count=0 ;; esac
+  printf '%s %s\n' "$((count + 1))" "$(date -u +%s)" > "$1/open.failed"
 }
 
 # Spools a turn for delivery, in this Claude Code session's own spool:

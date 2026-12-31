@@ -191,10 +191,11 @@ defmodule Oneiroi.Brain.Runner.Service do
   The runner turn an MCP call from `adapter` belongs to (brain#172): the
   one its run's MCP config pins, or a refusal by name when this adapter
   does not hold it; without a pin, the one the call names (kumbukumbu#41),
-  else its newest held, nil when it holds none.
+  refused by name when her witness stopped it (brain#157), else its
+  newest held that is not stopped, nil when it holds none.
   """
   @spec turn_for(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
-          {:ok, map()} | {:error, term()} | {:safe_word, String.t()} | nil
+          {:ok, map()} | {:error, term()} | {:safe_word, String.t() | nil} | nil
   def turn_for(resident_id, adapter, named, pinned, label),
     do: Board.held_turn(resident_id, adapter, named, pinned, label)
 

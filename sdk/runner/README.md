@@ -145,7 +145,9 @@ by side never trade calls; a header naming a turn this runner does not
 hold is refused by name and kept on no turn. Without the header (a
 daemon from before it) a call lands on the turn its `turn` argument
 names (kumbukumbu#41; the context tells her so, as it does for any
-adapter turn), else the runner's newest held turn. Runs side by side
+adapter turn), refused by that name when it is one her witness
+stopped (brain#157), else the runner's newest held turn that is not
+stopped. Runs side by side
 share the empty work folder and the runner's Claude Code configuration:
 no run may touch a file, and the sign-in is one.
 

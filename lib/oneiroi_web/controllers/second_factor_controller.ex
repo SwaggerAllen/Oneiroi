@@ -14,8 +14,8 @@ defmodule OneiroiWeb.SecondFactorController do
 
   def create(%{assigns: %{principal: p}} = conn, _params) do
     case Oneiroi.Gaia.enroll_second_factor(p.account_id, actor(conn)) do
-      {:ok, %{secret: secret, uri: uri}} ->
-        conn |> put_status(201) |> json(%{secret: secret, uri: uri})
+      {:ok, %{secret: _, uri: _} = shown} ->
+        conn |> put_status(201) |> json(Map.take(shown, [:secret, :uri, :note]))
 
       {:error, e} ->
         error(conn, 422, e)

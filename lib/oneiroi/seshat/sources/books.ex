@@ -80,7 +80,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
          slug = slug_for(resident_id, epub.title),
          units = units(epub.chapters),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.ImportBook{
+           Library.router_dispatch_recorded(%Commands.ImportBook{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -100,12 +100,33 @@ defmodule Oneiroi.Seshat.Sources.Books do
              actor,
              "Import a book: #{epub.title}"
            ) do
-      {:ok, Scope.resident(resident_id, fn -> Tables.book(slug) end)}
+      imported(resident_id, slug)
     end
   end
 
   def import(_resident_id, _bytes, _attrs, _actor),
     do: {:error, Error.new(:seshat_book_invalid, :seshat_books_import_witness)}
+
+  # The book's row, waited for when its read copy is late (seshat/library#7):
+  # still unread after the wait, the import is answered as recorded.
+  defp imported(resident_id, slug) do
+    case readable(fn -> book_row(resident_id, slug) end) do
+      nil ->
+        {:error,
+         Error.caught(:seshat_recorded_late, :seshat_books_import_late, :consistency_timeout,
+           path: "books/#{slug}"
+         )}
+
+      book ->
+        {:ok, book}
+    end
+  end
+
+  defp book_row(resident_id, slug), do: Scope.resident(resident_id, fn -> Tables.book(slug) end)
+
+  # What `read` answers once its read copy has caught up, for at most
+  # SESHAT_LATE_ROW_WAIT_MS (seshat/library#7).
+  defp readable(read), do: Oneiroi.Awaited.readable(read, Library.late_row_wait_ms())
 
   defp rights_ok(rights) when rights in @rights, do: :ok
 
@@ -354,7 +375,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
          before = reads(resident_id, slug),
          :ok <- was_read(before, book, unit),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.UnreadBookUnit{
+           Library.router_dispatch_recorded(%Commands.UnreadBookUnit{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -362,6 +383,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
              unit: unit,
              via: "book_unread"
            }),
+         _ = held(resident_id, slug, unit, "unread", before),
          _ = darken(resident_id, book, unit),
          :ok <- history_soon(resident_id, slug, actor) do
       contents(resident_id, slug)
@@ -423,7 +445,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
   # whose write runs the index, queued for after the reply (seshat#142).
   defp record(resident_id, book, unit, mode, advance, via, before, actor) do
     with {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.ReadBookUnit{
+           Library.router_dispatch_recorded(%Commands.ReadBookUnit{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -433,6 +455,7 @@ defmodule Oneiroi.Seshat.Sources.Books do
              advance: advance,
              via: via
            }) do
+      _ = held(resident_id, book.slug, unit, mode, before)
       _ = light(resident_id, book, unit, mode, before)
       history_soon(resident_id, book.slug, actor)
     end
@@ -603,6 +626,16 @@ defmodule Oneiroi.Seshat.Sources.Books do
 
   defp reads(resident_id, slug),
     do: Scope.resident(resident_id, fn -> Tables.book_reads(slug) end)
+
+  # The reads once they hold the row just recorded, one more of `unit`
+  # in `mode` than `before`: the contents answered after a reading come
+  # from them, and a read copy behind would answer the reading undone
+  # (seshat/library#7). On time they hold it at once.
+  defp held(resident_id, slug, unit, mode, before) do
+    count = fn rows -> Enum.count(rows, &(&1.unit == unit and &1.mode == mode)) end
+    want = count.(before) + 1
+    readable(fn -> count.(reads(resident_id, slug)) >= want end)
+  end
 
   # Read when its latest read or unread row is a read (seshat#127).
   defp read?(rows, unit) do

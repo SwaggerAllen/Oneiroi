@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.FreeTime do
 
   alias Oneiroi.Sunna.FreeTime.Errors
   alias Oneiroi.Sunna.FreeTime.FreeTimes
+  alias Oneiroi.Sunna.FreeTime.Missed
   alias Oneiroi.Sunna.FreeTime.Runs
   alias Oneiroi.Sunna.FreeTime.Worker
 
@@ -94,6 +95,11 @@ defmodule Oneiroi.Sunna.FreeTime do
   @doc "See `FreeTimes.run_free_time/4`."
   defexport(run_free_time(resident_id, day, slot, actor),
     do: FreeTimes.run_free_time(resident_id, day, slot, actor)
+  )
+
+  @doc "See `Missed.record/4`."
+  defexport(record_missed(resident_id, local, since, actor),
+    do: Missed.record(resident_id, local, since, actor)
   )
 
   @doc "See `FreeTimes.run_of/2`."

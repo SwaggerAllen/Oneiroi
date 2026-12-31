@@ -27,6 +27,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
+  require Logger
+
   @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
   def open_session(resident_id, kind, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_list(participants) do
@@ -56,13 +58,36 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
         # task and activity), shown beside its title.
         label = opts |> Keyword.get(:label) |> session_label()
 
-        with :ok <-
-               dispatch_open(resident_id, key, kind, adapter, participants, actor,
-                 private: private?,
-                 label: label,
-                 work: work(kind, Keyword.get(opts, :work))
-               ),
-             do: {:ok, key}
+        case dispatch_open(resident_id, key, kind, adapter, participants, actor,
+               private: private?,
+               label: label,
+               work: work(kind, Keyword.get(opts, :work))
+             ) do
+          :ok -> {:ok, key}
+          {:error, %{cause: :consistency_timeout} = late} -> readable(resident_id, key, late, 0)
+          {:error, _} = failed -> failed
+        end
+    end
+  end
+
+  # Recorded, its read copy late (kumbukumbu/conversations#5): the
+  # session is the caller's, so it goes on with the key once the row can
+  # be read. Not before: the turn reads the row (its kind, its privacy,
+  # its audience), and a row not there yet would read as no session. Still
+  # unreadable after the wait, the late error stands, carrying the key, so
+  # the caller can say the session was opened rather than that it failed.
+  @late_poll_ms 100
+  defp readable(resident_id, key, late, waited) do
+    cond do
+      session_kind(resident_id, key) != nil ->
+        {:ok, key}
+
+      waited >= Config.fetch!(:kumbukumbu, :late_session_wait_ms) ->
+        {:error, %{late | details: Keyword.put(late.details || [], :key, key)}}
+
+      true ->
+        Process.sleep(@late_poll_ms)
+        readable(resident_id, key, late, waited + @late_poll_ms)
     end
   end
 
@@ -87,7 +112,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
   by `label` (the folder the runtime ran in, by its base name alone,
   `folder_label/1`) and `runtime` (a slug such as `claude-code`, or nil).
   Each call opens a new one: a runtime's conversation is its own, and
-  never the platform's main session with the witness. Returns its key.
+  never the platform's main session with the witness. Returns its key,
+  also when the open was recorded with its read copy late
+  (kumbukumbu/conversations#6).
   """
   def open_adapter(resident_id, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_binary(adapter) and is_list(participants) do
@@ -110,13 +137,42 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
     }
 
     Coders.coder_slots_locked(resident_id, fn ->
-      with {:ok, _} <- Conversation.dispatch_sited(command),
-           :ok <- Coders.coder_slots_take(resident_id, key, "opened") do
-        Coders.coder_slots_recover_holder(resident_id, key)
+      with :ok <- recorded(Conversation.dispatch_sited(command)) do
+        slot_taken(resident_id, key)
         {:ok, key}
       end
     end)
   end
+
+  # Recorded is opened (kumbukumbu/conversations#6): a wait that timed
+  # out was appended (nisaba#29), and the key is the open's own. An open
+  # answered as failed was opened again by the kit's next hook, each one
+  # moving her coder's bindings and letters, until the load made every
+  # open late (2026-12-31).
+  defp recorded({:ok, _events}), do: :ok
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: :ok
+  defp recorded({:error, _} = failed), do: failed
+
+  # Taken now when the row reads; otherwise, or when the taking fails
+  # after the open was recorded, the opening's reaction takes it
+  # (`Oneiroi.Sunna.Coder.Reactions`, kumbukumbu#178), so it never fails
+  # the open.
+  defp slot_taken(resident_id, key) do
+    case Coders.coder_slots_take(resident_id, key, "opened") do
+      :ok ->
+        Coders.coder_slots_recover_holder(resident_id, key)
+
+      {:error, reason} ->
+        Logger.warning(
+          "kumbukumbu: an adapter open was recorded and its slot taking is left to its reaction (#{kind_of(reason)})"
+        )
+    end
+
+    :ok
+  end
+
+  defp kind_of(%{kind: kind}), do: kind
+  defp kind_of(other), do: inspect(other)
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."
   @spec runtime_attached?(String.t(), String.t()) :: boolean()
@@ -316,11 +372,25 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       additions: additions
     }
 
-    with {:ok, _events} <- Conversation.dispatch_sited(command) do
-      {:ok,
-       Scope.resident(resident_id, fn ->
-         Repo.get_by!(TurnSurface, resident_id: resident_id, session_key: key, turn_ref: turn_ref)
-       end)}
+    case Conversation.dispatch_sited(command) do
+      {:ok, _events} ->
+        {:ok,
+         Scope.resident(resident_id, fn ->
+           Repo.get_by!(TurnSurface,
+             resident_id: resident_id,
+             session_key: key,
+             turn_ref: turn_ref
+           )
+         end)}
+
+      # Recorded, its read copy behind (conventions §8): the surface is
+      # what the command carried, which is what its event records, so the
+      # turn goes on rather than dying on a row not folded yet.
+      {:error, %{cause: :consistency_timeout}} ->
+        {:ok, %{kind: kind, additions: additions, opened_at: command.at}}
+
+      {:error, _} = failed ->
+        failed
     end
   end
 
@@ -380,11 +450,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations.Service do
       surface_kind: Keyword.get(opts, :surface_kind)
     }
 
-    with {:ok, _events} <- Conversation.dispatch_sited(command) do
+    # Recorded with its read copy behind counts as captured (conventions
+    # §8): the turn's capture is in the log, and what follows it goes on.
+    with :ok <- captured(Conversation.dispatch_sited(command)) do
       if opts[:coder], do: :ets.delete(:kumbukumbu_coder_stops, {resident_id, key, turn_ref})
       Letters.record_lifted(resident_id, lifted)
     end
   end
+
+  defp captured({:ok, _events}), do: :ok
+  defp captured({:error, %{cause: :consistency_timeout}}), do: :ok
+  defp captured({:error, _} = failed), do: failed
 
   defp reported_model(model) when is_binary(model) do
     case String.trim(model) do

@@ -331,8 +331,8 @@ defmodule Oneiroi.Sunna.Commands.Queue do
 
   # ---- the merge pass (sunna#199 to #204), the platform's alone ----
 
-  # A return (sunna#202): `act` the merge's review; `reason` conflict,
-  # failing_checks or behind_staging; `head` the head read, `failed_base`
+  # A return (sunna#202): `act` the merge's review; `reason` conflict
+  # or failing_checks (sunna/merge_pass#5); `head` the head read, `failed_base`
   # staging's tip, `ahead` the pull request merged ahead, when known;
   # `witness` the household's first witness, asked on the third return
   # (sunna#203).

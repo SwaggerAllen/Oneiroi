@@ -909,6 +909,52 @@ defmodule Oneiroi.SDK.CoderTest do
       assert hook(ctx, "claude-code", "capture.sh", stop) == ""
       refute Map.has_key?(request(ctx, "/turns")["body"], "model")
     end
+
+    # kumbukumbu/conversations#6: a failed open is not tried again at
+    # every hook, which once opened a conversation a minute while the
+    # platform was slow; past the pause it is, and an open clears it.
+    test "after a failed open the hooks open again only once its pause has passed", ctx do
+      route(ctx, "POST_sessions", 422, ~s({"error":{"kind":"kumbukumbu_dispatch_failed"}}))
+      route(ctx, "POST_turns", 503, "{}")
+      base = %{"session_id" => "cc-2", "cwd" => ctx.folder}
+      stop = Map.merge(base, %{"stop_hook_active" => false, "last_assistant_message" => "Done."})
+      opens = fn -> Enum.count(requests(ctx), &String.ends_with?(&1["path"], "/sessions")) end
+      failed = Path.join([ctx.root, "data", "cc-2", "open.failed"])
+
+      assert hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Go.")) =~
+               "Oneiroi did not answer"
+
+      hook(ctx, "claude-code", "capture.sh", stop)
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Again."))
+      assert opens.() == 1
+      assert [count, _at] = failed |> File.read!() |> String.split()
+      assert count == "1"
+
+      # The pause doubles: a second failure an hour ago with a minute's
+      # pause is past it; just now, two minutes have not passed.
+      long_ago = System.os_time(:second) - 3_600
+      File.write!(failed, "2 #{long_ago}\n")
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Later."))
+      assert opens.() == 2
+      assert failed |> File.read!() |> String.split() |> hd() == "3"
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Soon after."))
+      assert opens.() == 2
+
+      File.write!(failed, "3 #{long_ago}\n")
+      route(ctx, "POST_sessions", 201, ~s({"key":"sk-2"}))
+
+      route(
+        ctx,
+        "POST_turn-start",
+        201,
+        ~s({"turn_ref":"tr-2","started_at":"2026-12-13T00:00:00Z","digest":"d1","text":""})
+      )
+
+      hook(ctx, "claude-code", "turn-start.sh", Map.put(base, "prompt", "Now."))
+      assert opens.() == 3
+      assert File.read!(Path.join([ctx.root, "data", "cc-2", "key"])) == "sk-2"
+      refute File.exists?(failed)
+    end
   end
 
   # The card's settings as the platform answers a read (contract §1):

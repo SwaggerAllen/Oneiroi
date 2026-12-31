@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.Rules.Gates do
   found past reviews standing between them (`guard_layer/3`).
   """
 
+  alias Oneiroi.Ref
   alias Oneiroi.Sunna.Rules.Plugins
 
   @doc "The action a review in front of an activity must name: its plugin's external action, else its type."
@@ -246,7 +247,7 @@ defmodule Oneiroi.Sunna.Rules.Gates do
     (is_nil(slot) and is_nil(given)) or bare(given) in forms
   end
 
-  defp bare(v) when is_binary(v), do: v |> String.split("@", parts: 2) |> hd() |> String.trim()
+  defp bare(v) when is_binary(v), do: v |> Ref.unpinned() |> String.trim()
   defp bare(v), do: v
 
   @doc """

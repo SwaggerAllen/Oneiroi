@@ -36,6 +36,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   import Oneiroi.Sunna.Queue.Task.Guards,
     only: [lapsed: 5, not_guarding: 3, pin_ok: 4, unless_lapsed: 2]
 
+  alias Oneiroi.Ref
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -427,7 +428,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
           a = s.acts[id],
           a.status not in ~w(done skipped),
           is_binary(a.artifact),
-          String.contains?(a.artifact, "@"),
+          Ref.pin_of(a.artifact) != nil,
           a.artifact != to,
           same_document(a.artifact) == shared,
           do: id
@@ -452,7 +453,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   defp redrafted(_s, _task, _act, _c), do: []
 
   # A citation without its pin, as written (never the `.md` key).
-  defp doc(artifact), do: artifact |> String.split("@", parts: 2) |> hd() |> String.trim()
+  defp doc(artifact), do: artifact |> Ref.unpinned() |> String.trim()
 
   # The document an artifact names, its pin aside: a citation or a word
   # alike (`design` and `design.md` are one, as citations resolve).
@@ -667,8 +668,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
        )}
 
   defp reason_ok(text) do
-    if Rules.words?(text, 500),
-      do: :ok,
-      else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_reason_invalid)}
+    case Rules.words_fault(text, 500) do
+      nil ->
+        :ok
+
+      :blank ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_reason_invalid)}
+
+      {:long, n} ->
+        {:error,
+         Error.new(:sunna_queue_invalid, :sunna_queue_reason_long,
+           named: Rules.too_long_words("the reason", n, 500)
+         )}
+    end
   end
 end

@@ -255,6 +255,9 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.release_households/0`."
   defexport(release_households(), do: Reads.release_households())
 
+  @doc "See `Reads.tasks_holding/2`."
+  defexport(tasks_holding(pulls, pulls_repo), do: Reads.tasks_holding(pulls, pulls_repo))
+
   @doc "See `Reads.removed_by_edit/3`."
   defexport(removed_by_edit(household_id, task, act_id),
     do: Reads.removed_by_edit(household_id, task, act_id)

@@ -70,6 +70,76 @@ defmodule Oneiroi.SandboxCallersTest do
     stop(pid)
   end
 
+  # The dispatcher may be an application process that outlives the test
+  # (CI 52925051308): the test is over once the last of the callers, the
+  # test's own process, has exited.
+  defp metadata(dispatcher, pid),
+    do: %{
+      SandboxCallers.key() =>
+        Enum.map([dispatcher, pid], &(&1 |> :erlang.pid_to_list() |> to_string()))
+    }
+
+  test "the connection's error once the test has ended is passed over while its dispatcher lives on" do
+    dispatcher = test_process()
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(dispatcher, pid), fn ->
+             stop(pid)
+             raise DBConnection.ConnectionError, "owner exited"
+           end) == :ok
+
+    stop(dispatcher)
+  end
+
+  # As the pool raises it when the owner checks its connection in mid-query.
+  defp canceled,
+    do: %Postgrex.Error{
+      postgres: %{
+        code: :query_canceled,
+        pg_code: "57014",
+        severity: "ERROR",
+        message: "canceling statement due to user request"
+      }
+    }
+
+  test "Postgres cancelling the statement once the test has ended is passed over (57014)" do
+    dispatcher = test_process()
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(dispatcher, pid), fn ->
+             stop(pid)
+             raise canceled()
+           end) == :ok
+
+    stop(dispatcher)
+  end
+
+  test "while the test lives, a cancelled statement is the fold's" do
+    dispatcher = test_process()
+    pid = test_process()
+
+    assert_raise Postgrex.Error, fn ->
+      SandboxCallers.run(metadata(dispatcher, pid), fn ->
+        raise canceled()
+      end)
+    end
+
+    stop(pid)
+    stop(dispatcher)
+  end
+
+  test "a returned error once the test has ended is passed over while its dispatcher lives on" do
+    dispatcher = test_process()
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(dispatcher, pid), fn ->
+             stop(pid)
+             {:error, :rollback}
+           end) == :ok
+
+    stop(dispatcher)
+  end
+
   @noproc {:noproc, {DBConnection.Holder, :checkout, [self(), [pool: DBConnection.Ownership]]}}
 
   for {name, reason} <- [

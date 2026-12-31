@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
   defmodule Port do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     # The wake port as a run meets it, in the test's own process: each
     # wake told to the test; a work turn carries on (its rounds spent)
     # unless the test says `:carry` is off; a turn may run until an
