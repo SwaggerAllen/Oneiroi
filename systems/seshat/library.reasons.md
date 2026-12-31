@@ -382,7 +382,7 @@ drafts are public, and travels with them. Roll-forward only because a
 published commit is a citation target; allowing it to be taken back
 would let a citation point at nothing.
 
-Text until PR #TODO.
+Text until PR #563.
 
 ## seshat#100
 A file's words inherit the taint of the turn that wrote them, and
@@ -441,7 +441,7 @@ A consistency timeout means the event is on the stream and only its read copy is
 
 A publish wrote its line after recording, and a failed write answered the publish as a failure: told it had failed, she sent it again and a second publish was recorded, and left alone the house never read the draft, since nothing else wrote the line. The stream holds every publish, so the line can always be written from it later, and since no row held a publication the stream's own record, folded into the library's state, is what the later write and the publish's checks read. Appended late, a pending line would have become the path's latest and moved the public draft back behind a later one already listed, so it goes before it. The check read only the file, so while a line was pending a repeat recorded a second publish and an earlier draft passed as later. A read of the file that failed was taken for an absent file, so the check passed and the write that followed was refused against the file that was there, again after the record; only a file known absent means nothing is published, while a housemate's read may still treat an unreadable file as nothing published, since that only withholds.
 
-Text until PR #TODO.
+Text until PR #563.
 
 ## #8
 A retry after a timeout is the common case, and an insertion edit applied twice doubles its text. The digest is decided on the aggregate because the read copy is the part that may be behind when a retry comes.

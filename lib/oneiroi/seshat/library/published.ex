@@ -148,6 +148,21 @@ defmodule Oneiroi.Seshat.Library.Published do
     end
   end
 
+  @doc """
+  The commit in `history` (a path's, newest first, each with its blob)
+  that last changed the file's words: the newest, walked back over every
+  commit whose words, the platform's front matter stripped, are its
+  parent's. The one walk a publication's draft (seshat/library#20) and a
+  house unit's revision (seshat/workspace#3) are read by. `{:ok, nil}`
+  for an empty history; an unreadable blob is its error, never a guess.
+  """
+  @spec content_commit(term(), [map()]) :: {:ok, String.t() | nil} | {:error, term()}
+  def content_commit(_repo, []), do: {:ok, nil}
+
+  def content_commit(repo, history) do
+    with {:ok, d} <- draft_index(repo, history, 0), do: {:ok, Enum.at(history, d).commit}
+  end
+
   defp index_of(history, nil), do: if(history == [], do: nil, else: 0)
   # A commit named in full or by a prefix of seven or more, as a log
   # names it.

@@ -107,7 +107,11 @@ defmodule Oneiroi.Seshat.Household do
   def oban_queues,
     do: [
       # A household ballot closes at the instant its term ends (seshat#63).
-      {:seshat_household, []},
+      # And the houses' legacy acts files moved into their units' front
+      # matter (seshat/household#24), the sweep queuing each house that
+      # still holds one.
+      {:seshat_household,
+       cron: [{"7-59/10 * * * *", Oneiroi.Seshat.Household.ClassificationsMigrationWorker}]},
       # The house's passage vectors (seshat/household#4), one house's bounded pass
       # at a time, off the turn.
       {:seshat_house_index,

@@ -31,6 +31,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
+  alias Oneiroi.Seshat.Store.HouseUnit
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Space
 
@@ -99,7 +100,10 @@ defmodule Oneiroi.Seshat.Workspace.Model do
 
   # ---- the reads (frozen, C0) ----
 
-  # Check for classification history in the same statement as the import.
+  # Whether the space is imported, and whether any classification act is
+  # recorded in it (seshat/household#24), in one statement: a unit row
+  # carrying its file's classification, or a legacy acts file not yet
+  # migrated.
   def read_state(w) do
     {kind, id} = space(w)
 
@@ -109,13 +113,34 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         select: 1
       )
 
+    classified =
+      from(u in HouseUnit,
+        where:
+          u.space_kind == ^kind and u.space_id == ^id and
+            fragment("jsonb_typeof(?->'classification') = 'object'", u.fields),
+        select: 1
+      )
+
     platform(fn ->
       Repo.one(
         from(s in HouseSpace,
           where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-          select: {true, exists(acts)}
+          select: {true, exists(acts) or exists(classified)}
         )
       ) || {false, nil}
+    end)
+  end
+
+  @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#24)."
+  @spec legacy_acts_houses() :: [String.t()]
+  def legacy_acts_houses do
+    platform(fn ->
+      Repo.all(
+        from(f in HouseFile,
+          where: f.space_kind == "household" and f.path == "CLASSIFICATIONS.json",
+          select: f.space_id
+        )
+      )
     end)
   end
 

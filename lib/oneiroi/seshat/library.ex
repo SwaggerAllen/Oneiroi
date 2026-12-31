@@ -605,6 +605,12 @@ defmodule Oneiroi.Seshat.Library do
   @doc "One of the platform's front-matter keys' value, or nil (`PlatformMatter.get/2`)."
   defexport(platform_matter_get(text, key), span: false, do: PlatformMatter.get(text, key))
 
+  @doc "The commit that last changed a file's words in a path's history, the platform's front matter stripped (`Published.content_commit/2`)."
+  @spec published_content_commit(term(), [map()]) :: {:ok, String.t() | nil} | {:error, term()}
+  defexport(published_content_commit(repo, history),
+    do: Published.content_commit(repo, history)
+  )
+
   @doc "A file's words without the platform's front-matter keys (`PlatformMatter.strip/1`)."
   defexport(platform_matter_strip(text), span: false, do: PlatformMatter.strip(text))
 

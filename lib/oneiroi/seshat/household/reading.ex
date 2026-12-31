@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Edits
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
@@ -569,7 +570,10 @@ defmodule Oneiroi.Seshat.Household.Reading do
          path: path,
          kind: Kinds.kind_of(path).kind,
          title: meta["title"] || path,
-         content: text,
+         # The platform's keys are its own record, not the document's
+         # words: a house unit has no single owner, so every reader's copy
+         # is stripped (seshat/household#24).
+         content: Library.platform_matter_strip(text),
          writing_turn: Words.writing_turn(meta),
          sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),
          discussed: discussed(src, path)
