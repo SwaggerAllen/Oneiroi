@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
@@ -381,9 +382,9 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       # An empty history uses the import's fallback pin. An error cannot
       # establish provenance and must leave the unit unresolved.
       revision =
-        case SimaQian.repo_history(view.repo, path, 1) do
-          {:ok, [%{commit: sha} | _]} -> sha
-          {:ok, []} -> head
+        case content_commit(view.repo, path) do
+          {:ok, sha} when is_binary(sha) -> sha
+          {:ok, nil} -> head
           _ -> nil
         end
 
@@ -407,9 +408,34 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   def doc_commit(view, path) do
-    case SimaQian.repo_history(view.repo, path, 1) do
-      {:ok, [%{commit: sha} | _]} -> sha
+    case content_commit(view.repo, path) do
+      {:ok, sha} -> sha
       _none -> nil
+    end
+  end
+
+  # A commit that only classifies units keeps their files' revisions
+  # (seshat/workspace#3): its subject says so, and every such commit's
+  # subject starts with it.
+  @classification "Classify house unit"
+  @unit_key "classification"
+
+  @doc false
+  def classification_subject, do: @classification
+
+  # How far back a history read looks past commits that only classified
+  # a file: a bound, not measured; a file classified more often than this
+  # since its last edit reads as of the oldest commit seen.
+  @lookback 20
+
+  @doc false
+  # The commit that last changed a file's content, read off its history:
+  # its last commit that was not a classification's (seshat/workspace#3).
+  # `{:ok, nil}` for a file with no history.
+  def content_commit(repo, path) do
+    with {:ok, history} <- SimaQian.repo_history(repo, path, @lookback) do
+      edit = Enum.find(history, &(not String.starts_with?(&1.subject || "", @classification)))
+      {:ok, (edit || List.last(history) || %{commit: nil}).commit}
     end
   end
 
@@ -662,12 +688,18 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # moves the space's head back. What it changed of identity (seshat#143,
   # #144) is recorded once it has landed: lineages, the path history,
   # copies and occurrences.
-  def commit(view, changes, message, by) do
+  #
+  # `keep` names paths whose revision the commit does not move, each with
+  # the revision it keeps: a write that only classifies a unit
+  # (seshat/workspace#3).
+  def commit(view, changes, message, by, keep \\ %{}) do
+    changes = carry_classification(view, changes)
+
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- SimaQian.repo_write(view.repo, changes, message, by) do
-      :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
+      :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent, keep)
 
       if is_binary(sha),
         do: Citations.house_identity_record(view.repo, view.files, changes, sha, by)
@@ -676,6 +708,31 @@ defmodule Oneiroi.Seshat.Workspace.Files do
       written
     end
   end
+
+  # A unit's classification is kept by every write to its file
+  # (seshat/household#23): a write that brings none carries the file's
+  # own, so a rewrite never drops a restriction (seshat/household#2's
+  # inheritance). Only a house's or a succession workspace's files carry
+  # one.
+  defp carry_classification(%{repo: {kind, _}} = view, changes)
+       when kind in [:household, :workspace] do
+    Enum.map(changes, fn
+      {:put, path, text, base} = change when is_binary(base) ->
+        text = IO.iodata_to_binary(text)
+
+        with nil <- Library.platform_matter_get(text, @unit_key),
+             %{} = held <- Library.platform_matter_get(file(view, path), @unit_key) do
+          {:put, path, Library.platform_matter_put(text, @unit_key, held), base}
+        else
+          _own_or_none -> change
+        end
+
+      change ->
+        change
+    end)
+  end
+
+  defp carry_classification(_view, changes), do: changes
 
   # A succession's sealed records never enter its workspace's repository
   # (seshat#115): every member reads it whole, she among them, so the

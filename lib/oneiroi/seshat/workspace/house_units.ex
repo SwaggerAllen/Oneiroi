@@ -24,6 +24,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
 
   @acts "CLASSIFICATIONS.json"
   @trunk "trunk.md"
+  @key "classification"
   @space "household"
   # The read model's rows that are no shelf document.
   @not_documents ~w(house descriptor reacts)
@@ -44,9 +45,12 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
   # ---- the derivation ----
 
   @doc """
-  The units of the house `house` from its classification acts, its shelf
-  documents and its house threads, in unit order; no citation, which
-  is its name's (`cite/2`).
+  The units of the house `house` from its shelf documents and its house
+  threads, in unit order; no citation, which is its name's (`cite/2`).
+  Each unit's classification is its own file's front matter
+  (seshat/household#23); `acts`, a house's `CLASSIFICATIONS.json` not yet
+  migrated, stands in for a unit whose file carries none, its latest act
+  for that unit.
   """
   @spec units(String.t(), [map()], [doc()], [thread()]) :: [map()]
   def units(house, acts, docs, threads) do
@@ -55,7 +59,17 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
 
     docs =
       for d <- docs,
-          do: build(at, d.path, "doc/" <> d.path, d.kind, d.title, d.meta, d.words, d.revision)
+          do:
+            build(
+              at,
+              {d.path, d.path},
+              "doc/" <> d.path,
+              d.kind,
+              d.title,
+              d.meta,
+              d.words,
+              d.revision
+            )
 
     posts =
       Enum.flat_map(threads, fn t ->
@@ -63,12 +77,21 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
         title = t.trunk.meta["title"]
 
         trunk =
-          build(at, t.path, ref, "thread", title, t.trunk.meta, t.trunk.body, t.trunk.revision)
+          build(
+            at,
+            {t.path, t.trunk.path},
+            ref,
+            "thread",
+            title,
+            t.trunk.meta,
+            t.trunk.body,
+            t.trunk.revision
+          )
 
         replies =
           for r <- t.replies, r.meta["draft"] != "changed" do
             unit = ref <> "/" <> to_string(r.meta["reply"])
-            row = build(at, t.path, unit, "reply", title, r.meta, r.body, r.revision)
+            row = build(at, {t.path, r.path}, unit, "reply", title, r.meta, r.body, r.revision)
             inherit(%{row | document: trunk.document}, trunk)
           end
 
@@ -78,9 +101,8 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
     Enum.sort_by(docs ++ posts, & &1.unit)
   end
 
-  defp build({house, history}, path, unit, kind, title, m, text, rev) do
-    own = Map.get(history, unit, [])
-    last = List.last(own)
+  defp build({house, history}, {path, file}, unit, kind, title, m, text, rev) do
+    last = current(m, List.last(Map.get(history, unit, [])))
     state = classification(last, rev, kind, path, m)
     domains = if last, do: last["domains"], else: []
 
@@ -88,6 +110,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
       unit: unit,
       house: house,
       path: path,
+      file: file,
       kind: kind,
       title: title,
       text: text,
@@ -101,7 +124,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
       draft: m["doc_commit"],
       source: m["source"],
       current: is_nil(m["unpromoted_at"]),
-      history: own,
+      classification: last,
       state: state,
       domains: domains,
       labels: labels(house, domains, state),
@@ -114,10 +137,52 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
       is_nil(rev) or not provenance?(kind, path, m) -> "unresolved"
       last == nil -> "unclassified"
       last["state"] == "conflicting" -> "conflicting"
-      last["revision"] != rev -> "unclassified"
+      last["of"] != rev -> "unclassified"
       true -> last["state"]
     end
   end
+
+  # A unit's classification now: its file's, else its latest legacy act's.
+  defp current(meta, legacy) do
+    case decode(meta[@key]) do
+      %{} = own -> own
+      nil -> legacy && classification_of(legacy)
+    end
+  end
+
+  defp decode(value) when is_binary(value) do
+    case Jason.decode(value) do
+      {:ok, %{} = c} -> c
+      _other -> nil
+    end
+  end
+
+  defp decode(_value), do: nil
+
+  @doc """
+  What a classification act leaves in its unit's front matter
+  (seshat/household#23): its result, who made it, when, why, and the
+  revision it was about (`of`), so a later act can restrict an earlier
+  one without moving its source pin.
+  """
+  @spec classification_of(map()) :: map()
+  def classification_of(act) do
+    %{
+      "state" => act["state"],
+      "domains" => act["domains"],
+      "requested" => act["requested"],
+      "action" => act["action"],
+      "of" => act["revision"],
+      "by" => act["actor"],
+      "turn" => act["turn"],
+      "reason" => act["reason"],
+      "at" => act["at"]
+    }
+    |> Map.reject(fn {_k, v} -> is_nil(v) end)
+  end
+
+  @doc "The front-matter key a unit's classification is kept under."
+  def key, do: @key
 
   defp provenance?("shared", path, %{"source" => s, "mode" => "mirror"}) do
     case Regex.run(~r/\A([^:]+):(.+)@[a-f0-9]{7,40}\z/, s) do
@@ -311,9 +376,9 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
     |> Enum.sort_by(& &1.path)
   end
 
-  defp post({_thread, _path, text, rev}) do
+  defp post({_thread, path, text, rev}) do
     {meta, body} = Words.front_matter(text)
-    %{meta: meta, body: body, revision: rev}
+    %{path: path, meta: meta, body: body, revision: rev}
   end
 
   defp unit_row(row, basis) do
@@ -342,7 +407,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
 
   # ---- a turn's reads ----
 
-  @fields ~w(unit path kind title revision author author_id owner at turn document draft source current history state domains labels projection)a
+  @fields ~w(unit path file kind title revision author author_id owner at turn document draft source current classification state domains labels projection)a
 
   @doc "A unit row as `Household.Units` builds it, from its stored row."
   def row(%HouseUnit{} = u) do

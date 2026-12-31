@@ -122,12 +122,15 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommits do
 
   @doc """
   Records a landed commit (`sha`) of `changes`, written under the author
-  `by` on the head `parent` (`parent/1`), on the space's stream; `:ok`
+  `by` on the head `parent` (`parent/1`), on the space's stream, each path
+  in `keep` keeping the revision named there (seshat/workspace#3); `:ok`
   whether it landed now or was handed to the re-dispatch job. Its
   events' actor is the commit's writer, read off its author (`actor/1`).
   """
-  @spec record(term(), list(), term(), String.t(), map(), String.t() | nil) :: :ok
-  def record({kind, id} = repo, changes, sha, message, by, parent) when is_binary(sha) do
+  @spec record(term(), list(), term(), String.t(), map(), String.t() | nil, map()) :: :ok
+  def record(repo, changes, sha, message, by, parent, keep \\ %{})
+
+  def record({kind, id} = repo, changes, sha, message, by, parent, keep) when is_binary(sha) do
     if recorded?(repo) and changes != [] do
       args = %{
         "space_kind" => space_kind(kind),
@@ -136,7 +139,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommits do
         "parent" => parent,
         "message" => message,
         "actor" => job_actor(actor(by)),
-        "changes" => Enum.map(changes, &change/1)
+        "changes" => Enum.map(changes, &kept(change(&1), keep))
       }
 
       case dispatch(args, args["changes"]) do
@@ -149,7 +152,18 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommits do
   end
 
   # `{:ok, :nothing}`: no commit landed, nothing to record.
-  def record(_repo, _changes, _sha, _message, _by, _parent), do: :ok
+  def record(_repo, _changes, _sha, _message, _by, _parent, _keep), do: :ok
+
+  # A write that keeps its file's revision names it as the file's last
+  # commit (seshat/workspace#3); every other write's is the commit's own.
+  defp kept(%{"op" => "write", "path" => path} = change, keep) do
+    case keep do
+      %{^path => rev} when is_binary(rev) -> Map.put(change, "last_commit", rev)
+      _moved -> change
+    end
+  end
+
+  defp kept(change, _keep), do: change
 
   @doc """
   The actor a commit's author names (seshat#162): a witness's by the id

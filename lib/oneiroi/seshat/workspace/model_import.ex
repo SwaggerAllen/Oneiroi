@@ -154,9 +154,11 @@ defmodule Oneiroi.Seshat.Workspace.ModelImport do
 
   defp draft(view, documents, f) do
     if MapSet.member?(documents, f.path) or Words.post_path?(f.path) do
-      case SimaQian.repo_history(view.repo, f.path, 1) do
-        {:ok, [%{commit: sha} | _]} -> {:ok, %{f | last_commit: sha}}
-        {:ok, []} -> {:ok, f}
+      # Its content's last commit: one that only classified it moved
+      # nothing (seshat/workspace#3).
+      case Files.content_commit(view.repo, f.path) do
+        {:ok, sha} when is_binary(sha) -> {:ok, %{f | last_commit: sha}}
+        {:ok, nil} -> {:ok, f}
         {:error, _} = failed -> failed
       end
     else

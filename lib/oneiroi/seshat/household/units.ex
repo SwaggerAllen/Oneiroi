@@ -1,8 +1,10 @@
 defmodule Oneiroi.Seshat.Household.Units do
   @moduledoc """
-  Deterministic view of the canonical shelf. Each classification act is a
-  versioned house file, recorded by the existing HouseFileWritten stream.
-  A later act can restrict an earlier one without moving its source pin.
+  Deterministic view of the canonical shelf. Each classification act's
+  result is its unit's own file's front matter, written in the act's
+  commit and recorded by the existing HouseFileWritten stream
+  (seshat/household#23). A later act can restrict an earlier one without
+  moving its source pin.
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -10,6 +12,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
 
@@ -96,9 +99,24 @@ defmodule Oneiroi.Seshat.Household.Units do
     |> Map.new(fn {kind, units} -> {kind, Enum.frequencies_by(units, & &1.state)} end)
   end
 
-  def governed?(%{model: %{governed: value}}) when is_boolean(value), do: value
-  def governed?(view), do: Workspace.present_paths(view, [@acts]) != []
+  @doc """
+  Whether the house has any classification act recorded
+  (seshat/household#23): a read space's from its rows, as the read found
+  it; a space not yet imported from its units' files.
+  """
+  def governed?(_w, %{model: %{governed: value}}) when is_boolean(value), do: value
 
+  def governed?(w, view),
+    do:
+      Workspace.present_paths(view, [@acts]) != [] or
+        Enum.any?(enumerate(w, view), &is_map(&1.classification))
+
+  @doc "The legacy acts file's path, until each house's migration takes it away (seshat/household#23)."
+  def acts_path, do: @acts
+
+  # A house's legacy acts file, until its migration takes it away
+  # (seshat/household#23): each unit whose file carries no classification
+  # yet is read by its latest act there.
   defp acts(view) do
     case Workspace.file(view, @acts) do
       nil -> []
@@ -191,7 +209,7 @@ defmodule Oneiroi.Seshat.Household.Units do
         catalogue = Gaia.house_domains(w.id)
 
         result = batch_acts(rows, catalogue, actor, citations, {domains, reason, turn})
-        record(w, view, actor, result)
+        record(w, view, actor, result, Map.values(rows))
       end)
     end
   end
@@ -207,7 +225,8 @@ defmodule Oneiroi.Seshat.Household.Units do
           w,
           view,
           actor,
-          act(row, actor.id, domains, action, reason, Gaia.house_domains(w.id))
+          act(row, actor.id, domains, action, reason, Gaia.house_domains(w.id)),
+          List.wrap(row)
         )
       end)
     end
@@ -227,20 +246,40 @@ defmodule Oneiroi.Seshat.Household.Units do
   defp with_turn(row, turn) when is_map(row) and is_binary(turn), do: %{row | turn: turn}
   defp with_turn(row, _), do: row
 
-  defp record(w, view, actor, result) do
+  # Each act's result is written into its unit's own file's front matter
+  # (seshat/household#23), every act of a batch in one commit, which keeps
+  # each file's revision: the act classified the unit, it did not edit it
+  # (seshat/workspace#3).
+  defp record(w, view, actor, result, rows) do
     with {:ok, act} <- result,
-         change =
-           {:put, @acts, Jason.encode!(acts(view) ++ List.wrap(act)),
-            Workspace.file_shas(view)[@acts]},
+         {:ok, changes, keep} <- fronts(view, List.wrap(act), rows),
          {:ok, _} <-
            Workspace.commit(
              view,
-             [change],
-             "Classify house unit",
-             Workspace.commit_author(w, actor)
+             changes,
+             Workspace.classification_subject(),
+             Workspace.commit_author(w, actor),
+             keep
            ) do
       {:ok, act}
     end
+  end
+
+  defp fronts(view, acts, rows) do
+    by_unit = Map.new(rows, &{&1.unit, &1})
+    shas = Workspace.file_shas(view)
+
+    changes =
+      for a <- acts, row = by_unit[a["unit"]] do
+        text = Workspace.file(view, row.file) || ""
+        value = Workspace.house_unit_classification(a)
+
+        {:put, row.file, Library.platform_matter_put(text, "classification", value),
+         shas[row.file]}
+      end
+
+    keep = Map.new(acts, &{by_unit[&1["unit"]].file, by_unit[&1["unit"]].revision})
+    {:ok, changes, keep}
   end
 
   def act(nil, _, _, _, _, _),

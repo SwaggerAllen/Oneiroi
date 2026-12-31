@@ -34,6 +34,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Units
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Turns
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
@@ -74,6 +75,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
           is_binary(sha),
           (d.edited_by_id || d.by_id) != resident_id,
           not Gaia.coverage_covered?(c, %{"k" => "doc", "p" => d.path, "s" => sha}),
+          not classified_only?(view, d.path, Map.get(c.docs, d.path), sha),
           do: doc_item(view, c, d, sha)
 
     threads
@@ -99,10 +101,15 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp visible_items(items, view, w) do
-    if Units.governed?(view) do
+    if Units.governed?(w, view) do
       allowed = MapSet.new(Units.enumerate(w, view), & &1.unit)
       files = Workspace.file_shas(view)
-      Enum.filter(items, &(files[&1["p"]] == &1["s"] and MapSet.member?(allowed, unit(&1))))
+
+      Enum.filter(
+        items,
+        &((files[&1["p"]] == &1["s"] or classified_only?(view, &1["p"], &1["s"], files[&1["p"]])) and
+            MapSet.member?(allowed, unit(&1)))
+      )
     else
       items
     end
@@ -192,6 +199,21 @@ defmodule Oneiroi.Seshat.Household.Changes do
   end
 
   defp body_of(text), do: text |> Words.front_matter() |> elem(1)
+
+  # Whether a file's blob `now` differs from `before` only in the
+  # platform's front matter: a classification act changed it, which
+  # changes nothing she was shown (seshat/household#23).
+  defp classified_only?(view, path, before, now)
+       when is_binary(before) and is_binary(now) and before != now do
+    with old when is_binary(old) <- blob_text(view, path, before),
+         new when is_binary(new) <- blob_text(view, path, now) do
+      Library.platform_matter_strip(old) == Library.platform_matter_strip(new)
+    else
+      _unread -> false
+    end
+  end
+
+  defp classified_only?(_view, _path, _before, _now), do: false
 
   # A file's text at a blob (seshat#154, as amended by seshat#162): an
   # imported space's from its rows, which hold a blob by its sha, the

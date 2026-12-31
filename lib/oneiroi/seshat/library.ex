@@ -48,6 +48,7 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.PassageSplitter
   alias Oneiroi.Seshat.Library.Pastes
   alias Oneiroi.Seshat.Library.PieceReviews
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Library.PluginFiles
   alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.Library.Router
@@ -677,4 +678,19 @@ defmodule Oneiroi.Seshat.Library do
   defexport(versions_restore(resident_id, path, hash, note, actor),
     do: Versions.restore(resident_id, path, hash, note, actor)
   )
+
+  @doc "A file's text with the platform's front-matter key set to a map (`PlatformMatter.put/3`)."
+  @spec platform_matter_put(String.t(), String.t(), map()) :: String.t()
+  defexport(platform_matter_put(text, key, value),
+    span: false,
+    do: PlatformMatter.put(text, key, value)
+  )
+
+  @doc "A platform front-matter key's map in a file's text, nil when it has none (`PlatformMatter.get/2`)."
+  @spec platform_matter_get(String.t() | nil, String.t()) :: map() | nil
+  defexport(platform_matter_get(text, key), span: false, do: PlatformMatter.get(text, key))
+
+  @doc "A file's text with every platform front-matter key taken away (`PlatformMatter.strip/1`)."
+  @spec platform_matter_strip(String.t()) :: String.t()
+  defexport(platform_matter_strip(text), span: false, do: PlatformMatter.strip(text))
 end

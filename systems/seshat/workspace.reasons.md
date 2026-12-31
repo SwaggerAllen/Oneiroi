@@ -77,3 +77,7 @@ Once the house answered from its rows its reads were cheap queries, but each was
 
 ## #2
 A late record was handed to the re-record job, logged as a failure, and refused by the aggregate as recorded already when the job ran: work and a warning for a commit that had landed. The aggregate's own refusal of a second record shows the events were there; counting late as done says so at once.
+
+## #3
+A unit's revision is the commit that last changed its file, and its citation, its draft, its passages' stamp and its classification state are all keyed by it. A classification written into the file would otherwise move all of them, so an act would leave its own unit unclassified and every pin to it stale. The read model takes the kept revision from the commit's record; a read off the repository has no record to read, so the commit's subject is the mark, which only the platform's code writes.
+
