@@ -257,36 +257,49 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
 
     older_keys
     |> Enum.reject(&MapSet.member?(displaced, &1))
-    |> Enum.concat(ended_holder(id, session, prior_key))
+    |> Enum.concat(ended_holders(id, session))
+    |> Enum.uniq()
     |> Enum.sort()
   end
 
-  # Taking the slot back from a holder that has ended (kumbukumbu/coders#2):
-  # the ended holder is superseded too, so its unread coder letters and its
-  # bindings, live or already ended, come to the conversation taking the
-  # slot, and later letters for its steps follow. Only for a conversation a
-  # slot-taking displaced: a new opening after an end takes nothing from
-  # the ended one (sunna#219, #221).
-  defp ended_holder(_id, _session, nil), do: []
-  defp ended_holder(_id, %Session{key: key}, key), do: []
+  # Taking the slot back (kumbukumbu/coders#2): every holder that has ended
+  # since the slot-taking that last displaced the conversation taking the
+  # slot is superseded too, so their unread coder letters and their
+  # bindings, live or already ended, come to it, and later letters for
+  # their steps follow. A holder a later slot-taking already superseded is
+  # left to that one. Only for a conversation a slot-taking displaced: a
+  # new opening after an end takes nothing from the ended one (sunna#219,
+  # #221), and a holder from before the displacement is not reached.
+  defp ended_holders(id, %Session{key: key, runtime: runtime}) do
+    rows =
+      Scope.resident(id, fn ->
+        Repo.all(
+          from(s in CoderSlot,
+            where: s.resident_id == ^id and s.runtime == ^runtime,
+            order_by: [asc: s.sequence]
+          )
+        )
+      end)
+      |> since_displaced(key)
 
-  defp ended_holder(id, session, prior_key) do
-    with %Session{ended_at: %DateTime{}} <- session(id, prior_key),
-         true <- displaced?(id, session) do
-      [prior_key]
-    else
-      _ -> []
-    end
+    rows
+    |> Enum.with_index()
+    |> Enum.reject(fn {row, i} ->
+      row.session_key == key or
+        rows |> Enum.drop(i + 1) |> Enum.any?(&(row.session_key in &1.superseded_keys))
+    end)
+    |> Enum.map(fn {row, _i} -> row.session_key end)
+    |> Enum.uniq()
+    |> Enum.filter(&match?(%Session{ended_at: %DateTime{}}, session(id, &1)))
   end
 
-  defp displaced?(id, %Session{key: key, runtime: runtime}) do
-    Scope.resident(id, fn ->
-      Repo.exists?(
-        from(s in CoderSlot,
-          where: s.resident_id == ^id and s.runtime == ^runtime and ^key in s.superseded_keys
-        )
-      )
-    end)
+  # The slot rows from the one that last displaced `key` onward; none when
+  # no slot-taking ever displaced it.
+  defp since_displaced(rows, key) do
+    case rows |> Enum.reverse() |> Enum.find_index(&(key in &1.superseded_keys)) do
+      nil -> []
+      back -> Enum.drop(rows, length(rows) - 1 - back)
+    end
   end
 
   defp displaced_keys(_id, _runtime, []), do: MapSet.new()

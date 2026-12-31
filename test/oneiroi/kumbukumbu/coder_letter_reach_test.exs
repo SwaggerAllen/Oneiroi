@@ -327,6 +327,138 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
     assert %{to_session: ^a} = Kumbukumbu.letter_status(ctx.id, letter)
   end
 
+  # 186.2's second review: two one-off runs in a row. B takes the slot and
+  # the work from A, and exits; C opens before A's next turn and takes
+  # nothing from the ended B; C exits (`c_ends`) or stays open and falls
+  # silent. A's take-back reaches every ended holder since B displaced it.
+  # The job ending B's bindings runs before the take-back (`job_first`)
+  # or after it.
+  defp two_one_offs_take_back(ctx, c_ends, job_first) do
+    a = open(ctx)
+    worked(ctx, a)
+    {n, act, letter} = hand_off(ctx)
+
+    Fake.advance(60)
+    b = open(ctx, "one-off")
+    assert holder(ctx) == b
+    assert [^letter] = numbers(ctx, b)
+    :ok = Kumbukumbu.end_session(ctx.id, b, "exit", ctx.me)
+    if job_first, do: :ok = Coders.session_ended(ctx.id, b, "exit", Clock.now())
+
+    Fake.advance(60)
+    c = open(ctx, "another one-off")
+    assert holder(ctx) == c
+    assert %{to_session: ^b} = Kumbukumbu.letter_status(ctx.id, letter)
+
+    if c_ends do
+      :ok = Kumbukumbu.end_session(ctx.id, c, "exit", ctx.me)
+      :ok = Coders.session_ended(ctx.id, c, "exit", Clock.now())
+      Fake.advance(60)
+    else
+      Fake.advance(61 * 60)
+    end
+
+    assert {:ok, %{lease: lease}} = turn(ctx, a)
+    assert is_binary(lease)
+    assert holder(ctx) == a
+    assert [^letter] = numbers(ctx, a)
+    assert [] = numbers(ctx, b)
+    assert [] = numbers(ctx, c)
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+
+    # The job ending B's bindings, late or run again, ends nothing at A.
+    :ok = Coders.session_ended(ctx.id, b, "exit", Clock.now())
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+
+    assert {:ok, %{to_session: ^a} = route} = Sunna.coder_letter_route(ctx.id, act)
+
+    {:ok, %{number: later}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        Map.merge(%{to: "coder", text: "More on #{act}"}, route),
+        Actor.platform()
+      )
+
+    assert Enum.sort([letter, later]) == Enum.sort(numbers(ctx, a))
+    assert %{to_session: ^a} = Kumbukumbu.letter_status(ctx.id, later)
+  end
+
+  test "two one-offs in a row, the second ended, the first's job run before the take-back: A gets the letter and binding",
+       ctx do
+    two_one_offs_take_back(ctx, true, true)
+  end
+
+  test "two one-offs in a row, the second ended, the first's job run after the take-back: A gets the letter and binding",
+       ctx do
+    two_one_offs_take_back(ctx, true, false)
+  end
+
+  test "two one-offs in a row, the second open and silent, the first's job run before the take-back: A gets the letter and binding",
+       ctx do
+    two_one_offs_take_back(ctx, false, true)
+  end
+
+  test "two one-offs in a row, the second open and silent, the first's job run after the take-back: A gets the letter and binding",
+       ctx do
+    two_one_offs_take_back(ctx, false, false)
+  end
+
+  test "a hand-off made to the second one-off while it held the slot comes to the taker too",
+       ctx do
+    a = open(ctx)
+    worked(ctx, a)
+    {n, act, letter} = hand_off(ctx)
+
+    Fake.advance(60)
+    b = open(ctx, "one-off")
+    :ok = Kumbukumbu.end_session(ctx.id, b, "exit", ctx.me)
+    :ok = Coders.session_ended(ctx.id, b, "exit", Clock.now())
+
+    Fake.advance(60)
+    c = open(ctx, "another one-off")
+    {n2, act2, letter2} = hand_off(ctx)
+    assert %{state: :live, session_key: ^c} = Sunna.binding(ctx.h, n2, act2)
+    :ok = Kumbukumbu.end_session(ctx.id, c, "exit", ctx.me)
+    :ok = Coders.session_ended(ctx.id, c, "exit", Clock.now())
+
+    Fake.advance(60)
+    assert {:ok, _} = turn(ctx, a)
+    assert holder(ctx) == a
+    assert Enum.sort([letter, letter2]) == Enum.sort(numbers(ctx, a))
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n2, act2)
+    assert {:ok, %{to_session: ^a}} = Sunna.coder_letter_route(ctx.id, act2)
+  end
+
+  test "a holder that ended before the taker's displacement keeps what it had", ctx do
+    z = open(ctx, "earlier")
+    {zn, z_act, z_letter} = hand_off(ctx)
+    :ok = Kumbukumbu.end_session(ctx.id, z, "exit", ctx.me)
+    :ok = Coders.session_ended(ctx.id, z, "exit", Clock.now())
+
+    Fake.advance(60)
+    a = open(ctx)
+    worked(ctx, a)
+    {n, act, letter} = hand_off(ctx)
+
+    Fake.advance(60)
+    b = open(ctx, "one-off")
+    :ok = Kumbukumbu.end_session(ctx.id, b, "exit", ctx.me)
+
+    Fake.advance(60)
+    c = open(ctx, "another one-off")
+    :ok = Kumbukumbu.end_session(ctx.id, c, "exit", ctx.me)
+
+    Fake.advance(60)
+    assert {:ok, _} = turn(ctx, a)
+    assert holder(ctx) == a
+    assert [^letter] = numbers(ctx, a)
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+    assert %{state: :ended, session_key: ^z} = Sunna.binding(ctx.h, zn, z_act)
+    assert %{to_session: ^z} = Kumbukumbu.letter_status(ctx.id, z_letter)
+  end
+
   test "an unread hand-off that landed mid-turn, in a conversation that then fell silent, says so",
        ctx do
     a = open(ctx)
@@ -382,74 +514,150 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
   end
 
   describe "the slot over many turns (kumbukumbu/coders#2)" do
-    property "the slot changes hands at a turn only from a silent or ended holder, and only the holder's inbox has the letter",
+    # The model, from the decision text: an opening supersedes the holder
+    # while it is open and takes nothing from one that ended; a turn in a
+    # conversation a slot-taking displaced takes the slot back from a
+    # silent or ended holder, superseding the open holder and every holder
+    # that ended since the slot-taking that last displaced it, unless a
+    # later slot-taking superseded that one; the letter and binding go
+    # wherever the keys holding them are superseded.
+    property "the slot changes hands at an opening, or at a turn only from a silent or ended holder, and the letter follows the keys superseded",
              _ctx do
       check all(
               steps <-
                 list_of(
-                  tuple({member_of([:a, :b]), integer(0..90), member_of([:work, :work, :end])}),
+                  tuple(
+                    {integer(0..5), integer(0..90),
+                     member_of([:work, :work, :work, :end, :end, :open])}
+                  ),
                   min_length: 1,
                   max_length: 12
                 ),
               job_runs <- list_of(boolean(), length: 12),
-              max_runs: 20
+              max_runs: 25
             ) do
         ctx = world()
         a = open(ctx)
         Fake.advance(60)
         b = open(ctx)
-        keys = %{a: a, b: b}
         {n, act, letter} = hand_off(ctx)
 
-        steps
-        |> Enum.zip(job_runs)
-        |> Enum.each(fn {{who, minutes, what}, job} ->
-          Fake.advance(minutes * 60)
-          before = holder(ctx)
-          key = keys[who]
+        model = %{
+          keys: [a, b],
+          h: b,
+          ended: MapSet.new([a]),
+          rows: [{a, []}, {b, [a]}],
+          at: b,
+          state: :live
+        }
 
-          case what do
-            # The holder's runtime exits (its SessionEnd hook); the job that
-            # ends its bindings runs now or is left to run late.
-            :end ->
-              :ok = Kumbukumbu.end_session(ctx.id, before, "exit", ctx.me)
-              if job, do: :ok = Coders.session_ended(ctx.id, before, "exit", Clock.now())
-              assert holder(ctx) == before
+        model =
+          steps
+          |> Enum.zip(job_runs)
+          |> Enum.reduce(model, fn {{pick, minutes, what}, job}, m ->
+            Fake.advance(minutes * 60)
+            m = act(ctx, m, Enum.at(m.keys, rem(pick, length(m.keys))), what, job)
 
-            # An ended holder speaks again only through a resume, not here.
-            :work when key == before ->
-              unless ended?(ctx, key), do: worked(ctx, key)
-              assert holder(ctx) == before
+            assert holder(ctx) == m.h
+            assert %{to_session: at} = Kumbukumbu.letter_status(ctx.id, letter)
+            assert at == m.at
+            # A resume's own ended bindings come live by its eventual
+            # reaction (sunna#219), so the state is waited for.
+            assert %{session_key: ^at, state: state} =
+                     eventually(
+                       fn -> Sunna.binding(ctx.h, n, act) end,
+                       &match?(%{state: s} when s == m.state, &1)
+                     )
 
-            :work ->
-              silent = Kumbukumbu.coder_silence(ctx.id, before) != nil
-              worked(ctx, key)
+            assert state == m.state
+            for k <- m.keys, k != m.at, do: assert([] = numbers(ctx, k))
 
-              # Exactly: it moves to the conversation that worked when, and
-              # only when, the holder had gone silent or ended.
-              assert holder(ctx) == if(silent, do: key, else: before)
-          end
+            unless MapSet.member?(m.ended, m.at) do
+              assert m.at == m.h
+              assert [^letter] = numbers(ctx, m.at)
+              assert state == :live
+            end
 
-          now = holder(ctx)
-          other = if now == a, do: b, else: a
-          assert %{to_session: ^now} = Kumbukumbu.letter_status(ctx.id, letter)
-          assert [] = numbers(ctx, other)
-          assert %{session_key: ^now} = Sunna.binding(ctx.h, n, act)
-
-          unless ended?(ctx, now) do
-            assert [^letter] = numbers(ctx, now)
-            assert %{state: :live} = Sunna.binding(ctx.h, n, act)
-          end
-        end)
+            m
+          end)
 
         # Whatever ran late, a late session-end job never ends the binding at
-        # an open holder.
-        for k <- [a, b], ended?(ctx, k), do: Coders.session_ended(ctx.id, k, "exit", Clock.now())
-        now = holder(ctx)
-        unless ended?(ctx, now), do: assert(%{state: :live} = Sunna.binding(ctx.h, n, act))
+        # an open holder, and ends it at an ended key no slot-taking superseded.
+        for k <- model.keys,
+            MapSet.member?(model.ended, k),
+            do: Coders.session_ended(ctx.id, k, "exit", Clock.now())
+
+        unless MapSet.member?(model.ended, model.at),
+          do: assert(%{state: :live} = Sunna.binding(ctx.h, n, act))
+
+        if MapSet.member?(model.ended, model.at) and not superseded?(model, model.at),
+          do: assert(%{state: :ended} = Sunna.binding(ctx.h, n, act))
       end
     end
   end
 
-  defp ended?(ctx, key), do: match?(%{ended: true}, Kumbukumbu.conversation(ctx.id, key))
+  # The holder's runtime exits (its SessionEnd hook); the job that ends its
+  # bindings runs now or is left to run late.
+  defp act(ctx, m, _key, :end, job) do
+    :ok = Kumbukumbu.end_session(ctx.id, m.h, "exit", ctx.me)
+    if job, do: :ok = Coders.session_ended(ctx.id, m.h, "exit", Clock.now())
+    ended = if job and m.at == m.h, do: :ended, else: m.state
+    %{m | ended: MapSet.put(m.ended, m.h), state: ended}
+  end
+
+  # A one-off conversation opens elsewhere and takes the slot.
+  defp act(ctx, m, _key, :open, _job) do
+    new = open(ctx, "one-off")
+    superseded = if MapSet.member?(m.ended, m.h), do: [], else: [m.h]
+    take(%{m | keys: m.keys ++ [new]}, new, superseded)
+  end
+
+  # An ended holder speaks again only through a resume, not here.
+  defp act(ctx, %{h: key} = m, key, :work, _job) do
+    unless MapSet.member?(m.ended, key), do: worked(ctx, key)
+    m
+  end
+
+  defp act(ctx, m, key, :work, _job) do
+    silent = Kumbukumbu.coder_silence(ctx.id, m.h) != nil
+    displaced = Enum.any?(m.rows, fn {_holder, sup} -> key in sup end)
+    worked(ctx, key)
+
+    if silent and displaced do
+      open = if MapSet.member?(m.ended, m.h), do: [], else: [m.h]
+      m = %{m | ended: MapSet.delete(m.ended, key)}
+      m = if m.at == key, do: %{m | state: :live}, else: m
+      take(m, key, Enum.uniq(open ++ ended_since_displaced(m, key)))
+    else
+      m
+    end
+  end
+
+  defp take(m, key, superseded) do
+    m = %{
+      m
+      | h: key,
+        rows: m.rows ++ [{key, superseded}],
+        ended: MapSet.union(m.ended, MapSet.new(superseded))
+    }
+
+    if m.at in superseded, do: %{m | at: key, state: :live}, else: m
+  end
+
+  defp ended_since_displaced(m, key) do
+    from = m.rows |> Enum.with_index() |> Enum.filter(fn {{_, sup}, _} -> key in sup end)
+    {_, i} = List.last(from)
+    rows = Enum.drop(m.rows, i)
+
+    rows
+    |> Enum.with_index()
+    |> Enum.reject(fn {{holder, _}, j} ->
+      holder == key or
+        rows |> Enum.drop(j + 1) |> Enum.any?(fn {_, sup} -> holder in sup end)
+    end)
+    |> Enum.map(fn {{holder, _}, _} -> holder end)
+    |> Enum.filter(&MapSet.member?(m.ended, &1))
+  end
+
+  defp superseded?(m, key), do: Enum.any?(m.rows, fn {_, sup} -> key in sup end) and m.h != key
 end
