@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { QueueCard, QueueOverview, QueueTask, ReviewEntry, ReviewHold } from '../../api/types';
+import type { QueueActivity, QueueCard, QueueOverview, QueueTask, ReviewEntry, ReviewHold } from '../../api/types';
 import { Backlog } from './Backlog';
+import { overview as storyOverview, resolveTaskPage } from './storyData';
+import { ActivityPage } from './TaskPage';
 import { queueApi, queueKey, QueueSpaceContext } from './queueSpace';
 import { reviewWords } from './queueText';
 import { workHref, workPath } from './workRoutes';
@@ -11,7 +13,7 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#58 (sunna/queue#44): a backlog card carries at most one Review
+// client#58 (sunna/queue#51): a backlog card carries at most one Review
 // button, shown only when a review of the viewer's on it is hers to
 // submit now by the server's flag, and it opens the document screen at
 // that review's revision, bound to that activity: never a menu.
@@ -161,6 +163,27 @@ describe("client#58: a backlog card's one Review button, only for a review hers 
     show([entry('2.4', { artifact: page, slot: null, revision: 'abc1234', readable: false, opens: { kind: 'activity', url: null } })]);
     const links = await screen.findAllByRole('link', { name: /^Review / });
     expect(links.map((l) => l.getAttribute('href'))).toEqual([workHref(workPath.reviewIt(page))]);
+    // The activity page's target as it reads: the artifact as cited, its pin kept, bound to no activity.
+    expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(page)));
+  });
+
+  it("the card's button and the activity page's Review it land on the same page for a pull request review", async () => {
+    const pr = 'github/o/r:pr/321';
+    const me = storyOverview.me;
+    const review = { ...resolveTaskPage.layers[0][0], act_id: '1.4', type: 'review', name: 'Review the PR', assignee: me, view: 'ready', status: 'pending', artifact: pr, action: null, awaiting_merge: false, approved_pin: null, waived_by: null } as QueueActivity;
+    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, layers: [[review]], questions: [] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ActivityPage number={1} actId="1.4" names={{ [me]: 'you' }} overview={storyOverview} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Review it' }));
+    const activityTarget = window.location.hash;
+    cleanup();
+    window.location.hash = '';
+    show([entry('1.4', { artifact: pr, slot: 'pr', revision: B, readable: false, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
+    const link = await screen.findByRole('link', { name: /^Review / });
+    expect(link.getAttribute('href')).toBe(activityTarget);
   });
 
   it('a pull request review held (no revision the platform can read): no button', async () => {

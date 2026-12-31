@@ -54,7 +54,7 @@ export function Backlog({
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
-  // The viewer's reviews each card carries (client#58, sunna/queue#44): the house's queue alone has the route.
+  // The viewer's reviews each card carries (client#58, sunna/queue#51): the house's queue alone has the route.
   const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
   const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
@@ -408,7 +408,7 @@ function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
  * its own page (another repository's pull request, an external page), the
  * very target its activity page's Review it opens, through the same
  * function. Only an entry the server says is hers to submit now gets a
- * button (sunna/queue#44).
+ * button (sunna/queue#51).
  */
 function reviewPath(e: Pick<ReviewEntry, 'act' | 'artifact' | 'revision' | 'readable'>): string {
   if (!e.readable) return workPath.reviewIt(e.artifact ?? '');
@@ -435,7 +435,7 @@ function EntryLine({ e }: { e: ReviewEntry }) {
 /**
  * A card's one Review button (client#58): shown only when one of the
  * viewer's reviews on the task is hers to submit right now, by the
- * server's own check (sunna/queue#44), never a menu. With several, the
+ * server's own check (sunna/queue#51), never a menu. With several, the
  * first in the task's layer order, the order the server gives them. A
  * held, waiting or waived review shows nothing here.
  */

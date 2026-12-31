@@ -427,7 +427,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   input the Backlog lists apart, under **Outside the backlog**, those it
   has no entry for (a task in triage, one a schedule opened), each
   saying why; an empty list says `No open task is waiting on input`.
-  *Built on PR #472, made one button (sunna/queue#44, client#58):* a card
+  *Built on PR #472, made one button (sunna/queue#51, client#58):* a card
   carries one **Review →** button only while a review of the viewer's on
   it is hers to submit now, by the server's flag: its approval held by
   nothing, on a document the screen can display. It names that activity

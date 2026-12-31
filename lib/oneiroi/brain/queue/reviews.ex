@@ -52,7 +52,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
   end
 
   @doc """
-  The entries a task's card carries for `me` (sunna/queue#44), each
+  The entries a task's card carries for `me` (sunna/queue#51), each
   read as `binding/6` reads one: its activity, target and revision,
   whether that revision is readable here, where its content is read, its
   hold in words, and whether it is hers to submit now.
@@ -92,7 +92,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     }
   end
 
-  # Hers to submit now (sunna/queue#44): her approval held by nothing,
+  # Hers to submit now (sunna/queue#51): her approval held by nothing,
   # by the read's own holds of the decide route (sunna/queue#3), where it
   # is submitted: the document screen bound to it when that screen can
   # display the revision, else, for one read only on its own page, the
@@ -102,7 +102,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
   defp submittable?(v, own_page?),
     do: is_nil(v.controls.approve) and (v.readable == true or own_page?)
 
-  # Read only on its own page (sunna/queue#44): a citation the document
+  # Read only on its own page (sunna/queue#51): a citation the document
   # screen never displays as a document, such as another repository's pull
   # request or an external page. A house or member document that cannot
   # be displayed at its revision is not: its words are what is approved.
@@ -140,7 +140,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     end
   end
 
-  # Where its content is read (sunna/queue#44): the document screen when
+  # Where its content is read (sunna/queue#51): the document screen when
   # it can display the revision; a pull request's own page; else the
   # activity's page.
   defp opens(_household_id, _artifact, true), do: %{kind: "document", url: nil}

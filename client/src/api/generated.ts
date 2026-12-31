@@ -2100,7 +2100,7 @@ export interface ReviewControls {
   waive: ReviewHold | null;
 }
 
-/** One review of the viewer's a task's card carries (sunna/queue#44), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now */
+/** One review of the viewer's a task's card carries (sunna/queue#51), read as the document screen reads it: its target and revision, whether readable there, where its content is read, its hold in words, and whether it is hers to submit now */
 export interface ReviewEntry {
   act: string;
   artifact: string | null;
@@ -2117,7 +2117,7 @@ export interface ReviewEntry {
   revision: string | null;
   slot: string | null;
   state: ReviewHold | null;
-  /** hers to submit now (sunna/queue#44): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry */
+  /** hers to submit now (sunna/queue#51): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry */
   submittable: boolean;
   task: number;
   /** why not, when not */

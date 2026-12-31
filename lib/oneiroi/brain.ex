@@ -466,7 +466,7 @@ defmodule Oneiroi.Brain do
     do: Queue.review_binding(household_id, me, task, act, key, readers)
   )
 
-  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#44), each with where a tap opens it and its hold."
+  @doc "The entries the backlog's cards carry for the caller's reviews (sunna/queue#51), each with where a tap opens it and its hold."
   @spec queue_review_entries(String.t(), String.t(), [String.t()]) :: [map()]
   defexport(queue_review_entries(household_id, me, readers),
     do: Queue.review_entries(household_id, me, readers)
