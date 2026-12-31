@@ -8,16 +8,13 @@ import { WorkHome } from '../App';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
-import { here, startAt } from '../state/testing';
+import { startAt } from '../state/testing';
 import { HouseWork } from './Work';
 import { backlog, cards, filing207, filing208, overview, page196, triageApi, triageEntry, triageList } from './storyData';
 
 // Triage (client#44, sunna/queue#13): its view at #/work/triage, the
-// Backlog's link and Work's header count, and the card behaviour of
+// Backlog's tab and Work's header count, and the card behaviour of
 // sunna/queue#15's examples, each test named by its example's number.
-// Example 96 (Triage as an entry in T204's backlog tab row) waits for
-// that row, which is not built.
-
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
 Element.prototype.animate ??= () => ({ finished: Promise.resolve(), cancel: () => undefined, onfinish: null }) as unknown as Animation;
@@ -301,26 +298,30 @@ describe('Triage (client#44)', () => {
     expect(await card(208)).toBeTruthy();
   });
 
-  it("example 95: before the backlog's tabs, the Backlog's link and Work's header count both open #/work/triage, and Back returns to the Backlog with its query", async () => {
-    mount('#/work?who=resident%3Ar1');
-    const link = await screen.findByRole('link', { name: 'Triage · 3' });
-    const count = screen.getByRole('link', { name: '3 in triage · 2 hold a step' });
-    expect(link.getAttribute('href')).toBe('#/work/triage');
-    expect(count.getAttribute('href')).toBe('#/work/triage');
-    fireEvent.click(link);
-    expect(here()).toEqual({ at: 'work', path: 'triage' });
-    fireEvent.click(await screen.findByRole('button', { name: '‹ Backlog' }));
-    await waitFor(() => expect(window.location.hash).toBe('#/work?who=resident%3Ar1'));
-    fireEvent.click(await screen.findByRole('link', { name: '3 in triage · 2 hold a step' }));
-    expect(here()).toEqual({ at: 'work', path: 'triage' });
-    expect(await screen.findByRole('heading', { name: 'Triage' })).toBeTruthy();
-    // Its cards never sit among the backlog's rows.
-    fireEvent.click(screen.getByRole('button', { name: '‹ Backlog' }));
-    await screen.findByRole('link', { name: 'Triage · 3' });
+  it('96 (tabs 3, 13, 33) selects Triage with one header link and no separate Backlog button', async () => {
+    const read = vi.fn(() => triageList);
+    mount('#/work/triage?all=true', { queueTriage: read });
+    expect(await card(207)).toBeTruthy();
+    expect(read.mock.calls).toEqual([[true]]);
+    expect(screen.getByRole('button', { name: 'Triage · 3' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: '3 in triage · 2 hold a step' }).getAttribute('href')).toBe('#/work/triage');
+    expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '‹ Backlog' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work/history'));
+    fireEvent.click(await screen.findByRole('link', { name: /in triage/ }));
+    await card(207);
+    expect(window.location.hash).toBe('#/work/triage');
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/work'));
     expect(screen.queryByRole('region', { name: 'Triage #207' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Triage · 3' }));
+    await card(207);
+    window.history.back();
+    await waitFor(() => expect(window.location.hash).toBe('#/work'));
   });
 
-  it("a succession workspace's queue has neither the link nor the view", async () => {
+  it.each(['triage', 'history', 'templates'])("23 succession keeps rows, Finished and Templates together at %s", async (path) => {
     const triage = vi.spyOn(api, 'queueTriage');
     const routes: Record<string, unknown> = {
       '/v1/residents/r1/succession/workspace/queue': { ...overview, household_id: 'ws1' },
@@ -335,13 +336,17 @@ describe('Triage (client#44)', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
-          <HouseWork space={{ kind: 'succession', residentId: 'r1', workspaceId: null }} path="triage" nav={() => undefined} />
+          <HouseWork space={{ kind: 'succession', residentId: 'r1', workspaceId: null }} path={path} nav={() => undefined} />
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('On rivers')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Triage' })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Triage/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Backlog' })).toBeNull();
+    const finished = screen.getByRole('region', { name: 'Finished' });
+    expect(screen.getByText('On rivers').compareDocumentPosition(finished) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(finished.compareDocumentPosition(screen.getByText(/^Templates ·/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(triage).not.toHaveBeenCalled();
   });
 });

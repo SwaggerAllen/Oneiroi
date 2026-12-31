@@ -240,15 +240,17 @@ describe('counts, the empty result and What finished', () => {
       { kind: 'task', number: 1, status: 'complete', batch: null, at: '2026-12-01T10:00:00Z' },
       { kind: 'task', number: 2, status: 'complete', batch: null, at: '2026-12-01T11:00:00Z' },
     ];
-    const { rerender } = show({ tasks, entries: loose(3), finished });
+    mount('#/work/history', { queue: { ...house, tasks }, queueBacklog: { revision: 'r', entries: loose(3), finished } });
     const done = await screen.findByRole('region', { name: 'Finished' });
     expect(within(done).getByText(/Old essay/)).toBeTruthy();
-    rerender({ labels: ['bug'] });
-    expect(within(screen.getByRole('region', { name: 'Finished' })).queryByText(/Old essay/)).toBeNull();
-    expect(within(screen.getByRole('region', { name: 'Finished' })).getByText(/Old bug/)).toBeTruthy();
-    rerender({ labels: [], status: 'blocked' });
+    await openLabels();
+    fireEvent.click(screen.getByRole('checkbox', { name: /bug/ }));
+    await waitFor(() => expect(within(done).queryByText(/Old essay/)).toBeNull());
+    expect(within(done).getByText(/Old bug/)).toBeTruthy();
+    setStatus('blocked');
+    await waitFor(() => expect(note()).toMatch(/Finished tasks have no current status/));
     expect(screen.queryByRole('region', { name: 'Finished' })).toBeNull();
-    expect(screen.getByText('Finished tasks have no current status; clear Status to see them.')).toBeTruthy();
+    expect(note()).toBe('Finished tasks have no current status; clear Status to see them.');
   });
 });
 

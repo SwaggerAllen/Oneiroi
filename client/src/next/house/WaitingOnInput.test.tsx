@@ -120,3 +120,25 @@ describe('Waiting on input (client#61)', () => {
     expect(inputWords({ kind: 'mark', act: null, question: null, task: null, who: 'witness:a1' }, names)).toBe('Andrew: its questionable mark');
   });
 });
+
+it.each([
+  [35, '?project=ui', '?project=ui&status=input'],
+  [36, '/history?project=ui', '?status=input'],
+  [37, '/triage?all=true', '?status=input'],
+  [38, '/templates', '?status=input'],
+] as const)('%i waiting on input from %s', async (n, origin, query) => {
+  mount('#/work' + origin, { queue: { ...waitingOverview, projects: [{ ...overview.projects[0], slug: 'ui' }] } });
+  const count = await screen.findByRole('link', { name: '3 waiting on input' });
+  const before = window.history.state.idx;
+  fireEvent.click(count);
+  await waitFor(() => expect(window.location.hash).toBe('#/work' + query));
+  expect(window.history.state.idx).toBe(before + (n === 35 ? 0 : 1));
+  expect(screen.getByRole('button', { name: 'Queue' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByLabelText<HTMLSelectElement>('Status').value).toBe('input');
+  expect(screen.getByLabelText<HTMLSelectElement>('Project').value).toBe(n === 35 ? 'ui' : '');
+  expect(screen.queryByText(/Finished tasks have/)).toBeNull();
+  if (n !== 35) {
+    window.history.back();
+    await waitFor(() => expect(window.location.hash).toBe('#/work' + origin));
+  }
+});

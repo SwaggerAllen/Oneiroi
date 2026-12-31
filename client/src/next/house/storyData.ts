@@ -849,6 +849,15 @@ export const queueApi: ApiMocks = {
   ] },
 };
 
+/** History's task has a title in the overview and opens the same task in the story. */
+const finishedTask = task(1, 'On rivers', { status: 'complete', closed: 'Published the essay.' });
+export const historyApi: ApiMocks = {
+  ...queueApi,
+  queue: { ...overview, tasks: [finishedTask, ...overview.tasks.slice(1)] },
+  queueBacklog: { ...backlog, entries: [], finished: [{ ...backlog.finished[0], number: 1 }] },
+  queueTask: { ...taskPageCounted, task: finishedTask },
+};
+
 // ---- her work line's parallel runs (house task #27: sunna#265, #165, #166, #169) ----
 
 export const workRun = (task: number, act: string, extra: Partial<WorkLineRun> = {}): WorkLineRun => ({

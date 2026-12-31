@@ -25,6 +25,8 @@ export const barKey = (scope: string, tab: string) => `${scope}|${tab}`;
 const keyOf = (base: Base, tab: Tab) => barKey(basePath(base), tab);
 
 interface NavMemory {
+  /** Last Queue or History filters, independent of the bar's stack (client#143). */
+  backlogFilters: string;
   /** Each bar's tabs' stacks of places, keyed `<scope>|<tab>`; a workspace's tab at its root is ['']. */
   stacks: Record<string, string[]>;
   /** The tab each bar (by its scope; a workspace's is its base path) was last on. */
@@ -45,6 +47,7 @@ interface NavMemory {
 }
 
 export const useNavMemory = create<NavMemory>((set) => ({
+  backlogFilters: '',
   stacks: {},
   lastTab: {},
   entries: {},

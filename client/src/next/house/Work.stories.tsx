@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns, waitingOverview } from './storyData';
+import { historyApi, closedTaskSessions, noSessionYetSessions, otherWitnessSessions, taskThreadRound, taskThreadWithWorker, escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns, waitingOverview } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -13,6 +13,11 @@ type Story = StoryObj<typeof meta>;
 const at = (pagePath: string, api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, hash: `#/work/${pagePath}` });
 
 export const TaskList: Story = { parameters: at('') };
+export const History: Story = { parameters: at('history', historyApi) };
+export const HistoryUnderStatus: Story = { parameters: at('history?status=blocked', historyApi) };
+export const Templates: Story = { parameters: at('templates') };
+export const TemplatesAsResident: Story = { parameters: at('templates', { ...queueApi, queue: { ...overview, me: 'resident:r1' } }) };
+export const FromHistory: Story = { parameters: at('new?from=history%3Fproject%3Doneiroi') };
 export const ATask: Story = { parameters: at('task/1') };
 /** Work's header counts what waits on input beside triage, and the cards say on whom (client#61). */
 export const WaitingOnInput: Story = { parameters: at('', { ...queueApi, queue: waitingOverview }) };

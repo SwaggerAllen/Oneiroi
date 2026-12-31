@@ -1,7 +1,7 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import type { QueueOverview, WorkLine } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
@@ -9,8 +9,8 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
-import { TriageCount, TriageLink, TriageView } from './Triage';
-import { Backlog } from './Backlog';
+import { TriageCount, TriageView } from './Triage';
+import { Backlog, History } from './Backlog';
 import { ActivityPlugins } from './Plugins';
 import { BACKLOG_NOTE, chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, STATUSES, statusWords, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
@@ -26,7 +26,7 @@ import { parseWorkPath, useHouseLive, useWorkNav, withQuery, workHref, workPath 
 import { settingsKey } from '../settings/keys';
 import { capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
 import { useAction } from '../state/useAction';
-import { usePagePath } from '../state/nav';
+import { useNavMemory, usePagePath } from '../state/nav';
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
@@ -59,7 +59,7 @@ function WorkPages({ path: given }: { path?: string }) {
   const shellPath = usePagePath();
   const path = given ?? shellPath;
   const nav = useWorkNav();
-  // The document screen's review (client#41) rides in the address's query.
+  // The document's review and New task's origin ride in the house address.
   const [search] = useSearchParams();
 
   if (overview.isPending) return <p className={css.note}>Reading…</p>;
@@ -67,9 +67,9 @@ function WorkPages({ path: given }: { path?: string }) {
   const q = overview.data;
   // The viewer's own are "you": the house's name for a witness is long.
   const names: Names = { ...Object.fromEntries(q.members.map((m) => [m.assignee, m.name])), [q.me]: 'you' };
-  const route = parseWorkPath(path);
   // Work's tabs are the house's Work's (client#33): a succession's Work keeps its own pages.
   const tabs = space.kind === 'house';
+  const route = parseWorkPath(tabs && search.size ? `${path}?${search}` : path);
   switch (route.page) {
     case 'chat':
       return tabs ? <WorkChat overview={q} thread={route.thread} session={route.session ?? null} /> : <TaskList overview={q} names={names} />;
@@ -77,9 +77,10 @@ function WorkPages({ path: given }: { path?: string }) {
       return tabs ? <WorkQuestions overview={q} names={names} /> : <TaskList overview={q} names={names} />;
     case 'records':
       return tabs ? <WorkRecords overview={q} names={names} /> : <TaskList overview={q} names={names} />;
-    // Triage (client#44): the house's queue alone; a succession's has neither the view nor the link.
+    case 'history':
+    case 'templates':
     case 'triage':
-      return tabs ? <TriageView overview={q} names={names} /> : <TaskList overview={q} names={names} />;
+      return <TaskList overview={q} names={names} page={tabs ? route.page : 'list'} />;
     case 'task':
       return <TaskPage number={route.number} names={names} overview={q} />;
     case 'activity':
@@ -87,7 +88,10 @@ function WorkPages({ path: given }: { path?: string }) {
     case 'new-activity':
       return <NewActivityPage number={route.number} names={names} overview={q} />;
     case 'new-task':
-      return <NewTask overview={q} citation={route.citation} onBack={() => (route.citation ? window.history.back() : nav(''))} />;
+      return <NewTask overview={q} citation={route.citation} onBack={() => {
+        if (route.citation && (!tabs || window.history.length > 1)) window.history.back();
+        else nav(tabs ? route.from ?? '' : '');
+      }} />;
     case 'template':
       return <TemplateEditor key={route.name} name={route.name} overview={q} />;
     case 'template-activity':
@@ -110,12 +114,35 @@ function WorkPages({ path: given }: { path?: string }) {
  * member (a resident's coder counting as hers) and to a project.
  * Your move and later are said on each row, never sections of their own.
  */
-function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
+type BacklogPage = 'list' | 'history' | 'triage' | 'templates';
+
+function TaskList({ overview: q, names, page = 'list' }: { overview: QueueOverview; names: Names; page?: BacklogPage }) {
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
-  const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
+  const house = space.kind === 'house';
+  const queue = page === 'list';
+  const filters = queue || page === 'history';
+  const { search } = useLocation();
+  const origin = house ? (queue ? '' : page) + search : '';
+  const cards = useQuery({ enabled: queue, queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
   // Its filters are the query's, as Work's other tabs' are (client#33), so Backlog left and come back to keeps them (the witness, 2026-12-11).
   const [params, setParams] = useSearchParams();
+  // A single read for the header, tab and view, including Triage's all-decisions address.
+  const witness = q.me.startsWith('witness:');
+  const allDecisions = page === 'triage' && params.get('all') === 'true';
+  const triage = useQuery({
+    queryKey: [...QUEUE, 'triage', allDecisions ? 'all' : 'week'],
+    queryFn: () => api.queueTriage(allDecisions),
+    enabled: house && (witness || page === 'triage'),
+  });
+  useLayoutEffect(() => {
+    if (!house || !filters) return;
+    const kept = new URLSearchParams();
+    params.forEach((v, k) => {
+      if (FILTER_KEYS.includes(k)) kept.append(k, v);
+    });
+    useNavMemory.setState({ backlogFilters: kept.size ? '?' + kept.toString() : '' });
+  }, [house, filters, params]);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const whose = params.get('who') || 'all';
   const project = params.get('project') || '';
@@ -153,7 +180,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <div className={w.top}>
         <h1 className={w.pageTitle}>Work</h1>
         {/* Work's header counts what is in triage, and opens it (client#44). */}
-        {space.kind === 'house' && <TriageCount overview={q} />}
+        {house && witness && triage.data && <TriageCount count={triage.data.count} holding={triage.data.holding} />}
         {/* Beside it, what waits on someone's input, opening the Backlog filtered to it (client#61). */}
         {q.waiting_on_input && (
           <a
@@ -161,83 +188,122 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
             href={workHref(withQuery('', { status: 'input' }))}
             onClick={(e) => {
               e.preventDefault();
-              setStatus('input');
+              if (queue) setStatus('input');
+              else nav('?status=input');
             }}
           >
             {q.waiting_on_input.count} waiting on input
           </a>
         )}
         {q.templates.length > 0 && (
-          <button type="button" className={css.primary} onClick={() => nav(workPath.newTask())}>
+          <button type="button" className={css.primary} onClick={() => nav(workPath.newTask(undefined, origin))}>
             New task
           </button>
         )}
       </div>
-      <div className={w.segmented} role="group" aria-label="Whose work" aria-describedby={BACKLOG_NOTE}>
-        <button type="button" className={w.segment} aria-pressed={whose === 'all'} onClick={() => setWhose('all')}>
-          Everyone
-        </button>
-        <button type="button" className={w.segment} aria-pressed={whose === q.me} onClick={() => setWhose(q.me)}>
-          Mine
-        </button>
-        {members.map((m) => (
-          <button key={m.assignee} type="button" className={w.segment} aria-pressed={whose === m.assignee} onClick={() => setWhose(m.assignee)}>
-            {m.name}
-          </button>
-        ))}
-      </div>
-      <div className={w.filterRow} role="group" aria-label="Filters" aria-describedby={BACKLOG_NOTE}>
-        <select className={w.select} aria-label="Project" aria-describedby={BACKLOG_NOTE} value={project} onChange={(e) => setProject(e.target.value)}>
-          <option value="">Project: all</option>
-          {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
-            <option key={p.slug} value={p.slug}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <button type="button" className={w.select} aria-label="Label" aria-expanded={labelsOpen} aria-controls="backlog-labels" aria-describedby={BACKLOG_NOTE} onClick={() => setLabelsOpen(!labelsOpen)}>
-          Label ▾
-        </button>
-        {labels.map((l, i) => (
-          <button key={`${l}/${i}`} type="button" className={w.chip} aria-label={`Remove label ${l}`} onClick={() => removeLabel(l)}>
-            {Object.hasOwn(q.labels ?? {}, l) ? l : `label: ${l} (no such label)`} ×
-          </button>
-        ))}
-        <select className={w.select} aria-label="Status" aria-describedby={BACKLOG_NOTE} value={status !== null && isStatus(status) ? status : ''} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Status: any</option>
-          {STATUSES.map((v) => (
-            <option key={v} value={v}>
-              {statusWords(v)}
-            </option>
-          ))}
-        </select>
-        {status !== null && !isStatus(status) && <span className={w.chip}>{`status: ${status} (not a status)`}</span>}
-        {statuses.slice(1).map((v, i) => (
-          <span key={`${v}/${i}`} className={w.chip}>
-            {`status: ${v} (second status ignored)`}
-          </span>
-        ))}
-        {filtered && (
-          <button type="button" className={css.secondary} onClick={clear}>
-            Clear filters
-          </button>
-        )}
-      </div>
-      {labelsOpen && <LabelChoices labels={q.labels ?? {}} chosen={labels} onAdd={addLabel} onRemove={removeLabel} />}
-      <QueueSwitch overview={q} />
-      {space.kind === 'house' && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={q.me.startsWith('witness:')} />}
-      {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
-      {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
-      {space.kind === 'house' && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
-      {/* The Backlog's one link to Triage until T204's backlog tabs ship (client#44). */}
-      {space.kind === 'house' && <TriageLink overview={q} />}
-      {cards.isPending && <p className={css.note}>Reading…</p>}
-      {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} labels={labels} status={status} />}
-      <Templates overview={q} />
-      <BackfillPanel overview={q} />
-      <Setup overview={q} />
-      <ActivityPlugins overview={q} />
+      {house && <BacklogTabs page={page} witness={witness} count={triage.data?.count} />}
+      {page === 'triage' && <TriageView overview={q} names={names} triage={triage} all={allDecisions} />}
+      {filters && (
+        <>
+          <div className={w.segmented} role="group" aria-label="Whose work" aria-describedby={BACKLOG_NOTE}>
+            <button type="button" className={w.segment} aria-pressed={whose === 'all'} onClick={() => setWhose('all')}>
+              Everyone
+            </button>
+            <button type="button" className={w.segment} aria-pressed={whose === q.me} onClick={() => setWhose(q.me)}>
+              Mine
+            </button>
+            {members.map((m) => (
+              <button key={m.assignee} type="button" className={w.segment} aria-pressed={whose === m.assignee} onClick={() => setWhose(m.assignee)}>
+                {m.name}
+              </button>
+            ))}
+          </div>
+          <div className={w.filterRow} role="group" aria-label="Filters" aria-describedby={BACKLOG_NOTE}>
+            <select className={w.select} aria-label="Project" aria-describedby={BACKLOG_NOTE} value={project} onChange={(e) => setProject(e.target.value)}>
+              <option value="">Project: all</option>
+              {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className={w.select} aria-label="Label" aria-expanded={labelsOpen} aria-controls="backlog-labels" aria-describedby={BACKLOG_NOTE} onClick={() => setLabelsOpen(!labelsOpen)}>
+              Label ▾
+            </button>
+            {labels.map((l, i) => (
+              <button key={`${l}/${i}`} type="button" className={w.chip} aria-label={`Remove label ${l}`} onClick={() => removeLabel(l)}>
+                {Object.hasOwn(q.labels ?? {}, l) ? l : `label: ${l} (no such label)`} ×
+              </button>
+            ))}
+            <select className={w.select} aria-label="Status" aria-describedby={BACKLOG_NOTE} value={status !== null && isStatus(status) ? status : ''} onChange={(e) => setStatus(e.target.value)}>
+              <option value="">Status: any</option>
+              {STATUSES.map((v) => (
+                <option key={v} value={v}>
+                  {statusWords(v)}
+                </option>
+              ))}
+            </select>
+            {status !== null && !isStatus(status) && <span className={w.chip}>{`status: ${status} (not a status)`}</span>}
+            {statuses.slice(1).map((v, i) => (
+              <span key={`${v}/${i}`} className={w.chip}>
+                {`status: ${v} (second status ignored)`}
+              </span>
+            ))}
+            {filtered && (
+              <button type="button" className={css.secondary} onClick={clear}>
+                Clear filters
+              </button>
+            )}
+          </div>
+          {labelsOpen && <LabelChoices labels={q.labels ?? {}} chosen={labels} onAdd={addLabel} onRemove={removeLabel} />}
+        </>
+      )}
+      {page === 'history' && <History overview={q} whose={whose} project={project} labels={labels} status={status} />}
+      {queue && (
+        <>
+          <QueueSwitch overview={q} />
+          {house && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={witness} />}
+          {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={witness} />}
+          {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
+          {house && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
+          {cards.isPending && <p className={css.note}>Reading…</p>}
+          {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} labels={labels} status={status} />}
+          {!house && <Templates overview={q} />}
+          <BackfillPanel overview={q} />
+        </>
+      )}
+      {page === 'templates' && <Templates overview={q} />}
+      {(!house || page === 'templates') && (
+        <>
+          <Setup overview={q} />
+          <ActivityPlugins overview={q} />
+        </>
+      )}
     </>
+  );
+}
+
+function BacklogTabs({ page, witness, count }: { page: BacklogPage; witness: boolean; count?: number }) {
+  const nav = useWorkNav();
+  const tab = (key: BacklogPage, label: string) => {
+    const select = () => {
+      const path = key === 'list' ? '' : key;
+      const query = key === 'list' || key === 'history' ? useNavMemory.getState().backlogFilters : '';
+      nav(path + query);
+    };
+    return (
+      <button type="button" className={w.backlogTab} aria-current={page === key ? 'page' : undefined} onClick={select}>
+        {label}
+      </button>
+    );
+  };
+  return (
+    <nav className={w.backlogTabs} aria-label="Backlog">
+      {tab('list', 'Queue')}
+      {witness && tab('triage', count === undefined ? 'Triage' : `Triage · ${count}`)}
+      {tab(workPath.history(), 'History')}
+      {tab(workPath.templates(), 'Templates')}
+    </nav>
   );
 }
 
