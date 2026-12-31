@@ -288,7 +288,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   @doc """
-  The house tasks holding any of these pull requests on a step (apsu#99,
+  The house tasks holding any of these pull requests on a step (apsu#100,
   the release pull request's changelog): `pulls` full citations
   (sunna#212), each matched against every step's artifact in whatever
   spelling it was stored (full, address or the legacy `github:pr/<n>`

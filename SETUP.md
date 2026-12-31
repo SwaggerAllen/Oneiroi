@@ -308,7 +308,7 @@ Actions secrets the workflows read directly:
   and on orchestration, for `pipeline-stats` alone.
 - `ONEIROI_OPS_TOKEN`: an ops-scope token (apsu#30), minted by a super
   admin on Connections, for `release-changelog` alone: it reads which
-  house task holds each pull request (apsu#99). Without it the release
+  house task holds each pull request (apsu#100). Without it the release
   pull request's "What's merging" section lists every pull request
   ungrouped, with a note saying so. The repo variable `ONEIROI_URL`
   names another origin than `https://oneiroi.onrender.com`.

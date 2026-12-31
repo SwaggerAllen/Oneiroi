@@ -1,4 +1,4 @@
-// The release pull request's "What's merging" section (apsu#99): every
+// The release pull request's "What's merging" section (apsu#100): every
 // pull request merged into staging since main, grouped by the house task
 // that holds it, rewritten whole between its markers on each push to
 // staging by .github/workflows/release-changelog.yml. Everything else in
@@ -89,7 +89,7 @@ export function render(entries, tasks, { head = null, note = null } = {}) {
 
   lines.push(
     "",
-    "<sub>Rewritten on every push to staging by `.github/workflows/release-changelog.yml` (apsu#99); an edit inside this section is lost on the next one.</sub>",
+    "<sub>Rewritten on every push to staging by `.github/workflows/release-changelog.yml` (apsu#100); an edit inside this section is lost on the next one.</sub>",
     END,
   );
   return lines.join("\n");

@@ -19,7 +19,7 @@ defmodule OneiroiWeb.Routes.Apsu do
       {:witness, :get, "/ops/spans", :OpsController, :spans},
       {:witness, :get, "/ops/queue", :OpsController, :queue},
       # The house tasks holding each pull request, for the release
-      # pull request's changelog (apsu#99).
+      # pull request's changelog (apsu#100).
       {:witness, :get, "/ops/pulls/tasks", :OpsController, :pull_tasks},
       {:witness, :post, "/ops/queue", :OpsController, :raise_item},
       {:witness, :post, "/ops/queue/:number/close", :OpsController, :close_item},

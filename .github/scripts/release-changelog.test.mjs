@@ -1,4 +1,4 @@
-// node --test .github/scripts/ : the release changelog's rewrite and grouping (apsu#99).
+// node --test .github/scripts/ : the release changelog's rewrite and grouping (apsu#100).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLog, group, render, replaceSection, tasksFrom, START, END } from "./release-changelog.mjs";

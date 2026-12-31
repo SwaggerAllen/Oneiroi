@@ -201,7 +201,7 @@ defmodule OneiroiWeb.OpsController do
 
   operation(:pull_tasks,
     summary:
-      "The house tasks holding each pull request (apsu#99), for the release pull request's changelog: for each citation asked, in the order asked, its full form and the tasks holding it on a step, each its number and title and nothing more; none when no task holds it. Refusals: not_an_operator, ops_pull_citation_invalid",
+      "The house tasks holding each pull request (apsu#100), for the release pull request's changelog: for each citation asked, in the order asked, its full form and the tasks holding it on a step, each its number and title and nothing more; none when no task holds it. Refusals: not_an_operator, ops_pull_citation_invalid",
     parameters: [
       prs: [
         in: :query,

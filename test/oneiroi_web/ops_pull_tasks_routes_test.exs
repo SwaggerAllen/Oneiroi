@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.OpsPullTasksRoutesTest do
   @moduledoc """
-  apsu#99: the house tasks holding each pull request, for the release
+  apsu#100: the house tasks holding each pull request, for the release
   pull request's changelog. The operator's read (an ops token reads it,
   apsu#30), and nobody else's; each citation answered in the order
   asked, with the tasks' numbers and titles and nothing more, whichever

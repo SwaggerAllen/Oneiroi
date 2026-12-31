@@ -453,7 +453,7 @@ release PR the platform opens carries it (brain#170). Its "What's merging"
 section, between `<!-- changelog:start -->` and `<!-- changelog:end -->`,
 is rewritten on every push to staging by `release-changelog.yml`: each
 pull request under the house task holding it, unticketed fixes and
-direct commits apart (apsu#99); edit outside the markers. Left automatic,
+direct commits apart (apsu#100); edit outside the markers. Left automatic,
 Render previewed every task PR into `staging` too, counting each as
 stacked on the release PR. Never put the marker on a task PR. Any number of PRs may be open into
 `staging` at once, task PRs and unticketed fixes alike, each its own
