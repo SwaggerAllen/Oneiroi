@@ -96,7 +96,7 @@ Inside the reader, the same line again:
   (`SUBSTACK_PUBLICATION` in reader.conf, which must also be on the
   correspondence allowlist) and leaves it a draft: it never presses
   Publish. Each piece gets its own model run, at most once per check
-  and three times per approval. After three tries without a draft, the
+  and three times per approval (seshat/library#12). After three tries without a draft, the
   reader reports why. The witness can check for an unfinished draft,
   then approve again for three fresh tries or decline from the bell.
 
@@ -134,7 +134,7 @@ taken. A reply the run sent is recorded before it is reported and never
 given to a run again; its report goes again each check until Oneiroi
 takes it or no longer lists it. A Substack draft is recorded the same
 way, by its piece and the approval it was made for, so a piece is
-drafted once for each approval (seshat/library#10). When the reader
+drafted once for each approval (seshat/library#11). When the reader
 cannot write to `state/`, no model runs and the log says why. A reply
 the run did not report sent is tried three times, then left for the
 witness, who sees it still approved and unsent.

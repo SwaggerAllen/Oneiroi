@@ -1982,7 +1982,7 @@ defmodule Oneiroi.Seshat do
     do: Journal.journals_unwrapped_days(resident_id, days)
   )
 
-  @doc "The writing gate (seshat#42): pieces for review, approved, drafted or not drafted."
+  @doc "The writing gate (seshat#42, seshat/library#12): pieces for review, approved, drafted or not drafted."
   @spec pieces(String.t()) :: map()
   defexport(pieces(resident_id), do: Library.piece_reviews_pieces(resident_id))
 

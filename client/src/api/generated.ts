@@ -1083,7 +1083,7 @@ export interface OpsResidents {
   residents: OpsResident[];
 }
 
-/** The writing gate (seshat#42): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline). */
+/** The writing gate (seshat#42, seshat/library#12): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline). */
 export interface Pieces {
   approved: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];
   drafted: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];

@@ -1,7 +1,7 @@
 # A piece's reviews (the pieces ledger).
 
 defmodule Oneiroi.Seshat.Store.PieceReview do
-  @moduledoc "A writing piece's review (seshat#42): approved, declined, drafted or not_drafted, the note, the version, the Substack draft."
+  @moduledoc "A writing piece's review (seshat#42, seshat/library#12): approved, declined, drafted or not_drafted, the note, the version, the Substack draft."
   use Ecto.Schema
   @primary_key false
   schema "seshat_piece_review" do

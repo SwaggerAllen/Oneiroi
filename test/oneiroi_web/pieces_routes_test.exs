@@ -107,7 +107,7 @@ defmodule OneiroiWeb.PiecesRoutesTest do
              |> get("/v1/residents/#{ctx.id}/waiting")
              |> json_response(200)
 
-    # The approval's time names the draft with its path (seshat/library#10).
+    # The approval's time names the draft with its path (seshat/library#11).
     assert %{"to_draft" => [%{"title" => "On Weng", "body" => body, "decided_at" => decided_at}]} =
              ctx.reader
              |> as()
@@ -223,12 +223,60 @@ defmodule OneiroiWeb.PiecesRoutesTest do
   defp bell(ctx),
     do: Enum.filter(Oneiroi.Brain.needs_you(ctx.id), &(&1.kind == "piece_not_drafted"))
 
-  describe "a draft failure" do
+  describe "a piece after approval" do
     setup ctx do
       {:ok, _} =
         Seshat.write(ctx.id, @path, "---\nstatus: review\n---\n# Flight\n\nBirds.", ctx.lily)
 
       :ok
+    end
+
+    test "an edited draft still awaits publication and gets its public address", ctx do
+      %{decided_at: at} = approve(ctx)
+
+      as(ctx.reader)
+      |> post("/v1/residents/#{ctx.id}/reader/pieces/drafted", %{
+        path: @path,
+        decided_at: at,
+        url: "https://lily.substack.com/publish/post/9"
+      })
+      |> response(204)
+
+      {:ok, _} =
+        Seshat.write(ctx.id, @path, "---\nstatus: review\n---\n# Flight\n\nMore birds.", ctx.lily)
+
+      assert %{"for_review" => [%{"path" => @path}], "drafted" => [%{"path" => @path}]} =
+               pieces(ctx)
+
+      assert %{"to_watch" => [%{"path" => @path, "decided_at" => ^at}]} =
+               reader_get(ctx, "reader/pieces")
+
+      assert Enum.any?(Oneiroi.Brain.needs_you(ctx.id), fn item ->
+               item.kind == "piece_to_publish" and item.ref == @path
+             end)
+
+      url = "https://lily.substack.com/p/flight"
+
+      as(ctx.reader)
+      |> post("/v1/residents/#{ctx.id}/reader/pieces/published", %{path: @path, url: url})
+      |> response(204)
+
+      assert %{published_url: ^url, status: "published"} =
+               Enum.find(Seshat.documents(ctx.id), &(&1.path == @path))
+    end
+
+    # Task #300 will change this when it is built.
+    test "an edited approval stays on the reader's list to draft", ctx do
+      %{decided_at: at} = approve(ctx)
+
+      {:ok, _} =
+        Seshat.write(ctx.id, @path, "---\nstatus: review\n---\n# Flight\n\nMore birds.", ctx.lily)
+
+      assert %{"for_review" => [%{"path" => @path}], "approved" => [%{"path" => @path}]} =
+               pieces(ctx)
+
+      assert %{"to_draft" => [%{"path" => @path, "decided_at" => ^at}]} =
+               reader_get(ctx, "reader/pieces")
     end
 
     test "22. the bell offers another approval or decline after three tries", ctx do

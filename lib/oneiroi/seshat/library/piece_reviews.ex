@@ -53,11 +53,11 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
             last: last(reviews[d.path])
           }
 
-    reviews = Map.drop(reviews, Enum.map(for_review, & &1.path))
+    reviews_without_pending = Map.drop(reviews, Enum.map(for_review, & &1.path))
 
     %{
       for_review: for_review,
-      not_drafted: out_in(reviews, docs, "not_drafted"),
+      not_drafted: out_in(reviews_without_pending, docs, "not_drafted"),
       approved: out_in(reviews, docs, "approved"),
       drafted: out_in(reviews, docs, "drafted")
     }
@@ -92,7 +92,7 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
     end
   end
 
-  @doc "What waits for the reader: approved pieces to draft, with their title, copy and the approval's time, which with the path names the draft (seshat/library#10), and drafted ones to watch for publication."
+  @doc "What waits for the reader: approved pieces to draft, with their title, copy and the approval's time, which with the path names the draft (seshat/library#11), and drafted ones to watch for publication."
   def for_reader(resident_id) do
     %{approved: approved, drafted: drafted} = pieces(resident_id)
 

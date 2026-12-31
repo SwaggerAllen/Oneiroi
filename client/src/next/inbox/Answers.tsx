@@ -16,7 +16,7 @@ import { useAction } from '../state/useAction';
 // for publishing, a plugin slot change she proposed (brain#68; the witness,
 // 2026-11-18, finding no way to accept a proposal from the bell). Every
 // decision carries a note, which she reads first (agathos-daimon#35,
-// xenia#13, seshat#42).
+// xenia#13, seshat#42, seshat/library#12).
 
 /** Whether the bell can answer this entry where it stands. */
 export const answersInPlace = (kind: NeedsYouEntry['kind']) =>

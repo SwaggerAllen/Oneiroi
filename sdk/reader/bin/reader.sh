@@ -1025,7 +1025,7 @@ presence() {
   done
 }
 
-# One approval per model run, at most three tries (seshat#42). The lock
+# One approval per model run, at most three tries (seshat/library#12). The lock
 # covers reports and the public check too. Only drafting needs Chrome.
 publish() {
   local status pub
@@ -1122,7 +1122,7 @@ draft_one() {
   return 0
 }
 
-# Both reports are tied to the listed approval (seshat/library#10).
+# Both reports are tied to the listed approval (seshat/library#11, seshat/library#12).
 report_piece() {
   local kind="$1" f="$2" got status
   [ ! -e "${f%.json}.reported" ] || return 0

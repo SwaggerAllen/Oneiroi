@@ -334,7 +334,7 @@ defmodule OneiroiWeb.ReaderController do
            decided_at: %Schema{
              type: :string,
              description:
-               "the approval the draft was made for, as `to_draft` listed it (seshat/library#10); accepted and not yet acted on"
+               "the approval the draft was made for, as `to_draft` listed it (seshat/library#11); accepted and not yet acted on"
            }
          }
        }},

@@ -360,7 +360,7 @@ defmodule OneiroiWeb.LibraryJSON do
       },
       title: "Pieces",
       description:
-        "The writing gate (seshat#42): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline)."
+        "The writing gate (seshat#42, seshat/library#12): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline)."
     )
   end
 end
