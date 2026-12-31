@@ -443,7 +443,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   request with no revision the platform can read) gives no button. With two or
   more hers to submit now, the first in the task's layer order (on the
   story's #2, `2.2` before `2.5`); never a menu. In every view.
-  *Built with the backlog tabs (client#140 to client#142):* in the house this list is the Queue tab's; what finished is on History, and the templates, the witness's setup and the activity plugins to Templates (*Backlog tabs*, below).
+  *Built with the backlog tabs (client#140 to client#142):* in the house this list is the Queue tab's; what finished is on History, and the templates, the witness's setup and the activity plugins are on Templates (*Backlog tabs*, below).
 - **Sort by dependencies** (sunna#244 to #247).
   On Everyone's Backlog in the house and in a succession workspace,
   each populated batch, hand or rule, carries **Sort by dependencies**
@@ -848,7 +848,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   becomes the author goes back to automatic. The server stays the
   authority, and its refusal shows on the form's line. A template with
   no roles shows no card.
-  *Built with the backlog tabs (client#144):* New task sits in the top line on every tab, and its address carries `from`, the tab and query it was opened from, where "‹ Back" lands; with none, Queue unfiltered. Started from a document, "‹ Back" uses browser Back, falling back to Queue in a fresh window.
+  *Built with the backlog tabs (client#144):* New task sits in the top line on every tab, and its address carries `from`, the tab and query it was opened from, where "‹ Back" lands; with none, Queue unfiltered. Started from a document, "‹ Back" uses browser Back, falling back to Queue when there is no earlier page of the app in this window.
 - **Templates.** Listed on the Templates tab (the house's, then the
   platform's starters not yet in the house, and **A new template**). The
   **template editor** reads like a task's page: name and title, the

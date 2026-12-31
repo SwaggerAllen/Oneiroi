@@ -92,6 +92,35 @@ describe('Backlog tabs', () => {
     expect(document.activeElement).toBe(await button('History'));
   });
 
+  const workPage = () => screen.getByRole('region', { name: 'Work' });
+  const scrollHistory = async () => {
+    mount('#/work/history');
+    await button('Queue');
+    fireEvent.scroll(workPage(), { target: { scrollTop: 240 } });
+  };
+
+  it('opens Queue at the top after scrolling History', async () => {
+    await scrollHistory();
+    await select('Queue', '');
+    expect(workPage().scrollTop).toBe(0);
+  });
+
+  it('restores History scroll after Chat then Backlog', async () => {
+    await scrollHistory();
+    fireEvent.click(tab('Chat'));
+    await at('/chat');
+    fireEvent.click(tab('Backlog'));
+    await at('/history');
+    expect(workPage().scrollTop).toBe(240);
+  });
+
+  it('keeps History scroll when a filter changes', async () => {
+    await scrollHistory();
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'ui' } });
+    await at(historyUi);
+    expect(workPage().scrollTop).toBe(240);
+  });
+
   it('2 resident sees three tabs', async () => {
     mount('#/work', { queue: { ...house, me: 'resident:r1' } });
     await button('Queue');
@@ -316,6 +345,16 @@ describe('New task', () => {
     await screen.findByDisplayValue(citation);
     await press('‹ Back');
     await at(path);
+  });
+
+  it('30 document Back returns to Queue at the first app entry despite longer browser history', async () => {
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(4);
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    mount('#/work/new/lily:design/x.md');
+    expect(window.history.state.idx).toBe(0);
+    await press('‹ Back');
+    expect(back).not.toHaveBeenCalled();
+    await at('');
   });
 
   it('30 citation in a fresh window ignores from and returns to Queue', async () => {

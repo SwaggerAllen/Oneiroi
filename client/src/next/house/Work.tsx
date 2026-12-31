@@ -26,7 +26,7 @@ import { parseWorkPath, useHouseLive, useWorkNav, withQuery, workHref, workPath 
 import { settingsKey } from '../settings/keys';
 import { capsLine, householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
 import { useAction } from '../state/useAction';
-import { useNavMemory, usePagePath } from '../state/nav';
+import { historyIndex, useNavMemory, usePagePath } from '../state/nav';
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
@@ -89,7 +89,7 @@ function WorkPages({ path: given }: { path?: string }) {
       return <NewActivityPage number={route.number} names={names} overview={q} />;
     case 'new-task':
       return <NewTask overview={q} citation={route.citation} onBack={() => {
-        if (route.citation && (!tabs || window.history.length > 1)) window.history.back();
+        if (route.citation && (!tabs || (historyIndex() ?? 0) > 0)) window.history.back();
         else nav(tabs ? route.from ?? '' : '');
       }} />;
     case 'template':
