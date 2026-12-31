@@ -430,7 +430,7 @@ defmodule OneiroiWeb.TaskPageActionsRouteTest do
   # task page's Reopen of a finished step and a review's return to it
   # agree, both offered or both held in the step's one refusal; and where
   # Reopen is offered, pressing it is accepted and the step is never
-  # finished again from the run that finished it (sunna/checkins#12),
+  # finished again from the run that finished it (sunna/checkins#14),
   # through the press and the tick after it. A step the platform runs is
   # also finished by its own run.
   test "property: for every step kind, Reopen and the review's return agree", ctx do

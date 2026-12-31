@@ -233,7 +233,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
   # A task a schedule opened (sunna/checkins#5): a step whose plugin's
   # close is the platform's (sunna/queue#43) is moved by the schedule
   # alone, apart from the queue's ordinary skip, block and drop, a
-  # finished step's reopen (sunna/queue#47, sunna/checkins#12) and
+  # finished step's reopen (sunna/queue#47, sunna/checkins#14) and
   # triage's hold on it; a failed or blocked one's retry is a reopen,
   # which goes through the schedule. Every other step moves by the
   # queue's ordinary rules.
@@ -249,7 +249,7 @@ defmodule Oneiroi.Sunna.Queue.Task do
 
   # A finished step reopens as any reopen does, by the queue's ordinary
   # rules and the one check (sunna/queue#47); its next run is claimed as
-  # its layer starts again (sunna/checkins#12).
+  # its layer starts again (sunna/checkins#14).
   defp platform_move(%C.ReopenActivity{}, %{status: status}) when status in ~w(done skipped),
     do: :ok
 

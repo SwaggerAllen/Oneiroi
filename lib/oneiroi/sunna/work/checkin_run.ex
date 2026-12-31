@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
   retry's claim carries the data of the run it follows, so a retry reads what the
   first run fixed (sunna/checkins#8). A claim compares its predecessor,
   including the initial nil; the platform's run, which takes no turn, may
-  be followed once it has ended (sunna/checkins#12). Keep ended runs so a delayed duplicate gets
+  be followed once it has ended (sunna/checkins#14). Keep ended runs so a delayed duplicate gets
   the original turn and outcome even after a successful retry.
   """
   alias Oneiroi.Sunna.Error
@@ -48,7 +48,7 @@ defmodule Oneiroi.Sunna.Work.CheckinRun do
 
   # The platform's run on the household's own stream takes no turn: one
   # that ended reached nobody, so a step put back to waiting after it
-  # claims its next run (sunna/checkins#12). A run under a turn keeps the
+  # claims its next run (sunna/checkins#14). A run under a turn keeps the
   # fence above.
   defp claim(%{id: h, household: h} = c, %{state: state, number: n, turn: nil})
        when state in ["done", "thread", "skipped"],

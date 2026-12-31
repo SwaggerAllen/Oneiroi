@@ -544,11 +544,11 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     refute Enum.any?(all_enqueued(), &Map.has_key?(&1.args, "house_wake"))
   end
 
-  # sunna/queue#47 and sunna/checkins#12: a finished thread step put back
+  # sunna/queue#47 and sunna/checkins#14: a finished thread step put back
   # to waiting, by its Reopen or a review's return, runs again under a new
   # run, never finished again from the run that finished it; the new run
   # opens the same day's thread, which already stands.
-  test "checkins#12: a done thread step's Reopen claims a new run that opens the same thread, and the evening still happens",
+  test "checkins#14: a done thread step's Reopen claims a new run that opens the same thread, and the evening still happens",
        c do
     b = house(c, :agreed)
     house_at(c, ~U[2026-12-10 19:00:00.000000Z])
@@ -570,7 +570,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     assert [%{status: "happened"}] = Sunna.checkin_occurrences(:house, c.h)
   end
 
-  test "checkins#12: a thread step skipped while its run was claimed, then reopened, claims a new run and opens the room",
+  test "checkins#14: a thread step skipped while its run was claimed, then reopened, claims a new run and opens the room",
        c do
     b = house(c, :agreed)
     house_at(c, ~U[2026-12-10 19:00:00.000000Z])
@@ -594,7 +594,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     refute Enum.any?(p.history, &(&1.what == "skipped" && (&1.note || "") =~ "no room"))
   end
 
-  test "checkins#12: in a house check-in opened by hand, a done thread step's Reopen claims a new run, never finished again from its old one",
+  test "checkins#14: in a house check-in opened by hand, a done thread step's Reopen claims a new run, never finished again from its old one",
        c do
     _b = resident(c)
     {:ok, n} = by_hand(c, c.a)
@@ -612,7 +612,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     assert [[%{status: "done"}], _replies] = page(c, n).layers
   end
 
-  test "checkins#12: a reply whose run failed, sent back to waiting by the thread's reopen, starts again under a new run, never failed again from the old one",
+  test "checkins#14: a reply whose run failed, sent back to waiting by the thread's reopen, starts again under a new run, never failed again from the old one",
        c do
     b = house(c, :agreed)
     house_at(c, ~U[2026-12-10 19:00:00.000000Z])
@@ -633,7 +633,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     assert page(c, t.number).task.status == "complete"
   end
 
-  test "checkins#12: a review's return to a done thread step claims a new run at the next tick, never finishing it again from the old one",
+  test "checkins#14: a review's return to a done thread step claims a new run at the next tick, never finishing it again from the old one",
        c do
     template(c, "room-read", [
       [%{name: "Open the room", type: "checkin-thread"}],
