@@ -30,6 +30,13 @@ defmodule OneiroiWeb.TokenController do
       {:ok, raw, hash} ->
         conn |> put_status(201) |> json(%{token: raw, hash: hash, label: label})
 
+      # Recorded, its read copy behind: the token is shown this once all
+      # the same, with a word that it works in a moment (conventions §8).
+      {:ok, raw, hash, :not_ready_yet} ->
+        conn
+        |> put_status(201)
+        |> json(%{token: raw, hash: hash, label: label, note: not_ready_yet()})
+
       {:error, e} ->
         error(conn, 422, e)
     end

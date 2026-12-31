@@ -150,28 +150,12 @@ defmodule Oneiroi.Ethos.Edge do
   defp integer(_other), do: :error
 
   @doc """
-  Dispatches to the character aggregate. Its refusals are this system's
-  sited errors already and pass through. A habit's name past its bound,
-  when it is the middleware's only refusal, is the name refused with the
-  length sent (ethos#20); anything else (the middleware's other refusals,
-  an event-store failure) is wrapped here, once.
+  Dispatches to the character aggregate through the router's sited
+  dispatch (`Oneiroi.Router`): its refusals are this system's sited
+  errors already and pass through; a habit's name past its bound, when it
+  is the middleware's only refusal, is the name refused with the length
+  sent (ethos#20); a command recorded with its read copy late is
+  `ethos_recorded_late`; anything else is `ethos_dispatch_failed`.
   """
-  def dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, {:refused, [:name_too_long]}} ->
-        {:error,
-         Error.new(:ethos_name_invalid, :ethos_edge_name_too_long,
-           named: "the name given is #{String.length(command.name)} characters"
-         )}
-
-      {:error, reason} ->
-        {:error, Error.caught(:ethos_dispatch_failed, :ethos_edge_dispatch_failed, reason)}
-    end
-  end
+  def dispatch(command), do: Router.dispatch_sited(command)
 end

@@ -16,13 +16,18 @@ defmodule Oneiroi.RouterCallersLateTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
+  alias Oneiroi.Gaia.Boots
+  alias Oneiroi.Gaia.Door
+  alias Oneiroi.Gaia.Feedbacks
+  alias Oneiroi.Gaia.Throttle
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
   setup do
-    Process.put(Oneiroi.Gaia.Door, "platform-late-#{System.unique_integer([:positive])}")
+    Process.put(Door, "platform-late-#{System.unique_integer([:positive])}")
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     on_exit(fn -> Application.delete_env(:commanded, :dispatch_consistency_timeout) end)
@@ -100,7 +105,7 @@ defmodule Oneiroi.RouterCallersLateTest do
   end
 
   test "a platform report filed late says it was filed and its number isn't known yet", ctx do
-    stream = "feedback-" <> Oneiroi.Gaia.Feedbacks.stream()
+    stream = "feedback-" <> Feedbacks.stream()
     before = length(events(stream))
     late_for(Oneiroi.Gaia.Commands.FileFeedback)
 
@@ -134,13 +139,13 @@ defmodule Oneiroi.RouterCallersLateTest do
     late_for(Oneiroi.Gaia.Commands.RecordBoot)
 
     log =
-      ExUnit.CaptureLog.capture_log(fn -> assert :ok = Oneiroi.Gaia.Boots.record("abc1234") end)
+      ExUnit.CaptureLog.capture_log(fn -> assert :ok = Boots.record("abc1234") end)
 
     refute log =~ "boot"
 
     assert [_one] =
              of(
-               events("platform-" <> Oneiroi.Gaia.Door.stream()),
+               events("platform-" <> Door.stream()),
                Oneiroi.Gaia.Events.BootRecorded
              )
   end
@@ -174,7 +179,7 @@ defmodule Oneiroi.RouterCallersLateTest do
                case Gaia.login(
                       ctx.witness.email,
                       Fixtures.password(),
-                      Oneiroi.Config.Secret.wrap(code)
+                      Secret.wrap(code)
                     ) do
                  {:ok, _, _} = ok -> ok
                  _not_yet -> nil
@@ -252,7 +257,7 @@ defmodule Oneiroi.RouterCallersLateTest do
     :telemetry.list_handlers([:commanded, :application, :dispatch, :start])
     |> Enum.each(&:telemetry.detach(&1.id))
 
-    assert Oneiroi.Gaia.Throttle.failed(email, 200) == 200
+    assert Throttle.failed(email, 200) == 200
     assert {:ok, _raw, _p} = Gaia.login(email, Fixtures.password(), nil)
   end
 
