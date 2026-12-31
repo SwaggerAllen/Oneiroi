@@ -697,6 +697,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
         in it. Unfiltered by Status, #40 shows, its row reading later,
         not R's move. Status = blocked shows it; Status = ready does
         not; Status cleared shows it again at its rank.
+- **Moving a task to another project** (client#170, client#171, sunna/queue#100 to #105). For its owner or a witness, the project in a task page's header is **Move…**, opening a picker of the projects the task may go to (open ones but the current one, `sessions` only for a task a delegated session's fire opened) and an optional note; anyone else sees the project as plain text, and a succession workspace's task page has no control. The page, the backlog card and the filters show the new project without a reload; the answer's batch left or joined, and the tasks it opened or closed, are said in its words, and a refusal in the server's. The history gains one line, `moved from project <old> to <new>`, with who and the note. While a move is unfinished the page says so on every load, in words: both projects, both paths, the phase, since when and by whom, and, once recovery has stopped trying, that it has, with the last failure; the index link opens the file where it is in that phase. After completion it says nothing of it.
+
 - **A task's page.** Number, project, title, and, closed, what happened
   to it (sunna#147: `complete: every layer done or skipped`, `dropped:
   <note>`, `dropped at archiving: <note>`, each followed by `archived:

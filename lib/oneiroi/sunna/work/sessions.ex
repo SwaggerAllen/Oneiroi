@@ -358,7 +358,6 @@ defmodule Oneiroi.Sunna.Work.Sessions do
       her = "resident:" <> resident_id
 
       for t <- Queue.tasks(h),
-          t.project == @project,
           t.status == "open",
           %{session: %{}} <- [t],
           a <- session_steps(h, t.number),
@@ -531,9 +530,15 @@ defmodule Oneiroi.Sunna.Work.Sessions do
   end
 
   defp index_citation(h, t) do
-    case Gaia.household_slug(h) do
-      slug when is_binary(slug) -> Oneiroi.Ref.house(slug, "doc", t.index_doc)
-      nil -> t.index_doc
+    case {Gaia.household_slug(h), Queue.task_move_view(h, t)} do
+      {_, %{index_doc: nil, unfinished_move: m}} ->
+        "being moved from #{m.old_path} to #{m.new_path}"
+
+      {nil, %{index_doc: path}} ->
+        path
+
+      {slug, %{index_doc: path}} ->
+        Oneiroi.Ref.house(slug, "doc", path)
     end
   end
 

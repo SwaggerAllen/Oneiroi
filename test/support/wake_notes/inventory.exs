@@ -957,6 +957,11 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/sunna/queue/errors.ex
       note("lib/oneiroi/sunna/queue/errors.ex", "all/0"),
+      forwards(
+        "lib/oneiroi/sunna/queue/project_moves.ex",
+        "alert/3",
+        "passes the task's project and recovery failure to its owner, naming no tool"
+      ),
 
       # oneiroi/sunna/rules/errors.ex
       note("lib/oneiroi/sunna/rules/errors.ex", "all/0"),

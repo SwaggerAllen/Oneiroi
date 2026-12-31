@@ -1802,7 +1802,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
   defp answer(read), do: %{entries: read.entries, revision: read.revision}
 
   # Only the lines whose order the change moved check (sunna/backlog#14).
-  defp check_moved(household_id, before, later) do
+  def check_moved(household_id, before, later) do
     case Reads.lines_moved(household_id, before.entries, later.entries) do
       [] ->
         :ok

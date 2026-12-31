@@ -102,6 +102,9 @@ Residents now label, prioritize, arrange and restore with their own tools, so th
 
 The gate act needs a tool so a task's owner can add a gate where she works; enabling and scheduling stay the witness's because tools are her memory functions, never his operations.
 
+## #10
+A resident works the house queue through her tools, so a change the page can make she must be able to make too, with the same refusals. Naming it `task_project` puts it beside the other task-field acts (`task_labels`) and away from `move`, which moves a step. Her task read is how she knows where a task's index is, so it must carry the unfinished move, or it would name a path the file has left.
+
 ## #11
 
 A turn whose run was cut is still her session's, holding her tools, so the queue's own checks of the step and the actor pass it as the holder; only the run it carries tells it apart. The check renews the lease in the same call so a write cannot slip in on a lease that has run out, and reads the run from her stream rather than a projection so a cut recorded a moment before is seen. Her own move ending the run is excluded because the turn that made it is still the run's holder finishing its words (sunna#170). Naming the run, the time and the run that has the step tells her what happened and where the work is now, where a bare refusal would have her retry a call that can never succeed.

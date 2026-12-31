@@ -41,10 +41,12 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.PromotionChecks
   alias Oneiroi.Seshat.Household.QueueIndex
   alias Oneiroi.Seshat.Household.QueueIndexWorker
+  alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.Household.RetiredWitnessReads
   alias Oneiroi.Seshat.Household.Retrieval
   alias Oneiroi.Seshat.Household.ReviewThreadWorker
   alias Oneiroi.Seshat.Household.Service
+  alias Oneiroi.Seshat.Household.TaskMove
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.Seshat.Household.Threads
@@ -364,10 +366,10 @@ defmodule Oneiroi.Seshat.Household do
   defexport(last_changed(actor, path), do: Service.last_changed(actor, path))
 
   @doc "What a house citation names, read as it stood at its commit (gaia#44, sima-qian#61), for a member of that house. A house that is not the reader's says so: one she has left opens from her clone of it at leaving, which is not built yet."
-  defexport(read_cited(actor, cite), do: Service.read_cited(actor, cite))
+  defexport(read_cited(actor, cite), do: Reading.follow_cited(actor, cite, []))
 
   @doc "What a house citation names, read as it stood at its commit (gaia#44, sima-qian#61), for a member of that house. A house that is not the reader's says so: one she has left opens from her clone of it at leaving, which is not built yet."
-  defexport(read_cited(actor, cite, opts), do: Service.read_cited(actor, cite, opts))
+  defexport(read_cited(actor, cite, opts), do: Reading.follow_cited(actor, cite, opts))
 
   @doc "A housemate's published draft, read by its citation, `<slug>:<path>` or `<slug>:<path>@<commit>` (seshat#85): it resolves against her repository, the source, never the reader's; at the draft published last, or at a commit named, when that commit is published. What is not published is not the house's to read: the protocol is to ask her."
   defexport(read_published(actor, cite), do: Service.read_published(actor, cite))
@@ -553,4 +555,13 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc false
   defexport(writes(view), do: Service.writes(view))
+
+  @doc "Readies the index and checks its destination (seshat/household#20)."
+  @spec prepare_task_move(String.t(), pos_integer(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, Oneiroi.Seshat.Error.t()}
+  defexport(prepare_task_move(h, n, old, new), do: TaskMove.prepare(h, n, old, new))
+
+  @doc "Runs the next unfinished index operation under the repository lock."
+  @spec advance_task_move(String.t(), map()) :: :ok | {:error, term()}
+  defexport(advance_task_move(h, move), do: TaskMove.advance(h, move))
 end

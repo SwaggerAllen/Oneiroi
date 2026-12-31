@@ -109,6 +109,17 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
     )
   end
 
+  defp write(repo, %E.TaskProjectChanged{} = e) do
+    case repo.get_by(S.Task, household_id: e.id, number: e.task) do
+      %{status: "open", checkin: nil, triage: triage} when triage != "open" ->
+        bump(repo, e.id, "project")
+        refresh_task(repo, e, e.task, "moved from project #{e.old_project} to #{e.new_project}")
+
+      _ ->
+        :ok
+    end
+  end
+
   defp write(repo, %E.TaskLabelsChanged{} = e) do
     case repo.get_by(S.Task, household_id: e.id, number: e.task) do
       nil -> :ok

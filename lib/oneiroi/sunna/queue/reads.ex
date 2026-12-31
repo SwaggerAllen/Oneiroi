@@ -393,18 +393,30 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     Scope.platform(fn -> Repo.get_by(S.Template, household_id: household_id, name: name) end)
   end
 
-  @doc "The task a schedule opened for an occurrence, by its project and slug, or nil (sunna/checkins#3)."
-  def scheduled_task(h, project, slug),
-    do:
-      Scope.platform(fn ->
-        Repo.one(
-          from(t in S.Task,
-            where:
-              t.household_id == ^h and t.project == ^project and t.slug == ^slug and
-                not is_nil(t.checkin)
-          )
-        )
-      end)
+  @doc "The number reserved for the occurrence, including a task which later changed projects (sunna/checkins#20)."
+  def scheduled_task(h, s) do
+    q = Commanded.aggregate_state(Oneiroi.Commanded, Household, "queue-#{h}")
+
+    Scope.platform(fn ->
+      case q.occurrences[[s["scope"], s["key"], s["day"]]] do
+        nil -> legacy_occurrence(h, s)
+        n -> Repo.get_by(S.Task, household_id: h, number: n)
+      end
+    end)
+  end
+
+  # Before TaskNumbered v3, TaskOpened was the first event to
+  # carry the occurrence. Its row already has the task number.
+  defp legacy_occurrence(h, s) do
+    Repo.one(
+      from(t in S.Task,
+        where:
+          t.household_id == ^h and
+            t.checkin["scope"] == ^s["scope"] and t.checkin["key"] == ^s["key"] and
+            t.checkin["day"] == ^s["day"]
+      )
+    )
+  end
 
   @doc "The open tasks a schedule opened, by its scope and key, whatever their template (sunna/checkins#4)."
   def open_scheduled(h, s),

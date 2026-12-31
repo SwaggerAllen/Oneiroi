@@ -74,6 +74,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Seshat.Citations.Resolution
   alias Oneiroi.Seshat.Citations.RewriteMaps
   alias Oneiroi.Seshat.Citations.Service
+  alias Oneiroi.Seshat.Citations.TaskMove
 
   @doc false
   # The kinds this subsystem builds, gathered by `Oneiroi.Seshat.errors/0` (apsu#93).
@@ -280,7 +281,7 @@ defmodule Oneiroi.Seshat.Citations do
 
   @doc "One citing file's rows bound (seshat#145, #147, #151): each document's by its moment, a housemate's only as far as her published commits show, an outside source's to the copy that stood then. The context and the rows."
   defexport(identity_rebuild_bind_file(ctx, resident_id, segments, rows),
-    do: IdentityRebuild.bind_file(ctx, resident_id, segments, rows)
+    do: IdentityRebuild.bind_file(ctx, resident_id, segments, rows, fresh: true)
   )
 
   @doc "The occurrences the rebuild could not bind in a scope, for its owner (seshat#149's report, which the migration's carries): each unbound or ambiguous one, and each pin that binds nothing, with its file, its string as written, what it found and its moment."
@@ -446,4 +447,36 @@ defmodule Oneiroi.Seshat.Citations do
     span: false,
     do: Service.with_frontmatter(text, fields)
   )
+
+  @doc "Reads the unfinished move's phase from the repository and path history."
+  @spec task_move_phase(String.t(), map()) :: String.t()
+  defexport(task_move_phase(h, move), do: TaskMove.phase({:household, h}, move))
+
+  @doc "The current holder of an index path."
+  @spec task_lineage(tuple(), String.t()) :: String.t() | nil
+  defexport(task_lineage(repo, path), do: PathHistory.house_lineage(repo, path))
+
+  @doc "Establishes the index's lineage before a move."
+  @spec ready_task_lineage(tuple(), String.t()) ::
+          {:ok, String.t()} | {:error, Oneiroi.Seshat.Error.t()}
+  defexport(ready_task_lineage(repo, path), do: IdentityRebuild.ready_task_lineage(repo, path))
+
+  @doc "The next operation and the evidence for it."
+  @spec task_move_state(tuple(), map()) :: {String.t(), term()}
+  defexport(task_move_state(repo, move), do: TaskMove.state(repo, move))
+
+  @doc "The move commit's message."
+  @spec task_move_message(map()) :: String.t()
+  defexport(task_move_message(move), do: TaskMove.message(move))
+
+  @doc "Records both sides and the index's citations together."
+  @spec record_task_move(tuple(), map(), map(), String.t()) :: :ok
+  defexport(record_task_move(repo, move, commit, words),
+    do: HouseIdentity.record_move(repo, move, commit, words)
+  )
+
+  @doc "Follows a direct citation of a task index for its reader."
+  @spec task_index_path(Oneiroi.Actor.t(), map()) ::
+          {:ok, String.t(), list()} | {:unresolved, map()}
+  defexport(task_index_path(actor, cite), do: Resolution.task_index_path(actor, cite))
 end

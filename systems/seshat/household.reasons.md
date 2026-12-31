@@ -139,6 +139,7 @@ A task's rows are the queue's truth, but a record a person cannot read
 outside the client is not repo first. Rendering after the projection,
 not inside it, keeps the queue below the library; a render that changes
 nothing committing nothing keeps the history to real changes.
+Text until PR #524.
 
 ## seshat#105
 A record in the repository that the Records view does not show is
@@ -266,6 +267,9 @@ A review approves the revision it names, so the screen it is made on has to show
 A task's thread is the record of the task, so every post in its document threads should be findable from it, whoever wrote it; the worker is new as a poster, so it is named. A link line still points without being a post, so it starts no round and wakes nobody.
 ## #8
 The picker's filter offers what could be shared with an input's readers, and nothing answered whether she could promote a document without promoting it. Running the promotion's own check, not a copy of it, keeps the answer from drifting from the act; saying only the verdict, and only to her own witness, keeps the read from telling anyone more than the promotion would have.
+
+## #20
+The index document's path was fixed by the project and slug at opening, which a move changes, so the rule naming that path had to name the task's own path instead. Moving the file in one commit, with the move's id in it, lets recovery find the commit rather than make a second, and lets the path history record one move on one lineage. Refusing a destination anything holds, an unrendered index included, keeps the move from overwriting a document. Rendering nothing over an unfinished move is what keeps a render already queued from putting the old file back after the commit took it away; the cost is that the index's words lag the page until recovery finishes, which the proposal accepted.
 
 ## #21
 A react recorded late was answered as recorded and stopped there: its number unheard and the thread's sidecar not rendered, though the ledger held the react. A sidecar rendered before the read copy holds the react would commit the thread's reacts without it, so it waits for the row, and a later react's render, which is whole, is the backstop.

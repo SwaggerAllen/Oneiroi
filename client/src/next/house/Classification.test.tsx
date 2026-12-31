@@ -6,6 +6,7 @@ import { api } from '../../api/client';
 import type { QueueTaskPage } from '../../api/types';
 import { Routed } from '../state/Routed';
 import { Classification, TaskClassification } from './Classification';
+import { TaskProject } from './TaskPage';
 import { queueKey, QueueSpaceContext } from './queueSpace';
 import { HOUSE_SPACE, type Space } from './space';
 import { overview, task, taskPage } from './storyData';
@@ -102,5 +103,14 @@ describe('restore', () => {
     show(<TaskClassification page={dropped({ offered: false, reason: 'task #1 is archived' })} overview={overview} names={{}} />);
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
     expect(screen.getByText('Not restored: task #1 is archived')).toBeTruthy();
+  });
+});
+
+describe("Moving a task's project (client#170, client#171)", () => {
+  it('38. A succession workspace names the house-only limit and offers no move', () => {
+    show(<TaskProject page={{ ...taskPage, move_projects: ['ui'], task: { ...taskPage.task, index_doc: 'tasks/oneiroi/t1.md' } }} names={{}} />, succession);
+    expect(screen.getByText(/Only the house queue allows project changes/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

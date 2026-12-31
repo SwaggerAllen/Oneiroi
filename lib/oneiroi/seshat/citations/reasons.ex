@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.Citations.Reasons do
     # Notices on a citation that still resolves.
     :anchor_not_found,
     :changed_since,
+    :index_moving,
     :followed_from,
     :refetched,
     # A transcript.
@@ -160,6 +161,7 @@ defmodule Oneiroi.Seshat.Citations.Reasons do
   def words(:changed_since, f),
     do: "cited at #{f[:pin]}; changed since" <> what_changed(f) <> pinned_read(f)
 
+  def words(:index_moving, f), do: "Index being moved from #{f[:old]} to #{f[:new]}"
   def words(:followed_from, f), do: "followed from #{f[:path]}"
   def words(:refetched, f), do: copy_of(f) <> "refetched since this was cited"
   def words(:turn_not_found, _), do: "turn not found"

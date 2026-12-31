@@ -541,9 +541,9 @@ defmodule Oneiroi.Brain.Library.Household do
   def call("household_read", args, turn) do
     asked = blank(args["path"])
     at = blank(args["at"])
-    {path, notices} = current_of(turn, asked, args["pinned"] == true)
 
-    with {:ok, from} <- offset(args["from"]),
+    with {path, notices} <- current_of(turn, asked, args["pinned"] == true),
+         {:ok, from} <- offset(args["from"]),
          {:ok, since} <- since_point(args["since"]) do
       household_page(turn, path, at, from, since) |> followed_line(asked, notices)
     end
@@ -1435,11 +1435,34 @@ defmodule Oneiroi.Brain.Library.Household do
   defp current_of(_turn, path, true), do: {path, []}
 
   defp current_of(turn, path, _current) do
-    with {:ok, %{at: at}} when is_binary(at) <- cited(path),
-         {:ok, %{notices: notices}} <- Seshat.follow(turn.resident, path, []) do
-      {String.replace_suffix(path, "@" <> at, ""), notices}
-    else
-      _not_pinned -> {path, []}
+    case cited(path) do
+      # Task citations follow even without a pin. If the old path has
+      # since been reused, follow the document that stood at the pin
+      # before asking for its current page (seshat/citations#20, #21).
+      {:ok, %{house: house, kind: "doc", path: "tasks/" <> _}} ->
+        current_index(turn, house, path)
+
+      {:ok, %{at: at}} when is_binary(at) ->
+        case Seshat.follow(turn.resident, path, []) do
+          {:ok, %{notices: notices}} -> {String.replace_suffix(path, "@" <> at, ""), notices}
+          _ -> {path, []}
+        end
+
+      _ ->
+        {path, []}
+    end
+  end
+
+  defp current_index(turn, house, path) do
+    case Seshat.follow(turn.resident, path, []) do
+      {:ok, %{opens: %{path: current}, notices: notices}} ->
+        {Oneiroi.Ref.house(house, "doc", current), notices}
+
+      {:unresolved, %{reason: :index_moving, words: words}} ->
+        words
+
+      _ ->
+        {path, []}
     end
   end
 

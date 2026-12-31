@@ -662,19 +662,33 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # moves the space's head back. What it changed of identity (seshat#143,
   # #144) is recorded once it has landed: lineages, the path history,
   # copies and occurrences.
-  def commit(view, changes, message, by) do
+  def commit(view, changes, message, by, identity \\ :ordinary) do
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- SimaQian.repo_write(view.repo, changes, message, by) do
       :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
 
-      if is_binary(sha),
+      if identity == :ordinary and is_binary(sha),
         do: Citations.house_identity_record(view.repo, view.files, changes, sha, by)
 
       announce(view.repo, changes)
       written
     end
+  end
+
+  @doc false
+  def recover_task_commit(w, changes, sha, message, by) do
+    # The repository accepted the change, but the process may have died
+    # before recording it in the house's own read model. A later commit
+    # stays the head even if this catch-up occurs after it.
+    if Model.commit_seq(w, sha) == :unknown do
+      parent = if SimaQian.repo_head(w.repo) == {:ok, sha}, do: HouseCommits.parent(w.repo)
+      :ok = HouseCommits.record(w.repo, changes, sha, message, by, parent)
+      announce(w.repo, changes)
+    end
+
+    :ok
   end
 
   # A succession's sealed records never enter its workspace's repository

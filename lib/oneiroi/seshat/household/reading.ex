@@ -20,6 +20,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Changes
   alias Oneiroi.Seshat.Household.Edits
@@ -29,6 +30,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.SimaQian
+  alias Oneiroi.Sunna
 
   @contract "CONTRACT.md"
   @workspace "WORKSPACE.md"
@@ -133,6 +135,14 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # its row when no later commit wrote it, else the repository's at the
   # pin, one read (a file gone since included).
   defp text(%{view: view}, path), do: Workspace.file(view, path)
+
+  # A job can die between the repository commit and its house events.
+  # During that interval an authorized reader can still open the new file.
+  defp text(%{model: %{kind: :household} = w, seq: nil}, "tasks/" <> _ = path) do
+    Workspace.projected_file(w, path) ||
+      if Enum.any?(Sunna.unfinished_task_moves(w.id), &(&1.new_path == path)),
+        do: SimaQian.repo_text(w.repo, path)
+  end
 
   defp text(%{model: w, seq: nil}, path), do: Workspace.projected_file(w, path)
 
@@ -620,4 +630,20 @@ defmodule Oneiroi.Seshat.Household.Reading do
         nil
     end)
   end
+
+  @doc false
+  # A citation read directly (including by household_read) follows the
+  # same path as a follow. The citation port itself uses read_cited/3
+  # on the already resolved path. Both go through the normal read checks.
+  def follow_cited(actor, %{house: _, path: "tasks/" <> _, at: nil} = cite, opts) do
+    case Citations.task_index_path(actor, cite) do
+      {:ok, path, _notices} ->
+        read_cited(actor, %{cite | path: path}, opts)
+
+      {:unresolved, %{words: words}} ->
+        {:error, Error.new(:seshat_task_index_move, :seshat_task_index_unreadable, named: words)}
+    end
+  end
+
+  def follow_cited(actor, cite, opts), do: read_cited(actor, cite, opts)
 end

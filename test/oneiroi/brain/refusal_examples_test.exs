@@ -277,6 +277,10 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
         [["queue", "task_list", "queue_task_list", "deny"]] ++
         for(op <- triage, do: ["queue", op, "queue_" <> op, "allow"])
 
+    # Task #205 (brain/queue#10) adds the move of a task to another project,
+    # allowed as task #146's writes are.
+    additions = additions ++ [["queue", "task_project", "queue_task_project", "allow"]]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]

@@ -7,8 +7,8 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
 
   - **Lineages and the path history.** A house document created by the
     commit is a new lineage, `written` at its path; one the commit
-    deletes ends, `removed`. The house has no move and no archive of a
-    document, so nothing else gives a lineage a path or takes one. A
+    deletes ends, `removed`. A task index move is recorded separately
+    by recovery (seshat/citations#20). A
     document from before this build has no lineage until the identity
     rebuild gives it one from the repository's history; a removal of one
     records nothing here.
@@ -33,9 +33,11 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Citations.Binding
   alias Oneiroi.Seshat.Citations.CitationTable
+  alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Citations.Occurrences
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.RebuildMark
+  alias Oneiroi.Seshat.Citations.TaskMove
   alias Oneiroi.Seshat.Citations.WorkspacePort
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
@@ -92,7 +94,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
         if Map.has_key?(before, path) do
           PathHistory.house_lineage(repo, path)
         else
-          lineage = Ecto.UUID.generate()
+          lineage = opening_lineage(scope, path, commit)
           history(scope, path, lineage, "written", commit, author, now)
           lineage
         end
@@ -100,6 +102,13 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
       copied(repo, scope, lineage, path, words, commit, now)
     end
   end
+
+  # The same id a fresh rebuild derives for the opening commit. Older
+  # indexes keep the id recorded on their original row.
+  defp opening_lineage({"household", id}, "tasks/" <> _ = path, commit),
+    do: Lineages.mint("household/#{id}:#{path}@#{commit}", 1)
+
+  defp opening_lineage(_, _, _), do: Ecto.UUID.generate()
 
   # Each citing file the commit wrote holds its occurrences; a string new
   # in it binds at this commit, its moment (seshat#145), once the
@@ -120,7 +129,17 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
 
     if citing?(path) and is_binary(words) do
       rows = occurrences(scope, path, words, commit, now)
-      rows = if bind?, do: bind_new(repo, scope, path, rows, commit, now), else: rows
+      {to_bind, other} = Enum.split_with(rows, &(bind? or match?(%{path: "tasks/" <> _}, &1)))
+
+      rows =
+        case to_bind do
+          [] ->
+            other
+
+          indexes ->
+            Enum.sort_by(bind_new(repo, scope, path, indexes, commit, now) ++ other, & &1.ordinal)
+        end
+
       Tables.replace_house_references(scope, path, rows)
     end
   end
@@ -196,7 +215,7 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
         event: event,
         commit: commit,
         author: author_name(author),
-        at: now
+        at: if(String.starts_with?(path, "tasks/"), do: %{now | microsecond: {0, 6}}, else: now)
       }
     ])
   end
@@ -327,4 +346,35 @@ defmodule Oneiroi.Seshat.Citations.HouseIdentity do
     do:
       String.ends_with?(path, ".md") and
         (document?(path) or String.starts_with?(path, "threads/"))
+
+  @doc "The commit's two ends and its occurrences land together. Failure leaves the job at record."
+  def record_move(repo, move, commit, words) do
+    scope = PathHistory.key(repo)
+    history = TaskMove.rows(scope, move, commit)
+    at = hd(history).at
+
+    Scope.platform(fn ->
+      Tables.insert_house_path_history(history)
+      carried = Map.new(Tables.house_references(scope, move.old_path), &{&1.target, &1})
+
+      rows =
+        occurrences(scope, move.new_path, words, commit.commit, at)
+        |> Enum.map(&carry(&1, carried))
+
+      ctx = Binding.context(repo, scopes(repo, rows))
+
+      {_ctx, bound} =
+        Binding.bind_rows(ctx, &{&1, []}, rows, moment: {:commit, commit.commit, at})
+
+      Tables.replace_house_references(scope, move.new_path, bound)
+      Tables.replace_house_references(scope, move.old_path, [])
+    end)
+  end
+
+  defp carry(row, carried) do
+    case carried[row.target] do
+      nil -> row
+      was -> Map.merge(row, Map.take(was, [:binding, :moment, :identity]))
+    end
+  end
 end

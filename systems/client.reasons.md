@@ -169,3 +169,9 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #170
+The witness had no way to change a task's project. The project in the header is where a reader already looks for it, so the control is there, and the server's own check decides who sees it, so the page never offers what the move would refuse.
+
+## #171
+An unfinished move is a state the page must not hide: the index link and the old citation behave differently until it completes, and once recovery stops trying a person has to act, so the page says so on every load until the completion event.

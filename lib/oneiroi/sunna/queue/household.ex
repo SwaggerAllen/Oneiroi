@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.ProjectChange
   alias Oneiroi.Sunna.Rules
 
   defstruct projects: %{},
@@ -36,6 +37,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
             template_drops: %{},
             next_task: 1,
             tasks: %{},
+            project_moves: %{},
+            occurrences: %{},
             cut_over: false,
             paused: false,
             batches: %{},
@@ -77,6 +80,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
     E.TaskDropped,
     E.TaskArchived
   ]
+
+  def execute(s, %C.ChangeTaskProject{} = c), do: ProjectChange.decide(s, c)
+
+  def execute(s, %C.CompleteTaskProjectMove{} = c),
+    do: ProjectChange.complete(s, c)
 
   # ---- projects and templates ----
 
@@ -157,7 +165,8 @@ defmodule Oneiroi.Sunna.Queue.Household do
         # A task a schedule opens has no backlog place (sunna/checkins#5):
         # read off what opened it, as every reader of a backlog place
         # reads it (sunna/queue#36).
-        placed: Rules.backlog_place?(c)
+        placed: Rules.backlog_place?(c),
+        occurrence: occurrence(c.checkin)
       }
     end
   end
@@ -404,7 +413,38 @@ defmodule Oneiroi.Sunna.Queue.Household do
   # A task numbered here, or opened here before the split: its number,
   # project and slug.
   def apply(%__MODULE__{} = s, %E.TaskNumbered{} = e),
-    do: numbered(s, e.number, e.project, e.slug, e.placed != false)
+    do:
+      numbered(s, e.number, e.project, e.slug, e.placed != false)
+      |> record_number(e.occurrence, e.number)
+
+  def apply(s, %E.TaskProjectChanged{} = e) do
+    s = put_in(s.tasks[e.task].project, e.new_project)
+    s = %{s | backlog_revision: e.revision}
+
+    if e.old_path == e.new_path,
+      do: s,
+      else:
+        put_in(
+          s.project_moves[e.task],
+          Map.take(e, [
+            :id,
+            :task,
+            :move_id,
+            :old_project,
+            :new_project,
+            :old_path,
+            :new_path,
+            :lineage,
+            :left,
+            :joined,
+            :opened,
+            :closed
+          ])
+        )
+  end
+
+  def apply(s, %E.TaskProjectMoveCompleted{} = e),
+    do: %{s | project_moves: Map.delete(s.project_moves, e.task)}
 
   def apply(%__MODULE__{} = s, %E.TaskOpened{} = e),
     do: %{
@@ -511,6 +551,11 @@ defmodule Oneiroi.Sunna.Queue.Household do
         nil
     end
   end
+
+  defp occurrence(nil), do: nil
+  defp occurrence(s), do: [s["scope"], s["key"], s["day"]]
+  defp record_number(s, nil, _), do: s
+  defp record_number(s, key, n), do: put_in(s.occurrences[key], n)
 
   defp numbered(s, n, project, slug, placed),
     do: %{
@@ -795,6 +840,15 @@ defmodule Oneiroi.Sunna.Queue.Household do
 
       not Rules.task_head_valid?(c) ->
         Rules.task_head_invalid(c)
+
+      c.checkin && s.occurrences[occurrence(c.checkin)] ->
+        {:error,
+         Error.new(:sunna_queue_task_exists, :sunna_occurrence_numbered,
+           named: "this occurrence already has task ##{s.occurrences[occurrence(c.checkin)]}"
+         )}
+
+      held = ProjectChange.held(s, c) ->
+        held
 
       Enum.any?(s.tasks, fn {_n, t} -> t.project == c.project and t.slug == c.slug end) ->
         {:error, Error.new(:sunna_queue_task_exists, :sunna_queue_task_exists)}

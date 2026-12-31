@@ -94,12 +94,14 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
       |> state()
       |> JsonSerializer.serialize()
       |> Jason.decode!()
-      |> Map.drop(~w(backlog_revision labels migrated))
+      |> Map.drop(~w(backlog_revision labels migrated project_moves occurrences))
       |> Map.put("batches", [[1, "First"]])
       |> Jason.encode!()
 
     assert %Household{
              backlog_revision: "",
+             project_moves: %{},
+             occurrences: %{},
              batches: %{1 => %{name: "First", deleted: false}},
              labels: %{"bug" => false}
            } =

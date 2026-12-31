@@ -189,7 +189,8 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <div className={w.filterRow} role="group" aria-label="Filters" aria-describedby={BACKLOG_NOTE}>
         <select className={w.select} aria-label="Project" aria-describedby={BACKLOG_NOTE} value={project} onChange={(e) => setProject(e.target.value)}>
           <option value="">Project: all</option>
-          {q.projects.filter((p) => p.slug !== 'check-ins').map((p) => (
+          {/* A task moved into check-ins can have a backlog place (sunna/queue#100). */}
+          {q.projects.filter((p) => p.slug !== 'check-ins' || q.tasks.some((t) => t.project === p.slug && !t.schedule)).map((p) => (
             <option key={p.slug} value={p.slug}>
               {p.name}
             </option>

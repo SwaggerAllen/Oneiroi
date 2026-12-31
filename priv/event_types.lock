@@ -43,6 +43,8 @@ Elixir.Oneiroi.AgathosDaimon.Events.FixtureDeclared Oneiroi.AgathosDaimon.Events
 Elixir.Oneiroi.AgathosDaimon.Events.ForkMarked Oneiroi.AgathosDaimon.Events.ForkMarked
 Elixir.Oneiroi.AgathosDaimon.Events.FormationBegun Oneiroi.AgathosDaimon.Events.FormationBegun
 Elixir.Oneiroi.AgathosDaimon.Events.GiftReadGiven Oneiroi.AgathosDaimon.Events.GiftReadGiven
+Elixir.Oneiroi.AgathosDaimon.Events.GoalsCutOver Oneiroi.AgathosDaimon.Events.GoalsCutOver
+Elixir.Oneiroi.AgathosDaimon.Events.GoalsRendered Oneiroi.AgathosDaimon.Events.GoalsRendered
 Elixir.Oneiroi.AgathosDaimon.Events.IdMinted Oneiroi.AgathosDaimon.Events.IdMinted
 Elixir.Oneiroi.AgathosDaimon.Events.IdentityFileRestored Oneiroi.AgathosDaimon.Events.IdentityFileRestored
 Elixir.Oneiroi.AgathosDaimon.Events.IdentityFileRetired Oneiroi.AgathosDaimon.Events.IdentityFileRetired
@@ -78,12 +80,10 @@ Elixir.Oneiroi.AgathosDaimon.Events.SelfLettersExported Oneiroi.AgathosDaimon.Ev
 Elixir.Oneiroi.AgathosDaimon.Events.SelfLettersRead Oneiroi.AgathosDaimon.Events.SelfLettersRead
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditAccepted Oneiroi.AgathosDaimon.Events.SoulEditAccepted
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditApplied Oneiroi.AgathosDaimon.Events.SoulEditApplied
+Elixir.Oneiroi.AgathosDaimon.Events.SoulEditClosed Oneiroi.AgathosDaimon.Events.SoulEditClosed
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditDeclined Oneiroi.AgathosDaimon.Events.SoulEditDeclined
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditProposed Oneiroi.AgathosDaimon.Events.SoulEditProposed
 Elixir.Oneiroi.AgathosDaimon.Events.SoulEditWithdrawn Oneiroi.AgathosDaimon.Events.SoulEditWithdrawn
-Elixir.Oneiroi.AgathosDaimon.Events.SoulEditClosed Oneiroi.AgathosDaimon.Events.SoulEditClosed
-Elixir.Oneiroi.AgathosDaimon.Events.GoalsCutOver Oneiroi.AgathosDaimon.Events.GoalsCutOver
-Elixir.Oneiroi.AgathosDaimon.Events.GoalsRendered Oneiroi.AgathosDaimon.Events.GoalsRendered
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineAnnotated Oneiroi.AgathosDaimon.Events.SoulLineAnnotated
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineRetired Oneiroi.AgathosDaimon.Events.SoulLineRetired
 Elixir.Oneiroi.AgathosDaimon.Events.SoulLineReworded Oneiroi.AgathosDaimon.Events.SoulLineReworded
@@ -613,6 +613,8 @@ Elixir.Oneiroi.Sunna.Events.Queue.TaskNumbered Oneiroi.Sunna.Events.Queue.TaskNu
 Elixir.Oneiroi.Sunna.Events.Queue.TaskOpened Oneiroi.Sunna.Events.Queue.TaskOpened
 Elixir.Oneiroi.Sunna.Events.Queue.TaskPlaced Oneiroi.Sunna.Events.Queue.TaskPlaced
 Elixir.Oneiroi.Sunna.Events.Queue.TaskPriorityChanged Oneiroi.Sunna.Events.Queue.TaskPriorityChanged
+Elixir.Oneiroi.Sunna.Events.Queue.TaskProjectChanged Oneiroi.Sunna.Events.Queue.TaskProjectChanged
+Elixir.Oneiroi.Sunna.Events.Queue.TaskProjectMoveCompleted Oneiroi.Sunna.Events.Queue.TaskProjectMoveCompleted
 Elixir.Oneiroi.Sunna.Events.Queue.TaskReset Oneiroi.Sunna.Events.Queue.TaskReset
 Elixir.Oneiroi.Sunna.Events.Queue.TaskRestored Oneiroi.Sunna.Events.Queue.TaskRestored
 Elixir.Oneiroi.Sunna.Events.Queue.TaskWaitCleared Oneiroi.Sunna.Events.Queue.TaskWaitCleared

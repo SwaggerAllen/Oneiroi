@@ -106,12 +106,39 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
           }
         end
 
-      marks ++
+      stopped(household_id, first?) ++
+        marks ++
         steps ++
         questions(household_id, account_id, me, first?, residents) ++
         triage(household_id, me, first?, residents)
     else
       _none -> []
+    end
+  end
+
+  defp stopped(household_id, first?) do
+    for %{stopped: true} = m <- Sunna.unfinished_task_moves(household_id) do
+      {:ok, since, _} = DateTime.from_iso8601(m.since)
+
+      %Entry{
+        kind: kind(),
+        ref: "project-move/#{m.id}",
+        since: since,
+        screen: "queue",
+        section: section(),
+        about: %{
+          task: m.task,
+          task_title: "Index recovery stopped",
+          project: m.new_project,
+          type: "task",
+          artifact: nil,
+          merge_gate: nil,
+          place: nil,
+          rings: first?,
+          subject:
+            "Task ##{m.task} moved to #{m.new_project}. Index recovery stopped. #{m.last_failure} Ask for the same move to resume."
+        }
+      }
     end
   end
 

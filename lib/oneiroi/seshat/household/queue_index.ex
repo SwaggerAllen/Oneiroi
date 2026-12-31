@@ -21,22 +21,38 @@ defmodule Oneiroi.Seshat.Household.QueueIndex do
 
   @doc "Renders task `n`'s index document; `{:ok, commit | :nothing}`."
   def render(household_id, n) do
-    case Sunna.queue_task(household_id, n) do
-      nil ->
+    w = Workspace.keyed(household_id)
+
+    # Load both the reservation and the task under the same lock as
+    # the write. An already queued render can wait behind the move.
+    Workspace.under_lock(w, fn _view ->
+      if Enum.any?(Sunna.unfinished_task_moves(household_id), &(&1.task == n)) do
         {:ok, :nothing}
+      else
+        render_locked(w, Sunna.queue_task(household_id, n))
+      end
+    end)
+  end
 
-      page ->
-        names = Map.new(Sunna.queue_members(household_id), &{&1.assignee, &1.name})
+  defp render_locked(_, nil), do: {:ok, :nothing}
 
-        # Into the queue's own workspace (sunna#135): the house's
-        # repository for the house, a succession's for its own.
-        Records.write(
-          Workspace.keyed(household_id),
-          [{page.task.index_doc, text(page, names)}],
-          "Task ##{n}: #{page.task.title}",
-          Actor.platform()
-        )
-    end
+  defp render_locked(w, page) do
+    t = page.task
+
+    Records.write(
+      w,
+      [{t.index_doc, words(w.id, page)}],
+      "Task ##{t.number}: #{t.title}",
+      Actor.platform()
+    )
+  end
+
+  @doc false
+  def words(h, n) when is_integer(n), do: words(h, Sunna.queue_task(h, n))
+
+  def words(h, page) do
+    names = Map.new(Sunna.queue_members(h), &{&1.assignee, &1.name})
+    text(page, names)
   end
 
   @doc false

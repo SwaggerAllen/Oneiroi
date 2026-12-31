@@ -33,6 +33,8 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
+      "TaskProjectMove" => task_project_move(),
+      "QueueProjectChanged" => project_changed(),
       "QueueTaskWait" => task_wait(),
       "QueueTaskRef" => task_ref(),
       "QueueMerge" => merge(),
@@ -1327,6 +1329,47 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
+  defp task_project_move do
+    %Schema{
+      title: "TaskProjectMove",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(id old_project new_project old_path new_path phase since actor stopped last_failure)a,
+      properties: %{
+        id: %Schema{type: :string},
+        old_project: %Schema{type: :string},
+        new_project: %Schema{type: :string},
+        old_path: %Schema{type: :string},
+        new_path: %Schema{type: :string},
+        phase: %Schema{type: :string, enum: ~w(index record finish unknown)},
+        since: %Schema{type: :string, format: :"date-time"},
+        actor: %Schema{type: :string},
+        stopped: %Schema{type: :boolean},
+        last_failure: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp project_changed do
+    %Schema{
+      title: "QueueProjectChanged",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(old_project new_project left joined opened closed unfinished_move message)a,
+      properties: %{
+        old_project: %Schema{type: :string},
+        new_project: %Schema{type: :string},
+        left: %Schema{type: :integer, nullable: true},
+        joined: %Schema{type: :integer, nullable: true},
+        opened: %Schema{type: :array, items: %Schema{type: :integer}},
+        closed: %Schema{type: :array, items: %Schema{type: :integer}},
+        unfinished_move: %Schema{allOf: [ref("TaskProjectMove")], nullable: true},
+        message: %Schema{type: :string}
+      }
+    }
+  end
+
   defp task_page do
     %Schema{
       title: "QueueTaskPage",
@@ -1352,6 +1395,9 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        move_projects: %Schema{type: :array, items: %Schema{type: :string}, nullable: true},
+        unfinished_move: %Schema{allOf: [ref("TaskProjectMove")], nullable: true},
+        index_citation: %Schema{type: :string, nullable: true},
         folders: %Schema{
           type: :object,
           additionalProperties: %Schema{

@@ -56,6 +56,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   alias Oneiroi.Seshat.Citations.PathHistory
   alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.Seshat.Citations.RecordCiters
+  alias Oneiroi.Seshat.Citations.TaskMove
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
@@ -193,8 +194,8 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   """
   @spec bind_file(Binding.t(), String.t(), (Binding.t() -> {Binding.t(), [map()]}), [map()]) ::
           {Binding.t(), [map()]}
-  def bind_file(ctx, resident_id, segments, rows) do
-    {ctx, rows} = Binding.bind_rows(ctx, segments, rows)
+  def bind_file(ctx, resident_id, segments, rows, opts \\ []) do
+    {ctx, rows} = Binding.bind_rows(ctx, segments, rows, opts)
     rows = Binding.published_only(rows, housemates(resident_id, rows))
 
     case AgathosDaimon.fetch(resident_id) do
@@ -252,9 +253,16 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   defp derive_house(repo, key) do
     case SimaQian.repo_log(repo, nil, @limit) do
       {:ok, log} ->
+        order =
+          log
+          |> Enum.reverse()
+          |> Enum.with_index()
+          |> Map.new(fn {entry, idx} -> {entry.sha, idx} end)
+
         log
         |> Enum.reduce(MapSet.new(), &(repo |> documents_at(&1.sha) |> MapSet.union(&2)))
         |> Enum.flat_map(&path_rows(repo, key, &1))
+        |> Enum.sort_by(&{Map.get(order, String.slice(&1.commit, 0, 7)), &1.event == "moved_in"})
         |> then(&Scope.platform(fn -> Tables.insert_house_path_history(&1) end))
 
       {:error, reason} ->
@@ -285,7 +293,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
         {rows, _live} =
           history
           |> Enum.reverse()
-          |> Enum.flat_map_reduce(nil, &act(key, path, recorded, &1, &2))
+          |> Enum.flat_map_reduce(nil, &house_act(key, path, recorded, &1, &2))
 
         rows
 
@@ -293,6 +301,33 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
         []
     end
   end
+
+  # A recovery in flight owns both halves until it records them.
+  defp house_act(key, path, recorded, h, live) do
+    case TaskMove.parse(h.subject) do
+      %{old_path: old, new_path: new} = m when path in [old, new] ->
+        event = if old == path, do: "moved_out", else: "moved_in"
+
+        rows =
+          if recovering?(key, m),
+            do: [],
+            else: Enum.filter(TaskMove.rows(key, m, h), &(&1.event == event))
+
+        {rows, if(path == new, do: m.lineage)}
+
+      _ ->
+        act(key, path, recorded, h, live)
+    end
+  end
+
+  defp recovering?({"household", id}, move) do
+    case TaskMove.pending({:household, id}, move.old_path) do
+      %{id: id} -> id == move.id
+      _ -> false
+    end
+  end
+
+  defp recovering?(_, _), do: false
 
   # A version where the path held nothing before opens a lineage; one
   # where it holds nothing now ends it; any other is a version.
@@ -323,6 +358,7 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
       lineage: lineage,
       event: event,
       commit: h.commit,
+      other_path: nil,
       author: nil,
       at: instant(h.at)
     }
@@ -341,6 +377,11 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     else
       _empty -> 0
     end
+  end
+
+  defp unrecorded?({"household", id} = key, "tasks/" <> _ = path) do
+    is_nil(TaskMove.pending({:household, id}, path)) and
+      Scope.platform(fn -> Tables.house_references(key, path) end) == []
   end
 
   defp unrecorded?(key, path),
@@ -364,7 +405,15 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
   # reads it into its parts. `rebind: true` binds it again.
   defp refresh(row, opts) do
     row = Map.from_struct(row)
-    row = if Keyword.get(opts, :rebind, false), do: %{row | binding: nil, moment: nil}, else: row
+
+    row =
+      if Keyword.get(opts, :rebind, false) do
+        row
+        |> Map.put(:prior, {row.binding, row.moment})
+        |> Map.merge(%{binding: nil, moment: nil})
+      else
+        row
+      end
 
     if is_nil(row.path) and is_nil(row.identity) do
       case CitationTable.extract(row.target) do
@@ -434,6 +483,47 @@ defmodule Oneiroi.Seshat.Citations.IdentityRebuild do
     case DateTime.from_iso8601(text) do
       {:ok, at, _offset} -> %{at | microsecond: {elem(at.microsecond, 0), 6}}
       _other -> Clock.now()
+    end
+  end
+
+  @doc "Ready one index and bind its outstanding references, without marking the scope rebuilt."
+  def ready_task_lineage(repo, path) do
+    key = PathHistory.key(repo)
+
+    unless PathHistory.house_lineage(repo, path) do
+      rows = path_rows(repo, key, path)
+      Scope.platform(fn -> Tables.insert_house_path_history(rows) end)
+    end
+
+    case PathHistory.house_lineage(repo, path) do
+      nil ->
+        {:error,
+         Error.new(:seshat_task_index_move, :seshat_task_index_rebuild,
+           named:
+             "Cannot establish the lineage of #{path}. Run the identity rebuild before moving this task."
+         )}
+
+      lineage ->
+        bind_index_references(repo, key, path)
+        {:ok, lineage}
+    end
+  end
+
+  defp bind_index_references(repo, key, path) do
+    rows =
+      Scope.platform(fn -> Tables.house_scope_references(key) end)
+      |> Enum.filter(&(&1.path == path and &1.binding in [nil, "unbound", "ambiguous"]))
+      |> Enum.map(&refresh(&1, rebind: true))
+
+    ctx = Binding.context(repo, HouseIdentity.scopes(repo, rows))
+
+    for {file, refs} <- Enum.group_by(rows, & &1.from_path) do
+      lineage = PathHistory.house_lineage(repo, file)
+      {_, bound} = Binding.bind_rows(ctx, &Binding.house_segments(&1, lineage, file), refs)
+
+      Scope.platform(fn ->
+        Enum.each(bound, &Tables.update_house_reference(key, file, &1.ordinal, written(&1)))
+      end)
     end
   end
 end

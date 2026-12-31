@@ -9,6 +9,8 @@ defmodule Oneiroi.Seshat.Household.Errors do
   @spec all() :: [tuple()]
   def all do
     [
+      {:seshat_task_index_move, "the task's index could not move safely",
+       remedy: "Check its paths and the reported history before retrying the same move."},
       {:seshat_household_not_member, "only a member of a household reads or writes its shelf",
        remedy: "a witness and the residents in its household are its members"},
       {:seshat_workspace_off,

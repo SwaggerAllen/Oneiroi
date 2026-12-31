@@ -20,10 +20,12 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Household.QueueIndex
+  alias Oneiroi.SimaQian.Household
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Commands.WorkRouter
   alias Oneiroi.Sunna.Events.Queue.SessionEnded
+  alias Oneiroi.Sunna.Queue.ProjectMoveWorker
   alias Oneiroi.Sunna.Work.Loop
   alias Oneiroi.Sunna.Work.SessionEnds
   alias Oneiroi.Sunna.Work.SessionWorker
@@ -1332,5 +1334,89 @@ defmodule Oneiroi.Sunna.DelegatedSessionsTest do
 
     assert said =~ "##{t207} accepted"
     assert waits_of(ctx, s) == [t207]
+  end
+
+  describe "changing the project of a session (sunna/queue#105)" do
+    setup ctx do
+      on_exit(fn -> File.rm_rf!(Household.dir(ctx.h)) end)
+      configure(%{{:sunna, :task_move_wait_ms} => 0})
+      scope = [to_string(task!(ctx, "in-scope"))]
+      {:ok, n: fired!(ctx, scope), scope: scope}
+    end
+
+    test "11. Switching off stops a moved session and its letter follows the unfinished index",
+         ctx do
+      n = ctx.n
+      assert {:started, _} = claimed!(ctx)
+      assert Enum.any?(runs(ctx), &(&1.task == n))
+
+      assert {:ok, %{unfinished_move: %{id: id}}} =
+               Sunna.move_task_project(ctx.h, n, "p", nil, ctx.me)
+
+      assert [%{id: ^id} = move] = Sunna.unfinished_task_moves(ctx.h)
+      assert :ok = Seshat.advance_task_move(ctx.h, move)
+      task = Sunna.queue_task(ctx.h, n).task
+      assert task.index_doc == move.old_path
+      assert %{unfinished_move: %{phase: "record"}} = Sunna.task_move_view(ctx.h, task)
+
+      {:ok, _} =
+        AgathosDaimon.move_switch_to_safety(ctx.id, "delegated_sessions", "enough", ctx.andrew)
+
+      :ok = perform_job(SessionWorker, %{"step" => "switch", "resident_id" => ctx.id})
+      assert %{view: "blocked", reason: "stopped: delegated sessions switched off"} = step(ctx, n)
+      refute Enum.any?(runs(ctx), &(&1.task == n))
+      assert [%{"letter" => number}] = letters!(ctx, n)
+      assert letter_text(ctx, number) =~ move.new_path
+      refute letter_text(ctx, number) =~ move.old_path
+    end
+
+    test "18. A loose open session cannot move into a closed rule batch, but can stay loose",
+         ctx do
+      :ok = Sunna.queue_open_project(ctx.h, %{slug: "oneiroi", name: "Oneiroi"}, ctx.andrew)
+      n = ctx.n
+      assert %{batch: nil, open: true, session: %{}} = Sunna.queue_task(ctx.h, n).task
+      rule = %{"rule" => "project = oneiroi"}
+      {:ok, p} = Sunna.queue_action(ctx.h, "batch_preview", rule, ctx.andrew)
+
+      {:ok, %{batch: batch}} =
+        Sunna.queue_action(ctx.h, "batch_make", Map.put(rule, "preview", p.preview), ctx.andrew)
+
+      assert {:error, e} = Sunna.move_task_project(ctx.h, n, "oneiroi", nil, ctx.me)
+      assert e.details[:named] =~ "close task ##{n}"
+      assert Sunna.queue_task(ctx.h, n).task.project == "sessions"
+
+      {:ok, _} =
+        Sunna.queue_action(
+          ctx.h,
+          "batch_delete",
+          %{"batch" => batch, "note" => "Allow loose tasks"},
+          ctx.andrew
+        )
+
+      assert {:ok, %{closed: [], joined: nil}} =
+               Sunna.move_task_project(ctx.h, n, "oneiroi", nil, ctx.me)
+
+      assert %{batch: nil, open: true, project: "oneiroi"} = Sunna.queue_task(ctx.h, n).task
+    end
+
+    test "12. A fired task moves back and the next fire always opens in sessions", ctx do
+      for project <- ["p", "sessions"] do
+        assert project in Sunna.task_move_projects(
+                 ctx.h,
+                 Sunna.queue_task(ctx.h, ctx.n).task,
+                 ctx.me
+               )
+
+        assert {:ok, %{unfinished_move: %{id: id}}} =
+                 Sunna.move_task_project(ctx.h, ctx.n, project, nil, ctx.me)
+
+        assert :ok =
+                 ProjectMoveWorker.run(%{"household_id" => ctx.h, "move_id" => id})
+
+        assert Sunna.queue_task(ctx.h, ctx.n).task.project == project
+        next = fired!(ctx, ctx.scope)
+        assert Sunna.queue_task(ctx.h, next).task.project == "sessions"
+      end
+    end
   end
 end

@@ -19,6 +19,8 @@ paths:
   - test/oneiroi/sunna/plugins_gate_act_test.exs
   - test/oneiroi/sunna/promote_branches_test.exs
   - test/oneiroi/sunna/promote_copy_test.exs
+  - test/oneiroi/sunna/project_move_test.exs
+  - test/oneiroi_web/task_project_test.exs
   - test/oneiroi/sunna/queue_as_built_test.exs
   - test/oneiroi/sunna/queue_graph_test.exs
   - test/oneiroi/sunna/queue_lines_test.exs
@@ -65,7 +67,7 @@ The house queue: one queue a household, keyed on a workspace, projects holding t
 
 ## #1 Owns
 
-The household's queue stream and each task's stream, their snapshot and the one-time move to task streams; the rules both check; templates and the starters the platform ships; a task's layers, steps, holders, documents, labels, waits and end; reviews, approvals and waivers (the merge review's own is the merge pass's); promotions and the house copy; the release of what waits on a task; the household lock task moves share; the queue's projection, platform-scoped. Its tables: `sunna_queue_project`, `sunna_queue_task`, `sunna_queue_activity`, `sunna_queue_history`, `sunna_queue_template`, `sunna_queue_state`, `sunna_queue_document` (sunna#91) and `sunna_queue_task_wait` (sunna#144).
+The household's queue stream and each task's stream, their snapshot and the one-time move to task streams; the rules both check; templates and the starters the platform ships; a task's layers, steps, holders, documents, labels, project moves and their recovery, waits and end; reviews, approvals and waivers (the merge review's own is the merge pass's); promotions and the house copy; the release of what waits on a task; the household lock task moves share; the queue's projection, platform-scoped. Its tables: `sunna_queue_project`, `sunna_queue_task`, `sunna_queue_activity`, `sunna_queue_history`, `sunna_queue_template`, `sunna_queue_state`, `sunna_queue_document` (sunna#91) and `sunna_queue_task_wait` (sunna#144).
 
 ## Decisions
 
@@ -664,6 +666,86 @@ The household's queue stream and each task's stream, their snapshot and the one-
   - *What a resident may do.* Accept and drop any task in triage, and fold into a source she owns, since only a task's owner or a witness changes its outcome (sunna/questions#5). Her accept places the task at the end of any existing hand batch, open ones included, or in the rule batch its labels, project and priority match (sunna/backlog#11). Her other placements and arranging are her moves on the backlog (sunna/backlog#5), which never touch a task in triage (sunna/queue#6).
   - *Recorded.* Each decision names its actor and links the conversation it came from.
   - *The tools.* Residents read the triage list with a tool from any conversation, and decide with tools for accept (one task or several, sunna/backlog#11), fold and drop where this rule lets them; the tools' names and family are the build's, in whichever grouping of tools is live (brain#113).
+
+- **#100 A task's project is changed by one move on the house queue: by its owner or a witness, of any task not archived, to another open project, and nothing else of the task changes.** (Adds to sunna#80 and sunna#124; its board effect is sunna/backlog#20, its index's move seshat/household#20 and seshat/citations#20, schedules' and sessions' tasks sunna/checkins#20 and sunna/work#20, its action brain/queue#10, its page client#170 and client#171.)
+  - *The authority.* The household's stream is the one authority for a task's project. The move is one event there, checked and written under the household's queue lock (sunna#127); the projected row, the task's history line and the backlog change with it, in the same step. The task's own stream keeps the project the task opened in, as history only, and nothing reads that as the task's project.
+  - *Who.* The task's owner or a witness, as for a note, a drop or an archive. A project's owner gains no authority from owning it.
+  - *Which.* Any task not archived: open, complete or dropped, whatever opened it.
+  - *Where to.* An open project other than the current one. `sessions` stays reserved: only a task a delegated session's fire opened may be moved there (sunna/work#20).
+  - *What it carries.* The task, the new project and an optional note; the event carries who moved it and when.
+  - *Nothing else changes.* Number, slug, title, outcome, owner, layers, steps, pins, approvals, questions, waits, labels, priority, triage state, thread and attached documents. A move is no layer edit (sunna/queue#31) and lapses no approval.
+  - *Recorded.* One history line, `moved from project <old> to <new>`, with the actor and the note, on the task's page and in its index document. A batch left or joined is named as sunna/backlog#20 says.
+  - *Every read of the project follows.* The list filters, the backlog card, rule batches, and the index document's front matter and header read the household's record, so each shows the new project from the move's event on.
+  - *Its answer.* The old and new project, any batch the task left or joined, every task the move opened or closed, and the unfinished move when there is one (#102).
+  - *Replay.* Old streams hold no move and fold as today.
+  - *Not this rule.* Renaming a slug, moving several tasks in one act, opening a project from the move, any authority for a project's owner, closing, merging or renaming projects, changing the project a schedule or a fire opens in, and moving any other house document.
+- **#101 A move is refused before anything of it is written, each refusal naming what blocked it.** (Adds to #100 and sunna#149.)
+  - *The refusals.* An unknown or closed project; the task's current project; `sessions`, for a task no fire opened; the slug already held in the target project by another task, naming that task and saying whether it is archived, the slug never being changed to get round it; the index's destination held, or its lineage not established (seshat/household#20); an actor who is neither the task's owner nor a witness; an archived task; a resident's move that would close an open task, naming each (sunna/backlog#20); another move of this task unfinished (#103); and a succession workspace's queue.
+  - *Checked first.* Every check comes first, the index's destination and lineage included, so a refused move writes nothing of the move. Readying the index (seshat/household#20) was due anyway, and stands even when the move is then refused.
+  - *The house queue only.* A succession workspace's queue uses the same modules (sunna#135), so its refusal is explicit: the move is refused there as the house queue's alone, its task pages offer no control, and its tasks, index paths and path history are unchanged.
+- **#102 An unfinished move is one record on the household's stream, opened by the move's event and closed by its completion event; its phase is read from what has landed, never stored, and it is never reported as success.** (Adds to #100.)
+  - *Three answers.* *Refused* (#101): nothing of the move was written. *Moved*: the queue's event, the index at its new path and the lineage's move record have all landed and been read back; a task whose index does not move (a custom path, seshat/household#20) is moved as soon as the queue's event lands, and is never unfinished. *Moved, index unfinished*: the queue's event landed and the index has not finished.
+  - *One record.* Between the move's event and its completion event the move is unfinished, whatever has restarted. There is no second flag to disagree with it.
+  - *What it holds.* The least needed to resume the same move: the move's id, the task's number, the old and new project, the old and new index path, and the index's lineage. The event also carries who moved it and when.
+  - *Its phase,* worked out from what has landed: `index`, the queue's event has landed and the index's commit is left; `record`, the index's commit, which carries the move's id, has landed too and the lineage's move record is left; `finish`, the move record has landed and been read back and the completion event is left. A repository that cannot be read gives `unknown`, and the move stays unfinished.
+  - *The completion event* is written only once the new index and both halves of the move record have been read back. It changes the task's index document to the new path and closes the record, together.
+  - *Who reads it.* The action's answer, the task read (brain/queue#10) and the task's page (client#171) read this one record and give the same fields: the move's id, both projects, both paths, the phase, since when, by whom, and whether recovery has stopped trying, with its last failure. After the completion event they say nothing of it. The record is read only until the move completes.
+- **#103 While a move is unfinished the queue shows the new project, the old place stays held, and everything that follows the task's index document reads the unfinished move first.** (Adds to #100 and #102.)
+  - *Reads.* Every queue read shows the new project.
+  - *Held.* The old path and the old project's slug stay held: a new task there with that slug is refused, naming the unfinished move.
+  - *One move at a time.* Another move of the task is refused, naming the unfinished one, except the same move asked again, which resumes it and adds nothing. Of two people moving one task at once, one moves it; the other is refused while that move is unfinished, and after its completion is a second, ordinary move. No read shows a mix of the two.
+  - *Followers of the index.* The task's index document names the old path until completion, so everything that follows it is answered from the unfinished move first, with the file where it is in that phase (seshat/citations#21): today the queue tool's task read (brain/queue#10), the task page's link (client#171) and a delegated session's letter (sunna#268), and any later reader of the index's path.
+  - *Renders.* Ordinary renders of the task write nothing until completion (seshat/household#20).
+- **#104 A move is finished forward, never back, by one durable job keyed on the move's id that finds each part before doing it, so each happens once.** (Adds to #102.)
+  - *Forward only.* A move whose queue event has landed stands, and is finished forward, never undone.
+  - *The job.* One job a move, unique on the move's id, enqueued by an eventual handler of the move's event that starts at `:current` (apsu#39), so a crash between the event and the job is mended when the handler catches up, and the job survives a restart. Each run reads the phase (#102) and does only what is left: the index's commit, found by the move's id and never made twice; the move record, written once, from that commit; then the completion event. There is no second event, history line, commit, record or lineage. A move finishes without anyone asking.
+  - *The call waits.* The action does no index work of its own: it writes the move's event and waits up to `SUNNA_TASK_MOVE_WAIT_MS` (5000 ms) for the completion event, then answers moved, or moved, index unfinished, with the job carrying on.
+  - *Tries.* The job tries `SUNNA_TASK_MOVE_RETRIES` times (10), starting with a two-second delay and doubling it up to five minutes. Out of tries, that is recorded on the unfinished move with its last failure, the resident owner receives one letter in her main chat and every witness sees one bell entry keyed by the move, and asking for the same move again resumes it with its tries counted afresh.
+- **#105 The move is held to thirty-eight acceptance examples, each an executable test.** (Tests #100 to #104, sunna/backlog#20, sunna/checkins#20, sunna/work#20, seshat/citations#20 and #21, seshat/household#20, brain/queue#10, client#170 and client#171.) The owner is a resident; the peer is the house's other resident, neither owner nor witness; a witness is the household's. Task numbers, projects and slugs are illustrative: #205 has slug `change-task-project`.
+  - *The move.*
+    - 1. The owner moves #205 from `ui` to `oneiroi` with a note: #205 is in `oneiroi`, its history has one line with her name and note, and the `oneiroi` filter finds it.
+    - 2. A witness does it on the task's page: the header and the backlog card show `oneiroi` with no reload.
+    - 3. The peer is refused, and sees no control.
+    - 4. #205 to `ui` while in `ui`, to an unknown `nope`, to a closed project, and to `sessions`: each refused by name, with no history line; the picker lists none of them.
+    - 5. `oneiroi` holds an archived task with the slug `change-task-project`: refused, naming it and saying it is archived.
+    - 6. An archived task is refused; a complete one moves, and so does a dropped one.
+    - 7. A step of #205 is approved at a pin, a question is open on another, and #205 waits on #202: after the move all three stand, and the layers are unchanged.
+  - *Schedules and delegated sessions.*
+    - 8. Monday's `morning` check-in is complete; a witness moves its task from `check-ins` to `oneiroi`. The calendar still says it happened and names the same task; it has no backlog place, though a rule batch matches `project = oneiroi`; Tuesday's opens in `check-ins`.
+    - 9. Monday's task is open and has been moved; the platform restarts and recovers Monday's claim: it finds the moved task and carries on with it, and no second task opens. The same when that task is by then complete, dropped or archived.
+    - 10. Monday's moved task has a failed step: a retry reopens that step on the same task. Still open when Tuesday's is claimed, it expires, as it would have in `check-ins`.
+    - 11. Her session #410 is running and has been moved to `oneiroi`; her sessions switch goes off: #410's step is blocked and its run ended, exactly as for a session still in `sessions`.
+    - 12. #410 is moved back to `sessions`: allowed. Her next fire opens in `sessions` whether or not #410 is there.
+  - *Batches.*
+    - 13. #205 is third in hand batch 12, and a rule batch matches `project = oneiroi`: after the move it is still third in batch 12.
+    - 14. A task is in closed rule batch A (`project = ui`), and closed rule batch B matches `project = oneiroi`: after the move it is last in B, and its history says it left A and joined B. With no B, it is loose and closed.
+    - 15. The same, with A open: the owner is refused, naming the task that would close; a witness makes the move, and the answer names it as closed.
+    - 16. A is closed and B open: the owner's move is allowed; the task is last in B and open, and the answer says it is now scheduled.
+    - 17. A and B both open: the owner's move is allowed, and the task stays open.
+    - 18. Session #410 is a loose, open entry, and closed rule batch B matches `project = oneiroi`: the owner's move is refused, since #410 would close. With no B it moves and stays loose and open.
+    - 19. Rule batch C is empty, closed, on `project = oneiroi`, and ranked above #300, which is open only as the first entry with a live task. The owner moves a closed task C would claim: refused, naming #300.
+  - *The index and its citations.*
+    - 20. After #205 moves, `tasks/oneiroi/change-task-project.md` holds the index and `tasks/ui/change-task-project.md` holds no file; the path history shows one lineage, moved out and in at one commit.
+    - 21. A post cited the old path before the move: it now opens the index in `oneiroi`, saying "followed from tasks/ui/change-task-project.md". Pinned before the move and read pinned, it gives the old bytes.
+    - 22. #205 goes `ui` to `oneiroi` to `ui`: the index is back at its first path on the same lineage, and citations from every stage open it.
+    - 23. After #205 leaves `ui`, a new task #400 opens there with the same slug: the post in 21 still opens #205's index; a post written afterwards with the same string opens #400's; moving #205 back is refused, naming #400.
+    - 24. Another task's custom index is at `tasks/oneiroi/change-task-project.md`: the move is refused, naming that task, and the file is untouched. The same when that index is not rendered yet.
+    - 25. A task whose index is at the custom path `tasks/ui/special.md` moves from `ui`: its index stays there, its front matter says `project: oneiroi`, and the move is never unfinished.
+    - 26. An index from before lineages were recorded is given its lineage from history first, and a citation from before the move follows it. If its history cannot be read, the move is refused, naming the repair.
+    - 27. A task moved one second after it opens, before its index is rendered, ends with one index, at the new path, on one lineage.
+    - 28. The identity rebuild is run after a move: the lineage and every binding are as they were.
+  - *Failure and recovery.*
+    - 29. *Before the commit.* The repository refuses the index's commit: the answer is moved, index unfinished, phase `index`. The queue shows `oneiroi`, the old citation opens the old file saying it is being moved, and a new `ui` task with that slug is refused. Once the repository recovers, the job finishes with one history line and one commit.
+    - 30. *After the commit, before the move record.* The platform crashes there. On restart the phase is `record`; the old citation, bound or not, opens the file at its new path saying it is being moved. Recovery finds the commit by the move's id, makes no second one, and writes one `moved_out` and one `moved_in` at it. The path history and bindings equal those of a move that never crashed.
+    - 31. *After the record, before completion.* The platform crashes there. The phase is `finish`, the task's index document still names the old path, and the page's link and the old citation both open the new file. Recovery writes only the completion event.
+    - 32. *After only the queue's event.* The platform restarts there: the move finishes without anyone asking. Asking again for the same move adds nothing; asking for a different one meanwhile is refused.
+    - 33. *An ordinary later load.* A move is still unfinished the next day, after two restarts. The peer opens #205's page and the owner reads the task with her tool: both show `ui` to `oneiroi`, the same phase, since when and by whom. Once it finishes, the next load of each shows nothing of it.
+    - 34. *A late render.* A render of #205 queued before the move runs just after the index's commit: it writes nothing at the old path.
+    - 35. *Written in between.* During phase `record` one post cites the old path and another the new: both open #205's index then, after completion, after #400 takes the old path, and after an identity rebuild.
+    - 36. *Out of tries.* The job stops trying: the page says so with the last failure, the owner and the witness are told once, and asking for the same move again resumes it.
+    - 37. *Two at once.* Two people move the same task to different projects: one moves it; the other is refused while that move is unfinished, and otherwise theirs is a second, ordinary move. No read shows a mix.
+  - *Succession.*
+    - 38. The move on a succession workspace's queue is refused as the house queue's alone; its page has no control, and its records are unchanged.
 
 ## #2 Depends on
 

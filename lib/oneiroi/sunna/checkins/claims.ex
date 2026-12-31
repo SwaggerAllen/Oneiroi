@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   schedule, whatever its template: nothing here names a plugin, a step's
   type, a template or a project.
 
-  The schedule owns the snapshot. The queue's unique project/slug
+  The schedule owns the snapshot. The queue's occurrence record
   reserves the task number even if the process stops before opening its
   stream.
   """
@@ -338,10 +338,9 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   defp open(data) do
     s = data |> Jason.decode!() |> Conversion.upgrade()
     h = s["household"]
-    slug = slug(s)
 
-    case Queue.scheduled_task(h, s["project"], slug) do
-      nil -> create(h, s, slug)
+    case Queue.scheduled_task(h, s) do
+      nil -> create(h, s, slug(s))
       %{status: "open", number: n} -> Steps.advance(Queue.task(h, n))
       _ -> :ok
     end
@@ -405,7 +404,9 @@ defmodule Oneiroi.Sunna.Checkins.Claims do
   end
 
   defp number(q, c) do
-    case Enum.find_value(q.tasks, fn {n, t} -> t.project == c.project && t.slug == c.slug && n end) do
+    s = c.checkin
+
+    case q.occurrences[[s["scope"], s["key"], s["day"]]] do
       nil -> with {:ok, [%TaskNumbered{number: n}]} <- Commands.queue_dispatch(c), do: {:ok, n}
       n -> {:ok, n}
     end

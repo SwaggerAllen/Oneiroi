@@ -32,6 +32,7 @@ defmodule Oneiroi.Sunna.Store.Queue do
       field(:outcome, :string)
       field(:owner, :string)
       field(:index_doc, :string)
+      field(:project_move, :map)
       field(:checkin, :map)
       # Its timing (sunna/queue#36): `scheduled_for`, `time_zone`,
       # `closes_at`, each optional; and what opened it when no person did

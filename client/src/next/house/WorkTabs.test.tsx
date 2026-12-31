@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installApi, type ApiMocks } from '../../stories/mockApi';
+import { fail, installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
@@ -27,8 +27,7 @@ const WORK: Subject = { id: 'work', slug: 'work', name: 'Work', kind: 'work' };
 const MIRA: Subject = { id: 'r1', slug: 'mira', name: 'Mira' };
 const HOUSE: Subject = { id: 'house', slug: 'house', name: 'The house', kind: 'house' };
 
-function frame(subject: Subject, children: ReactNode) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function frame(subject: Subject, children: ReactNode, queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return (
     <QueryClientProvider client={queries}>
       <SubjectContext.Provider value={subject}>{children}</SubjectContext.Provider>
@@ -473,5 +472,137 @@ describe('the document screen (seshat#129)', () => {
     const kinds = await screen.findByRole('list', { name: 'Its threads' });
     expect(within(kinds).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['House · On the week', 'Work · task #1 · The week, for task #1 ›']);
     expect(within(kinds).getByRole('link').getAttribute('href')).toBe('#/work/chat/threads/work-doc-1-week');
+  });
+});
+
+describe("Changing a task's project (sunna/queue#105)", () => {
+  const oldPath = 'tasks/ui/t1.md';
+  const newPath = 'tasks/oneiroi/t1.md';
+  const initial = { ...taskPage.task, project: 'ui', index_doc: oldPath };
+  const page = { ...taskPage, task: initial, move_projects: ['oneiroi'] };
+  const pending = {
+    id: 'm1', old_project: 'ui', new_project: 'oneiroi', old_path: oldPath, new_path: newPath,
+    since: '2026-11-30T09:00:00Z', actor: 'resident:r1', phase: 'record' as const, stopped: false, last_failure: null,
+  };
+  const after = {
+    ...taskPage, task: { ...initial, project: 'oneiroi', index_doc: newPath },
+    move_projects: ['ui'], index_citation: `house/rookery:doc/${newPath}`,
+  };
+  const answer = {
+    old_project: 'ui', new_project: 'oneiroi', left: 12, joined: 13, opened: [1], closed: [3],
+    unfinished_move: null, message: 'Left batch 12 and joined batch 13. Opened #1 and closed #3.',
+  };
+
+  it('2. A witness moves a task and sees its new project on the page, card and filters without reloading', async () => {
+    let moved = false;
+    const send = vi.fn(() => { moved = true; return answer; });
+    mount('#/work/task/1', {
+      queueTask: () => moved ? after : page,
+      queue: () => ({
+        ...overview, projects: [...overview.projects, { ...overview.projects[0], slug: 'ui', name: 'UI' }],
+        tasks: [moved ? after.task : initial, ...overview.tasks.slice(1)],
+      }),
+      queueTaskProject: send,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'ui · Move…' }));
+    fireEvent.change(screen.getByLabelText('Move to project'), { target: { value: 'oneiroi' } });
+    fireEvent.change(screen.getByLabelText('Move note (optional)'), { target: { value: 'For the house' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move task' }));
+    expect(await screen.findByText(answer.message)).toBeTruthy();
+    expect(send).toHaveBeenCalledWith(1, 'oneiroi', 'For the house');
+    expect(await screen.findByRole('button', { name: 'oneiroi · Move…' })).toBeTruthy();
+    fireEvent.click(tab('Backlog'));
+    expect(await screen.findByText('#1 · oneiroi')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'ui' } });
+    await waitFor(() => expect(screen.queryByText('#1 · oneiroi')).toBeNull());
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'oneiroi' } });
+    expect(await screen.findByText('#1 · oneiroi')).toBeTruthy();
+  });
+
+  it('3. A peer sees the project as plain text', async () => {
+    mount('#/work/task/1', { queue: { ...overview, me: 'resident:r2' }, queueTask: { ...page, move_projects: null } });
+    expect(await screen.findByText(/^#1 · ui/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Move…/ })).toBeNull();
+  });
+
+  it('4. The picker offers only the server’s destinations and displays its refusal', async () => {
+    const message = 'Project oneiroi is closed.';
+    mount('#/work/task/1', { queueTask: page, queueTaskProject: fail(422, message) });
+    fireEvent.click(await screen.findByRole('button', { name: 'ui · Move…' }));
+    const select = screen.getByLabelText<HTMLSelectElement>('Move to project');
+    expect(Array.from(select.options).filter(o => !o.disabled).map(o => o.value)).toEqual(['oneiroi']);
+    fireEvent.change(select, { target: { value: 'oneiroi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move task' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
+
+  it.each(['index', 'record', 'finish'] as const)('31, 33. A peer loading phase %s sees the unfinished move and the index where it is', async (phase) => {
+    const path = phase === 'index' ? oldPath : newPath;
+    mount('#/work/task/1', {
+      queue: { ...overview, me: 'resident:r2' },
+      queueTask: { ...after, move_projects: null, task: { ...after.task, index_doc: path }, index_citation: `house/rookery:doc/${path}`, unfinished_move: { ...pending, phase } },
+    });
+    const words = await screen.findByLabelText('Unfinished index move');
+    expect(words.textContent).toContain('Lily moved this task from ui to oneiroi');
+    expect(words.querySelector('time')?.dateTime).toBe(pending.since);
+    expect(words.textContent).toContain(`phase ${phase}`);
+    expect(words.textContent).toContain(`${oldPath} → ${newPath}`);
+    expect(screen.getByRole('link', { name: 'Index' }).getAttribute('href')).toBe(`#/work/doc/house/rookery%3Adoc/${path}`);
+  });
+
+  it('33. A completion notice clears the unfinished answer and the page’s status together', async () => {
+    const queries = new QueryClient();
+    let moved = false;
+    let done = false;
+    const message = 'Moved, index unfinished (record).';
+    installApi({
+      ...queueApi, residents,
+      queueTask: () => !moved ? page : done ? after : { ...after, move_projects: [], unfinished_move: pending },
+      queueTaskProject: () => { moved = true; return { ...answer, message, unfinished_move: pending }; },
+    });
+    startAt('#/work/task/1');
+    render(frame(WORK, <WorkHome />, queries));
+    fireEvent.click(await screen.findByRole('button', { name: 'ui · Move…' }));
+    fireEvent.change(screen.getByLabelText('Move to project'), { target: { value: 'oneiroi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move task' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByLabelText('Unfinished index move')).toBeTruthy();
+    done = true;
+    await act(() => queries.invalidateQueries({ queryKey: ['household', 'queue'] }));
+    expect(await screen.findByRole('button', { name: 'oneiroi · Move…' })).toBeTruthy();
+    expect(screen.queryByLabelText('Unfinished index move')).toBeNull();
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it('Hides the index link while its location is unknown', async () => {
+    mount('#/work/task/1', {
+      queueTask: { ...after, task: { ...after.task, index_doc: null }, index_citation: null, unfinished_move: { ...pending, phase: 'unknown' } },
+    });
+    expect((await screen.findByLabelText('Unfinished index move')).textContent).toContain('phase unknown');
+    expect(screen.queryByRole('link', { name: 'Index' })).toBeNull();
+  });
+
+  it('Includes check-ins in the filter when a task with a backlog place moves there', async () => {
+    mount('#/work', { queue: {
+      ...overview, projects: [...overview.projects, { ...overview.projects[0], slug: 'check-ins', name: 'Check-ins' }],
+      tasks: [{ ...initial, project: 'check-ins' }, ...overview.tasks.slice(1)],
+    } });
+    expect(await screen.findByRole('option', { name: 'Check-ins' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'check-ins' } });
+    await waitFor(() => expect(screen.queryByText('#2 · oneiroi')).toBeNull());
+    expect(await screen.findByText('#1 · check-ins')).toBeTruthy();
+  });
+
+  it('36. Recovery stopped names the failure and asking again resumes the same move', async () => {
+    let done = false;
+    const send = vi.fn(() => { done = true; return answer; });
+    mount('#/work/task/1', {
+      queueTask: () => done ? after : { ...after, move_projects: [], unfinished_move: { ...pending, stopped: true, last_failure: 'The record failed.' } },
+      queueTaskProject: send,
+    });
+    expect(await screen.findByText('Recovery stopped. The record failed.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume index move' }));
+    expect(send).toHaveBeenCalledWith(1, 'oneiroi', undefined);
+    await waitFor(() => expect(screen.queryByLabelText('Unfinished index move')).toBeNull());
   });
 });
