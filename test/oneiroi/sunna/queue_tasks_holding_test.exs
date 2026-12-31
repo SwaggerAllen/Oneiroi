@@ -108,7 +108,7 @@ defmodule Oneiroi.Sunna.QueueTasksHoldingTest do
 
     check all(
             held <- list_of(tuple({integer(1..4), integer(0..4)}), min_length: 1, max_length: 5),
-            asked <- uniq_list_of(integer(1..4), min_length: 1, max_length: 4),
+            asked <- map(list_of(integer(1..4), min_length: 1, max_length: 4), &Enum.uniq/1),
             max_runs: 6
           ) do
       base = System.unique_integer([:positive]) * 10
