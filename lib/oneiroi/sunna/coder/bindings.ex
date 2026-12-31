@@ -176,12 +176,12 @@ defmodule Oneiroi.Sunna.Coder.Bindings do
 
   # An unread hand-off to a conversation that has gone silent
   # (sunna/coder#14): unread since its letter reached the key, and nothing
-  # heard from the conversation within the silence bound.
+  # heard from the conversation within the silence bound, whether or not
+  # it spoke after the letter came.
   defp unheard(%{resident_id: id, session_key: key, letters: [_ | _] = letters}, where)
        when is_binary(id) do
     with %{since: %DateTime{} = since} <- Kumbukumbu.letter_status(id, Enum.max(letters)),
-         %{heard_at: heard} <- Kumbukumbu.coder_silence(id, key),
-         true <- is_nil(heard) or DateTime.compare(since, heard) != :lt do
+         %{heard_at: heard} <- Kumbukumbu.coder_silence(id, key) do
       "; unread since #{stamp(since)}, and #{where} " <>
         if(heard, do: "has not spoken since #{stamp(heard)}", else: "is gone")
     else

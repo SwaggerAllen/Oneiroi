@@ -18,6 +18,7 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Coder.Coders
 
   @runtime "claude-code"
 
@@ -244,6 +245,118 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
     refute view.() =~ "has not spoken"
   end
 
+  # Change 1 of 186.2's review: the holder that took the slot has ended
+  # (a one-off run's SessionEnd hook) before the displaced conversation's
+  # next turn. With its bindings already ended by the session-end job
+  # (`job_first`), or before that job runs, which then runs late.
+  defp ended_holder_take_back(ctx, job_first) do
+    a = open(ctx)
+    worked(ctx, a)
+    {n, act, letter} = hand_off(ctx)
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+
+    Fake.advance(60)
+    b = open(ctx, "...")
+    assert holder(ctx) == b
+    assert %{state: :live, session_key: ^b} = Sunna.binding(ctx.h, n, act)
+    assert [^letter] = numbers(ctx, b)
+
+    :ok = Kumbukumbu.end_session(ctx.id, b, "exit", ctx.me)
+
+    if job_first do
+      :ok = Coders.session_ended(ctx.id, b, "exit", Clock.now())
+      assert %{state: :ended, session_key: ^b} = Sunna.binding(ctx.h, n, act)
+    end
+
+    Fake.advance(60)
+    assert {:ok, %{lease: lease}} = turn(ctx, a)
+    assert is_binary(lease)
+    assert holder(ctx) == a
+    assert [^letter] = numbers(ctx, a)
+    assert [] = numbers(ctx, b)
+    assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+
+    unless job_first do
+      # The late session-end job leaves the binding now at A alone.
+      :ok = Coders.session_ended(ctx.id, b, "exit", Clock.now())
+      assert %{state: :live, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+    end
+
+    # A later letter for the step, routed as her letter_send routes it, reaches A, once.
+    assert {:ok, %{to_session: ^a} = route} = Sunna.coder_letter_route(ctx.id, act)
+
+    {:ok, %{number: later}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        Map.merge(%{to: "coder", text: "More on #{act}"}, route),
+        Actor.platform()
+      )
+
+    assert Enum.sort([letter, later]) == Enum.sort(numbers(ctx, a))
+    assert [] = numbers(ctx, b)
+    assert %{to_session: ^a} = Kumbukumbu.letter_status(ctx.id, later)
+
+    # The binding is A's now: A's own end ends it.
+    :ok = Kumbukumbu.end_session(ctx.id, a, "exit", ctx.me)
+    :ok = Coders.session_ended(ctx.id, a, "exit", Clock.now())
+    assert %{state: :ended, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+  end
+
+  test "taking the slot back from a holder that has ended, its bindings already ended, brings its letter and binding",
+       ctx do
+    ended_holder_take_back(ctx, true)
+  end
+
+  test "taking the slot back from a holder that has ended, before the job ending its bindings runs, brings them; the late job ends nothing",
+       ctx do
+    ended_holder_take_back(ctx, false)
+  end
+
+  test "a new conversation opening after the holder ended takes nothing from the ended holder (sunna#219, #221)",
+       ctx do
+    a = open(ctx)
+    {n, act, letter} = hand_off(ctx)
+    :ok = Kumbukumbu.end_session(ctx.id, a, "exit", ctx.me)
+    :ok = Coders.session_ended(ctx.id, a, "exit", Clock.now())
+    Fake.advance(60)
+    c = open(ctx, "elsewhere")
+    assert holder(ctx) == c
+    assert %{state: :ended, session_key: ^a} = Sunna.binding(ctx.h, n, act)
+    assert [] = numbers(ctx, c)
+    assert %{to_session: ^a} = Kumbukumbu.letter_status(ctx.id, letter)
+  end
+
+  test "an unread hand-off that landed mid-turn, in a conversation that then fell silent, says so",
+       ctx do
+    a = open(ctx)
+    ref = Kumbukumbu.turn_ref()
+    {:ok, _} = Kumbukumbu.start_turn(ctx.id, a, ref, ctx.me, %{})
+    at = Clock.now()
+    Fake.advance(30)
+    {n, act, _letter} = hand_off(ctx)
+    Fake.advance(30)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        a,
+        ref,
+        at,
+        [%{role: :assistant, content: "done", sent_at: at, actor: ctx.me}],
+        ctx.me
+      )
+
+    view = fn -> Sunna.queue_binding_view(row(ctx, n, act)).words end
+    assert view.() =~ "not yet read"
+    refute view.() =~ "has not spoken"
+
+    Fake.advance(61 * 60)
+    words = view.()
+    assert words =~ "not yet read; unread since 2026-12-18 09:00 UTC"
+    assert words =~ "has not spoken since 2026-12-18 09:01 UTC"
+  end
+
   defp row(ctx, n, act),
     do:
       ctx.h
@@ -269,40 +382,74 @@ defmodule Oneiroi.Kumbukumbu.CoderLetterReachTest do
   end
 
   describe "the slot over many turns (kumbukumbu/coders#2)" do
-    property "the slot changes hands at a turn only from a silent holder, and only the holder's inbox has the letter",
+    property "the slot changes hands at a turn only from a silent or ended holder, and only the holder's inbox has the letter",
              _ctx do
       check all(
               steps <-
-                list_of(tuple({member_of([:a, :b]), integer(0..90)}),
+                list_of(
+                  tuple({member_of([:a, :b]), integer(0..90), member_of([:work, :work, :end])}),
                   min_length: 1,
                   max_length: 12
                 ),
-              max_runs: 15
+              job_runs <- list_of(boolean(), length: 12),
+              max_runs: 20
             ) do
         ctx = world()
         a = open(ctx)
         Fake.advance(60)
         b = open(ctx)
         keys = %{a: a, b: b}
-        {_n, _act, letter} = hand_off(ctx)
+        {n, act, letter} = hand_off(ctx)
 
-        Enum.each(steps, fn {who, minutes} ->
+        steps
+        |> Enum.zip(job_runs)
+        |> Enum.each(fn {{who, minutes, what}, job} ->
           Fake.advance(minutes * 60)
           before = holder(ctx)
-          silent = Kumbukumbu.coder_silence(ctx.id, before) != nil
-          worked(ctx, keys[who])
-          after_turn = holder(ctx)
+          key = keys[who]
 
-          # Exactly: it moves to the conversation that worked when, and only
-          # when, the holder had gone silent and was another conversation.
-          expected = if silent and keys[who] != before, do: keys[who], else: before
-          assert after_turn == expected
+          case what do
+            # The holder's runtime exits (its SessionEnd hook); the job that
+            # ends its bindings runs now or is left to run late.
+            :end ->
+              :ok = Kumbukumbu.end_session(ctx.id, before, "exit", ctx.me)
+              if job, do: :ok = Coders.session_ended(ctx.id, before, "exit", Clock.now())
+              assert holder(ctx) == before
 
-          other = if after_turn == a, do: b, else: a
-          assert [^letter] = numbers(ctx, after_turn)
+            # An ended holder speaks again only through a resume, not here.
+            :work when key == before ->
+              unless ended?(ctx, key), do: worked(ctx, key)
+              assert holder(ctx) == before
+
+            :work ->
+              silent = Kumbukumbu.coder_silence(ctx.id, before) != nil
+              worked(ctx, key)
+
+              # Exactly: it moves to the conversation that worked when, and
+              # only when, the holder had gone silent or ended.
+              assert holder(ctx) == if(silent, do: key, else: before)
+          end
+
+          now = holder(ctx)
+          other = if now == a, do: b, else: a
+          assert %{to_session: ^now} = Kumbukumbu.letter_status(ctx.id, letter)
           assert [] = numbers(ctx, other)
+          assert %{session_key: ^now} = Sunna.binding(ctx.h, n, act)
+
+          unless ended?(ctx, now) do
+            assert [^letter] = numbers(ctx, now)
+            assert %{state: :live} = Sunna.binding(ctx.h, n, act)
+          end
         end)
+
+        # Whatever ran late, a late session-end job never ends the binding at
+        # an open holder.
+        for k <- [a, b], ended?(ctx, k), do: Coders.session_ended(ctx.id, k, "exit", Clock.now())
+        now = holder(ctx)
+        unless ended?(ctx, now), do: assert(%{state: :live} = Sunna.binding(ctx.h, n, act))
       end
     end
   end
+
+  defp ended?(ctx, key), do: match?(%{ended: true}, Kumbukumbu.conversation(ctx.id, key))
 end

@@ -112,4 +112,51 @@ defmodule OneiroiWeb.CoderLetterReachRoutesTest do
     assert [] = waiting(conn, ctx, dead)
     assert %{state: :live, session_key: ^live} = Sunna.binding(ctx.h, n, act)
   end
+
+  test "the letter watch of a conversation taking the slot back from a holder that ended names the hand-off once",
+       %{conn: conn} = ctx do
+    live = open(conn, ctx, "lily-code")
+    _ = turn_start(conn, ctx, live)
+
+    {:ok, n} =
+      Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "t2",
+          title: "T",
+          outcome: "built",
+          layers: [[%{name: "Build", type: "implement", assignee: "coder:#{ctx.id}"}]]
+        },
+        ctx.me
+      )
+
+    act = "#{n}.1"
+
+    {:ok, %{number: letter}} =
+      Kumbukumbu.send_letter(
+        ctx.id,
+        nil,
+        %{to: "coder", text: "Build", step: %{"household" => ctx.h, "task" => n, "act" => act}},
+        Actor.platform()
+      )
+
+    :ok = Sunna.queue_hand_off(ctx.h, n, act, "letter", ctx.me)
+    assert [^letter] = waiting(conn, ctx, live)
+
+    # A one-off run opens, takes the slot, and exits through its SessionEnd hook.
+    Fake.advance(60)
+    one_off = open(conn, ctx, "...")
+    assert [^letter] = waiting(conn, ctx, one_off)
+
+    conn
+    |> as_coder(ctx)
+    |> post("/v1/residents/#{ctx.id}/sessions/#{one_off}/end", %{reason: "exit"})
+    |> json_response(200)
+
+    Fake.advance(60)
+    assert %{"turn_ref" => _} = turn_start(conn, ctx, live)
+    assert [^letter] = waiting(conn, ctx, live)
+    assert %{state: :live, session_key: ^live} = Sunna.binding(ctx.h, n, act)
+  end
 end

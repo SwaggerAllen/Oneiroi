@@ -257,7 +257,36 @@ defmodule Oneiroi.Kumbukumbu.Coders.CoderSlots do
 
     older_keys
     |> Enum.reject(&MapSet.member?(displaced, &1))
+    |> Enum.concat(ended_holder(id, session, prior_key))
     |> Enum.sort()
+  end
+
+  # Taking the slot back from a holder that has ended (kumbukumbu/coders#2):
+  # the ended holder is superseded too, so its unread coder letters and its
+  # bindings, live or already ended, come to the conversation taking the
+  # slot, and later letters for its steps follow. Only for a conversation a
+  # slot-taking displaced: a new opening after an end takes nothing from
+  # the ended one (sunna#219, #221).
+  defp ended_holder(_id, _session, nil), do: []
+  defp ended_holder(_id, %Session{key: key}, key), do: []
+
+  defp ended_holder(id, session, prior_key) do
+    with %Session{ended_at: %DateTime{}} <- session(id, prior_key),
+         true <- displaced?(id, session) do
+      [prior_key]
+    else
+      _ -> []
+    end
+  end
+
+  defp displaced?(id, %Session{key: key, runtime: runtime}) do
+    Scope.resident(id, fn ->
+      Repo.exists?(
+        from(s in CoderSlot,
+          where: s.resident_id == ^id and s.runtime == ^runtime and ^key in s.superseded_keys
+        )
+      )
+    end)
   end
 
   defp displaced_keys(_id, _runtime, []), do: MapSet.new()
