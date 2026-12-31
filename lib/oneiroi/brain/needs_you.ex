@@ -98,6 +98,6 @@ defmodule Oneiroi.Brain.NeedsYou do
   @doc "See `Oneiroi.Brain.NeedsYou.Notifications.kind/0`."
   defexport(notifications_kind(), do: Notifications.kind())
 
-  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry, a backlog step or a task's notice (brain#174), another resident's bell rings for."
+  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry (a backlog step, a task's notice, brain#174, or a house check-in's miss, sunna/checkins#22) another resident's bell rings for."
   defexport(queue_rings?(arg1), do: Queue.rings?(arg1))
 end

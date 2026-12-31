@@ -40,6 +40,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   alias Oneiroi.Brain.Tools.SurfaceTools
   alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Brain.Tools.Verbs
+  alias Oneiroi.Brain.Tools.Verbs.Rules
   alias Oneiroi.Subsystem.Registry
 
   alias Oneiroi.Kumbukumbu
@@ -684,7 +685,11 @@ defmodule Oneiroi.Brain.Tools.Runtime do
          %Spec{} = spec <- spec(entry.key),
          :ok <- identify(action, spec),
          :ok <- action_admitted(action, spec, turn, mode) do
-      context = %{action: action, wake_refs: Map.get(turn, :wake_refs, %{})}
+      context = %{
+        action: action,
+        wake_refs: Map.get(turn, :wake_refs, %{}),
+        bounds: Rules.bounds(spec)
+      }
 
       case Toolkit.structure_validate(Family.action_spec(action, spec), old, context) do
         {:ok, normalized} -> {:ok, action, normalized}
@@ -853,7 +858,11 @@ defmodule Oneiroi.Brain.Tools.Runtime do
          %Spec{} = spec <- spec(action.key),
          :ok <- identify(action, spec),
          :ok <- action_admitted(action, spec, turn, mode) do
-      context = %{action: action, wake_refs: Map.get(turn, :wake_refs, %{})}
+      context = %{
+        action: action,
+        wake_refs: Map.get(turn, :wake_refs, %{}),
+        bounds: Rules.bounds(spec)
+      }
 
       case Toolkit.structure_validate(Family.action_spec(action, spec), args, context) do
         {:ok, normalized} ->

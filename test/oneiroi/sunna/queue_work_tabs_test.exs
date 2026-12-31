@@ -351,11 +351,11 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
     end
 
     test "an unfilled slot is a record; a document's current pin when nothing decided", ctx do
-      n = open(ctx, "s", [[step(ctx.his, "review", %{artifact: "lily:notes/x.md@abc"})]])
+      n = open(ctx, "s", [[step(ctx.his, "review", %{artifact: "lily:notes/x.md@abc1234"})]])
       t = open(ctx, "u", [[step(ctx.her, "draft", %{artifact: "slot:design", slot: "design"})]])
 
       assert [%{groups: [%{group: "supporting", records: [r]}]}] = records(ctx, %{task: n})
-      assert %{operative: %{pin: "abc", why: why}, superseded: []} = r
+      assert %{operative: %{pin: "abc1234", why: why}, superseded: []} = r
       assert why == "#{n}.1 is ready on it"
 
       assert [%{groups: [%{group: "proposal", records: [slot]}]}] = records(ctx, %{task: t})
@@ -365,7 +365,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
 
   describe "the tasks working on a document (seshat#129)" do
     test "a ready or active step on it, at any pin, keyed as sunna#108 keys it", ctx do
-      a = open(ctx, "d1", [[step(ctx.her, "draft", %{artifact: "lily:design/plan@abc"})]])
+      a = open(ctx, "d1", [[step(ctx.her, "draft", %{artifact: "lily:design/plan@abc1234"})]])
 
       b =
         open(ctx, "d2", [
@@ -378,7 +378,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
       assert [%{number: ^a, title: "d1", project: "p"}] =
                Sunna.queue_tasks_working_on(ctx.h, "lily:design/plan.md")
 
-      assert [%{number: ^a}] = Sunna.queue_tasks_working_on(ctx.h, "lily:design/plan@def")
+      assert [%{number: ^a}] = Sunna.queue_tasks_working_on(ctx.h, "lily:design/plan@def5678")
 
       :ok = Sunna.queue_finish(ctx.h, b, "#{b}.1", %{}, ctx.andrew)
 

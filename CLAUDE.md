@@ -430,8 +430,9 @@ has moved. A merge of staging keeps the pull request's approvals
 (sunna#196; amended by sunna#200: on a task on
 doc-to-pr's resolve-conflicts version the carry stays, holding only for
 a clean merge of staging with checks green on the new head, and a pull
-request behind staging or in conflict is returned to the
-resolve-conflicts step, sunna#198 and #202); when it materially changes the implementation (a conflict
+request in conflict or failing its checks is returned to the
+resolve-conflicts step, sunna#198 and #202, while one merely behind
+staging merges as it is, sunna/merge_pass#5); when it materially changes the implementation (a conflict
 resolved by rewriting reviewed code, or staging changing what the build
 relies on), raise a question beside the review or send the work back to
 review rather than push it in silently. A release merges staging's PR into `main` with a merge
@@ -448,7 +449,11 @@ and protection would refuse that; checks gate on the task PRs into
 whose protection and required `ci` check stand. Render previews only
 the release PR: `render.yaml`'s `previews` are `manual`, so only a pull
 request whose title carries `[render preview]` gets one, and the
-release PR the platform opens carries it (brain#170). Left automatic,
+release PR the platform opens carries it (brain#170). Its "What's merging"
+section, between `<!-- changelog:start -->` and `<!-- changelog:end -->`,
+is rewritten on every push to staging by `release-changelog.yml`: each
+pull request under the house task holding it, unticketed fixes and
+direct commits apart (apsu#100); edit outside the markers. Left automatic,
 Render previewed every task PR into `staging` too, counting each as
 stacked on the release PR. Never put the marker on a task PR. Any number of PRs may be open into
 `staging` at once, task PRs and unticketed fixes alike, each its own
@@ -459,7 +464,7 @@ open at a time (the witness, 2026-12-05).
 2026-12-06). The platform merges a task's PR into `staging` once its
 gate holds (sunna#182; amended by sunna#199, #200 and brain#175: a task on doc-to-pr's resolve-conflicts version is merged by the
 merge pass instead, in the house queue's order, once it is eligible and
-its head contains staging's tip with checks green on it, with a merge commit at
+GitHub reports it not conflicting with checks green on its head, behind staging or not (sunna/merge_pass#5), with a merge commit at
 its approved head, GitHub refusing the merge if the head has moved; the pass runs while
 `SUNNA_AUTO_MERGE_STAGING` is on, as the gate does), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`

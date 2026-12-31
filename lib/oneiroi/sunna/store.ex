@@ -48,6 +48,8 @@ defmodule Oneiroi.Sunna.Store do
       field(:last_day, :string)
       field(:last_outcome, :string)
       field(:last_at, :utc_datetime_usec)
+      # Why its last occurrence was missed, when the miss says (sunna/checkins#22).
+      field(:last_note, :string)
       field(:set_at, :utc_datetime_usec)
     end
 

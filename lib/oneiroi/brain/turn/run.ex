@@ -360,7 +360,7 @@ defmodule Oneiroi.Brain.Turn.Run do
     finish_open(turn, row, text)
   end
 
-  defp finish_open(%{dropped_call: _} = turn, _row, _text), do: {turn, []}
+  defp finish_open(%{flush_stop: _} = turn, _row, _text), do: {turn, []}
 
   defp finish_open(turn, row, text) do
     %{
@@ -434,8 +434,10 @@ defmodule Oneiroi.Brain.Turn.Run do
     %{turn | surface: surface}
   end
 
-  defp converse({%{dropped_call: _} = turn, []}),
-    do: Capture.conclude({{:stopped, :safe_word, ""}, turn}, turn)
+  # Her safe word in the flush (brain/turn#2): the turn ends before
+  # assembly, keeping the stopping round's words.
+  defp converse({%{flush_stop: stop} = turn, []}),
+    do: Capture.conclude({{:stopped, :safe_word, stop.text}, turn}, turn)
 
   defp converse({turn, messages}) do
     if turn.common_us,

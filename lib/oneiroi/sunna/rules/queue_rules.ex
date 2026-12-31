@@ -23,6 +23,11 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   # (sunna/queue#36).
   @roles ~w(author witness peer builder unknown resident each-resident)
 
+  # A step's faults, in words (sunna#130).
+  @no_layers "layers is a list of layers, each a non-empty list of steps"
+  @step_object "a step is an object: its name, type and holder"
+  @holder_words "assignee is a member (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown"
+
   @doc "The longest note or outcome, in characters."
   def words, do: @words
 
@@ -36,6 +41,42 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   @doc "Whether text is present and at most `max` characters."
   def words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max
+
+  @doc """
+  How text fails `words?/2`, so a refusal can say which (sunna#130): nil
+  when it passes, `:blank` when it is absent, not text or blank, and
+  `{:long, n}` when it is longer than `max`, `n` its length counted as
+  `words?/2` counts it.
+  """
+  def words_fault(text, max) do
+    cond do
+      not is_binary(text) or String.trim(text) == "" -> :blank
+      String.length(text) > max -> {:long, String.length(text)}
+      true -> nil
+    end
+  end
+
+  @doc """
+  A text past its bound, in words: `<what> is <n> characters; at most
+  <max>: <remedy>`, the numbers written with thousands separated.
+  """
+  def too_long_words(
+        what,
+        n,
+        max,
+        remedy \\ "shorten it, or put the detail in a document and cite it"
+      ),
+      do: "#{what} is #{thousands(n)} characters; at most #{thousands(max)}: #{remedy}"
+
+  defp thousands(n) when is_integer(n) do
+    n
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.graphemes()
+    |> Enum.chunk_every(3)
+    |> Enum.map_join(",", &Enum.join/1)
+    |> String.reverse()
+  end
 
   @doc "Whether text is absent or at most `max` characters."
   def short?(nil, _max), do: true
@@ -81,8 +122,41 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       Assignee.member?(c.owner)
   end
 
-  @doc "A task's head refused as malformed."
-  def task_head_invalid, do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid)}
+  @doc """
+  A task's head refused as malformed, naming the part that is (sunna#130):
+  a blank title or outcome and one too long are told apart.
+  """
+  def task_head_invalid(c) do
+    details = if named = task_head_fault(c), do: [named: named], else: []
+    {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_invalid, details)}
+  end
+
+  defp task_head_fault(c) do
+    cond do
+      not slug?(c.slug) ->
+        "the slug is lower-case letters, digits and dashes, at most 64"
+
+      fault = head_words_fault(c.title, 200, "title", "the task's name") ->
+        fault
+
+      fault = head_words_fault(c.outcome, @words, "outcome", "what done looks like") ->
+        fault
+
+      not Assignee.member?(c.owner) ->
+        "the owner is a member of the house, as its members list gives them"
+
+      true ->
+        nil
+    end
+  end
+
+  defp head_words_fault(text, max, part, what) do
+    case words_fault(text, max) do
+      nil -> nil
+      :blank -> "the #{part} is required: #{what}"
+      {:long, n} -> too_long_words("the #{part}", n, max)
+    end
+  end
 
   @doc """
   A task's layers as given, each activity numbered `<task>.<k>`, a
@@ -103,13 +177,18 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
           do: {"#{i + 1}.#{j}", a && a.id}
 
     cond do
-      Enum.any?(numbered, &(not is_list(&1))) -> invalid_layers()
-      Enum.any?(List.flatten(numbered), &is_nil/1) -> invalid_layers()
-      true -> resolve_throwbacks(numbered, positions)
+      Enum.any?(numbered, &(not is_list(&1))) ->
+        invalid_layers(layers_fault(layers, &step_fault/1))
+
+      Enum.any?(List.flatten(numbered), &is_nil/1) ->
+        invalid_layers(layers_fault(layers, &step_fault/1))
+
+      true ->
+        resolve_throwbacks(numbered, positions)
     end
   end
 
-  def task_layers(_n, _layers), do: invalid_layers()
+  def task_layers(_n, _layers), do: invalid_layers(@no_layers)
 
   defp number_layer(n, layer, k) when is_list(layer) and layer != [],
     do: Enum.map_reduce(layer, k, fn spec, k -> {spec_of(spec, "#{n}.#{k}"), k + 1} end)
@@ -120,9 +199,20 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     resolved =
       Enum.map(layers, fn layer -> Enum.map(layer, &resolve_throwback(&1, positions)) end)
 
-    if Enum.any?(List.flatten(resolved), &(&1.throwback == :bad)),
-      do: invalid_layers(),
-      else: {:ok, resolved}
+    case throwback_fault(layers, resolved) do
+      nil -> {:ok, resolved}
+      named -> invalid_layers(named)
+    end
+  end
+
+  defp throwback_fault(layers, resolved) do
+    for {layer, i} <- Enum.with_index(resolved, 1),
+        {%{throwback: :bad}, j} <- Enum.with_index(layer, 1) do
+      given = layers |> Enum.at(i - 1) |> Enum.at(j - 1) |> get(:throwback)
+
+      "step #{i}.#{j}: throwback #{inspect(given)} names no step; it is a step's position, layer.index (\"1.2\": layer 1's second)"
+    end
+    |> List.first()
   end
 
   defp resolve_throwback(%{throwback: nil} = a, _positions), do: a
@@ -130,7 +220,69 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp resolve_throwback(%{throwback: pos} = a, positions),
     do: %{a | throwback: Map.get(positions, pos, :bad)}
 
-  defp invalid_layers, do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_layers)}
+  defp invalid_layers(named),
+    do: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_layers, named: named)}
+
+  # The first step at fault in layers as given, by its position
+  # (layer.index, both from 1), the field at fault and what it takes
+  # (sunna#130): `fault` names a step's own fault, nil when it is fine.
+  defp layers_fault(layers, fault) do
+    layers
+    |> Enum.with_index(1)
+    |> Enum.find_value(@no_layers, fn {layer, i} -> layer_fault(layer, i, fault) end)
+  end
+
+  defp layer_fault(layer, i, fault) when is_list(layer) and layer != [] do
+    for {spec, j} <- Enum.with_index(layer, 1), why <- [fault.(spec)], why != nil do
+      "step #{i}.#{j}: #{why}"
+    end
+    |> List.first()
+  end
+
+  defp layer_fault(_layer, i, _fault), do: "layer #{i} is a non-empty list of steps"
+
+  # Why a task's step fails `spec_of/2`, naming the field; nil when it passes.
+  defp step_fault(spec) when is_map(spec) do
+    type = get(spec, :type)
+    assignee = get(spec, :assignee) || Assignee.print(Assignee.unknown())
+
+    first_fault([
+      fn -> text_fault(type, @verb, "type", "the step's verb, as draft or review") end,
+      fn -> unless Assignee.valid?(assignee), do: @holder_words end,
+      fn -> short_fault(blank_nil(get(spec, :name)), @name, "name") end,
+      fn -> short_fault(blank_nil(get(spec, :artifact)), 300, "artifact") end,
+      fn -> short_fault(blank_nil(get(spec, :destination)), 120, "destination") end,
+      fn -> short_fault(blank_nil(get(spec, :action)), @verb, "action") end,
+      fn -> short_fault(blank_nil(get(spec, :slot)), 64, "slot") end,
+      fn -> labels_fault(surface_additions(spec)) end
+    ])
+  end
+
+  defp step_fault(_spec), do: @step_object
+
+  defp first_fault(checks), do: Enum.find_value(checks, & &1.())
+
+  defp text_fault(text, max, field, what) do
+    case words_fault(text, max) do
+      nil -> nil
+      :blank -> "#{field} is required: #{what}"
+      {:long, n} -> too_long_words(field, n, max, "shorten it")
+    end
+  end
+
+  defp short_fault(nil, _max, _field), do: nil
+
+  defp short_fault(text, max, field) when is_binary(text) do
+    if String.length(text) <= max,
+      do: nil,
+      else: too_long_words(field, String.length(text), max, "shorten it")
+  end
+
+  defp short_fault(_text, max, field), do: "#{field} is text, at most #{max} characters"
+
+  defp labels_fault(names) do
+    unless surface_labels?(names), do: "surface_additions is a list of labels, none blank"
+  end
 
   @doc "An activity's spec, whole and checked, under `id`; nil when malformed."
   def spec_of(spec, id) when is_map(spec) do
@@ -372,7 +524,8 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   A template's layers (§7): each spec a type, a role, an artifact slot,
   and its destination, action, optional and throwback; the shape rule
   checked with the slots standing in for artifacts. `{:ok, layers}`,
-  `:shape` or `:error`.
+  `:shape`, or `{:malformed, named}`: the first step at fault by its
+  position (layer.index), the field at fault and what it takes.
   """
   def template_layers(layers, drops \\ [])
 
@@ -383,7 +536,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
 
     cond do
       Enum.any?(flat, &is_nil/1) ->
-        :error
+        {:malformed, layers_fault(layers, &template_step_fault/1)}
 
       template_shape?(specs, drops) ->
         {:ok, Enum.map(specs, fn layer -> Enum.map(layer, &Map.delete(&1, :pos)) end)}
@@ -393,7 +546,7 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
     end
   end
 
-  def template_layers(_layers, _drops), do: :error
+  def template_layers(_layers, _drops), do: {:malformed, @no_layers}
 
   defp template_layer(layer, i) when is_list(layer) and layer != [],
     do: layer |> Enum.with_index(1) |> Enum.map(fn {s, j} -> template_spec(s, i, j) end)
@@ -401,12 +554,21 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp template_layer(_layer, _i), do: [nil]
 
   defp template_spec(spec, _i, j) when is_map(spec) do
+    t = spec |> template_spec_fields() |> Map.put(:pos, j)
+
+    # A template names every activity (sunna#90): the name every task
+    # made from it shows.
+    if template_spec_ok?(t), do: t, else: nil
+  end
+
+  defp template_spec(_spec, _i, _j), do: nil
+
+  defp template_spec_fields(spec) do
     assignee = blank_nil(get(spec, :assignee))
 
     type = get(spec, :type)
 
-    t = %{
-      pos: j,
+    %{
       name: blank_nil(get(spec, :name)),
       type: type,
       # The plugin it opens as (sunna/queue#27), recorded on the template.
@@ -427,13 +589,33 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
       surface_additions: surface_additions(spec),
       surface_additions_by: blank_nil(get(spec, :surface_additions_by))
     }
-
-    # A template names every activity (sunna#90): the name every task
-    # made from it shows.
-    if template_spec_ok?(t), do: t, else: nil
   end
 
-  defp template_spec(_spec, _i, _j), do: nil
+  # Why a template's step fails `template_spec_ok?/1`, naming the field;
+  # nil when it passes.
+  defp template_step_fault(spec) when is_map(spec) do
+    t = template_spec_fields(spec)
+
+    first_fault([
+      fn -> text_fault(t.name, @name, "name", "every template step names itself") end,
+      fn -> text_fault(t.type, @verb, "type", "the step's verb, as draft or review") end,
+      fn -> template_holder_fault(t) end,
+      fn -> short_fault(t.artifact, 64, "artifact") end,
+      fn -> short_fault(t.destination, 120, "destination") end,
+      fn -> short_fault(t.action, @verb, "action") end,
+      fn -> short_fault(t.throwback, 16, "throwback") end
+    ])
+  end
+
+  defp template_step_fault(_spec), do: @step_object
+
+  defp template_holder_fault(%{assignee: a}) when is_binary(a),
+    do: unless(Assignee.valid?(a), do: @holder_words)
+
+  defp template_holder_fault(%{role: role}) do
+    unless role in @roles,
+      do: "role is one of #{Enum.join(@roles, ", ")}, or give an assignee instead"
+  end
 
   defp template_spec_ok?(t) do
     words?(t.name, @name) and words?(t.type, @verb) and holder_ok?(t) and
