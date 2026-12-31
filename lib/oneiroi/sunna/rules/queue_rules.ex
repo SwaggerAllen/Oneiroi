@@ -206,15 +206,13 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   end
 
   defp throwback_fault(layers, resolved) do
-    Enum.find_value(Enum.with_index(resolved, 1), fn {layer, i} ->
-      Enum.find_value(Enum.with_index(layer, 1), fn {a, j} ->
-        if a.throwback == :bad do
-          given = layers |> Enum.at(i - 1) |> Enum.at(j - 1) |> get(:throwback)
+    for {layer, i} <- Enum.with_index(resolved, 1),
+        {%{throwback: :bad}, j} <- Enum.with_index(layer, 1) do
+      given = layers |> Enum.at(i - 1) |> Enum.at(j - 1) |> get(:throwback)
 
-          "step #{i}.#{j}: throwback #{inspect(given)} names no step; it is a step's position, layer.index (\"1.2\": layer 1's second)"
-        end
-      end)
-    end)
+      "step #{i}.#{j}: throwback #{inspect(given)} names no step; it is a step's position, layer.index (\"1.2\": layer 1's second)"
+    end
+    |> List.first()
   end
 
   defp resolve_throwback(%{throwback: nil} = a, _positions), do: a
@@ -231,18 +229,17 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   defp layers_fault(layers, fault) do
     layers
     |> Enum.with_index(1)
-    |> Enum.find_value(@no_layers, fn
-      {layer, i} when is_list(layer) and layer != [] ->
-        layer
-        |> Enum.with_index(1)
-        |> Enum.find_value(fn {spec, j} ->
-          if why = fault.(spec), do: "step #{i}.#{j}: #{why}"
-        end)
-
-      {_layer, i} ->
-        "layer #{i} is a non-empty list of steps"
-    end)
+    |> Enum.find_value(@no_layers, fn {layer, i} -> layer_fault(layer, i, fault) end)
   end
+
+  defp layer_fault(layer, i, fault) when is_list(layer) and layer != [] do
+    for {spec, j} <- Enum.with_index(layer, 1), why <- [fault.(spec)], why != nil do
+      "step #{i}.#{j}: #{why}"
+    end
+    |> List.first()
+  end
+
+  defp layer_fault(_layer, i, _fault), do: "layer #{i} is a non-empty list of steps"
 
   # Why a task's step fails `spec_of/2`, naming the field; nil when it passes.
   defp step_fault(spec) when is_map(spec) do

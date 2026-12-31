@@ -39,25 +39,20 @@ defmodule Oneiroi.Brain.StructureBoundsTest do
   defp sized(key, b, n) do
     r = Enum.find(Rules.all(), &(&1.key == key and &1.text == b.rule))
     base = Map.drop(if(is_map(r.valid), do: r.valid, else: r.call), ["action"])
-
-    base =
-      case b.when do
-        nil -> base
-        {:value, v} -> Map.put(base, cond_param(key, v), v)
-        {:given, f} -> Map.put(base, f, true)
-      end
-
-    value =
-      case b.unit do
-        {:items, _} -> Enum.map(1..max(n, 1)//1, &"https://example.com/#{&1}") |> Enum.take(n)
-        _text -> String.duplicate("x", n)
-      end
+    base = with_condition(base, key, b.when)
 
     case b.sub do
-      nil -> Map.put(base, b.field, value)
-      sub -> Map.put(base, b.field, [%{sub => value}])
+      nil -> Map.put(base, b.field, sized_value(b.unit, n))
+      sub -> Map.put(base, b.field, [%{sub => sized_value(b.unit, n)}])
     end
   end
+
+  defp with_condition(base, _key, nil), do: base
+  defp with_condition(base, key, {:value, v}), do: Map.put(base, cond_param(key, v), v)
+  defp with_condition(base, _key, {:given, f}), do: Map.put(base, f, true)
+
+  defp sized_value({:items, _}, n), do: for(i <- 1..n//1, do: "https://example.com/#{i}")
+  defp sized_value(_text, n), do: String.duplicate("x", n)
 
   defp cond_param(key, v) do
     {param, _} = Enum.find(spec(key).params, fn {_p, s} -> v in (Map.get(s, :enum) || []) end)

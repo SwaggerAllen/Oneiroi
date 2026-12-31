@@ -10,6 +10,7 @@ paths:
   - test/oneiroi/brain/refusal_examples_test.exs
   - test/oneiroi/brain/snowball_test.exs
   - test/oneiroi/brain/structural_refusal_test.exs
+  - test/oneiroi/brain/structure_bounds_test.exs
   - test/oneiroi/brain/surface_kind_test.exs
   - test/oneiroi/brain/surface_test.exs
   - test/oneiroi/brain/tool_family_gate_test.exs
