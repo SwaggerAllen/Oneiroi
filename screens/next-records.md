@@ -337,7 +337,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## Copy citation
 
-Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
 
 - **The viewer** (`doc/<path>`): its header copies her document, a root document, a journal or scenes day file, or an outside copy (`external/web/`, `external/doc/`), at the commit its read answers, shown beside the control. For an outside copy that commit is her repository's, at which the shown copy stood; the upstream commit in its frontmatter is never copied.
 - **History**: each version row copies the document at that row's commit; a row with none is disabled, "This version isn't committed yet".

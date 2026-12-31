@@ -1,8 +1,10 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { MailThreadCard } from '../inbox/Mail';
 import { mailThreads, wokeFor } from '../inbox/mailThreads';
+import { residentsKey } from '../state/keys';
 import { useSubject } from '../state/resident';
 import type { Message } from '../../api/types';
 import { toolSummary } from './page';
@@ -91,6 +93,11 @@ export function Chat({
   session?: SessionChat;
 }) {
   const chat = useChat(residentId, session);
+  // Work draws the same conversation under Work's subject. The turn
+  // still belongs to its resident, whose slug Boot has already read.
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents, enabled: !!session });
+  const subject = useSubject();
+  const slug = session ? residents.data?.find(r => r.id === residentId)?.slug ?? '' : subject.slug;
   const reacts = useReacts(residentId, chat.key);
   const presence = usePresence();
   const scroller = useRef<HTMLDivElement>(null);
@@ -340,6 +347,7 @@ export function Chat({
             <MessageView
               key={m.cursor ?? `${m.turn_ref}-${i}`}
               m={m}
+              slug={slug}
               unreadRule={i === firstUnread}
               domainRule={breaks.has(i) ? (breaks.get(i) ?? 'common room') : null}
               onCite={openCite}
@@ -519,6 +527,7 @@ const firstWords = (text: string) => {
 
 export function MessageView({
   m,
+  slug,
   unreadRule,
   domainRule,
   onCite,
@@ -527,6 +536,7 @@ export function MessageView({
   callNumber,
 }: {
   m: Message;
+  slug?: string;
   unreadRule: boolean;
   domainRule: string | null;
   onCite: (c: Citation) => void;
@@ -553,12 +563,13 @@ export function MessageView({
     </>
   );
 
+  const copy = <CopyCitation scope={slug} kind="transcript" target={m.turn_ref && m.session_key ? `${m.session_key}/${m.turn_ref}` : null} />;
   if (m.role === 'user') {
     return (
       <>
         {rule}
         <div className={css.mine} data-turn={m.turn_ref} data-cursor={m.cursor} data-at={m.instant_inferred ? undefined : m.sent_at}>
-          {m.content}
+          {m.content}{copy}
         </div>
         <div style={{ alignSelf: 'flex-end' }}>{reacts}</div>
       </>
@@ -570,19 +581,22 @@ export function MessageView({
     return (
       <>
         {rule}
-        <details className={css.threadReply} data-turn={m.turn_ref} data-cursor={m.cursor} data-thread={m.thread.thread}>
-          <summary className={css.threadReplySummary}>
-            ↳ In {threadName(m.thread.thread)}: {firstWords(m.content)}
-          </summary>
-          <div className={css.hers}>
-            <Markdown text={m.content} onCite={onCite} />
-            <UseCitations citations={m.use_citations} onCite={onCite} />
-            <div className={css.meta}>
-              {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
-              {reacts}
+        <div style={{ display: 'flex', gap: 6 }}>
+          {copy}
+          <details className={css.threadReply} data-turn={m.turn_ref} data-cursor={m.cursor} data-thread={m.thread.thread}>
+            <summary className={css.threadReplySummary}>
+              ↳ In {threadName(m.thread.thread)}: {firstWords(m.content)}
+            </summary>
+            <div className={css.hers}>
+              <Markdown text={m.content} onCite={onCite} />
+              <UseCitations citations={m.use_citations} onCite={onCite} />
+              <div className={css.meta}>
+                {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
+                {reacts}
+              </div>
             </div>
-          </div>
-        </details>
+          </details>
+        </div>
       </>
     );
   }
@@ -597,6 +611,7 @@ export function MessageView({
             {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
             {reacts}
           </div>
+          {copy}
         </div>
       </>
     );

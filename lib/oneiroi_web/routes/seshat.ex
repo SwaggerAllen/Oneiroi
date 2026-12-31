@@ -49,6 +49,8 @@ defmodule OneiroiWeb.Routes.Seshat do
        :SuccessionWorkspaceController, :files},
       {:witness, :get, "/residents/:id/succession/workspace/shelf",
        :SuccessionWorkspaceController, :shelf},
+      {:witness, :get, "/residents/:id/succession/workspace/work/threads",
+       :SuccessionWorkspaceController, :work_threads},
       {:witness, :get, "/residents/:id/succession/workspace/read", :SuccessionWorkspaceController,
        :read},
       {:witness, :get, "/residents/:id/succession/workspace/search",

@@ -600,7 +600,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## Copy citation
 
-Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
 
 - **Its workspace**: the house's screens over the space carry the house's controls (screen:next-house), scoped `succession/<her>-<n>`.
 - **A step's Chat**: its header copies the step's thread whole at the workspace commit its read names (janus/workspace#4); no entry has one, since a succession's reply has no form.

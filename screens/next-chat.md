@@ -347,7 +347,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## Copy citation
 
-Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
 
 - **Conversation**: each turn row copies `transcript/<session>/<turn>` from its turn id, unpinned; a row holding only its sequence is disabled, "This turn has no id loaded; reload". A turn posted as a thread reply copies its turn.
 - **Sessions**: each row copies `transcript/<session>`.

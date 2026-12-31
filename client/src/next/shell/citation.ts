@@ -8,7 +8,7 @@
 // citation links) reads it here and keeps no pattern of its own.
 
 /** The grammar's version: a kind added in code changes it. */
-export const GRAMMAR_VERSION = 5;
+export const GRAMMAR_VERSION = 6;
 
 /** The record kinds (rows, not documents) a resident's citation names: the server's `Oneiroi.Ref.Kinds.citable/0`. */
 export const RECORD_KINDS: readonly string[] = ['bookmark', 'position', 'prediction', 'date', 'figure', 'transcript', 'habit', 'seed', 'noun', 'alias', 'observation', 'statement', 'candidate', 'soul', 'commitment', 'web', 'doc', 'letter', 'self_letter', 'message', 'reply_draft'];
@@ -48,7 +48,10 @@ export const ROOT_KINDS: readonly string[] = ['keepsake', 'root', 'goals'];
 
 // Outside sources take a pin (seshat#151); every other record kind is a
 // record, and a pin on it is malformed (apsu#63).
-const PINNABLE_RECORDS = ['web', 'doc'];
+export const PINNABLE_RECORDS = ['web', 'doc'];
+
+const TRAILING: Record<string, 'reply' | 'folder'> = { thread: 'reply', folder: 'folder' };
+export const RULE_KINDS = [...Object.keys(EXACT), ...Object.keys(TRAILING), ...PINNABLE_RECORDS, 'transcript'];
 
 /**
  * The decision documents a short form names (apsu#70): the server's
@@ -86,7 +89,8 @@ const isThreadReply = (kind: string, ref: string): boolean => kind === 'thread' 
 export const STORED: Table = table(RECORD_KINDS, 'any');
 
 export type Form = 'resident' | 'house' | 'succession' | 'code';
-export type Spelling = 'short' | 'canonical' | 'turn_anchor' | 'sequence' | 'legacy' | 'full' | 'address' | 'short_decision' | 'short_section' | 'short_task';
+export const SPELLINGS = ['short', 'canonical', 'turn_anchor', 'sequence', 'legacy', 'full', 'address', 'short_decision', 'short_section', 'short_task'] as const;
+export type Spelling = typeof SPELLINGS[number];
 
 /** One occurrence: a distinct as-written string, with its parts and its count. */
 export interface Occurrence {
@@ -167,11 +171,23 @@ function scan(text: string, t: Table, opts: Options): Omit<Occurrence, 'count'>[
     const found = read(formOf(parts.scope), parts, t, opts);
     if (!found) continue;
     const bare = `${parts.scope}${parts.server ? `@${parts.server}` : ''}:${parts.kind}/${parts.ref}${parts.anchor ? `#${parts.anchor}` : ''}`;
-    // A thread's ref followed by `/` (apsu#71): a malformed reply ref, never the thread.
-    if (found.kind === 'thread' && text[at + m[0].length] === '/') {
-      const string = `${m[0]}/`;
-      out.push({ ...found, ref: `${found.ref}/`, identity: `${found.ref}/`, pin: null, malformed: 'malformed ref', string, at, bare: string });
-      continue;
+    const end = at + m[0].length;
+    if (text[end] === '/') {
+      if (TRAILING[found.kind] === 'reply') {
+        // A thread reply with a trailing slash is malformed (apsu#71).
+        const string = `${m[0]}/`;
+        out.push({ ...found, ref: `${found.ref}/`, identity: `${found.ref}/`, pin: null, malformed: 'malformed ref', string, at, bare: string });
+        continue;
+      }
+      if (TRAILING[found.kind] === 'folder') {
+        // A folder's closing slash belongs to its path, before the pin (seshat/citations#5).
+        const raw = /^@[A-Za-z0-9]*/.exec(text.slice(end + 1))?.[0] ?? null;
+        const [pin, malformed] = pinOf(raw);
+        const ref = `${found.ref}/`;
+        out.push({ ...found, ref, spelling: serverSpelling(parts), identity: `folder/${ref}`, pin, malformed: found.malformed ?? malformed,
+          string: `${m[0]}/${raw ?? ''}`, at, bare: `${bare}/` });
+        continue;
+      }
     }
     out.push({ ...found, string: m[0], at, bare });
   }
@@ -326,7 +342,7 @@ export function parse(text: unknown, t: Table, opts: Options = {}): Occurrence |
 
 // ---- one match ----
 
-function formOf(scope: string): Form {
+export function formOf(scope: string): Form {
   if (scope.startsWith('github/')) return 'code';
   if (scope.startsWith('house/')) return 'house';
   if (scope.startsWith('succession/')) return 'succession';

@@ -99,7 +99,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
 
   # ---- the reads (frozen, C0) ----
 
-  # Check for classification history in the same statement as the import.
+  # Read the head and classification history in the same statement as the import.
   def read_state(w) do
     {kind, id} = space(w)
 
@@ -113,9 +113,9 @@ defmodule Oneiroi.Seshat.Workspace.Model do
       Repo.one(
         from(s in HouseSpace,
           where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-          select: {true, exists(acts)}
+          select: {true, exists(acts), s.head_sha}
         )
-      ) || {false, nil}
+      ) || {false, nil, nil}
     end)
   end
 

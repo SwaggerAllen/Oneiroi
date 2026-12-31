@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
@@ -197,35 +198,37 @@ function Places({
           <div key={g.day} style={{ display: 'contents' }}>
             <p className={css.day}>{g.day}</p>
             {g.places.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className={css.item}
-                data-key={p.key}
-                data-current={p.key === current}
-                disabled={!p.anchor}
-                onClick={() => onJump(p)}
-              >
-                {p.type === 'scene' ? (
-                  <>
-                    <span className={css.itemMeta}>
-                      Scene · {time(p.at)}
-                      {p.until ? `–${time(p.until)}` : ''}
-                      {p.mood ? ` · ${p.mood}` : ''}
-                    </span>
-                    <span className={css.itemText}>{p.title ?? 'Untitled scene'}</span>
-                    {p.summary && <span className={css.itemSummary}>{p.summary}</span>}
-                  </>
-                ) : (
-                  <>
-                    <span className={css.itemMeta}>
-                      {p.pinned ? '★ ' : ''}#{p.number} · {time(p.at)}
-                    </span>
-                    <span className={css.itemText}>{p.private ? 'In a private session' : p.line}</span>
-                    {p.summary && <span className={css.itemSummary}>{p.summary}</span>}
-                  </>
-                )}
-              </button>
+              <div key={p.key} style={{ display: 'flex', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className={css.item}
+                  data-key={p.key}
+                  data-current={p.key === current}
+                  disabled={!p.anchor}
+                  onClick={() => onJump(p)}
+                >
+                  {p.type === 'scene' ? (
+                    <>
+                      <span className={css.itemMeta}>
+                        Scene · {time(p.at)}
+                        {p.until ? `–${time(p.until)}` : ''}
+                        {p.mood ? ` · ${p.mood}` : ''}
+                      </span>
+                      <span className={css.itemText}>{p.title ?? 'Untitled scene'}</span>
+                      {p.summary && <span className={css.itemSummary}>{p.summary}</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className={css.itemMeta}>
+                        {p.pinned ? '★ ' : ''}#{p.number} · {time(p.at)}
+                      </span>
+                      <span className={css.itemText}>{p.private ? 'In a private session' : p.line}</span>
+                      {p.summary && <span className={css.itemSummary}>{p.summary}</span>}
+                    </>
+                  )}
+                </button>
+                {p.type === 'bookmark' && <CopyCitation kind="bookmark" target={p.number} />}
+              </div>
             ))}
           </div>
         ))}

@@ -110,10 +110,10 @@ A run that writes many documents needs one citable thing, and a listing at a com
 Her peek opens a citation unpinned, and copying its citation pinned at what was shown needs the commit the follow opened.
 
 ## #5
-A folder citation was read on the server and not in the client, so the same text meant different things on the two sides, which is what one grammar exists to prevent.
+A folder citation was read on the server and not in the client, so the same text meant different things on the two sides, which is what one grammar exists to prevent. The closing slash identifies the folder, so a dot in its name must have no bearing on whether its qualified form is canonical.
 
 ## #6
-The grammar's rule is that an added kind changes its version, and three additions skipped it, so nothing that keys on the version, the rebuild of older text and the copy control's coverage check among them, saw them.
+The grammar's rule is that an added kind changes its version, and three additions skipped it, so nothing that keys on the version, the rebuild of older text and the copy control's coverage check among them, saw them. Version 6 also fixes the folder label so a previously short spelling can be recognized as canonical.
 
 ## #7
 Each side was held to the table, but nothing held the table to everything the server reads, so a shape added to the server alone passed both suites. Reading every text on both sides and requiring every rule and spelling to be exercised makes such a difference fail a test instead of reaching a chip. The position and count are compared because the same parts read from a different span would rewrite or link the wrong characters; one unit is named because the two sides count positions differently and agree only on ASCII text, which is why the table holds non-ASCII texts. The string without its pin is held where it exists, on the client, rather than invented on the server for a test.

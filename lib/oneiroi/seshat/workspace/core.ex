@@ -164,8 +164,8 @@ defmodule Oneiroi.Seshat.Workspace.Core do
   end
 
   defp rows_or_repository(w, fun) do
-    {imported, governed} = Model.read_state(w)
-    w = %{w | imported: imported, governed: governed}
+    {imported, governed, head} = Model.read_state(w)
+    w = %{w | imported: imported, governed: governed, read_head: head}
     if w.imported, do: {:rows, fun.(w)}, else: {:repository, w}
   end
 

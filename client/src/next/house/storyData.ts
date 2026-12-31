@@ -543,6 +543,7 @@ export const questionRead = (all: QueueQuestionListed[]) => (task: number, id: s
 
 /** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
 export const workThreads: WorkThreads = {
+  commit: '45f732b',
   tasks: [
     {
       number: 1,
@@ -802,6 +803,7 @@ export const housePlugins: { plugins: ActivityPluginListed[] } = {
 };
 
 export const queueApi: ApiMocks = {
+  householdShelf: shelf,
   me,
   queue: overview,
   activityPlugins: housePlugins,
@@ -838,7 +840,7 @@ export const queueApi: ApiMocks = {
   householdTaskRounds: { rounds: [] },
   householdTaskRoundStop: { ok: true },
   transcriptPage: workTranscript,
-  householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
+  householdWorkThreads: (filter) => ({ commit: workThreads.commit, tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
   householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
   unread: { residents: [], house: { count: 0, threads: {}, seen: {} }, work: { count: 1, threads: { 'threads/work-task-1': 1 }, seen: { 'threads/work-task-1': '2026-11-29T10:00:00Z' } } },
   backfill: (id) => (id === 'r1' ? backfill : null),

@@ -1,3 +1,5 @@
+import { threadId } from '../shell/copy';
+import { SpaceCopy } from '../house/SpaceCopy';
 import { draftKey } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
@@ -89,6 +91,11 @@ function ThreadChat({ step }: { step: ThreadStep }) {
   return (
     <div className={tabCss.tab}>
       <div className={chat.column}>
+        {view?.path && (
+          <div>
+            <SpaceCopy header space={{ kind: 'succession', residentId: id, workspaceId }} kind="thread" target={threadId(view.path)} pin={view.commit} />
+          </div>
+        )}
         {view?.readers && (
           <div className={css.readers}>
             <WhoReads readers={view.readers} />

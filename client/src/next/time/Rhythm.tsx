@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
@@ -687,6 +688,7 @@ function DateRow({ d }: { d: ScheduleToday['dates'][number] }) {
           </span>
         </>
       )}
+      <CopyCitation kind="date" target={d.number} />
       <Failed said={change.said ?? remove.said} />
     </div>
   );

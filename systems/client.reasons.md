@@ -171,7 +171,7 @@ A citation of a private but promotable document is closed to the others until th
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
 
 ## #70
-The witness can't type citations from memory the way residents can, and a string assembled by hand is the likeliest to be wrong; a control on everything citeable gives him the string the grammar itself produces. It is built from the thing's own parts because the canonical form keeps a short form as written, and a short form names the reader's house, not the task's. The pin is the commit on the screen because a pinned citation is meant to name what its writer was looking at.
+The witness can't type citations from memory the way residents can, and a string assembled by hand is the likeliest to be wrong; a control on everything citeable gives him the string the grammar itself produces. It is built from the thing's own parts because the canonical form keeps a short form as written, and a short form names the reader's house, not the task's. The pin is the commit on the screen because a pinned citation is meant to name what its writer was looking at. Her own whole thread would give the reader a dead citation (T337).
 
 ## #71
 The confirmation shows the whole string so the viewer sees what he got, for five seconds because a full citation takes longer to read than the one word the existing copy button shows for two. A refused clipboard still hands the string over, since losing it is the one outcome worse than not copying; the field outlives its timer while it has focus and comes back on a second press, so nobody is left without it. Hover keeps desktop lists quiet; touch has no hover.
@@ -180,10 +180,10 @@ The confirmation shows the whole string so the viewer sees what he got, for five
 A citation that can't be formed must not become a guessed one: a short form means something else in another house, an unpinned string names a version nobody saw, and a string the server's write rule would refuse fails when pasted. A failed account read is told apart from an unset name because their remedies differ.
 
 ## #73
-Coverage drifts silently: a kind or a shape can be added without anyone revisiting the control. Holding the table to the grammar's tables, spellings, fixtures and version makes that drift fail a test; the version is what catches a new shape inside an existing kind and spelling. A control follows the grammar the client and server share, never a form one side reads alone; the folder form was the case that showed it, and it joins the shared grammar in this task rather than the control porting it on its own.
+Coverage drifts silently: a kind or a shape can be added without anyone revisiting the control. Holding the table to the grammar's tables, spellings, fixtures and version makes that drift fail a test; the version is what catches a new shape inside an existing kind and spelling. A control follows the grammar the client and server share, never a form one side reads alone; the folder form was the case that showed it, and it joins the shared grammar at version 6. Keeping a row for her own whole thread lets the fixtures exercise the exclusion (T337).
 
 ## #74
 The examples are what the build is tested against, numbered so each review can find its own.
 
 ## #75
-The client's chips and its copy control read the grammar the client and server share, so the folder form joins it on both sides at once.
+The client's chips and its copy control read the grammar the client and server share, so the folder form joins it on both sides at once. Calling a qualified folder short would disable its control despite its complete address.

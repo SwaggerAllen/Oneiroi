@@ -165,6 +165,8 @@ export type StepEntry = ThreadEntry;
 
 /** A step's thread as `GET .../workspace/threads/:step` answers it. */
 export interface StepThreadView {
+  path?: string | null;
+  commit?: string | null;
   entries: StepEntry[];
   readers?: Readers;
   /** Who a message may go to; empty while the thread is closed. */

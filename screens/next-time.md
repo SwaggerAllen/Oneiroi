@@ -152,7 +152,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## Copy citation
 
-Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
 
 - **A day**: each session row copies `transcript/<session>`; journal entries and scenes have none (no citable form, T277 and T210), and the day's journal and scenes files carry the control in Records' viewer.
 - **Important dates**: each row copies `date/<n>`.

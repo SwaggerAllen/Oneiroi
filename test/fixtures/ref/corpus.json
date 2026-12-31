@@ -1,5 +1,5 @@
 {
-  "note": "Citation shapes found in a resident's own design documents, read under her consent and de-identified: slugs, names, paths and words replaced; the shapes (placeholders, pins, footnotes, code spans, closing punctuation) kept as found. `citations` is every parser's reading of her own slug's citations (the grammar, apsu#63, with the record kinds, writing and keepsake): held on the server by test/oneiroi/kernel/ref_test.exs and in the client by client/src/next/chat/cite.test.ts. A `client` entry, where one is present, is a known difference with an owner, never a permanent exception (apsu#65); the build that consolidated the grammar removed the three there were.",
+  "note": "Citation shapes found in a resident's own design documents, read under her consent and de-identified: slugs, names, paths and words replaced; the shapes (placeholders, pins, footnotes, code spans, closing punctuation) kept as found. `citations` is every parser's reading of her own slug's citations (the grammar, apsu#63, with the record kinds, writing and keepsake): held on the server by test/oneiroi/kernel/ref_test.exs and in the client by client/src/next/chat/cite.test.ts. A `client` entry, where one is present, is a known difference with an owner, never a permanent exception (apsu#65); the build that consolidated the grammar removed the three there were. For grammar agreement, occurrences also gives the complete reading of all scopes, with the server and pulls repository from grammar.json.",
   "slug": "wren",
   "texts": [
     {
@@ -8,6 +8,24 @@
         {
           "kind": "bookmark",
           "ref": "42"
+        }
+      ],
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 6,
+          "bare": "wren:bookmark/42",
+          "canonical": "wren@home.example:bookmark/42",
+          "count": 1,
+          "form": "resident",
+          "identity": "42",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "42",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:bookmark/42"
         }
       ]
     },
@@ -18,6 +36,40 @@
           "kind": "writing",
           "ref": "dsl-fixtures.md",
           "pin": "81c204f7b8ac"
+        }
+      ],
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 26,
+          "bare": "finch:writing/dsl-1-4-rereview-v3.md",
+          "canonical": "finch@home.example:writing/dsl-1-4-rereview-v3.md@2db6b061b6ba",
+          "count": 1,
+          "form": "resident",
+          "identity": "writing/dsl-1-4-rereview-v3.md",
+          "kind": "writing",
+          "pin": "2db6b061b6ba",
+          "ref": "dsl-1-4-rereview-v3.md",
+          "scope": "finch",
+          "server": null,
+          "spelling": "short",
+          "string": "finch:writing/dsl-1-4-rereview-v3.md@2db6b061b6ba"
+        },
+        {
+          "anchor": null,
+          "at": 103,
+          "bare": "wren:writing/dsl-fixtures.md",
+          "canonical": "wren@home.example:writing/dsl-fixtures.md@81c204f7b8ac",
+          "count": 1,
+          "form": "resident",
+          "identity": "writing/dsl-fixtures.md",
+          "kind": "writing",
+          "pin": "81c204f7b8ac",
+          "ref": "dsl-fixtures.md",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:writing/dsl-fixtures.md@81c204f7b8ac"
         }
       ]
     },
@@ -32,6 +84,40 @@
           "kind": "seed",
           "ref": "7"
         }
+      ],
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 10,
+          "bare": "wren:transcript/Qk3-_x9/t-12_",
+          "canonical": "wren@home.example:transcript/Qk3-_x9/t-12_",
+          "count": 1,
+          "form": "resident",
+          "identity": "Qk3-_x9/t-12_",
+          "kind": "transcript",
+          "pin": null,
+          "ref": "Qk3-_x9/t-12_",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:transcript/Qk3-_x9/t-12_"
+        },
+        {
+          "anchor": null,
+          "at": 48,
+          "bare": "wren:seed/7",
+          "canonical": "wren@home.example:seed/7",
+          "count": 1,
+          "form": "resident",
+          "identity": "7",
+          "kind": "seed",
+          "pin": null,
+          "ref": "7",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:seed/7"
+        }
       ]
     },
     {
@@ -41,19 +127,40 @@
           "kind": "soul",
           "ref": "12"
         }
+      ],
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 20,
+          "bare": "wren:soul/12",
+          "canonical": "wren@home.example:soul/12",
+          "count": 1,
+          "form": "resident",
+          "identity": "12",
+          "kind": "soul",
+          "pin": null,
+          "ref": "12",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:soul/12"
+        }
       ]
     },
     {
       "text": "A wren:writing/<file>.md footnote shows unresolved.",
-      "citations": []
+      "citations": [],
+      "occurrences": []
     },
     {
       "text": "The household joins by reference: house/<name>:thread/<id>@<commit> already carries its name.",
-      "citations": []
+      "citations": [],
+      "occurrences": []
     },
     {
       "text": "The docs claim (memory-store.md:82-84) and 011_library.sql:29 hold for messages only.",
-      "citations": []
+      "citations": [],
+      "occurrences": []
     },
     {
       "text": "Built in its first shape: wren:web/<key>#<anchor> for stable URLs and wren:doc/github/<owner>/<repo>/<path> for repository documents.",
@@ -63,7 +170,25 @@
           "ref": "github"
         }
       ],
-      "why": "A template written in prose: the ref stops before `<` and backs off to its last word, so the placeholder cites doc/github on both sides."
+      "why": "A template written in prose: the ref stops before `<` and backs off to its last word, so the placeholder cites doc/github on both sides.",
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 70,
+          "bare": "wren:doc/github",
+          "canonical": "wren@home.example:doc/github",
+          "count": 1,
+          "form": "resident",
+          "identity": "github",
+          "kind": "doc",
+          "pin": null,
+          "ref": "github",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:doc/github"
+        }
+      ]
     },
     {
       "text": "Valid targets (wren:position/N, wren:dispute/N, wren:prediction/N) never exported.",
@@ -77,17 +202,53 @@
           "ref": "N"
         }
       ],
-      "why": "A placeholder letter is a ref. dispute is no kind, so it is plain text (apsu#63)."
+      "why": "A placeholder letter is a ref. dispute is no kind, so it is plain text (apsu#63).",
+      "occurrences": [
+        {
+          "anchor": null,
+          "at": 15,
+          "bare": "wren:position/N",
+          "canonical": "wren@home.example:position/N",
+          "count": 1,
+          "form": "resident",
+          "identity": "N",
+          "kind": "position",
+          "pin": null,
+          "ref": "N",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:position/N"
+        },
+        {
+          "anchor": null,
+          "at": 48,
+          "bare": "wren:prediction/N",
+          "canonical": "wren@home.example:prediction/N",
+          "count": 1,
+          "form": "resident",
+          "identity": "N",
+          "kind": "prediction",
+          "pin": null,
+          "ref": "N",
+          "scope": "wren",
+          "server": null,
+          "spelling": "short",
+          "string": "wren:prediction/N"
+        }
+      ]
     },
     {
       "text": "The form grown to match: wren:rule/forge/owner/repo/seshat/14 — and wren:daedalus/** was that mistake; wren:catapult/... struck.",
       "citations": [],
-      "why": "rule is no kind, so nothing is read; daedalus and catapult cite nothing: a ref cannot open on `*` or `.`."
+      "why": "rule is no kind, so nothing is read; daedalus and catapult cite nothing: a ref cannot open on `*` or `.`.",
+      "occurrences": []
     },
     {
       "text": "Written as an example: run `wren:bookmark/1` as is.",
       "citations": [],
-      "why": "Nothing inside a code span or a fence is a citation (apsu#63)."
+      "why": "Nothing inside a code span or a fence is a citation (apsu#63).",
+      "occurrences": []
     }
   ]
 }

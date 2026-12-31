@@ -281,7 +281,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## Copy citation
 
-Not built: proposed by task #196's decision transfer (client#70 to client#72; the control, its coverage and its examples are screen:next-shell's).
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
 
 - **Memory**: each bookmark row and a bookmark's page header copy `bookmark/<n>`; so does each row of **Her pins**.
 - **Her character**: each habit, seed, commitment, position, prediction, letter to her next self and soul line row copies its own (`habit`, `seed`, `commitment`, `position`, `prediction`, `self_letter`, `soul`), unpinned.

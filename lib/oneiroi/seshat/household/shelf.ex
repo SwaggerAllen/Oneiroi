@@ -46,7 +46,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   defp shelf_of(w, from) do
     household_id = w.id
 
-    with {:ok, view} <- Workspace.read_view(w) do
+    Workspace.at_head(w, fn view, commit ->
       ballots =
         if Workspace.runs?(w, :ballots),
           do: Map.new(Gaia.household_ballots(household_id), &{&1.thread, &1}),
@@ -58,6 +58,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
       {:ok,
        %{
          household_id: household_id,
+         commit: commit,
          # Its name for citations (gaia#44), nil until a witness names it.
          slug: w.slug,
          contract: if(Workspace.runs?(w, :contract), do: @contract, else: "WORKSPACE.md"),
@@ -67,7 +68,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
          threads: Enum.filter(page, &(&1.kind == "thread")),
          documents: Enum.filter(page, &(&1.kind != "thread"))
        }}
-    end
+    end)
   end
 
   # An imported space's (seshat#162): its threads and documents as rows,
