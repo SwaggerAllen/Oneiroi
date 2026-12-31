@@ -349,6 +349,7 @@ defmodule Oneiroi.Brain.TrialTest do
      %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?", lean: "this one"}},
     {"queue_answer", %{task: 1, question: "1.1/q1", answer: "this one"}},
     {"queue_question_withdraw", %{task: 1, question: "1.1/q1", note: "not needed"}},
+    {"queue_task_project", %{task: 1, project: "q", note: "belongs there"}},
     {"queue_label_define", %{name: "test", meaning: "test", note: "test"}},
     {"queue_label_retire", %{name: "test", note: "test"}},
     {"queue_task_labels", %{task: 1}},

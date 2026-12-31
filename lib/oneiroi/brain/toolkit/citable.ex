@@ -207,6 +207,11 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"queue", "batch_open"} => [name: ~w(resident), choice: ~w(space)],
     {"queue", "batch_close"} => [name: ~w(resident), choice: ~w(space)],
     {"queue", "batch_delete"} => [name: ~w(resident), choice: ~w(space), decision: ~w(note)],
+    {"queue", "task_project"} => [
+      name: ~w(resident project),
+      choice: ~w(space),
+      decision: ~w(note)
+    ],
     {"queue", "task_priority"} => [name: ~w(resident), choice: ~w(space priority)],
     {"queue", "batch_place"} => [name: ~w(resident), choice: ~w(space at)],
     {"queue", "batch_unplace"} => [name: ~w(resident), choice: ~w(space)],
