@@ -435,7 +435,7 @@ A run followed every write inside it, so the write's answer waited on the slowes
 Every answer to a write said "Not done" or "retry" for any fault after the dispatch, even where the file had changed: a resident who believed it sent the same write again. What the file holds is the one fact that settles what happened, and reading it once more costs one read. The faults the repository reports before it sends anything are the only ones that prove nothing landed. A fault with no answer leaves a write in flight, so "had not changed when I checked" is all that is known; the same write or edit sent again is safe by seshat/library#8 and the unchanged-words rule, while a move or an archive sent again is not, so those say to read first.
 
 ## #7
-A consistency timeout means the event is on the stream and only its read copy is behind; reporting it as a failure made callers retry commands that had been recorded.
+A consistency timeout means the event is on the stream and only its read copy is behind; reporting it as a failure made callers retry commands that had been recorded. Answering it truthfully as recorded and stopping there still cost the caller what came after the record: a fetched copy written but never reported to the conversation that asked, a question asked whose number nobody heard, a kind defined whose descriptor was never written. Going on is what an on-time dispatch would have done, and every step after the record is one a repeat would have made anyway.
 
 ## #8
 A retry after a timeout is the common case, and an insertion edit applied twice doubles its text. The digest is decided on the aggregate because the read copy is the part that may be behind when a retry comes.
