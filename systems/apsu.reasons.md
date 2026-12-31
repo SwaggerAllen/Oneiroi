@@ -398,7 +398,7 @@ design: it is the record that outlives the retention. Its rows are
 small and fixed in shape, so it grows by the job rate alone; when its
 size matters, its own retention is a new decision.
 
-Text until PR #N.
+Text until PR #562.
 
 What readers see after the retention is stated in the decision
 because each reader was written when nothing was ever removed. The
