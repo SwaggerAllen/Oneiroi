@@ -35,6 +35,7 @@ defmodule OneiroiWeb.OpsController do
            :nearest,
            :storage,
            :queue,
+           :pull_tasks,
            :raise_item,
            :close_item,
            :record_work_consent
@@ -195,6 +196,71 @@ defmodule OneiroiWeb.OpsController do
   )
 
   def queue(conn, _params), do: json(conn, Oneiroi.Apsu.operator_queue())
+
+  @max_pulls 300
+
+  operation(:pull_tasks,
+    summary:
+      "The house tasks holding each pull request (apsu#99), for the release pull request's changelog: for each citation asked, in the order asked, its full form and the tasks holding it on a step, each its number and title and nothing more; none when no task holds it. Refusals: not_an_operator, ops_pull_citation_invalid",
+    parameters: [
+      prs: [
+        in: :query,
+        type: :string,
+        required: true,
+        description:
+          "pull request citations, comma-separated, at most 300: github/<owner>/<repo>:pr/<n>, its address or github:pr/<n>"
+      ]
+    ],
+    responses: [ok: {"the pulls", "application/json", %Schema{type: :object}}]
+  )
+
+  def pull_tasks(conn, params) do
+    case pulls(params["prs"]) do
+      {:ok, pulls} ->
+        rows = Oneiroi.Sunna.queue_tasks_holding(pulls, Oneiroi.Brain.pulls_repo())
+        json(conn, %{pulls: Enum.map(pulls, &held(&1, rows))})
+
+      {:refused, meaning} ->
+        conn
+        |> problem(422, :ops_pull_citation_invalid, :web_ops_pull_citation_invalid, meaning)
+    end
+  end
+
+  # Each citation in its full form (sunna#212), in the order asked.
+  defp pulls(prs) when is_binary(prs) do
+    cites =
+      prs |> String.split(",", trim: true) |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+
+    cond do
+      cites == [] -> {:refused, "name at least one pull request in prs"}
+      length(cites) > @max_pulls -> {:refused, "at most #{@max_pulls} pull requests a call"}
+      true -> parse_pulls(cites, Oneiroi.Brain.pulls_repo())
+    end
+  end
+
+  defp pulls(_prs), do: {:refused, "name at least one pull request in prs"}
+
+  defp parse_pulls(cites, own) do
+    Enum.reduce_while(cites, {:ok, []}, fn c, {:ok, acc} ->
+      case Oneiroi.Ref.pull_request(c, own) do
+        {:ok, %{full: full}} -> {:cont, {:ok, [full | acc]}}
+        :error -> {:halt, {:refused, "#{inspect(c)} is no pull request's citation"}}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, acc |> Enum.reverse() |> Enum.uniq()}
+      refused -> refused
+    end
+  end
+
+  defp held(pr, rows) do
+    tasks =
+      for(r <- rows, r.pr == pr, do: %{task: r.task, title: r.title})
+      |> Enum.uniq_by(& &1.task)
+      |> Enum.sort_by(& &1.task)
+
+    %{pr: pr, tasks: tasks}
+  end
 
   operation(:raise_item,
     summary:

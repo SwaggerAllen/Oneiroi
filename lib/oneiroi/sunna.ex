@@ -1053,6 +1053,12 @@ defmodule Oneiroi.Sunna do
   @spec queue_release_households() :: [String.t()]
   defexport(queue_release_households(), do: Queue.release_households())
 
+  @doc "The house tasks holding any of these pull requests (full citations), however a step spelled it, each with its number and title alone (apsu#99), for the release pull request's changelog; `pulls_repo` the repository the legacy `github:pr/<n>` names."
+  @spec queue_tasks_holding([String.t()], String.t() | nil) :: [
+          %{pr: String.t(), task: pos_integer(), title: String.t()}
+        ]
+  defexport(queue_tasks_holding(pulls, pulls_repo), do: Queue.tasks_holding(pulls, pulls_repo))
+
   @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging."
   @spec queue_settle_release(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
