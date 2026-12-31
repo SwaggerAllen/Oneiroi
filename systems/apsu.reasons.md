@@ -759,3 +759,7 @@ The witness could not tell from the release pull request what a release would ca
 ## #101
 
 Every reader split a stored citation at its first `@`. An address with an `@` in its path (`https://example.com/notes/@lily/today@fed4321`) was read at the revision `lily/today@fed4321`, and a server-qualified house citation (`house/strut@<server>:doc/a.md`) at `<server>:doc/a.md`, while the client's reader, through the grammar, read no pin from the address: the screen showed a revision nobody wrote. A pin is only ever written last (`Oneiroi.Ref.pinned/2`), so the last `@` is the only one that can start it, and asking that what follows be a commit keeps every other `@` in the value. One function per side, held to one table, keeps the two readings from drifting again.
+
+## #102
+
+Four subscriptions whose handlers had been renamed or removed kept their rows, each read as the whole log behind, so the lag read showed four subscriptions far behind during an incident that had its own cause, and an operator had to establish by hand that no code ran under those names. Only the change that removes a name knows the name is gone; a later sweep would have to tell a row of a removed handler from one of a handler that is merely off, such as a rebuild not yet started (kumbukumbu#129).
