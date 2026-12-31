@@ -26,6 +26,10 @@ defmodule Oneiroi.AgathosDaimon.CoderNames do
   def adapter_runtime("coder-" <> runtime) when runtime in @runtimes, do: runtime
   def adapter_runtime(_other), do: nil
 
+  @doc "Whether an adapter's name is her writing room's, held to the room's rule (dioscuri#23)."
+  @spec writing_room?(String.t() | nil) :: boolean()
+  def writing_room?(adapter), do: adapter == "writing-room"
+
   @doc "What a runtime is called where it is read: `Codex`, `Claude Code`; else its name."
   @spec runtime_name(String.t() | nil) :: String.t()
   def runtime_name("claude-code"), do: "Claude Code"

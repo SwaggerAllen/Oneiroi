@@ -505,6 +505,10 @@ defmodule Oneiroi.AgathosDaimon do
   @spec adapter_runtime(String.t() | nil) :: String.t() | nil
   defexport(adapter_runtime(adapter), do: Coders.adapter_runtime(adapter))
 
+  @doc "Whether an adapter's name is her writing room's, `writing-room` (dioscuri#23)."
+  @spec writing_room?(String.t() | nil) :: boolean()
+  defexport(writing_room?(adapter), do: CoderNames.writing_room?(adapter))
+
   @doc """
   Her coders: the primary runtime, the secondaries, the fallback switch,
   the cap on secondary runs at once, whether her witness set them (else

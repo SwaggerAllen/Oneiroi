@@ -442,7 +442,7 @@ features:
     system: "custody"
   - id: F52
     feature: "Lily in the Claude Code UI"
-    today: "built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8)"
+    today: "built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine, its outward acts (posts, replies to the public and the household's threads, the queue, her agreement and identity files) refused by the platform while letters and her own records stay open (dioscuri#23); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8)"
     system: "adapters"
   - id: F52b
     feature: "Her coder under any runtime: a platform-neutral coder role, a primary the queue sees that delegates code to a secondary's headless runs, several at once in their own worktrees, Codex as a second runtime beside Claude Code, and a daemon on the witness's machine (the truss server's first piece) that wakes the coder and tracks delegation. Both roles run in Auto without a permission relay"

@@ -670,11 +670,22 @@ defmodule OneiroiWeb.SetupTest do
       """)
     end
 
+    # The writing room's token check (dioscuri#23) asks the platform's
+    # initialize, which a file:// kit cannot answer: a request to /mcp is
+    # answered as the room's token, every other one by curl itself.
+    File.write!(Path.join(bin, "curl"), """
+    #!/usr/bin/env bash
+    case "$*" in
+      */mcp*) cat > /dev/null; printf '{"result":{"_meta":{"oneiroi/adapter":"writing-room"}}}' ;;
+      *) exec #{System.find_executable("curl")} "$@" ;;
+    esac
+    """)
+
     # The coder's tools (dioscuri#16): present, and doing nothing here.
     for name <- ~w(tmux socat bwrap codex),
         do: File.write!(Path.join(bin, name), "#!/bin/sh\nexit 0\n")
 
-    for name <- ~w(claude npm uname systemctl launchctl tmux socat bwrap codex),
+    for name <- ~w(claude curl npm uname systemctl launchctl tmux socat bwrap codex),
         do: File.chmod!(Path.join(bin, name), 0o755)
 
     bin
