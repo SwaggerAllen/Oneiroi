@@ -139,6 +139,51 @@ defmodule Oneiroi.Ref do
   def pinned(ref, nil), do: ref
   def pinned(ref, commit), do: ref <> "@" <> commit
 
+  # What may follow a stored citation's last `@` for it to be a pin: a
+  # commit, then the grammar's anchor if any (apsu#100).
+  @pin_tail ~r/\A([0-9a-f]{7,40})(?:#([A-Za-z0-9_-](?:[A-Za-z0-9_.:-]*[A-Za-z0-9_-])?))?\s*\z/
+
+  @doc """
+  A stored citation and its pin, `{unpinned, pin | nil}`
+  (apsu#100): the pin is what follows the text's last `@`
+  when that is a commit (7 to 40 lowercase hex characters, an anchor
+  `#<anchor>` and trailing whitespace allowed after it), and the
+  unpinned text is everything before that `@`, the anchor kept. Anything
+  else has no pin and is its own unpinned text, so an `@` in a server's
+  name (`house/strut@home.example:doc/a.md`), in an address's path
+  (`https://example.com/@lily/today`) or before a malformed pin is never
+  read as one. Any string takes it, whether or not the grammar reads it:
+  a queue artifact may be an address. The client's `splitPin` is held to
+  the same table (`test/fixtures/ref/pins.json`).
+  """
+  @spec split_pin(String.t()) :: {String.t(), String.t() | nil}
+  def split_pin(text) when is_binary(text) do
+    case :binary.matches(text, "@") do
+      [] ->
+        {text, nil}
+
+      found ->
+        {at, 1} = List.last(found)
+        tail = binary_part(text, at + 1, byte_size(text) - at - 1)
+        head = binary_part(text, 0, at)
+
+        case Regex.run(@pin_tail, tail) do
+          [_all, pin] -> {head, pin}
+          [_all, pin, anchor] -> {head <> "#" <> anchor, pin}
+          nil -> {text, nil}
+        end
+    end
+  end
+
+  @doc "A stored citation's pin, or nil (`split_pin/1`, apsu#100)."
+  @spec pin_of(String.t() | nil) :: String.t() | nil
+  def pin_of(nil), do: nil
+  def pin_of(text) when is_binary(text), do: text |> split_pin() |> elem(1)
+
+  @doc "A stored citation without its pin, as written (`split_pin/1`, apsu#100)."
+  @spec unpinned(String.t()) :: String.t()
+  def unpinned(text) when is_binary(text), do: text |> split_pin() |> elem(0)
+
   @doc """
   A house citation's parts: `{:ok, %{house, kind, ref, path, at}}`, `path`
   what `household_read` takes; `:error` for anything else.

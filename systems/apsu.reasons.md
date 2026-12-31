@@ -751,3 +751,7 @@ The pool drops a connection held past fifteen seconds, and what it counts is the
 ## #98
 
 A notice that said only "the queue changed" made every page read every queue read again, so one backlog move read the overview, the triage counts, the plugins, every task page and the backlog itself, and the page that made the move read them twice, once for its own answer and once for its own notice. Naming the part changed lets a page read only the reads that carry it, and the revision lets it skip a notice of its own write, whose answer it already holds. The list is closed and unknown names read everything because reading too much costs time, while reading too little shows a stale page.
+
+## #100
+
+Every reader split a stored citation at its first `@`. An address with an `@` in its path (`https://example.com/notes/@lily/today@fed4321`) was read at the revision `lily/today@fed4321`, and a server-qualified house citation (`house/strut@<server>:doc/a.md`) at `<server>:doc/a.md`, while the client's reader, through the grammar, read no pin from the address: the screen showed a revision nobody wrote. A pin is only ever written last (`Oneiroi.Ref.pinned/2`), so the last `@` is the only one that can start it, and asking that what follows be a commit keeps every other `@` in the value. One function per side, held to one table, keeps the two readings from drifting again.

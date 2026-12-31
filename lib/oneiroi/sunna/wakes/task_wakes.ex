@@ -48,6 +48,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
+  alias Oneiroi.Ref
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Coder
@@ -658,7 +659,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   defp same_doc?(_artifact, _doc), do: false
 
-  defp strip(citation), do: citation |> String.split("@") |> List.first()
+  defp strip(citation), do: Ref.unpinned(citation)
 
   defp enqueue(household_id, task, ref, recipient, kind, about) do
     _ =

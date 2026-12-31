@@ -129,7 +129,7 @@ describe('a Work address carries its value whole (client#181)', () => {
       const r = rng(seed);
       const v = citation(r);
       for (const [p, route] of cases(v, pick(r, [null, '12.3']))) {
-        // From Work's root each time: the hook skips a navigation to the path it is on, its query aside.
+        // From Work's root each time, so each navigation is one.
         await act(async () => hook.nav(''));
         await act(async () => hook.nav(p));
         const hash = window.location.hash.slice(1);
@@ -138,6 +138,61 @@ describe('a Work address carries its value whole (client#181)', () => {
         expect({ seed, v, p, got }).toEqual({ seed, v, p, got: route });
       }
     }
+  });
+
+  it("through the app's own navigation hook, from the same path with another query and back (client#181)", async () => {
+    const hook: { nav: (p: string) => void } = { nav: () => undefined };
+    function Hook() {
+      const nav = useWorkNav();
+      useEffect(() => {
+        hook.nav = nav;
+      });
+      return null;
+    }
+    render(<Hook />);
+    const landed = () => {
+      const hash = window.location.hash.slice(1);
+      const at = hash.indexOf('?');
+      return at < 0 ? readBack(hash, '') : readBack(hash.slice(0, at), hash.slice(at));
+    };
+    for (const seed of SEEDS.slice(0, 80)) {
+      const r = rng(seed);
+      const v = citation(r);
+      const review = pick(r, ['12.3', '197.11', '1.2']);
+      const other = review === '1.2' ? '4.5' : '1.2';
+      // Each step changes only the query; the path stays.
+      const steps: [string, WorkRoute][] = [
+        [workPath.doc(v, review), { page: 'doc', citation: v, review }],
+        [workPath.doc(v), { page: 'doc', citation: v }],
+        [workPath.doc(v, review), { page: 'doc', citation: v, review }],
+        [workPath.doc(v, other), { page: 'doc', citation: v, review: other }],
+        [workPath.doc(v), { page: 'doc', citation: v }],
+      ];
+      await act(async () => hook.nav(''));
+      for (const [p, route] of steps) {
+        await act(async () => hook.nav(p));
+        expect({ seed, v, p, got: landed() }).toEqual({ seed, v, p, got: route });
+      }
+    }
+  });
+
+  it('a review address to the same document without it, and back, by name', async () => {
+    const hook: { nav: (p: string) => void } = { nav: () => undefined };
+    function Hook() {
+      const nav = useWorkNav();
+      useEffect(() => {
+        hook.nav = nav;
+      });
+      return null;
+    }
+    render(<Hook />);
+    const at = () => window.location.hash.slice(1);
+    await act(async () => hook.nav(workPath.doc('house/rook:doc/plans/week.md', '1.2')));
+    expect(at()).toBe('/work/doc/house/rook%3Adoc/plans/week.md?review=1.2');
+    await act(async () => hook.nav(workPath.doc('house/rook:doc/plans/week.md')));
+    expect(at()).toBe('/work/doc/house/rook%3Adoc/plans/week.md');
+    await act(async () => hook.nav(workPath.doc('house/rook:doc/plans/week.md', '1.2')));
+    expect(at()).toBe('/work/doc/house/rook%3Adoc/plans/week.md?review=1.2');
   });
 
   it('a pull request as its address and a page with a query and a fragment, by name', () => {

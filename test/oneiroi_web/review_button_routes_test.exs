@@ -393,6 +393,30 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert b["controls"]["approve"] == nil
   end
 
+  test "apsu#100: an address with an @ in its path is pinned at its last @, and has no pin without one",
+       ctx do
+    pinned = "https://example.com/notes/@lily/today@fed4321"
+    n = task!(ctx, [[review(ctx, pinned)]])
+
+    c = context(ctx, pinned, "#{n}.1")
+
+    assert %{
+             "revision" => "fed4321",
+             "binding" => %{"revision" => "fed4321", "readable" => false}
+           } = c
+
+    assert c["binding"]["controls"]["approve"] == nil
+
+    bare = "https://example.com/notes/@lily/today"
+    m = task!(ctx, [[review(ctx, bare)]])
+
+    b = context(ctx, bare, "#{m}.1")["binding"]
+    assert %{"revision" => nil, "readable" => false} = b
+
+    assert %{"kind" => "no_revision", "words" => "no revision the platform can read"} =
+             b["controls"]["approve"]
+  end
+
   test "sunna/queue#3: another repository's pull request answers not readable here, and its entry opens the pull request",
        ctx do
     pr = "https://github.com/someone/else/pull/5"

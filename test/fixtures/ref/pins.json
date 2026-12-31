@@ -1,0 +1,155 @@
+{
+  "about": "One pin rule for a stored citation (apsu#100): the pin is what follows the text's last '@' when that is a commit (7 to 40 lowercase hex), an anchor and trailing whitespace allowed after it; else there is no pin and the text is its own unpinned form. Read by test/oneiroi/kernel/ref_pin_test.exs (Oneiroi.Ref.split_pin/1) and client/src/next/shell/pin.test.ts (splitPin).",
+  "cases": [
+    {
+      "text": "lily:design/x.md@4e1c9a2b",
+      "unpinned": "lily:design/x.md",
+      "pin": "4e1c9a2b",
+      "why": "a member's document at a commit"
+    },
+    {
+      "text": "lily:design/x.md",
+      "unpinned": "lily:design/x.md",
+      "pin": null,
+      "why": "unpinned"
+    },
+    {
+      "text": "house/rook:doc/plans/week.md@abcdef1",
+      "unpinned": "house/rook:doc/plans/week.md",
+      "pin": "abcdef1",
+      "why": "a house document, the shortest commit"
+    },
+    {
+      "text": "house/rook:doc/a.md@0123456789abcdef0123456789abcdef01234567",
+      "unpinned": "house/rook:doc/a.md",
+      "pin": "0123456789abcdef0123456789abcdef01234567",
+      "why": "a whole commit, 40 characters"
+    },
+    {
+      "text": "house/rook:doc/a.md@0123456789abcdef0123456789abcdef012345678",
+      "unpinned": "house/rook:doc/a.md@0123456789abcdef0123456789abcdef012345678",
+      "pin": null,
+      "why": "41 characters is no commit"
+    },
+    {
+      "text": "house/rook:doc/a.md@abcdef",
+      "unpinned": "house/rook:doc/a.md@abcdef",
+      "pin": null,
+      "why": "6 characters is no commit"
+    },
+    {
+      "text": "house/strut@home.example:doc/plans/a.md@abcdef1#Goals",
+      "unpinned": "house/strut@home.example:doc/plans/a.md#Goals",
+      "pin": "abcdef1",
+      "why": "a server's '@' and a pin with an anchor after it"
+    },
+    {
+      "text": "house/strut@home.example:doc/plans/a.md",
+      "unpinned": "house/strut@home.example:doc/plans/a.md",
+      "pin": null,
+      "why": "the server's '@' is no pin"
+    },
+    {
+      "text": "house/strut@home.example:doc/plans/a.md@abcdef1",
+      "unpinned": "house/strut@home.example:doc/plans/a.md",
+      "pin": "abcdef1",
+      "why": "a server and a pin: the last '@'"
+    },
+    {
+      "text": "https://example.com/notes/@lily/today@fed4321",
+      "unpinned": "https://example.com/notes/@lily/today",
+      "pin": "fed4321",
+      "why": "an address with '@' in its path, pinned"
+    },
+    {
+      "text": "https://example.com/notes/@lily/today",
+      "unpinned": "https://example.com/notes/@lily/today",
+      "pin": null,
+      "why": "an address with '@' in its path, unpinned"
+    },
+    {
+      "text": "https://example.com/essays/rivers?draft=2#part-2@abc1234",
+      "unpinned": "https://example.com/essays/rivers?draft=2#part-2",
+      "pin": "abc1234",
+      "why": "a pin after an address's fragment"
+    },
+    {
+      "text": "https://github.com/someone/else/pull/5@def5678",
+      "unpinned": "https://github.com/someone/else/pull/5",
+      "pin": "def5678",
+      "why": "a pull request as its address, pinned"
+    },
+    {
+      "text": "https://medium.com/@deadbee",
+      "unpinned": "https://medium.com/",
+      "pin": "deadbee",
+      "why": "a handle that is a commit's shape is read as a pin: the rule is by characters alone"
+    },
+    {
+      "text": "lily:design/x@xyz",
+      "unpinned": "lily:design/x@xyz",
+      "pin": null,
+      "why": "a malformed pin is no pin, and never unpinned"
+    },
+    {
+      "text": "lily:design/x@ABCDEF1",
+      "unpinned": "lily:design/x@ABCDEF1",
+      "pin": null,
+      "why": "a commit is lowercase"
+    },
+    {
+      "text": "lily:design/x@main",
+      "unpinned": "lily:design/x@main",
+      "pin": null,
+      "why": "a branch is no pin"
+    },
+    {
+      "text": "lily:design/x@",
+      "unpinned": "lily:design/x@",
+      "pin": null,
+      "why": "an empty pin"
+    },
+    {
+      "text": "lily:design/x@abcdef1@1234567",
+      "unpinned": "lily:design/x@abcdef1",
+      "pin": "1234567",
+      "why": "two pins: the last"
+    },
+    {
+      "text": "lily:design/x@abcdef1 ",
+      "unpinned": "lily:design/x",
+      "pin": "abcdef1",
+      "why": "trailing whitespace after the pin"
+    },
+    {
+      "text": "lily:design/x@abcdef1#",
+      "unpinned": "lily:design/x@abcdef1#",
+      "pin": null,
+      "why": "an empty anchor is no anchor"
+    },
+    {
+      "text": "lily:design/x@abcdef1/more",
+      "unpinned": "lily:design/x@abcdef1/more",
+      "pin": null,
+      "why": "a path after the commit"
+    },
+    {
+      "text": "slot:design",
+      "unpinned": "slot:design",
+      "pin": null,
+      "why": "a slot"
+    },
+    {
+      "text": "@abcdef1",
+      "unpinned": "",
+      "pin": "abcdef1",
+      "why": "a pin alone"
+    },
+    {
+      "text": "",
+      "unpinned": "",
+      "pin": null,
+      "why": "nothing"
+    }
+  ]
+}

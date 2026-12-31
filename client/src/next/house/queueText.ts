@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
+import { canonical, exactRef, parse, ROOT_KINDS, splitPin, STORED, withExtension } from '../shell/citation';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueInput, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -532,14 +532,11 @@ export function blockedLine(c: QueueCard): string {
 // (apsu#63, client#38) with any kind word a document's, never by
 // patterns of their own.
 
-/** A citation's pin, if it has one: `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2. A malformed pin is none. */
-export const pinOf = (citation: string) => parse(citation, STORED)?.pin ?? null;
+/** A stored citation's pin, if it has one (apsu#100): `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2, an address too. A malformed pin is none. */
+export const pinOf = (citation: string) => splitPin(citation).pin;
 
-/** A citation as written without its pin; anything the grammar doesn't read, as it is. */
-export const unpinned = (citation: string) => {
-  const o = parse(citation, STORED);
-  return o && !o.malformed ? o.bare : citation;
-};
+/** A stored citation as written without its pin; one with no pin, as it is. */
+export const unpinned = (citation: string) => splitPin(citation).unpinned;
 
 /** Where a citation's words are read: the house's repository, or a resident's library by her slug; `server` when it names one. */
 export type Place = { house: true; slug: string; path: string; server?: string } | { house: false; slug: string; path: string; server?: string };

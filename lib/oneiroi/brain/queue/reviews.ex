@@ -19,6 +19,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
 
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueHeads
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -107,7 +108,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
   # request or an external page. A house or member document that cannot
   # be displayed at its revision is not: its words are what is approved.
   defp own_page?(household_id, artifact) when is_binary(artifact) do
-    bare = artifact |> String.split("@", parts: 2) |> hd()
+    bare = Ref.unpinned(artifact)
 
     case QueueHeads.place(household_id, bare) do
       :other -> not String.starts_with?(bare, "slot:")
@@ -163,15 +164,8 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     cond do
       a.awaiting_merge == true and is_binary(a.approved_pin) -> a.approved_pin
       not is_binary(artifact) or String.starts_with?(artifact, "slot:") -> nil
-      pin = pin(artifact) -> pin
+      pin = Ref.pin_of(artifact) -> pin
       true -> QueueHeads.head(household_id, artifact)
-    end
-  end
-
-  defp pin(citation) do
-    case String.split(citation, "@", parts: 2) do
-      [_bare, pin] when pin != "" -> pin
-      _unpinned -> nil
     end
   end
 
@@ -188,7 +182,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
     do: {false, "no revision the platform can read"}
 
   def readable(household_id, artifact, revision, readers) do
-    bare = artifact |> String.split("@", parts: 2) |> hd()
+    bare = Ref.unpinned(artifact)
 
     case QueueHeads.place(household_id, bare) do
       :house -> house(household_id, bare, revision)
