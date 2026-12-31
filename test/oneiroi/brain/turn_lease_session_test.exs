@@ -14,6 +14,7 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Brain.Turn.Session
   alias Oneiroi.Fixtures
@@ -44,9 +45,14 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
 
     defp tell(message), do: send(:persistent_term.get({__MODULE__, :test}), message)
 
+    # A start answered by a function runs it in the turn's task first.
     def work_turn_start(_resident_id, _refs, ref) do
       tell({:lease_start, ref})
-      next(:start, {:ok, 1})
+
+      case next(:start, {:ok, 1}) do
+        answer when is_function(answer, 0) -> answer.()
+        answer -> answer
+      end
     end
 
     def work_turn_renew(_resident_id, ref) do
@@ -325,5 +331,186 @@ defmodule Oneiroi.Brain.TurnLeaseSessionTest do
     assert_receive {^tag, {:ok, _}}, 5_000
     assert_receive {:lease_release, ^r}, 1_000
     assert Enum.all?(renewals(r), &(&1 == {:ok, :live}))
+  end
+
+  # brain/turn#4 and sunna/work#13 for the compaction's own calls: the
+  # flush's model calls and tool calls and the summary's call read the
+  # deadline as the loop's do. Compaction on and due in each.
+  describe "a compaction at the start of a work turn" do
+    @flushing "This conversation is about to be compacted"
+    @summarising "You are the compaction machinery"
+
+    setup ctx do
+      # For the test and for the session the test started, whose turn
+      # tasks read the settings through it (`$callers`).
+      changes = %{{:brain, :compaction} => true, {:brain, :compact_after_messages} => 1}
+      configure(changes)
+      session = ctx.session
+      :ok = Oneiroi.Config.override(session, changes)
+      on_exit(fn -> Oneiroi.Config.clear_override(session) end)
+      actor = Actor.new(:resident, ctx.id)
+
+      :ok =
+        Kumbukumbu.capture(
+          ctx.id,
+          ctx.key,
+          "seed",
+          Clock.now(),
+          [
+            %{role: :user, content: "seed"}
+          ],
+          actor
+        )
+
+      :ok
+    end
+
+    # The flush answers `flush.(round)`, the summary and the reply as
+    # given; each call is told to the test as `{:called, kind}`.
+    defp script_compaction(ctx, flush) do
+      test = self()
+
+      Fake.script(
+        fn request ->
+          kind =
+            cond do
+              says?(request, @flushing) -> :flush
+              says?(request, @summarising) -> :summary
+              true -> :reply
+            end
+
+          send(test, {:called, kind})
+
+          case kind do
+            :flush -> flush.(Enum.count(request.messages, &Map.get(&1, :tool_calls)))
+            :summary -> {:ok, "The witness said seed."}
+            :reply -> {:ok, "Answered."}
+          end
+        end,
+        for: ctx.id
+      )
+    end
+
+    defp says?(request, text),
+      do:
+        Enum.any?(request.messages, &String.starts_with?(to_string(Map.get(&1, :content)), text))
+
+    defp called do
+      receive do
+        {:called, kind} -> [kind | called()]
+      after
+        0 -> []
+      end
+    end
+
+    defp compacted(ctx) do
+      for e <- Oneiroi.EventStore.stream_all_forward(),
+          String.contains?(e.stream_uuid, ctx.id),
+          String.ends_with?(e.event_type, "Compacted"),
+          do: e
+    end
+
+    defp running_deadline(session) do
+      %{running: %{deadline: deadline}} = :sys.get_state(session)
+      deadline
+    end
+
+    defp uncompacted!(ctx),
+      do: assert({:ok, %{summary: nil}, _count} = Kumbukumbu.uncompacted(ctx.id, ctx.key))
+
+    test "a deadline passed as the flush begins: no flush call, no summary call, no Compacted, no model call from the loop",
+         ctx do
+      session = ctx.session
+
+      # Passed in the turn's own task, once its start has gone through.
+      Port.answers(:start, [
+        fn ->
+          :ok = Lease.lapse(running_deadline(session))
+          {:ok, 30}
+        end
+      ])
+
+      script_compaction(ctx, fn _round -> {:ok, "Kept nothing."} end)
+      r = ref()
+      tag = wake(ctx, work(r))
+
+      assert_receive {^tag, {:error, %{cause: :brain_loop_lease_lapsed}}},
+                     5_000
+
+      assert called() == []
+      assert compacted(ctx) == []
+      uncompacted!(ctx)
+      assert_receive {:lease_release, ^r}, 1_000
+    end
+
+    test "a queue write in the flush refused as stop asked: the next call in its batch does not run, and no model call follows",
+         ctx do
+      household = Ecto.UUID.generate()
+      r = ref()
+      Port.answers(:start, [{:ok, 30}])
+
+      :ok =
+        TurnLease.take(ctx.id, %{
+          household: household,
+          act: "1.1",
+          run_id: "run-1",
+          turn: 1,
+          turn_ref: r
+        })
+
+      assert TurnLease.ask_stop(ctx.id, "run-1") == 1
+
+      script_compaction(ctx, fn _round ->
+        {:calls,
+         [
+           %{
+             name: "queue",
+             arguments: %{action: "move", task: 1, act: "1.1", move: "finish", note: "drafted"}
+           },
+           %{name: "bookmark", arguments: %{action: "add", line: "after the stop", summary: "s"}}
+         ]}
+      end)
+
+      tag = wake(ctx, work(r, household))
+
+      assert_receive {^tag, {:error, %{cause: :brain_loop_lease_lapsed}}},
+                     5_000
+
+      assert called() == [:flush]
+      assert Kumbukumbu.bookmarks(ctx.id) == []
+      assert compacted(ctx) == []
+      uncompacted!(ctx)
+      assert_receive {:lease_release, ^r}, 1_000
+    end
+
+    test "a deadline passing between the flush and the summary: no summary call, no Compacted",
+         ctx do
+      session = ctx.session
+      Port.answers(:start, [{:ok, 30}])
+
+      script_compaction(ctx, fn _round ->
+        :ok = Lease.lapse(running_deadline(session))
+        {:ok, "Kept nothing."}
+      end)
+
+      r = ref()
+      tag = wake(ctx, work(r))
+
+      assert_receive {^tag, {:error, %{cause: :brain_loop_lease_lapsed}}},
+                     5_000
+
+      assert called() == [:flush]
+      assert compacted(ctx) == []
+      uncompacted!(ctx)
+      assert_receive {:lease_release, ^r}, 1_000
+    end
+
+    test "a turn with no lease compacts as before", ctx do
+      script_compaction(ctx, fn _round -> {:ok, "Kept nothing."} end)
+      tag = wake(ctx, chat(ref()))
+      assert_receive {^tag, {:ok, _}}, 5_000
+      assert called() == [:flush, :summary, :reply]
+      assert [_] = compacted(ctx)
+    end
   end
 end
