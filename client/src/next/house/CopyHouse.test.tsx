@@ -109,7 +109,7 @@ it('1. Document at the shown head', async () => {
   act(() => vi.advanceTimersByTime(4999));
   expect(notice?.textContent).toBe('Copied ' + text);
   act(() => vi.advanceTimersByTime(1));
-  expect(notice?.textContent).toBe('');
+  expect(notice?.isConnected).toBe(false);
 });
 
 it('2. Older version on screen', async () => {
@@ -194,7 +194,7 @@ it('11. Disabled with a reason', async () => {
   documentView(null);
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, 'writeText');
-  const control = await screen.findByTitle('No commit loaded for this view; reload');
+  const control = await screen.findByRole('button', { name: 'Copy citation', description: 'No commit loaded for this view; reload' });
   expect(control.hasAttribute('disabled')).toBe(true);
   await user.click(control);
   expect(write).not.toHaveBeenCalled();

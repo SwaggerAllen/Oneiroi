@@ -63,7 +63,10 @@ describe("a task's sessions in Work's Chat (client#180)", () => {
     mount('#/work/chat', { householdTaskSessions });
     const one = await screen.findByRole('region', { name: 'Task #1 threads' });
     await within(one).findByRole('button', { name: 'Lily' });
-    const names = within(one).getAllByRole('button').map((b) => b.textContent);
+    const copies = within(one).getAllByRole('button', { name: /^Copy citation/ });
+    expect(copies).toHaveLength(2);
+    for (const copy of copies) expect(copy.closest('li')?.querySelectorAll('button')).toHaveLength(2);
+    const names = within(one).getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.textContent);
     expect(names).toEqual(["The task's thread", 'Lily', 'Scarlett', "Lily's coder", 'lily:doc/essays/rivers.md']);
     expect(householdTaskSessions).toHaveBeenCalledWith(1);
     // Scarlett's is listed, its words private.

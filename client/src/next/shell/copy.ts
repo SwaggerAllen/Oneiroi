@@ -1,5 +1,6 @@
 import { canonical, formOf, isServer, parse, STORED, withExtension, type Spelling, type Form } from './citation';
 
+export type CitationResult = { ok: string } | { error: string };
 export type Parts = { scope: string; kind: string; target: string | number | null | undefined; pin?: string | null; history?: boolean };
 
 export const threadId = (path: string) => path.replace(/^threads\//, '');
@@ -66,7 +67,7 @@ export function hasControl(scope: string, kind: string, target: Parts['target'])
 
 // client#70. Construct the full form first. Read it back to reject parts
 // that would change the target, introduce an anchor or truncate a pin.
-export function buildCitation({ scope, kind, target, pin = null, history }: Parts, server: string | null): { ok: string } | { error: string } {
+export function buildCitation({ scope, kind, target, pin = null, history }: Parts, server: string | null): CitationResult {
   const form = formOf(scope);
   if (form !== 'code' && !isServer(server)) return { error: unnamed };
   if (scope === 'house/') return { error: 'This house has no name for citations yet' };

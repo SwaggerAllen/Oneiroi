@@ -3,7 +3,7 @@ import { useCallback, useContext, useEffect, useId, useRef, useState } from 'rea
 import { createPortal } from 'react-dom';
 import { whyFailed } from '../../api/client';
 import { useSubject } from '../state/resident';
-import { buildCitation, hasControl, type Parts } from './copy';
+import { buildCitation, hasControl, type CitationResult, type Parts } from './copy';
 import { CopyIcon } from './icons';
 import { useMe } from './serverName';
 import * as css from './copy.css';
@@ -26,11 +26,12 @@ function AccountCopy({ header, ...parts }: Parts & { header?: boolean }) {
       : !parts.scope.startsWith('github/') && account.isPending
         ? { error: 'Reading your account…' }
         : buildCitation(parts, account.data?.server ?? null);
-  const text = 'ok' in built ? built.ok : '';
-  return <Control key={text} text={text} header={header} reason={'error' in built ? built.error : undefined} />;
+  return <Control key={'ok' in built ? built.ok : null} built={built} header={header} />;
 }
 
-function Control({ text, header, reason }: { text: string; header?: boolean; reason?: string }) {
+function Control({ built, header }: { built: CitationResult; header?: boolean }) {
+  const text = 'ok' in built ? built.ok : undefined;
+  const reason = 'error' in built ? built.error : undefined;
   const [state, set] = useState<'idle' | 'copied' | 'refused'>('idle');
   const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -95,12 +96,9 @@ function Control({ text, header, reason }: { text: string; header?: boolean; rea
         <CopyIcon />
         {header && 'Copy citation'}
       </button>
-      {reason && (
-        <span id={id} hidden>
-          {reason}
-        </span>
-      )}
-      {portal &&
+      {/* Keep descriptions outside the row's text, including in lists of pins. */}
+      {reason && portal && createPortal(<span id={id} hidden>{reason}</span>, portal)}
+      {portal && text && state !== 'idle' &&
         createPortal(
           <div className={css.notice} aria-live="polite" onClick={(e) => e.stopPropagation()}>
             {state === 'copied' && (
