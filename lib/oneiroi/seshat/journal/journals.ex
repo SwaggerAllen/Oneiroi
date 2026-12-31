@@ -76,26 +76,30 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     end
   end
 
-  # The row's dispatch, as recorded: its number and the day's file
+  # The row's dispatch, as recorded: its number, and the day's file
   # rendered; a repeat of a row the day holds, that row's number and
-  # nothing recorded (seshat/journal#2); recorded with the read copy late
-  # (seshat/journal#3), its number from the aggregate's own state when it
-  # can be had, and the day's file rendered once the copy holds the row,
-  # here or by a retried job, never from rows that lack it.
+  # nothing recorded (seshat/journal#2), the day's file rendered so it
+  # holds the row; recorded with the read copy late (seshat/journal#3),
+  # its number from the aggregate's own state when it can be had, and the
+  # day's file rendered once the copy holds the row, here or by a retried
+  # job, never from rows that lack it. Once the row is recorded the answer
+  # says so whatever the render does: a failed render is logged and left
+  # to the job.
   defp added(resident_id, command, actor) do
     case Router.dispatch_sited(command) do
       {:ok, [event]} ->
-        with :ok <- render_day(resident_id, command.day, actor) do
-          :ok = cite_row(resident_id, command, event.number, event.at)
-          {:ok, %{number: event.number}}
-        end
+        :ok = cite_row(resident_id, command, event.number, event.at)
+        _rendered = rendered(resident_id, command.day, :now, actor)
+        {:ok, %{number: event.number}}
 
       {:error, %{kind: :seshat_entry_exists} = e} ->
-        {:ok, %{number: Keyword.fetch!(e.details, :number), already: true}}
+        number = Keyword.fetch!(e.details, :number)
+        _rendered = rendered(resident_id, command.day, {:row, number}, actor)
+        {:ok, %{number: number, already: true}}
 
       {:error, %{cause: :consistency_timeout}} ->
         number = recorded_number(resident_id, command)
-        _rendered = render_when_held(resident_id, command.day, number, actor)
+        _rendered = rendered(resident_id, command.day, {:row, number}, actor)
         if number, do: :ok = cite_row(resident_id, command, number, command.at)
         {:ok, %{number: number, late: true}}
 
@@ -103,6 +107,9 @@ defmodule Oneiroi.Seshat.Journal.Journals do
         other
     end
   end
+
+  defp rendered(resident_id, day, wait, actor),
+    do: RenderWorker.rendered(resident_id, "journal", day, wait, actor)
 
   # The row holds its citations as a record nobody edits (seshat#145).
   defp cite_row(resident_id, command, number, at) do
@@ -144,20 +151,6 @@ defmodule Oneiroi.Seshat.Journal.Journals do
       nil
   end
 
-  @doc """
-  Renders a day's file once its rows hold `number` (seshat/journal#3):
-  now when the read copy has it, else by a job retried until it has; nil
-  (the number unknown) renders by the job once the copy's count of the
-  day has grown. `:ok` when rendered now, `:queued` when left to the job.
-  """
-  @spec render_when_held(String.t(), String.t(), pos_integer() | nil, Actor.t()) ::
-          :ok | :queued | {:error, term()}
-  def render_when_held(resident_id, day, number, %Actor{} = actor) do
-    if is_integer(number) and held?(resident_id, day, number),
-      do: render_day(resident_id, day, actor),
-      else: RenderWorker.queue(resident_id, "journal", day, number)
-  end
-
   @doc "Whether the read copy holds a day's row `number`."
   @spec held?(String.t(), String.t(), pos_integer()) :: boolean()
   def held?(resident_id, day, number),
@@ -165,6 +158,15 @@ defmodule Oneiroi.Seshat.Journal.Journals do
       Enum.any?(
         Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
         &(&1.number == number)
+      )
+
+  @doc "Whether the read copy holds a day's todo `number` marked done (seshat/journal#3)."
+  @spec done_held?(String.t(), String.t(), pos_integer()) :: boolean()
+  def done_held?(resident_id, day, number),
+    do:
+      Enum.any?(
+        Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
+        &(&1.number == number and not is_nil(&1.done_at))
       )
 
   @doc """
@@ -178,10 +180,26 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     days = entries |> Enum.map(& &1.day) |> Enum.uniq()
 
     with :ok <- each(days, &open_day(resident_id, &1, actor)),
-         :ok <- each(entries, &import_entry(resident_id, &1, actor)),
-         :ok <- each(days, &render_day(resident_id, &1, actor)) do
-      {:ok, length(entries)}
+         {:ok, added} <- import_each(resident_id, entries, actor) do
+      # Recorded, so the import's answer stands whatever a render does
+      # (seshat/journal#3): each day renders once the copy holds its count.
+      Enum.each(days, &rendered(resident_id, &1, {:row, nil}, actor))
+      {:ok, added}
     end
+  end
+
+  # How many rows were added: one recorded with its read copy late is
+  # added; one whose words the day already holds is the row there
+  # (seshat/journal#2), so the import goes on past it.
+  defp import_each(resident_id, entries, actor) do
+    Enum.reduce_while(entries, {:ok, 0}, fn entry, {:ok, n} ->
+      case import_entry(resident_id, entry, actor) do
+        {:ok, _} -> {:cont, {:ok, n + 1}}
+        {:error, %{cause: :consistency_timeout}} -> {:cont, {:ok, n + 1}}
+        {:error, %{kind: :seshat_entry_exists}} -> {:cont, {:ok, n}}
+        other -> {:halt, other}
+      end
+    end)
   end
 
   defp import_entry(resident_id, entry, actor) do
@@ -199,7 +217,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
       labels: @common_room
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    Router.dispatch_sited(command)
   end
 
   defp each(items, fun) do
@@ -226,7 +244,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def scenes_recall(resident_id, pairs, today),
     do: Tables.scenes_recall(resident_id, pairs, today)
 
-  @doc "Marks a todo done; renders the day's file."
+  @doc "Marks a todo done; renders the day's file once the read copy holds it done."
   def done(resident_id, day, number, %Actor{} = actor) do
     command = %Commands.MarkTodoDone{
       actor: actor,
@@ -237,15 +255,16 @@ defmodule Oneiroi.Seshat.Journal.Journals do
     }
 
     case Router.dispatch_sited(command) do
+      # Done now or before: the day's file is rendered to hold it.
       {:ok, _} ->
-        render_day(resident_id, day, actor)
+        _rendered = rendered(resident_id, day, {:done, number}, actor)
+        :ok
 
       # Recorded with the read copy late (seshat/journal#3): the day's
-      # file is rendered once the copy has caught up, by the job.
+      # file is rendered once the copy holds the todo done, by the job.
       {:error, %{cause: :consistency_timeout}} ->
-        with :queued <-
-               RenderWorker.queue(resident_id, "journal", day, nil),
-             do: :ok
+        _rendered = rendered(resident_id, day, {:done, number}, actor)
+        :ok
 
       other ->
         other

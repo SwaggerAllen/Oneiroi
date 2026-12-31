@@ -90,12 +90,13 @@ defmodule Oneiroi.Seshat.Journal.Aggregate do
   def apply(%__MODULE__{} = j, %Events.JournalEntryAdded{} = e) do
     day = Map.get(j.days, e.day, %{count: 0, todos: %{}})
     todos = if e.kind == "todo", do: Map.put(day.todos, e.number, false), else: day.todos
-    # The first row of each words, for a repeat (seshat/journal#2); replayed
-    # from every row recorded, so rows from before it are compared too.
+    # The latest row of each words, for a repeat (seshat/journal#2): a todo
+    # done and added again is answered by its new row, never the done one;
+    # replayed from every row recorded, so rows from before it count too.
     seen =
       day
       |> Map.get(:seen, %{})
-      |> Map.put_new(words(e.kind, e.text, e.register, e.summary), e.number)
+      |> Map.put(words(e.kind, e.text, e.register, e.summary), e.number)
 
     %{j | id: e.id, days: Map.put(j.days, e.day, %{count: e.number, todos: todos, seen: seen})}
   end
@@ -104,10 +105,10 @@ defmodule Oneiroi.Seshat.Journal.Aggregate do
     do: %{j | days: put_in(j.days, [e.day, :todos, e.number], true)}
 
   @doc """
-  The number of a day's row with the same words (kind, text, register
-  and summary, each trimmed), or nil (seshat/journal#2): a repeat records
-  nothing and answers that row, unless it is a todo already done, which
-  may be added again.
+  The number of a day's latest row with the same words (kind, text,
+  register and summary, each trimmed), or nil (seshat/journal#2): a
+  repeat records nothing and answers that row, unless it is a todo
+  already done, which may be added again.
   """
   @spec repeat(map(), struct()) :: pos_integer() | nil
   def repeat(days, c) do

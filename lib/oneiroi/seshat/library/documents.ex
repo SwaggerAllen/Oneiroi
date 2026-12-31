@@ -52,7 +52,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
            writable_kind(resident_id, path, Keyword.get(opts, :core, false) or run?, actor),
          :ok <- size_ok(content),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
-         current = SimaQian.repo_at(repo(resident_id), files, path),
+         {:ok, current} <- held_at(resident_id, files, path),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -126,14 +126,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
   def write_all(resident_id, entries, %Actor{} = actor, message) when is_list(entries) do
     with {:ok, checked} <- check_all(resident_id, entries, actor),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
+         # Read before anything is recorded: unreadable stops here.
+         {:ok, before} <- held_all(resident_id, files, Enum.map(checked, &elem(&1, 0))),
          :ok <- record_all(resident_id, checked, actor),
          changes =
            for({path, _kind, content} <- checked, do: {:put, path, content, Map.get(files, path)}),
          sent = for({path, _kind, content} <- checked, do: {path, content}),
-         before =
-           Map.new(sent, fn {path, _} ->
-             {path, SimaQian.repo_at(repo(resident_id), files, path)}
-           end),
          {:ok, _changed} <-
            committed(resident_id, changes, message, actor, sent, before, :write) do
       indexed = after_commit(resident_id, sent)
@@ -592,7 +590,10 @@ defmodule Oneiroi.Seshat.Library.Documents do
     who = Atom.to_string(actor.kind)
 
     with {:ok, path} <- normalize(resident_id, path),
-         {:ok, content, sha} <- read_with_sha(resident_id, path) do
+         {:ok, content, sha} <- read_with_sha(resident_id, path),
+         # What the archive's path holds, read before anything is recorded:
+         # unreadable stops here, and nothing changed (seshat/library#6).
+         {:ok, at_to} <- held(resident_id, to) do
       archived =
         "---\narchived_from: #{path}\narchived_by: #{who}\narchived_at: #{when_}\nwhy: #{inspect(to_string(why))}\n---\n" <>
           content
@@ -621,7 +622,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
                "Archive: #{path}",
                actor,
                [{to, archived}, {path, tombstone}],
-               %{to => SimaQian.repo_text(repo(resident_id), to), path => content},
+               %{to => at_to, path => content},
                :other
              ) do
         _asked = request_index(resident_id, [], true)
@@ -778,7 +779,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- not_theme(to, false),
          {:ok, from_kind} <- movable(resident_id, from, actor, core),
          {:ok, to_kind} <- movable(resident_id, to, actor, core),
-         :ok <- target_free(to, SimaQian.repo_exists?(repo(resident_id), to)),
+         :ok <- target_free(to, held(resident_id, to)),
          {:ok, content, sha} <- source(resident_id, from),
          {:ok, _events} <-
            recorded(
@@ -834,19 +835,24 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end
   end
 
-  defp target_free(to, taken?) do
-    if taken?,
-      do: {:error, Error.new(:seshat_move_target_taken, :seshat_documents_move_taken, path: to)},
-      else: :ok
-  end
+  # Unreadable is not free: the move stops before anything is recorded.
+  defp target_free(_to, {:ok, nil}), do: :ok
+
+  defp target_free(to, {:ok, _words}),
+    do: {:error, Error.new(:seshat_move_target_taken, :seshat_documents_move_taken, path: to)}
+
+  defp target_free(_to, {:error, _unread} = failed), do: failed
 
   defp source(resident_id, from) do
     case SimaQian.repo_read(repo(resident_id), from) do
       {:ok, content, sha} ->
         {:ok, content, sha}
 
-      {:error, _absent} ->
+      {:error, %{kind: :sima_qian_repos_absent}} ->
         {:error, Error.new(:seshat_no_such_document, :seshat_documents_move_absent, path: from)}
+
+      {:error, _unread} = failed ->
+        failed
     end
   end
 
@@ -1188,7 +1194,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
         :write
       )
 
-  # The file out of the repository, when it is there.
+  # The file out of the repository, when it is there. Only the
+  # repository's "absent" is absent: a file that can't be read stops the
+  # removal before its dispatch, and nothing changed (seshat/library#6).
   defp unwrite(resident_id, path, actor) do
     case SimaQian.repo_read(repo(resident_id), path) do
       {:ok, content, _sha} ->
@@ -1202,9 +1210,42 @@ defmodule Oneiroi.Seshat.Library.Documents do
           :other
         )
 
-      _absent ->
+      {:error, %{kind: :sima_qian_repos_absent}} ->
         {:ok, false}
+
+      {:error, _unread} = failed ->
+        failed
     end
+  end
+
+  # What a path holds before a call, for the answer's judgement
+  # (seshat/library#6): `{:ok, words}`, `{:ok, nil}` when the repository
+  # says it is absent, or its error when it can't be read, so no call goes
+  # ahead on a guess that it was absent.
+  defp held(resident_id, path) do
+    case SimaQian.repo_read(repo(resident_id), path) do
+      {:ok, words, _sha} -> {:ok, words}
+      {:error, %{kind: :sima_qian_repos_absent}} -> {:ok, nil}
+      {:error, _unread} = failed -> failed
+    end
+  end
+
+  # The same, from a snapshot of the head: absent from it is absent; a
+  # blob it names that can't be read is the repository's error.
+  defp held_at(resident_id, files, path) do
+    case Map.get(files, path) do
+      nil -> {:ok, nil}
+      sha -> SimaQian.repo_blob(repo(resident_id), sha)
+    end
+  end
+
+  defp held_all(resident_id, files, paths) do
+    Enum.reduce_while(paths, {:ok, %{}}, fn path, {:ok, acc} ->
+      case held_at(resident_id, files, path) do
+        {:ok, words} -> {:cont, {:ok, Map.put(acc, path, words)}}
+        failed -> {:halt, failed}
+      end
+    end)
   end
 
   # ---- what the file says (seshat/library#6) ----

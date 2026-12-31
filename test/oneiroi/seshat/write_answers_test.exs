@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
+  import Ecto.Query, only: [from: 2]
   import ExUnit.CaptureLog
 
   alias Oneiroi.Actor
@@ -23,13 +24,21 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Conversation.Commands.RecordContext
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
+  alias Oneiroi.Repo
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Commands.WriteDocument
   alias Oneiroi.Seshat.Journal.Commands.AddJournalEntry
+  alias Oneiroi.Seshat.Journal.Commands.MarkTodoDone
   alias Oneiroi.Seshat.Journal.RenderWorker
+  alias Oneiroi.Seshat.Journal.SceneCommands.CloseScenes
+  alias Oneiroi.Seshat.Journal.SceneCommands.CorrectScene
   alias Oneiroi.Seshat.Journal.SceneCommands.WriteScene
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Store.JournalEntry
+  alias Oneiroi.Seshat.Store.Scene
+  alias Oneiroi.Seshat.Store.SceneDay
+  alias Oneiroi.SimaQian.Repos.Cache
 
   @day "2026-10-26"
 
@@ -51,6 +60,10 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
 
         :raise_read ->
           raise "secret words of the file"
+
+        # One path the repository can't read, whatever was written.
+        {:unreadable_path, ^path} ->
+          unread()
 
         _ ->
           Local.read(repo, path)
@@ -115,7 +128,12 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     @impl true
     defdelegate history(repo, path, limit), to: Local
     @impl true
-    defdelegate blob(repo, sha), to: Local
+    def blob(repo, sha) do
+      if Process.get({__MODULE__, :fault}) == :unreadable_blob,
+        do: unread(),
+        else: Local.blob(repo, sha)
+    end
+
     @impl true
     defdelegate blobs(repo, shas), to: Local
     @impl true
@@ -217,6 +235,63 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   end
 
   def forced(_event, _m, _metadata, _command), do: :ok
+
+  # The read copy behind `command`'s change, made certain: recorded with
+  # the consistency wait forced to nothing, then, once the copy has folded
+  # the change (`folded`), the change taken out of the copy again
+  # (`unfold`), so the call that dispatched it reads the copy without it.
+  defp stale_after(command, folded, unfold) do
+    handler = "stale-#{inspect(command)}-#{System.unique_integer()}"
+
+    :ok =
+      :telemetry.attach_many(
+        handler,
+        [
+          [:commanded, :application, :dispatch, :start],
+          [:commanded, :application, :dispatch, :stop]
+        ],
+        &__MODULE__.staled/4,
+        {command, folded, unfold}
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+    handler
+  end
+
+  @doc false
+  def staled([_, _, _, phase], _m, %{execution_context: %{command: %struct{}}}, {struct, f, u}) do
+    case phase do
+      :start ->
+        Application.put_env(:commanded, :dispatch_consistency_timeout, 0)
+
+      :stop ->
+        Application.delete_env(:commanded, :dispatch_consistency_timeout)
+        _folded = eventually(f)
+        u.()
+    end
+  end
+
+  def staled(_event, _m, _metadata, _config), do: :ok
+
+  defp entry(id, number),
+    do:
+      Oneiroi.Scope.platform(fn ->
+        Repo.get_by(JournalEntry, resident_id: id, day: @day, number: number)
+      end)
+
+  defp scene_row(id, number),
+    do:
+      Oneiroi.Scope.platform(fn ->
+        Repo.get_by(Scene, resident_id: id, day: @day, number: number)
+      end)
+
+  defp scene_day(id),
+    do: Oneiroi.Scope.platform(fn -> Repo.get_by(SceneDay, resident_id: id, day: @day) end)
+
+  defp set_rows(query, set),
+    do: Oneiroi.Scope.platform(fn -> Repo.update_all(query, set: set) end)
+
+  defp render_jobs(id), do: all_enqueued(worker: RenderWorker, args: %{"resident_id" => id})
 
   defp scene(extra \\ %{}) do
     Map.merge(
@@ -443,12 +518,32 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
              Seshat.scenes(ctx.id, @day, @day) |> hd() |> Map.fetch!(:scenes)
   end
 
-  test "8 (guard): a todo already done, added again, is a new row", ctx do
+  test "8 (guard): a todo already done, added again, is a new row, and its exact retry is that row",
+       ctx do
     {:ok, %{number: 1}} = Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
     :ok = Seshat.journal_done(ctx.id, @day, 1, ctx.brain)
 
     assert {:ok, %{number: 2}} =
              Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
+
+    # Its answer lost, the same call again is row 2, never a row 3.
+    assert {:ok, %{number: 2, already: true}} =
+             Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
+
+    assert [1, 2] = Enum.map(Seshat.journal_day(ctx.id, @day).entries, & &1.number)
+  end
+
+  test "8b: a todo done and added again with its read copy late learns its number", ctx do
+    {:ok, %{number: 1}} = Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
+    :ok = Seshat.journal_done(ctx.id, @day, 1, ctx.brain)
+    {:ok, %{number: 2}} = Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
+    :ok = Seshat.journal_done(ctx.id, @day, 2, ctx.brain)
+    handler = late_for(AddJournalEntry)
+
+    assert {:ok, %{number: 3, late: true}} =
+             Seshat.journal_add(ctx.id, @day, "todo", "Water the beans.", ctx.brain)
+
+    :telemetry.detach(handler)
 
     refute match?(
              {:ok, %{already: true}},
@@ -470,6 +565,200 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     tool(ctx, "document_edit", %{path: path, edits: [%{old: "Blue!", new: "Green."}]})
     tool(ctx, "document_edit", insert)
     assert words(ctx, path) == "# Again\n\nAdded.\n\nAdded.\n\nGreen.\n"
+  end
+
+  # ---- 2.1 and 2.3: once recorded, the answer says so whatever the render does ----
+
+  test "25: a journal row recorded whose render fails is answered as added; its exact retry renders the day's file",
+       ctx do
+    faulty(:conflict)
+    answer = tool(ctx, "journal_add", %{kind: "note", text: "The fox at dusk.", day: @day})
+    assert answer =~ "Added note 1"
+    refute answer =~ "Not done"
+    assert [_job] = render_jobs(ctx.id)
+    healthy()
+
+    assert tool(ctx, "journal_add", %{kind: "note", text: "The fox at dusk.", day: @day}) =~
+             "Already there as note 1"
+
+    assert words(ctx, "journal/#{@day}.md") =~ "The fox at dusk."
+  end
+
+  test "26: a todo marked done whose render fails is answered as done", ctx do
+    {:ok, %{number: 1}} = Seshat.journal_add(ctx.id, @day, "todo", "Mend the gate.", ctx.brain)
+    faulty(:conflict)
+    assert :ok = Seshat.journal_done(ctx.id, @day, 1, ctx.brain)
+    healthy()
+    _ = Oban.drain_queue(queue: :seshat_journal, with_scheduled: true, with_safety: false)
+    assert words(ctx, "journal/#{@day}.md") =~ "[x] (1) Mend the gate."
+  end
+
+  test "26b: a scene written whose render fails is answered as written; its exact retry renders the day's file",
+       ctx do
+    faulty(:conflict)
+
+    assert {:ok, %{done: "written", number: 1, complete: true}} =
+             Seshat.scene_write(ctx.id, scene(%{"final" => true}), ctx.brain)
+
+    healthy()
+
+    assert {:ok, %{done: "already"}} =
+             Seshat.scene_write(ctx.id, scene(%{"final" => true}), ctx.brain)
+
+    assert words(ctx, "scenes/#{@day}.md") =~ "The morning check-in"
+    refute words(ctx, "scenes/#{@day}.md") =~ "Not finished"
+  end
+
+  # ---- 2.3: a late render waits for the change itself ----
+
+  test "27: a todo done late waits for the copy to hold it done, never for the row alone",
+       ctx do
+    {:ok, %{number: 1}} = Seshat.journal_add(ctx.id, @day, "todo", "Sweep.", ctx.brain)
+    id = ctx.id
+    q = from(e in JournalEntry, where: e.resident_id == ^id and e.day == @day and e.number == 1)
+
+    stale_after(
+      MarkTodoDone,
+      fn -> entry(id, 1).done_at end,
+      fn -> set_rows(q, done_at: nil) end
+    )
+
+    assert :ok = Seshat.journal_done(ctx.id, @day, 1, ctx.brain)
+    assert [%{args: %{"wait" => "done", "number" => 1} = args}] = render_jobs(ctx.id)
+    refute words(ctx, "journal/#{@day}.md") =~ "[x] (1) Sweep."
+
+    assert {:error, %{kind: :seshat_day_rows_late}} = perform_job(RenderWorker, args)
+    set_rows(q, done_at: DateTime.utc_now())
+    assert :ok = perform_job(RenderWorker, args)
+    assert words(ctx, "journal/#{@day}.md") =~ "[x] (1) Sweep."
+  end
+
+  test "28: a scene corrected late waits for its correction, never for the row alone",
+       ctx do
+    {:ok, %{number: 1}} = Seshat.scene_write(ctx.id, scene(), ctx.brain)
+    id = ctx.id
+    q = from(s in Scene, where: s.resident_id == ^id and s.day == @day and s.number == 1)
+
+    handler =
+      stale_after(
+        CorrectScene,
+        fn -> scene_row(id, 1).corrected_at end,
+        fn -> set_rows(q, corrected_at: nil, title: "The morning check-in") end
+      )
+
+    correction = %{
+      "day" => @day,
+      "scene" => 1,
+      "title" => "The long check-in",
+      "note" => "it ran long"
+    }
+
+    assert {:ok, %{done: "corrected", late: true}} =
+             Seshat.scene_write(ctx.id, correction, ctx.brain)
+
+    :telemetry.detach(handler)
+    assert [%{args: %{"wait" => "corrected", "number" => 1} = args}] = render_jobs(ctx.id)
+    assert {:error, %{kind: :seshat_day_rows_late}} = perform_job(RenderWorker, args)
+    set_rows(q, corrected_at: DateTime.utc_now(), title: "The long check-in")
+    assert :ok = perform_job(RenderWorker, args)
+    assert words(ctx, "scenes/#{@day}.md") =~ "The long check-in"
+  end
+
+  test "28b: a day closed late waits for the close, never renders without it", ctx do
+    {:ok, %{number: 1}} = Seshat.scene_write(ctx.id, scene(), ctx.brain)
+    id = ctx.id
+    days = from(d in SceneDay, where: d.resident_id == ^id and d.day == @day)
+
+    stale_after(
+      CloseScenes,
+      fn -> scene_day(id) && scene_day(id).complete end,
+      fn -> set_rows(days, complete: false) end
+    )
+
+    assert {:ok, %{done: "closed", complete: true}} =
+             Seshat.scene_write(ctx.id, %{"day" => @day, "final" => true}, ctx.brain)
+
+    assert [%{args: %{"wait" => "closed"} = args}] = render_jobs(ctx.id)
+    # Not rendered from the copy without the close.
+    assert words(ctx, "scenes/#{@day}.md") =~ "Not finished"
+    assert {:error, %{kind: :seshat_day_rows_late}} = perform_job(RenderWorker, args)
+    set_rows(days, complete: true)
+    assert :ok = perform_job(RenderWorker, args)
+    refute words(ctx, "scenes/#{@day}.md") =~ "Not finished"
+  end
+
+  test "33: an import goes on past a row the day already holds and renders the day", ctx do
+    notes = [
+      %{day: @day, kind: "note", text: "From before."},
+      %{day: @day, kind: "note", text: "From before."},
+      %{day: @day, kind: "note", text: "And after."}
+    ]
+
+    assert {:ok, 2} = Seshat.import_journal(ctx.id, notes, ctx.actor)
+    assert words(ctx, "journal/#{@day}.md") =~ "And after."
+  end
+
+  test "34: a scene recorded with its read copy late is answered Recorded:", ctx do
+    late_for(WriteScene)
+    answer = tool(ctx, "scene_write", scene())
+    assert answer =~ ~r/^Recorded: Wrote scene/
+    refute answer =~ "scene  of"
+  end
+
+  # ---- 2.4: only "absent" is absent ----
+
+  test "29: a remove whose file can't be read stops before its dispatch, and nothing changed",
+       ctx do
+    path = "scratch/kept.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "# Kept\n\nStill here.", ctx.brain)
+    faulty({:unreadable_path, path})
+    answer = tool(ctx, "document_remove", %{path: path})
+    assert answer =~ "Not done"
+    refute answer =~ "Removed"
+    healthy()
+    assert words(ctx, path) == "# Kept\n\nStill here."
+    assert row(ctx, path)
+  end
+
+  test "30: an archive whose path can't be read stops before anything is recorded", ctx do
+    path = "writing/old.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "# Old\n\nWords.", ctx.brain)
+    faulty({:unreadable_path, "archive/" <> path})
+
+    assert {:error, %{kind: :sima_qian_gitea_unavailable}} =
+             Seshat.archive(ctx.id, path, "done with it", ctx.brain)
+
+    healthy()
+    assert words(ctx, path) == "# Old\n\nWords."
+    refute File.exists?(Path.join(ctx.dir, "archive/" <> path))
+  end
+
+  test "31: a move whose target can't be read stops before anything is recorded", ctx do
+    path = "writing/old.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "# Old\n\nWords.", ctx.brain)
+    faulty({:unreadable_path, "writing/new.md"})
+
+    assert {:error, %{kind: :sima_qian_gitea_unavailable}} =
+             Seshat.move(ctx.id, path, "writing/new.md", ctx.brain)
+
+    healthy()
+    assert words(ctx, path) == "# Old\n\nWords."
+    assert row(ctx, path)
+  end
+
+  test "32: a write whose file can't be read before stops before anything is recorded", ctx do
+    path = "writing/old.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "# Old\n\nWords.", ctx.brain)
+    # The blob the head names, out of the cache so it is read.
+    Cache.clear()
+    faulty(:unreadable_blob)
+
+    assert {:error, %{kind: :sima_qian_gitea_unavailable}} =
+             Seshat.write(ctx.id, path, "# Old\n\nOther words.", ctx.brain)
+
+    healthy()
+    assert words(ctx, path) == "# Old\n\nWords."
+    assert row(ctx, path).hash == Documents.hash("# Old\n\nWords.")
   end
 
   # ---- 2.4: three answers ----

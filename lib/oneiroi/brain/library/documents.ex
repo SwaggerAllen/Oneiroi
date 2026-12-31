@@ -570,6 +570,13 @@ defmodule Oneiroi.Brain.Library.Documents do
       "write again: a write of yours on an idle lease takes it and goes in, his unsaved draft kept for him. Nothing you meant to write is held for you, so keep your words for that write."
   end
 
+  # Recorded with the read copy late (seshat/journal#3), a new row's
+  # number may not be known yet; the answer says so, and that it is recorded.
+  defp scene_written(%{late: true} = done),
+    do:
+      "Recorded: " <>
+        scene_written(%{done | late: false, number: done.number || "(number not known yet)"})
+
   defp scene_written(%{day: day} = done) do
     file = "scenes/#{day}.md"
 

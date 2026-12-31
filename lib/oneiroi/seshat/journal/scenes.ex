@@ -87,32 +87,39 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
       end
 
     with {:ok, done} <- result,
-         :ok <- if(final?, do: close(resident_id, day, actor), else: :ok),
-         :ok <- rendered(resident_id, day, done, actor) do
-      {:ok, Map.put(done, :complete, complete?(resident_id, day))}
+         {:ok, closed} <- if(final?, do: close(resident_id, day, actor), else: {:ok, :none}) do
+      # Recorded, so the answer says so whatever the render does
+      # (seshat/journal#3): a failed render is logged and left to the job.
+      _rendered = RenderWorker.rendered(resident_id, "scenes", day, wait(done, closed), actor)
+      # A close recorded is the day closed, the read copy aside.
+      complete = closed != :none or complete?(resident_id, day)
+      {:ok, done |> Map.delete(:wait) |> Map.put(:complete, complete)}
     end
   end
 
-  # Recorded with the read copy late (seshat/journal#3): the day's file
-  # is rendered once the copy holds the row, here or by a retried job,
-  # never from rows that lack it.
-  defp rendered(resident_id, day, %{late: true} = done, actor) do
-    case render_when_held(resident_id, day, done[:number], actor) do
-      :queued -> :ok
-      other -> other
-    end
-  end
+  # What the day's file waits for in the read copy: the close, which the
+  # copy folds after the call's own change, when the close was late; else
+  # the call's own change when it was late; else nothing. A repeat waits
+  # for the row it names, so the file holds it.
+  defp wait(_done, :late), do: :closed
+  defp wait(%{late: true, wait: wait}, _closed), do: wait
+  defp wait(%{late: true, number: number}, _closed), do: {:row, number}
+  defp wait(%{done: "already", number: number}, _closed), do: {:row, number}
+  defp wait(_done, _closed), do: :now
 
-  defp rendered(resident_id, day, _done, actor), do: render_day(resident_id, day, actor)
+  @doc "Whether the read copy holds scene `number`'s correction recorded at `at` (seshat/journal#3)."
+  @spec correction_held?(String.t(), String.t(), pos_integer(), DateTime.t()) :: boolean()
+  def correction_held?(resident_id, day, number, %DateTime{} = at),
+    do:
+      Enum.any?(
+        Scope.resident(resident_id, fn -> Tables.scenes(day) end),
+        &(&1.number == number and not is_nil(&1.corrected_at) and
+            DateTime.compare(&1.corrected_at, at) != :lt)
+      )
 
-  @doc "Renders a day's scenes once its rows hold `number` (seshat/journal#3); `:queued` when left to the job."
-  @spec render_when_held(String.t(), String.t(), pos_integer() | nil, Actor.t()) ::
-          :ok | :queued | {:error, term()}
-  def render_when_held(resident_id, day, number, %Actor{} = actor) do
-    if is_integer(number) and held?(resident_id, day, number),
-      do: render_day(resident_id, day, actor),
-      else: RenderWorker.queue(resident_id, "scenes", day, number)
-  end
+  @doc "Whether the read copy holds the day closed (seshat/journal#3)."
+  @spec closed_held?(String.t(), String.t()) :: boolean()
+  def closed_held?(resident_id, day), do: complete?(resident_id, day)
 
   @doc "Whether the read copy holds a day's scene row `number`."
   @spec held?(String.t(), String.t(), pos_integer()) :: boolean()
@@ -202,6 +209,8 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   end
 
   defp correct(resident_id, day, args, zone, actor) do
+    at = Clock.now()
+
     with {:ok, number} <- number(args["scene"]),
          {:ok, note} <- note(args["note"]),
          {:ok, changes} <- changes(args, day, zone),
@@ -209,7 +218,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
            recorded(
              Router.dispatch_sited(%Commands.CorrectScene{
                actor: actor,
-               at: Clock.now(),
+               at: at,
                note: note,
                id: resident_id,
                day: day,
@@ -224,7 +233,10 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
          number: number,
          done: if(events == [], do: "unchanged", else: "corrected"),
          mood_correction: is_list(events) and Enum.any?(events, &(&1.mood_correction == true)),
-         late: events == :late
+         late: events == :late,
+         # Late, the file waits for this correction, never the row alone,
+         # which the copy held before it (seshat/journal#3).
+         wait: {:corrected, number, at}
        }}
     end
   end
@@ -268,9 +280,15 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
     end
   end
 
+  # `{:ok, :late}` when the close was recorded with its read copy late.
   defp close(resident_id, day, actor) do
     command = %Commands.CloseScenes{actor: actor, at: Clock.now(), id: resident_id, day: day}
-    with {:ok, _events} <- recorded(Router.dispatch_sited(command)), do: :ok
+
+    case recorded(Router.dispatch_sited(command)) do
+      {:ok, :late} -> {:ok, :late}
+      {:ok, _events} -> {:ok, :closed}
+      other -> other
+    end
   end
 
   # The fields a correction names, as the history keeps them: text
@@ -625,7 +643,13 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
         })
     end)
 
-    with :ok <- close(resident_id, day, actor), do: render_day(resident_id, day, actor)
+    # Closed, the day's file renders once the copy holds the close
+    # (seshat/journal#3); a failed render is the job's.
+    with {:ok, closed} <- close(resident_id, day, actor) do
+      wait = if closed == :late, do: :closed, else: :now
+      _rendered = RenderWorker.rendered(resident_id, "scenes", day, wait, actor)
+      :ok
+    end
   end
 
   # Each day's scenes file in the repository (sima-qian#57), with its words.
