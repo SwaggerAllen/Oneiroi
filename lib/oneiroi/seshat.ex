@@ -393,24 +393,52 @@ defmodule Oneiroi.Seshat do
   @spec household_unpromote(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_unpromote(actor, name), do: Household.unpromote(actor, name))
 
-  @doc "Publishes a draft of a file to the household, at one commit (seshat#85): the resident her own, a witness his name-folder's."
+  @doc "Publishes a draft of a file to the household, at one commit (seshat/library#20): the resident her own, a witness his name-folder's."
   @spec publish(String.t(), String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(publish(resident_id, path, commit, note, actor),
     do: Library.published_publish(resident_id, path, commit, note, actor)
   )
 
-  @doc "A housemate's published draft, read by its citation `<slug>:<path>[@commit]` (seshat#85)."
+  @doc "Unpublishes a file (seshat/library#21): none of its commits is her housemates' to read; answers the commit public last and, for her own, the house copies a promotion made, which stay (`copies`)."
+  @spec unpublish(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(unpublish(resident_id, path, note, actor),
+    do:
+      with(
+        {:ok, u} <- Library.published_unpublish(resident_id, path, note, actor),
+        do: {:ok, Map.put(u, :copies, Household.copies_of(actor, u.path))}
+      )
+  )
+
+  @doc "Her files published now, newest first, one a path, `limit` from `offset`: `{rows, total}` (seshat/library#22)."
+  @spec published_list(String.t(), non_neg_integer(), pos_integer()) ::
+          {[map()], non_neg_integer()}
+  defexport(published_list(resident_id, offset, limit),
+    do: Library.published_list(resident_id, offset, limit)
+  )
+
+  @doc "A file's words without the platform's front-matter keys (seshat/library#20)."
+  @spec platform_matter_strip(String.t()) :: String.t()
+  defexport(platform_matter_strip(text), span: false, do: Library.platform_matter_strip(text))
+
+  @doc "The draft a commit of her file is (seshat/library#20): a commit that changed only the platform's front matter is the draft before it; nil, her latest draft."
+  @spec published_draft_of(String.t(), String.t(), String.t() | nil) :: String.t() | nil
+  defexport(published_draft_of(resident_id, path, commit),
+    do: Library.published_draft_of(resident_id, path, commit)
+  )
+
+  @doc "A housemate's published draft, read by its citation `<slug>:<path>[@commit]` (seshat/library#20)."
   @spec household_read_published(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_read_published(actor, cite), do: Household.read_published(actor, cite))
 
-  @doc "The housemates' published drafts at a path, as citations (seshat#85)."
+  @doc "The housemates' published drafts at a path, as citations (seshat/library#20)."
   @spec household_published_by_housemates(Oneiroi.Actor.t(), String.t()) :: [String.t()]
   defexport(household_published_by_housemates(actor, path),
     do: Household.published_by_housemates(actor, path)
   )
 
-  @doc "Whether a path reads as a housemate's citation (seshat#85)."
+  @doc "Whether a path reads as a housemate's citation (seshat/library#20)."
   @spec housemate_cite?(term()) :: boolean()
   defexport(housemate_cite?(cite), do: Household.housemate_cite?(cite))
 
@@ -531,11 +559,11 @@ defmodule Oneiroi.Seshat do
     do: Household.thread_tally(household_id, thread)
   )
 
-  @doc "Every draft published in the resident's repository, oldest first (seshat#85)."
+  @doc "Every commit public in the resident's repository, oldest first, from the publications' rows (seshat/library#20)."
   @spec published(String.t()) :: [map()]
   defexport(published(resident_id), do: Library.published_all(resident_id))
 
-  @doc "The commit of a file published last, or nil (seshat#85)."
+  @doc "The commit of a file public last, or nil (seshat/library#20)."
   @spec published_latest(String.t(), String.t()) :: String.t() | nil
   defexport(published_latest(resident_id, path),
     do: Library.published_latest(resident_id, path)

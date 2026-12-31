@@ -1,7 +1,10 @@
 defmodule Oneiroi.Seshat.Household.Housemates do
   @moduledoc """
-  A housemate's published drafts (seshat#85): one read by its
-  `<slug>:<path>` citation, and which housemates have published a path.
+  A housemate's published drafts (seshat/library#20): one read by its
+  `<slug>:<path>` citation, and which housemates have published a path,
+  both from the publications' rows. The words read are the author's: the
+  platform's front matter (the publication itself) is left out. A path
+  she has unpublished reads as unpublished (seshat/library#21).
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -33,7 +36,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
          commit: sha,
          latest: Library.published_latest(owner.id, path),
          title: Path.basename(path, ".md"),
-         content: text,
+         content: Library.platform_matter_strip(text),
          cited_as: Ref.housemate(slug, path, Words.short_sha(sha)),
          since: nil
        }}

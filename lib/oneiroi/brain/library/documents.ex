@@ -15,6 +15,9 @@ defmodule Oneiroi.Brain.Library.Documents do
 
   import Oneiroi.Brain.Toolkit
 
+  # How many of her publications a page of document_published shows.
+  @published_page 50
+
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
   def specs do
@@ -54,11 +57,25 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "document_publish",
-        "Publish a draft of a file of yours to your household (seshat#85): the file at one commit becomes readable by your housemates, who cite it as <your slug>:<path>; a later draft stays yours until you publish it too. commit names the draft (seven characters or more of a commit from its history; none, its latest), and only a draft after the one published can be. To make an earlier draft public again, restore it (a new commit with its words) and publish that. note says why. It is recorded in PUBLISHED.md at your root. An answer beginning Recorded: means the publish is recorded and its line in PUBLISHED.md isn't written yet: your housemates can't read the draft until it is, the platform keeps trying, and publishing it again records nothing new.",
+        "Publish a draft of a file of yours to your household (seshat/library#20): the file at one commit becomes readable by your housemates, who cite it as <your slug>:<path>; a later draft stays yours until you publish it too. commit names the draft (seven characters or more of a commit from its history; none, its latest), and while the file is published only a draft after the one published can be. A markdown file gets the publication in its front matter (published: its commit, when, by whom), written by the platform as a commit of its own that is no new draft. note says why. document_unpublish takes it back; list with kind published shows what is published.",
         %{path: %{type: "string"}, commit: %{type: "string"}, note: %{type: "string"}},
         [:path],
         kind: :write,
         audience: :house
+      ),
+      spec(
+        "document_unpublish",
+        "Take a published file of yours back from your household (seshat/library#21): none of its published commits is your housemates' to read any more, their citations of it read as not published, and its published: front matter is removed. House copies a promotion made stay in the house; household_unpromote marks one no longer current. Publishing it again later works as before. note says why.",
+        %{path: %{type: "string"}, note: %{type: "string"}},
+        [:path],
+        kind: :write
+      ),
+      spec(
+        "document_published",
+        "Your files published to your household now (seshat/library#22), newest publication first: each path, the commit public, when, by whom (you, or your witness for his own folder) and why. from pages on, as the answer says.",
+        %{from: %{type: "integer", minimum: 0}},
+        [],
+        kind: :read
       ),
       spec(
         "document_remove",
@@ -254,18 +271,36 @@ defmodule Oneiroi.Brain.Library.Documents do
            args["note"],
            turn.resident
          ) do
-      # Recorded, its line not written yet (seshat/library#7): never a
-      # plain "Published", since the line is what her housemates' reads
-      # are checked against.
-      {:ok, %{pending: true} = p} ->
-        "Recorded: #{p.path} @ #{String.slice(p.commit, 0, 12)} is published. Its line in PUBLISHED.md isn't written yet, so your housemates can't read it until it is; the platform will keep trying. Don't publish it again."
-
       {:ok, p} ->
-        "Published #{p.path} at #{String.slice(p.commit, 0, 12)}: your housemates read it by citation through household_read, as #{own_slug(turn)}:#{p.path}. " <>
+        "Published #{p.path} at #{String.slice(p.commit, 0, 12)}#{late(p)}: your housemates read it by citation through household_read, as #{own_slug(turn)}:#{p.path}. " <>
+          marked_line(p) <>
           "It is not on the household shelf: household_post with path (in your turn) puts a copy there, and from: #{p.path} names this file as its source."
 
       other ->
         other
+    end
+  end
+
+  def call("document_unpublish", args, turn) do
+    case Seshat.unpublish(
+           turn.resident_id,
+           to_string(args["path"] || ""),
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, u} ->
+        "Unpublished #{u.path}#{late(u)}: none of its commits is your housemates' to read now (it was public at #{String.slice(u.commit, 0, 12)}). " <>
+          unmarked_line(u) <> copies_line(u)
+
+      other ->
+        other
+    end
+  end
+
+  def call("document_published", args, turn) do
+    with {:ok, from} <- offset(args["from"]) do
+      {rows, total} = Seshat.published_list(turn.resident_id, from, @published_page)
+      published_text(rows, total, from)
     end
   end
 
@@ -726,4 +761,50 @@ defmodule Oneiroi.Brain.Library.Documents do
 
   defp spec(name, description, params, required, rules),
     do: Toolkit.spec_new(name, description, params, required, rules)
+
+  defp late(%{recorded_late: true}), do: " (recorded; the read copy was still catching up)"
+  defp late(_p), do: ""
+
+  defp marked_line(%{marked: :written}),
+    do: "Its front matter now says so (published:), in a commit of its own that is no new draft. "
+
+  defp marked_line(%{marked: :not_markdown}),
+    do: "It is not a markdown file, so the publication is kept in your records alone. "
+
+  defp marked_line(%{marked: :not_written}),
+    do: "Its front matter could not be written yet; the publication stands all the same. "
+
+  defp marked_line(_p), do: ""
+
+  defp unmarked_line(%{marked: :written}), do: "Its published: front matter is removed. "
+
+  defp unmarked_line(%{marked: :not_written}),
+    do: "Its published: front matter could not be removed yet; it no longer counts. "
+
+  defp unmarked_line(_u), do: ""
+
+  defp copies_line(%{copies: [_ | _] = copies}),
+    do:
+      "Your house copies stay in the house, a separate act: #{Enum.join(copies, ", ")}; household_unpromote marks one no longer current."
+
+  defp copies_line(_u), do: "You have no house copy of it."
+
+  defp published_text([], 0, _from),
+    do: "Nothing of yours is published. document_publish publishes a draft to your household."
+
+  defp published_text([], total, from),
+    do: "Nothing past #{from}: #{total} published in all."
+
+  defp published_text(rows, total, from) do
+    lines =
+      Enum.map_join(rows, "\n", fn r ->
+        note = if r.note in [nil, "", "published"], do: "", else: " · #{r.note}"
+
+        "- #{r.path} @ #{String.slice(r.commit, 0, 12)} · #{Calendar.strftime(r.at, "%Y-%m-%d %H:%M")} UTC · #{r.by}#{note}"
+      end)
+
+    shown = from + length(rows)
+    more = if shown < total, do: "\nMore: list with kind published and from: #{shown}.", else: ""
+    "Published (#{from + 1} to #{shown} of #{total}), newest first:\n" <> lines <> more
+  end
 end

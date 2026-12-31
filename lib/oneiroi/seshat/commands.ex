@@ -55,6 +55,10 @@ defmodule Oneiroi.Seshat.Commands do
     use Oneiroi.Command, fields: [:id, :path, :commit, :note]
   end
 
+  defmodule UnpublishDocument do
+    use Oneiroi.Command, fields: [:id, :path, :note]
+  end
+
   defmodule PublishPiece do
     use Oneiroi.Command, fields: [:id, :path, :url]
   end

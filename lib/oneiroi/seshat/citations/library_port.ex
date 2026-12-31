@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.Citations.LibraryPort do
   @moduledoc """
-  What citations read of the library: her published documents, the noun book, the aggregate's state and the migration's one write. A port rather than a call:
+  What citations read of the library: her published documents and their words without the platform's front matter, the noun book, the aggregate's state and the migration's one write. A port rather than a call:
   the library calls citations at its writes and reads, so a call back from
   citations would be the cycle Boundary and `mix xref graph --format
   cycles` reject (plan 3.7). The implementation is
@@ -10,8 +10,11 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
 
   alias Oneiroi.Seshat.Citations.Ports
 
-  @doc "Her published documents (`Library.Published.all/1`)."
+  @doc "Her public commits, from the publications' rows (`Library.Published.all/1`, seshat/library#20)."
   @callback published(resident_id :: String.t()) :: [map()]
+
+  @doc "A file's words without the platform's front matter (`Library.PlatformMatter.strip/1`)."
+  @callback platform_matter_strip(text :: String.t()) :: String.t()
 
   @doc "The noun book as a reader sees it (`Library.NounBook.read/3`)."
   @callback noun_book(resident_id :: String.t(), reader :: term(), room :: term()) ::

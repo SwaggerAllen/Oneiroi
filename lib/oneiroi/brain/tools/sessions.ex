@@ -65,7 +65,7 @@ defmodule Oneiroi.Brain.Tools.Sessions do
     keepsake_note keepsake_register
     queue_decide household_promote session_fire
     reply_draft correspondent_block correspondent_unblock mail_forward
-    external_fetch external_add route_ask route_define research_ask document_publish
+    external_fetch external_add route_ask route_define research_ask document_publish document_unpublish
   )
 
   @doc "Every action's class (brain#224), by its key."

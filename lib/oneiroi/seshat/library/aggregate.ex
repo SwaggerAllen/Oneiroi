@@ -32,10 +32,11 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     digests: %{},
     # Books (seshat#98): slug => %{identifier, units}.
     books: %{},
-    # The drafts published (seshat#85), newest first, each as its event
-    # has it: PUBLISHED.md's lines are written from these, so a line not
-    # written yet is still a publication (seshat/library#7).
-    publishes: []
+    # Each path's current publication (seshat/library#20): path =>
+    # %{commit, at, actor, note}, the latest publish of it, gone once it
+    # is unpublished (seshat/library#21). What a publish's checks and an
+    # unpublish read, on the stream's own record, never the read copy.
+    publications: %{}
   ]
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -259,6 +260,26 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   # A draft published (seshat#85): the document must be in the library;
   # which commits are its drafts, and which come after the one public,
   # the repository answers before the command is sent.
+  # Unpublished (seshat/library#21): only a path published now; the
+  # commit public last goes on the event.
+  def execute(%__MODULE__{publications: publications}, %Commands.UnpublishDocument{} = c) do
+    case Map.get(publications, c.path) do
+      %{commit: commit} ->
+        %Events.DocumentUnpublished{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          path: c.path,
+          commit: commit,
+          note: c.note
+        }
+
+      nil ->
+        {:error,
+         Error.new(:seshat_unpublish_not_published, :seshat_unpublish_not_published, path: c.path)}
+    end
+  end
+
   def execute(%__MODULE__{documents: documents}, %Commands.PublishDocument{} = c) do
     if Map.has_key?(documents, c.path),
       do: %Events.DocumentPublished{
@@ -890,10 +911,25 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   def apply(%__MODULE__{} = l, %Events.PiecePublished{} = e),
     do: %{l | documents: Map.update!(l.documents, e.path, &%{&1 | url: e.url})}
 
+  # The latest publish of a path is its publication; one carried late
+  # from an older record (its instant before the current one's) is a
+  # publication of an older commit and moves nothing.
   def apply(%__MODULE__{} = l, %Events.DocumentPublished{} = e) do
-    publish = %{path: e.path, commit: e.commit, at: e.at, actor: e.actor, note: e.note}
-    %{l | publishes: [publish | l.publishes]}
+    publish = %{commit: e.commit, at: e.at, actor: e.actor, note: e.note}
+
+    case Map.get(l.publications, e.path) do
+      %{at: at} when not is_nil(at) and not is_nil(e.at) ->
+        if DateTime.compare(instant(e.at), instant(at)) == :lt,
+          do: l,
+          else: %{l | publications: Map.put(l.publications, e.path, publish)}
+
+      _none ->
+        %{l | publications: Map.put(l.publications, e.path, publish)}
+    end
   end
+
+  def apply(%__MODULE__{} = l, %Events.DocumentUnpublished{} = e),
+    do: %{l | publications: Map.delete(l.publications, e.path)}
 
   def apply(%__MODULE__{} = l, %Events.DiscussionOpened{} = e),
     do: %{l | discussions: MapSet.put(l.discussions, {e.path, e.session_key})}
@@ -936,4 +972,13 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
 
   # Commissioning a source is a dyad act (seshat#46): either party.
   defp party?(%{kind: kind}), do: kind in [:resident, :witness]
+
+  defp instant(%DateTime{} = at), do: at
+
+  defp instant(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, dt, _} -> dt
+      _ -> ~U[1970-01-01 00:00:00Z]
+    end
+  end
 end

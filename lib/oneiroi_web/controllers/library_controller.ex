@@ -290,7 +290,7 @@ defmodule OneiroiWeb.LibraryController do
     path = Enum.join(path, "/")
 
     case Seshat.versions(id, path) do
-      # With the draft published last (seshat#85), the commit, or null.
+      # With the draft public last (seshat/library#20), the commit, or null.
       {:ok, versions} ->
         json(conn, Map.put(versions, :published, Seshat.published_latest(id, path)))
 
@@ -301,7 +301,7 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:publish_draft,
     summary:
-      "Publish a draft to the household (seshat#85): a witness's own file in their name-folder, human/<name>/, at one commit (none: its latest); only a draft after the one published. Recorded in PUBLISHED.md in this resident's repository; pending: true in the answer means the publish is recorded and its line there is not written yet, which the platform keeps trying, so housemates cannot read the draft until it is, and the same draft sent again records nothing new",
+      "Publish a draft to the household (seshat/library#20): a witness's own file in their name-folder, human/<name>/, at one commit (none: its latest); while the file is published, only a draft after the one published. Recorded on this resident's library stream; a markdown file gets the publication in its front matter (`marked`: written, not_markdown or not_written), a commit of its own that is no new draft; `recorded_late: true` means it is recorded and the read copy was still catching up",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the draft", "application/json",
@@ -327,6 +327,55 @@ defmodule OneiroiWeb.LibraryController do
          ) do
       {:ok, published} -> json(conn, published)
       other -> respond(conn, other)
+    end
+  end
+
+  operation(:unpublish_draft,
+    summary:
+      "Unpublish a file (seshat/library#21): a witness's own file in their name-folder, human/<name>/; none of its published commits is the household's to read any more, and its published: front matter is removed. Answers the commit public last",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the file", "application/json",
+       %Schema{
+         type: :object,
+         required: [:path],
+         properties: %{path: %Schema{type: :string}, note: %Schema{type: :string}}
+       }},
+    responses: [ok: {"unpublished", "application/json", %Schema{type: :object}}]
+  )
+
+  def unpublish_draft(conn, %{"id" => id} = params) do
+    case Seshat.unpublish(id, to_string(params["path"] || ""), params["note"], actor(conn)) do
+      {:ok, unpublished} -> json(conn, unpublished)
+      other -> respond(conn, other)
+    end
+  end
+
+  operation(:published,
+    summary:
+      "The files published in this resident's repository now (seshat/library#22), newest publication first: `{items: [{path, commit, at, by, note}], total}`, `limit` (at most 200) from `offset`",
+    parameters: [
+      id: [in: :path, type: :string],
+      offset: [in: :query, type: :integer],
+      limit: [in: :query, type: :integer]
+    ],
+    responses: [ok: {"the publications", "application/json", %Schema{type: :object}}]
+  )
+
+  def published(conn, %{"id" => id} = params) do
+    offset = max(int(params["offset"], 0), 0)
+    limit = int(params["limit"], 50) |> max(1) |> min(200)
+    {rows, total} = Seshat.published_list(id, offset, limit)
+    json(conn, %{items: rows, total: total})
+  end
+
+  defp int(nil, default), do: default
+  defp int(n, _default) when is_integer(n), do: n
+
+  defp int(text, default) do
+    case Integer.parse(to_string(text)) do
+      {n, ""} -> n
+      _ -> default
     end
   end
 

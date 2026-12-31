@@ -104,6 +104,15 @@ defmodule Oneiroi.Seshat.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :path, :commit], decision: true
   end
 
+  defmodule DocumentUnpublished do
+    # A published file taken back from the household (seshat/library#21):
+    # every commit of `path` published until now stops being readable by
+    # her housemates; `commit` is the one that was public last. A later
+    # publish makes a draft public again. House copies a promotion made
+    # are a separate act and stay.
+    use Oneiroi.Event, version: 1, fields: [:id, :path, :commit], decision: true
+  end
+
   defmodule PiecePublished do
     use Oneiroi.Event, version: 1, fields: [:id, :path, :url]
   end

@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   slug is hers, and she resolves all of it; a resident her witness
   witnesses is resolved for him under the agreement (a private,
   unshared session is "private to her"); a housemate's slug resolves
-  only through the commits she published to the house (seshat#85), never
+  only through the commits she published to the house (seshat/library#20), never
   her working copy; any other slug is "unknown scope", whether or not a
   resident holds it. A house resolves for its members under its read and
   visibility rules, a succession's workspace for its roster, code
@@ -1000,7 +1000,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     end
   end
 
-  # ---- a housemate's scope (seshat#147, through seshat#85) ----
+  # ---- a housemate's scope (seshat#147, through seshat/library#20) ----
 
   # Only through the commits she published to the house: unpinned, the
   # latest published commit of the cited lineage (or of the path, for an
@@ -1124,9 +1124,11 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     end
   end
 
+  # The author's words at a published commit: the platform's front matter
+  # (an earlier publication, seshat/library#20) is no part of them.
   defp published_text(owner, e) do
     case text_at({:resident, owner.id}, e.commit, e.path) do
-      text when is_binary(text) -> {:ok, text}
+      text when is_binary(text) -> {:ok, library().platform_matter_strip(text)}
       _none -> reason(:not_published)
     end
   end

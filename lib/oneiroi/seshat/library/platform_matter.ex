@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Library.PlatformMatter do
   @moduledoc """
   The keys the platform writes into a file's own front matter: a draft's
-  publication (`published`, seshat/library#13) and a house unit's
+  publication (`published`, seshat/library#20) and a house unit's
   classification (`classification`). Each is one line, `<key>: <json
   object>` (a JSON object is a YAML flow mapping, so the line reads as
   front matter anywhere), and nothing else of the file is touched: the
@@ -12,6 +12,10 @@ defmodule Oneiroi.Seshat.Library.PlatformMatter do
   every embedding and every export that should see only what the author
   wrote; a block left empty by the strip goes with it, so a file the
   platform gave its block to strips back to exactly what it was.
+
+  Only a line whose value is a JSON object is the platform's: an author's
+  own key of the same name (`published: false`) is hers, never read,
+  replaced or stripped.
 
   A leading `---` block counts as front matter only when it closes and
   every line in it reads as front matter (`key:`, an indented
@@ -52,7 +56,7 @@ defmodule Oneiroi.Seshat.Library.PlatformMatter do
   @spec get(String.t(), String.t()) :: map() | nil
   def get(text, key) when key in @keys do
     with {:matter, _nl, lines, _rest} <- split(text),
-         "" <> json <- Enum.find_value(lines, &value_of(&1, key)),
+         "" <> json <- Enum.find_value(lines, &(key_line?(&1, key) && value_of(&1, key))),
          {:ok, %{} = map} <- Jason.decode(json) do
       map
     else
@@ -135,21 +139,17 @@ defmodule Oneiroi.Seshat.Library.PlatformMatter do
     end
   end
 
-  # The key's line and any indented lines that continue it.
-  defp drop_key(lines, key) do
-    {kept, _dropping} =
-      Enum.reduce(lines, {[], false}, fn line, {kept, dropping} ->
-        cond do
-          key_line?(line, key) -> {kept, true}
-          dropping and String.starts_with?(line, [" ", "\t"]) -> {kept, true}
-          true -> {[line | kept], false}
-        end
-      end)
+  # The platform's line of the key: its value a JSON object, the one shape
+  # it writes. An author's own line of the same name (`published: false`)
+  # is hers, and stays.
+  defp drop_key(lines, key), do: Enum.reject(lines, &key_line?(&1, key))
 
-    Enum.reverse(kept)
+  defp key_line?(line, key) do
+    case value_of(line, key) do
+      "{" <> _ = json -> match?({:ok, %{}}, Jason.decode(json))
+      _other -> false
+    end
   end
-
-  defp key_line?(line, key), do: line == key <> ":" or String.starts_with?(line, key <> ": ")
 
   defp join(nl, lines, rest), do: "---" <> nl <> Enum.join(lines, nl) <> nl <> "---" <> nl <> rest
 

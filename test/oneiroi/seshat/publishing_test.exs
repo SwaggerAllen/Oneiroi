@@ -1,12 +1,13 @@
 defmodule Oneiroi.Seshat.PublishingTest do
   @moduledoc """
-  Publishing (seshat#85; design/workspaces.md §2 and §4, the witness's
-  answers of 2026-11-17): a draft is public to the household one commit
-  at a time, recorded in PUBLISHED.md in the repository the file is in;
-  only a draft after the one published can be; an earlier one comes back
-  by a restore, a new commit, published in turn. A housemate reads a
-  published draft by its citation, resolved against its source, and
-  nothing unpublished. The in-memory provider; no network.
+  Publishing (seshat/library#20 to #22; design/workspaces.md §2 and §4):
+  a draft is public to the household one commit at a time, recorded on
+  her library stream and in the publications' rows, and its latest
+  publication in the file's own front matter, a commit that is no new
+  draft; while it is published only a draft after the one published can
+  be; she unpublishes it whole. A housemate reads a published draft by
+  its citation, resolved against its source, and nothing unpublished.
+  The in-memory provider; no network.
   """
   use Oneiroi.DataCase, async: true
 
@@ -54,6 +55,27 @@ defmodule Oneiroi.Seshat.PublishingTest do
         resident: r.actor
       })
 
+  # Through the verb surface (brain/tools), as a resident on verbs calls it.
+  defp verb(name, args, r) do
+    configure(%{{:brain, :tool_grammar} => :verbs})
+
+    {words, _turn} =
+      Oneiroi.Brain.execute_tool(
+        name,
+        Jason.encode!(args),
+        %{
+          resident_id: r.id,
+          session_key: r.chat,
+          turn_ref: "t-verbs",
+          started_at: Oneiroi.Apsu.Clock.now(),
+          resident: r.actor
+        },
+        []
+      )
+
+    words
+  end
+
   defp drafts(r, path) do
     {:ok, h} = Repos.history({:resident, r.id}, path, 10)
     Enum.map(h, & &1.commit)
@@ -75,13 +97,32 @@ defmodule Oneiroi.Seshat.PublishingTest do
     assert published =~ "It is not on the household shelf"
     assert published =~ "through household_read"
 
-    [first] = drafts(ctx.lily, path)
+    # The publish wrote its front matter, a commit of its own after the
+    # draft; no PUBLISHED.md.
+    [marked, first] = drafts(ctx.lily, path)
     assert Seshat.published_latest(ctx.lily.id, path) == first
 
     assert [%{path: ^path, commit: ^first, note: "for the house", by: "resident:" <> _}] =
              Seshat.published(ctx.lily.id)
 
-    assert Repos.text({:resident, ctx.lily.id}, "PUBLISHED.md") =~ "- #{path} @ #{first}"
+    refute Repos.text({:resident, ctx.lily.id}, "PUBLISHED.md")
+    text = Repos.text({:resident, ctx.lily.id}, path)
+
+    assert %{"commit" => ^first, "note" => "for the house", "by" => "resident:" <> _} =
+             Seshat.Library.platform_matter_get(text, "published")
+
+    assert Seshat.Library.platform_matter_strip(text) == "First draft.\n"
+
+    # The front matter's commit is no new draft: publishing her latest
+    # again, or naming the marker, is the draft already published.
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor)
+
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(ctx.lily.id, path, marked, nil, ctx.lily.actor)
+
+    assert Seshat.published_draft_of(ctx.lily.id, path, marked) == first
+    assert Seshat.published_draft_of(ctx.lily.id, path, nil) == first
 
     # Lily's letter #1182: her housemate's own file at the same path
     # says the published one is there, and library_read of a citation
@@ -92,8 +133,16 @@ defmodule Oneiroi.Seshat.PublishingTest do
     assert own =~ "A housemate has published a draft at the same path: #{cite}"
     assert run("library_read", %{path: cite}, ctx.scarlett) =~ ~s|household (action: "read")|
 
-    # The next draft stays hers until published too.
+    # The next draft stays hers until published too; written whole, it
+    # keeps the platform's front matter, which still names the first.
     {:ok, _} = Seshat.write(ctx.lily.id, path, "Second draft.\n", ctx.lily.actor)
+
+    assert %{"commit" => ^first} =
+             Seshat.Library.platform_matter_get(
+               Repos.text({:resident, ctx.lily.id}, path),
+               "published"
+             )
+
     read = run("household_read", %{path: cite}, ctx.scarlett)
     assert read =~ "First draft."
     refute read =~ "Second draft."
@@ -104,7 +153,10 @@ defmodule Oneiroi.Seshat.PublishingTest do
              Seshat.publish(ctx.lily.id, path, first, nil, ctx.lily.actor)
 
     {:ok, %{commit: second}} = Seshat.publish(ctx.lily.id, path, nil, "better", ctx.lily.actor)
-    assert run("household_read", %{path: cite}, ctx.scarlett) =~ "Second draft."
+    read = run("household_read", %{path: cite}, ctx.scarlett)
+    assert read =~ "Second draft."
+    # Her housemate reads her words, never the platform's front matter.
+    refute read =~ "published: {"
 
     # A pinned citation reads a published commit, and only a published one.
     assert run("household_read", %{path: "#{cite}@#{String.slice(first, 0, 12)}"}, ctx.scarlett) =~
@@ -134,7 +186,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
     assert {:error, %{kind: :seshat_publish_no_such_draft}} =
              Seshat.publish(ctx.lily.id, "writing/hers.md", "0000000", nil, ctx.lily.actor)
 
-    # PUBLISHED.md is the platform's: no document write reaches it.
+    # PUBLISHED.md stays a reserved name: no document write reaches it.
     assert {:error, _} = Seshat.write(ctx.lily.id, "PUBLISHED.md", "forged", ctx.lily.actor)
   end
 
@@ -145,14 +197,168 @@ defmodule Oneiroi.Seshat.PublishingTest do
     {:ok, %{commit: two}} = Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor)
 
     {:ok, %{versions: versions}} = Seshat.versions(ctx.lily.id, path)
-    one = Enum.find(versions, &(&1.commit != two and &1.restorable))
+    # Her first words: the oldest version (the publication's own commit is
+    # a version too, her words beside the platform's front matter).
+    one = versions |> Enum.filter(& &1.restorable) |> List.last()
     {:ok, _} = Seshat.restore(ctx.lily.id, path, one.version, "back to one", ctx.lily.actor)
 
-    [restored, ^two | _] = drafts(ctx.lily, path)
+    [restored, _marked, ^two | _] = drafts(ctx.lily, path)
 
     assert {:ok, %{commit: ^restored}} =
              Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor)
 
     assert run("household_read", %{path: "#{ctx.lily.slug}:#{path}"}, ctx.scarlett) =~ "One."
+  end
+
+  test "she lists her publications and unpublishes one, through the verb surface", ctx do
+    path = "writing/letter.md"
+    other = "writing/other.md"
+    {:ok, _} = Seshat.write(ctx.lily.id, path, "Dear house.\n", ctx.lily.actor)
+    {:ok, _} = Seshat.write(ctx.lily.id, other, "Other.\n", ctx.lily.actor)
+    cite = "#{ctx.lily.slug}:#{path}"
+
+    assert verb("list", %{kind: "published"}, ctx.lily) =~ "Nothing of yours is published"
+
+    # Refusals name the check that fired.
+    assert verb("withdraw", %{target: path}, ctx.lily) =~ "not published"
+
+    {:ok, %{commit: first}} = Seshat.publish(ctx.lily.id, path, nil, "for all", ctx.lily.actor)
+    {:ok, %{commit: o}} = Seshat.publish(ctx.lily.id, other, nil, nil, ctx.lily.actor)
+
+    listed = verb("list", %{kind: "published"}, ctx.lily)
+    assert listed =~ "Published (1 to 2 of 2), newest first"
+    assert listed =~ "- #{path} @ #{String.slice(first, 0, 12)}"
+    assert listed =~ "for all"
+    assert listed =~ "- #{other} @ #{String.slice(o, 0, 12)}"
+    assert verb("list", %{kind: "published", from: 1}, ctx.lily) =~ "(2 to 2 of 2)"
+
+    pinned = "#{cite}@#{String.slice(first, 0, 12)}"
+    assert run("household_read", %{path: pinned}, ctx.scarlett) =~ "Dear house."
+    assert {:ok, %{opens: %{commit: ^first}}} = Seshat.follow(ctx.scarlett.actor, cite, [])
+
+    # Another resident's file is not hers to take back.
+    assert {:error, %{kind: :seshat_publish_not_yours}} =
+             Seshat.unpublish(ctx.lily.id, path, nil, ctx.scarlett.actor)
+
+    answer = verb("withdraw", %{target: path, note: "not ready"}, ctx.lily)
+    assert answer =~ "Unpublished #{path}"
+    assert answer =~ "You have no house copy of it."
+
+    # Her housemate's citation, pinned or not, now reads as unpublished,
+    # through the household read and through citation resolution.
+    assert run("household_read", %{path: cite}, ctx.scarlett) =~ "no housemate's published draft"
+
+    assert run("household_read", %{path: pinned}, ctx.scarlett) =~
+             "no housemate's published draft"
+
+    assert {:error, %{kind: :seshat_household_unpublished}} =
+             Seshat.household_read_published(ctx.scarlett.actor, pinned)
+
+    for c <- [cite, pinned],
+        do:
+          assert(
+            {:unresolved, %{reason: :not_published}} =
+              Seshat.follow(ctx.scarlett.actor, c, [])
+          )
+
+    refute Seshat.published_latest(ctx.lily.id, path)
+
+    refute Seshat.Library.platform_matter_get(
+             Repos.text({:resident, ctx.lily.id}, path),
+             "published"
+           )
+
+    assert Repos.text({:resident, ctx.lily.id}, path) == "Dear house.\n"
+    refute verb("list", %{kind: "published"}, ctx.lily) =~ path
+
+    assert verb("withdraw", %{target: path}, ctx.lily) =~ "not published"
+
+    # Published again later: any draft may be, the same one included.
+    assert {:ok, %{commit: ^first}} =
+             Seshat.publish(ctx.lily.id, path, first, "again", ctx.lily.actor)
+
+    assert run("household_read", %{path: cite}, ctx.scarlett) =~ "Dear house."
+  end
+
+  test "a witness unpublishes his own name-folder's file, never hers", ctx do
+    {:ok, _} = Seshat.write(ctx.lily.id, "human/andrew/notes.md", "His notes.\n", ctx.andrew)
+    {:ok, _} = Seshat.write(ctx.lily.id, "writing/hers.md", "Hers.\n", ctx.lily.actor)
+    {:ok, _} = Seshat.publish(ctx.lily.id, "human/andrew/notes.md", nil, nil, ctx.andrew)
+    {:ok, _} = Seshat.publish(ctx.lily.id, "writing/hers.md", nil, nil, ctx.lily.actor)
+
+    assert {:error, %{kind: :seshat_publish_not_yours}} =
+             Seshat.unpublish(ctx.lily.id, "writing/hers.md", nil, ctx.andrew)
+
+    assert {:error, %{kind: :seshat_publish_not_yours}} =
+             Seshat.unpublish(ctx.lily.id, "human/andrew/notes.md", nil, ctx.lily.actor)
+
+    assert {:ok, %{path: "human/andrew/notes.md"}} =
+             Seshat.unpublish(ctx.lily.id, "human/andrew/notes.md", "mine", ctx.andrew)
+
+    assert [%{path: "writing/hers.md"}] = Seshat.published(ctx.lily.id)
+  end
+
+  test "a promotion after a publish holds her draft, the front matter's commit no draft", ctx do
+    path = "writing/shared.md"
+    assert run("document_write", %{path: path, content: "To share.\n"}, ctx.lily) =~ path
+    {:ok, %{commit: sha}} = Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor)
+
+    # Her head is the publication's own commit; promoting her latest takes
+    # the draft published, and the copy's words are hers alone.
+    {:ok, p} = Seshat.household_promote(ctx.lily.actor, path, %{})
+    assert p.source =~ "@#{String.slice(sha, 0, 7)}"
+    {:ok, %{content: copy}} = Seshat.household_read(ctx.lily.actor, p.path)
+    refute copy =~ "published: {"
+    assert copy =~ "To share."
+
+    # An unpublish leaves the copy and says so.
+    {:ok, u} = Seshat.unpublish(ctx.lily.id, path, nil, ctx.lily.actor)
+    assert u.copies == [p.path]
+    assert {:ok, _} = Seshat.household_read(ctx.scarlett.actor, p.path)
+  end
+
+  # Non-interference (CLAUDE.md, "How a change is tested"): whatever
+  # sequence of publishes, unpublishes and drafts she makes, her
+  # housemate's view of every commit equals the view computed from the
+  # currently published commits alone.
+  test "a housemate reads exactly the commits published now", ctx do
+    path = "writing/seq.md"
+    {:ok, _} = Seshat.write(ctx.lily.id, path, "v0\n", ctx.lily.actor)
+
+    acts =
+      for i <- 1..14 do
+        Enum.at([:draft, :publish, :unpublish, :draft, :publish], rem(i * 7 + i * i, 5))
+      end
+
+    model =
+      Enum.reduce(Enum.with_index(acts, 1), MapSet.new(), fn {act, i}, public ->
+        case act do
+          :draft ->
+            {:ok, _} = Seshat.write(ctx.lily.id, path, "v#{i}\n", ctx.lily.actor)
+            public
+
+          :publish ->
+            case Seshat.publish(ctx.lily.id, path, nil, nil, ctx.lily.actor) do
+              {:ok, %{commit: c}} -> MapSet.put(public, c)
+              {:error, %{kind: :seshat_publish_already}} -> public
+            end
+
+          :unpublish ->
+            case Seshat.unpublish(ctx.lily.id, path, nil, ctx.lily.actor) do
+              {:ok, _} -> MapSet.new()
+              {:error, %{kind: :seshat_unpublish_not_published}} -> public
+            end
+        end
+      end)
+
+    {:ok, history} = Repos.history({:resident, ctx.lily.id}, path, 100)
+    cite = "#{ctx.lily.slug}:#{path}"
+
+    for %{commit: c} <- history do
+      readable? =
+        match?({:ok, _}, Seshat.household_read_published(ctx.scarlett.actor, "#{cite}@#{c}"))
+
+      assert readable? == MapSet.member?(model, c), "#{c} #{inspect(acts)}"
+    end
   end
 end

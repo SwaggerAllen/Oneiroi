@@ -7,10 +7,14 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   alias Oneiroi.Seshat.Library.EventRecall
   alias Oneiroi.Seshat.Library.Events
   alias Oneiroi.Seshat.Library.NounBook
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Library.Published
 
   @impl true
   def published(resident_id), do: Published.all(resident_id)
+
+  @impl true
+  def platform_matter_strip(text), do: PlatformMatter.strip(text)
 
   @impl true
   def noun_book(resident_id, reader, room), do: NounBook.read(resident_id, reader, room)

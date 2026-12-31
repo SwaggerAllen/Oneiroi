@@ -37,9 +37,12 @@ defmodule Oneiroi.Seshat.Library.Errors do
        remedy:
          "name a commit from the file's history, seven characters or more, or none for its latest draft"},
       {:seshat_publish_already,
-       "that draft is the one published, or an earlier one; only a later draft can be published",
+       "that draft is the one published, or an earlier one; while a file is published only a later draft can be published",
        remedy:
-         "to make an earlier draft public again, restore it (a new commit with its words), then publish that"},
+         "to make an earlier draft public instead, unpublish the file, then publish that draft; or restore it (a new commit with its words) and publish that"},
+      {:seshat_unpublish_not_published,
+       "that file is not published: nothing of it is readable by your housemates to take back",
+       remedy: "list your publications (list, kind published) to see what is published"},
       {:seshat_witness_unnamed,
        "a witness's documents go in a folder named for them, and this witness has no name yet",
        remedy: "set the name you go by in Settings (PUT /v1/me/name), then add the document"},

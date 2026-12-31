@@ -6,9 +6,9 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   copy, `shared/<her slug>/<her path>` (the witness's call).
 
   **Snapshots, never live.** Promoting publishes the commit in her own
-  repository (seshat#85, so `PUBLISHED.md` there is the authorizing
-  record) and copies its words, and only its words: no history, no front
-  matter of hers, no later draft. A later draft stays hers until she
+  repository (seshat/library#20, so the publication recorded there is
+  the authorizing record) and copies its words, and only its words: no
+  history, no front matter of hers or the platform's, no later draft. A later draft stays hers until she
   promotes it again, which refreshes the same copy.
 
   **The copy.** Its front matter carries the provenance (`source:
@@ -52,7 +52,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
          :ok <- Workspace.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
-         {:ok, path, sha, pending} <- published(id, from, attrs["commit"], attrs["note"], actor),
+         {:ok, path, sha} <- published(id, from, attrs["commit"], attrs["note"], actor),
          {:ok, title, words} <- words_at(id, path, sha),
          copy = "shared/#{slug}/#{path}",
          {:ok, _view} <- Workspace.provision_for_write(w) do
@@ -68,7 +68,6 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
       Workspace.under_lock(w, &mirrored(actor, w, &1, snapshot))
       |> thread(actor, w, copy, {title, attrs["task"]})
-      |> line_pending(pending)
     end
   end
 
@@ -207,6 +206,24 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   def unpromote(%Actor{}, _name),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_unpromote_witness)}
 
+  @doc false
+  # Her house copy of `path`, made by a promotion (seshat#99), as its
+  # path in the house: `[copy]`, or none. What an unpublish names as
+  # staying (seshat/library#21).
+  def copies_of(%Actor{kind: :resident, id: id} = actor, path) do
+    with {:ok, w} <- Workspace.participate(actor, :house),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
+         {:ok, view} <- Workspace.read_view(w),
+         copy = "shared/#{slug}/#{path}",
+         text when is_binary(text) <- Workspace.file(view, copy) do
+      [copy]
+    else
+      _none -> []
+    end
+  end
+
+  def copies_of(_actor, _path), do: []
+
   # Her own path or the copy's: either names the one copy.
   defp copy_path(slug, name) do
     name = String.trim(to_string(name))
@@ -223,14 +240,8 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   defp terms_ok(_terms),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_terms)}
 
-  # A publication recorded whose PUBLISHED.md line is pending is one
-  # (seshat/library#7): the copy is made, and its answer says the line is.
-  defp line_pending({:ok, %{} = p}, pending), do: {:ok, Map.put(p, :line_pending, pending)}
-  defp line_pending(other, _pending), do: other
-
   # The commit published: the one named, or her latest draft; one she
-  # published already is promoted as it stands; `pending` when the
-  # publication's line in PUBLISHED.md is not written yet.
+  # published already is promoted as it stands.
   defp published(resident_id, from, commit, note, actor) do
     case Library.published_publish(
            resident_id,
@@ -239,13 +250,13 @@ defmodule Oneiroi.Seshat.Household.Promotions do
            note || "Promoted to the house.",
            actor
          ) do
-      {:ok, %{path: path, commit: sha} = p} ->
-        {:ok, path, sha, Map.get(p, :pending, false)}
+      {:ok, %{path: path, commit: sha}} ->
+        {:ok, path, sha}
 
       {:error, %{kind: :seshat_publish_already}} = already ->
         case Library.published_latest(resident_id, from) do
           nil -> already
-          sha -> {:ok, from, sha, false}
+          sha -> {:ok, from, sha}
         end
 
       refused ->

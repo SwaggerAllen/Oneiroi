@@ -50,7 +50,8 @@ defmodule Oneiroi.SimaQian.Backup do
     # `posts/` is a library folder (Seshat's kinds) and was in no class, so
     # the first resident to publish one would have failed every backup on
     # the stray check.
-    # PUBLISHED.md (seshat#85), which drafts are public, rides with them.
+    # PUBLISHED.md, the old record of what is public, until its migration
+    # takes it out of every repository (seshat/library#23).
     {"writing", ["writing/", "research/", "posts/", "system/", "PUBLISHED.md"]},
     # `memory/` holds the originals of the resident's daily memory, a copy
     # of the source at a pinned commit that nothing writes again (seshat

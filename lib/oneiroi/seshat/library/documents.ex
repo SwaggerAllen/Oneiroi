@@ -29,6 +29,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.WorkFiles
@@ -53,6 +54,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- size_ok(content),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
          {:ok, current} <- held_at(resident_id, files, path),
+         # The platform's own front matter (a publication,
+         # seshat/library#20) is the platform's: kept as it stands.
+         content = kept_matter(current, content, opts),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -174,6 +178,147 @@ defmodule Oneiroi.Seshat.Library.Documents do
         refused -> {:halt, refused}
       end
     end)
+  end
+
+  @doc """
+  The platform's own front-matter keys written into files as they stand
+  at the head (`Oneiroi.Seshat.Library.PlatformMatter`; a publication,
+  seshat/library#20): each `{path, fun}` gives the file's text to `fun`
+  and writes what it answers, recorded as a write by `actor` that keeps
+  the version before's turn and ledger, since the author's words are
+  unchanged (kumbukumbu#84, #134). A path not in the repository, or whose
+  text `fun` leaves as it is, is passed over. Every file goes in one
+  commit with `extra` (a removal), and the index runs after it. Answers
+  the paths written.
+  """
+  @spec write_matter(
+          String.t(),
+          [{String.t(), (String.t() -> String.t())}],
+          Actor.t(),
+          String.t(),
+          list()
+        ) ::
+          {:ok, %{paths: [String.t()]}} | {:error, term()}
+  def write_matter(resident_id, entries, %Actor{} = actor, message, extra \\ []) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
+         {:ok, planned} <- matter_planned(resident_id, files, entries),
+         :ok <- matter_recorded(resident_id, planned, actor) do
+      written = for {path, _old, new, _sha} <- planned, do: {path, new}
+      removed = for {:delete, path, _base} <- extra, do: {path, nil}
+      before = Map.new(planned, fn {path, old, _new, _sha} -> {path, old} end)
+      before = Enum.reduce(removed, before, fn {path, _}, acc -> Map.put(acc, path, :held) end)
+
+      case for({path, _old, new, sha} <- planned, do: {:put, path, new, sha}) ++ extra do
+        [] ->
+          {:ok, %{paths: []}}
+
+        changes ->
+          with {:ok, _} <-
+                 committed(
+                   resident_id,
+                   changes,
+                   message,
+                   actor,
+                   written ++ removed,
+                   before,
+                   :other
+                 ) do
+            _indexed = if written != [], do: after_commit(resident_id, written)
+            {:ok, %{paths: Enum.map(written, &elem(&1, 0))}}
+          end
+      end
+    end
+  end
+
+  defp matter_planned(resident_id, files, entries) do
+    Enum.reduce_while(entries, {:ok, []}, fn {path, fun}, {:ok, acc} ->
+      case held_at(resident_id, files, path) do
+        {:ok, nil} ->
+          {:cont, {:ok, acc}}
+
+        {:ok, old} ->
+          case fun.(old) do
+            ^old -> {:cont, {:ok, acc}}
+            new -> {:cont, {:ok, [{path, old, new, Map.get(files, path)} | acc]}}
+          end
+
+        failed ->
+          {:halt, failed}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      failed -> failed
+    end
+  end
+
+  defp matter_recorded(resident_id, planned, actor) do
+    Enum.reduce_while(planned, :ok, fn {path, old, new, _sha}, :ok ->
+      carried = carried(resident_id, path, old)
+
+      case recorded(
+             Router.dispatch_sited(%Commands.WriteDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: Kinds.kind_of(resident_id, path).kind,
+               hash: hash(new),
+               bytes: byte_size(new),
+               note: nil,
+               session_key: carried.session_key,
+               turn_ref: carried.turn_ref,
+               ledger: carried.ledger
+             })
+           ) do
+        {:ok, _events} -> {:cont, :ok}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
+
+  # A write keeps the platform's keys the file holds and never sets its
+  # own; a copy by reference is its source's bytes (seshat#177).
+  defp kept_matter(nil, content, _opts), do: content
+
+  defp kept_matter(current, content, opts) do
+    if Keyword.get(opts, :source) do
+      content
+    else
+      Enum.reduce(PlatformMatter.keys(), PlatformMatter.strip(content), fn key, text ->
+        case PlatformMatter.get(current, key) do
+          nil -> text
+          value -> PlatformMatter.put(text, key, value)
+        end
+      end)
+    end
+  end
+
+  # The turn and ledger of the version holding `words`, as provenance
+  # reads it (kumbukumbu#101, #134): a written one's, its derived labels
+  # where they were derived again; an adopted one's, the common room;
+  # none known, none, as provenance has none for it either.
+  defp carried(resident_id, path, words) do
+    digest = hash(words)
+    versions = Scope.resident(resident_id, fn -> Tables.versions(path) end)
+
+    case Enum.find(versions, &(&1.act == "written" and &1.hash == digest)) do
+      %{} = v ->
+        id = "#{path}@#{digest}"
+
+        ledger =
+          case Oneiroi.Kumbukumbu.derived_labels(resident_id, "file", [id]) do
+            %{^id => labels} -> Oneiroi.Kumbukumbu.labels_ledger(labels)
+            _none -> v.ledger
+          end
+
+        %{session_key: v.session_key, turn_ref: v.turn_ref, ledger: ledger}
+
+      nil ->
+        if Enum.any?(versions, &(&1.act == "adopted" and &1.hash == digest)),
+          do: %{session_key: nil, turn_ref: nil, ledger: common_room_ledger()},
+          else: %{session_key: nil, turn_ref: nil, ledger: nil}
+    end
   end
 
   @doc "Adopts a file found in the repository under a kind's folder, as it is; its row is brought up to date and an index run asked for."

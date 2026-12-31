@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.PlatformMatterTest do
   @moduledoc """
-  The platform's own front-matter keys (seshat/library#13): one line a
+  The platform's own front-matter keys (seshat/library#20): one line a
   key, the author's front matter and body untouched byte for byte, and a
   strip that gives back exactly what the author wrote.
   """
@@ -84,6 +84,18 @@ defmodule Oneiroi.Seshat.PlatformMatterTest do
     text = "---\ntitle: never closed\n"
     assert PlatformMatter.strip(text) == text
     assert PlatformMatter.strip(PlatformMatter.put(text, "published", @pub)) == text
+  end
+
+  test "an author's own key of the same name is hers" do
+    text = "---\npublished: false\ntitle: T\n---\nbody\n"
+
+    assert PlatformMatter.get(text, "published") == nil
+    assert PlatformMatter.strip(text) == text
+    assert PlatformMatter.delete(text, "published") == text
+    put = PlatformMatter.put(text, "published", @pub)
+    assert put =~ "published: false\n"
+    assert PlatformMatter.get(put, "published") == @pub
+    assert PlatformMatter.strip(put) == text
   end
 
   test "an unreadable value reads as nil" do
