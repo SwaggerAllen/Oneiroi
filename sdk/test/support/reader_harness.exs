@@ -20,8 +20,7 @@ defmodule Oneiroi.SDK.ReaderHarness do
       is answered 200 unless `respond/3` queued answers for its path (a
       status, or a status and curl's exit, the last one standing);
     * the model shim writes a run's answer from `model_writes/3` (a
-      digest, research, a route's reading, drafts and published
-      addresses); a run given nothing to write writes nothing, but a send,
+      digest, research, a route's reading, drafts and reasons); a run given nothing to write writes nothing, but a send,
       which reports every reply it was given sent unless told otherwise;
     * `ONEIROI_CLAUDE` and `node` record the model and the presence
       sender in `models`, naming the profile the run gave the browser;
@@ -51,6 +50,13 @@ defmodule Oneiroi.SDK.ReaderHarness do
 
     write_exec(Path.join(bin, "google-chrome"), chrome_shim(root))
     write_exec(Path.join(bin, "open"), "#!/bin/sh\necho \"open $*\" >> \"#{root}/opened\"\n")
+
+    File.cp!(
+      Path.expand("../fixtures/substack_archive.json", __DIR__),
+      Path.join(root, "archive")
+    )
+
+    File.touch!(Path.join(root, "looks"))
     write_exec(Path.join(bin, "curl"), curl_shim(root))
 
     write_exec(Path.join(bin, "node"), node_shim(root))
@@ -134,7 +140,7 @@ defmodule Oneiroi.SDK.ReaderHarness do
 
   @doc """
   What the model run of `kind` (`digest`, `research`, `route`, `send`,
-  `drafted`, `published`) writes as its answer, as JSON; `nil` for a run
+  `drafted`, `undrafted`) writes as its answer, as JSON; `nil` for a run
   that writes nothing.
   """
   def model_writes(ctx, kind, nil), do: File.rm(Path.join(ctx.root, "writes-#{kind}.json"))
@@ -496,7 +502,8 @@ defmodule Oneiroi.SDK.ReaderHarness do
     ~S"""
     #!/bin/sh
     root="ROOT"
-    cat > /dev/null
+    input="$(cat)"
+    args="$*"
     method=GET
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -508,6 +515,18 @@ defmodule Oneiroi.SDK.ReaderHarness do
       esac
       shift
     done
+    if [ "$url" = "https://strutco.substack.com/api/v1/archive?sort=new&limit=20" ]; then
+      printf x >> "$root/looks"
+      [ -z "$input" ] || exit 1
+      echo "$args" >> "$root/archive-args"
+      cp "$root/archive" "$out"
+      if [ -f "$root/archive-status" ]; then
+        status="$(cat "$root/archive-status")"
+        [ "$status" = 000 ] && exit 7
+        printf '%s' "$status"
+      else printf 200; fi
+      exit 0
+    fi
     path="${url#http://oneiroi.test}"
     if [ "$method" != GET ]; then
       echo "$method $path" >> "$root/posts"
@@ -545,8 +564,11 @@ defmodule Oneiroi.SDK.ReaderHarness do
       *"doing a research pass"*) cp work/research.json "ROOT/model-input-research.json"; writes research work/found.json ;;
       *"along a route"*) cp work/route.json "ROOT/model-input-route.json"; writes route work/landed.json ;;
       *"carry the resident's writing"*)
+        jq -c . work/pieces.json >> "ROOT/piece-runs"
         cp work/pieces.json "ROOT/model-input-pieces.json"
-        writes drafted work/drafted.json; writes published work/published.json ;;
+        writes drafted work/drafted.json
+        writes undrafted work/undrafted.json
+        [ ! -f "ROOT/kill-model" ] || kill -9 $$ ;;
     esac
     exit 0
     """

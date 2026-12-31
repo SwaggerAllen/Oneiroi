@@ -103,6 +103,13 @@ defmodule Oneiroi.SimaQian.ContextFiles do
     end
   end
 
+  @doc """
+  Which of `digests` a run writes and which files `present` holds
+  (sima-qian#99, #102), without writing any: `{:ok, {wanted, kept}}`, the
+  digests in order and the paths kept.
+  """
+  def wanted(digests, present), do: partition(digests, present)
+
   defp export_batch(resident_id, dir, digests, {:ok, paths}) do
     texts = Kumbukumbu.context_texts_export(resident_id, digests)
 

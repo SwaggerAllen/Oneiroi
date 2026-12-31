@@ -26,6 +26,13 @@ the switch to the new client). Built 2026-11-10.
     one, a link to read it in Records, approve or decline with a note;
     **a piece drafted**: the Substack draft's link (never published
     without you).
+  - **A piece the reader couldn't draft** (`piece_not_drafted`, seshat/library#12)
+    shows “The reader tried 3 times and made no draft. The last time, it
+    said:” followed by the last reason as plain text. It warns “There may
+    be an unfinished draft on Substack. Delete it if you find one.” A link
+    opens the piece in Records. Both **Approve again** and **Decline**
+    require a note and use the ordinary review. Approving gives the reader
+    three new tries.
   Answering refreshes the bell and the mail. Work, plugin and kind-gate
   entries still link out to where they are decided.
 - **Chat → Mail** (`#/r/<slug>/chat/mail`, beside Conversation and Sessions):

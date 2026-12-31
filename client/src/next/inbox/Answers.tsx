@@ -17,11 +17,11 @@ import { useAction } from '../state/useAction';
 // for publishing, a plugin slot change she proposed (brain#68; the witness,
 // 2026-11-18, finding no way to accept a proposal from the bell). Every
 // decision carries a note, which she reads first (agathos-daimon#35,
-// xenia#13, seshat#42).
+// xenia#13, seshat#42, seshat/library#12).
 
 /** Whether the bell can answer this entry where it stands. */
 export const answersInPlace = (kind: NeedsYouEntry['kind']) =>
-  kind === 'ask' || kind === 'reply_to_approve' || kind === 'reply_to_send' || kind === 'piece_to_review' || kind === 'piece_to_publish' || kind === 'plugin_proposal';
+  kind === 'ask' || kind === 'reply_to_approve' || kind === 'reply_to_send' || kind === 'piece_to_review' || kind === 'piece_not_drafted' || kind === 'piece_to_publish' || kind === 'plugin_proposal';
 
 /** What was decided, for the bell to keep showing once the item is answered. */
 export interface Answered {
@@ -52,6 +52,7 @@ export function Answer({ entry, onAnswered }: { entry: NeedsYouEntry; onAnswered
     case 'reply_to_send':
       return <ReplyAnswer number={Number(entry.ref)} onAnswered={onAnswered} />;
     case 'piece_to_review':
+    case 'piece_not_drafted':
     case 'piece_to_publish':
       return <PieceAnswer path={String(entry.ref)} onAnswered={onAnswered} />;
     case 'plugin_proposal':
@@ -193,6 +194,7 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
   const done = useDone(onAnswered, draftKey(id, 'bell', 'piece', path));
   const setOverlay = useShell((s) => s.setOverlay);
   const pieces = useQuery({ queryKey: mailKey(id, 'pieces'), queryFn: () => api.pieces(id) });
+  const failed = pieces.data?.not_drafted.find((p) => p.path === path);
   const review = pieces.data?.for_review.find((p) => p.path === path);
   const drafted = pieces.data?.drafted.find((p) => p.path === path) ?? pieces.data?.approved.find((p) => p.path === path);
   const [note, setNote] = useDraft(draftKey(id, 'bell', 'piece', path));
@@ -204,10 +206,16 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
       Read it in Records ›
     </a>
   );
-  if (review)
+  if (review || failed)
     return (
       <div className={css.panel}>
-        {review.last && (
+        {failed && (
+          <>
+            <p className={css.note}>The reader tried 3 times and made no draft. The last time, it said: <em>{failed.failed_reason}</em></p>
+            <p className={css.note}>There may be an unfinished draft on Substack. Delete it if you find one.</p>
+          </>
+        )}
+        {review?.last && (
           <p className={css.note}>
             Last time you {review.last.state === 'declined' ? 'declined it' : 'approved it'}: {review.last.note}
           </p>
@@ -216,7 +224,7 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
         <input id={`piece-note-${path}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Your note to ${name} (needed)`} aria-label={`Your note to ${name}`} />
         <div className={css.row}>
           <button type="button" className={css.primary} disabled={!note.trim() || act.busy} onClick={() => decide('approve')}>
-            Approve
+            {failed ? 'Approve again' : 'Approve'}
           </button>
           <button type="button" className={css.quiet} disabled={!note.trim() || act.busy} onClick={() => decide('decline')}>
             Decline

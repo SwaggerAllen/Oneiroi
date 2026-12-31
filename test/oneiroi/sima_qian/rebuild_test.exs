@@ -11,6 +11,7 @@ defmodule Oneiroi.SimaQian.RebuildTest do
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Git
+  alias Oneiroi.SimaQian.Rebuild
 
   setup do
     a = Fixtures.account!()
@@ -36,6 +37,35 @@ defmodule Oneiroi.SimaQian.RebuildTest do
       |> Path.join("records/events/2026-10-26.jsonl")
       |> File.read!()
       |> String.split("\n", trim: true)
+
+  # sima-qian#102: a day too large for one call is written in parts, and
+  # the restore reads every part back as the day's lines.
+  test "a day written in parts is rebuilt line for line, and the rebuilt resident re-exports it",
+       %{r: r, b: b, actor: actor, bare: bare, out: out} do
+    bound = r.id |> Backup.dir() |> lines() |> Enum.map(&(byte_size(&1) + 1)) |> Enum.max()
+    configure(%{{:sima_qian, :commit_file_bytes} => bound})
+    {:ok, 3} = Oneiroi.AgathosDaimon.mint_id(r.id, "bookmark", actor)
+    Clock.Fake.advance(120)
+    {:ok, _} = Oneiroi.SimaQian.backup(r.id, actor)
+
+    working = Backup.dir(r.id)
+    parts = Path.wildcard(Path.join(working, "records/events/2026-10-26*.jsonl"))
+    assert length(parts) > 1
+    assert Enum.all?(parts, &(File.stat!(&1).size <= bound))
+    {:ok, source} = Rebuild.read_lines(working)
+    assert Enum.map(source, & &1["sequence"]) == Enum.to_list(1..length(source))
+
+    importer = Actor.new(:witness, b.id)
+
+    assert {:ok, %{id: id, attestation: :held, events: events}} =
+             Oneiroi.SimaQian.rebuild(bare, b.id, importer)
+
+    assert events == length(source)
+    Clock.Fake.advance(120)
+    assert {:ok, _} = Export.write(id, out)
+    {:ok, rebuilt} = Rebuild.read_lines(out)
+    assert Enum.take(rebuilt, length(source)) == source
+  end
 
   test "the rebuilt resident is new, placed with the importing witness, and re-exports the same lines plus its own",
        %{
