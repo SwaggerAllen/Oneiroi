@@ -224,7 +224,7 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:write,
     summary:
-      "Write a file through the flow; the path says the kind; the index runs; `note` is what you say of this version (seshat#54), and a write to a path you hold a lease on renews it (seshat#55)",
+      "Write a file through the flow; the path says the kind; `note` is what you say of this version (seshat#54), and a write to a path you hold a lease on renews it (seshat#55). It answers once the file and its own row are written (title, status, hash, citations); indexing for search follows in a job, so a search may miss the new words for a moment (seshat/library#5)",
     parameters: [id: [in: :path, type: :string], path: [in: :path, type: :string]],
     request_body:
       {"the file", "application/json",
@@ -253,7 +253,7 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:paste,
     summary:
-      "Paste a conversation of yours with another person into her human-correspondence/ (seshat#65): `with` (whom it is with) and an optional `title` start a new document, never over one there; `path` names one there to add to, under a dated heading (seshat#66). Written as you with a note; the index runs",
+      "Paste a conversation of yours with another person into her human-correspondence/ (seshat#65): `with` (whom it is with) and an optional `title` start a new document, never over one there; `path` names one there to add to, under a dated heading (seshat#66). Written as you with a note; it answers once the file and its own row are written, and indexing for search follows in a job (seshat/library#5)",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the paste", "application/json",
