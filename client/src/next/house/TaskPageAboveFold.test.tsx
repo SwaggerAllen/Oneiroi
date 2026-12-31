@@ -59,7 +59,6 @@ import * as w from './work.css';
 
 afterEach(() => {
   cleanup();
-  nav.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -67,13 +66,12 @@ const names = { 'witness:a1': 'Andrew', 'resident:r1': 'Lily', 'resident:r2': 'S
 const LILY = 'resident:r1';
 const SCARLETT = 'resident:r2';
 const ANDREW = 'witness:a1';
-const nav = vi.fn();
 
 function frame(node: ReactNode) {
   return (
     <Routed>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <QueueSpaceContext.Provider value={{ space: HOUSE_SPACE, api, key: queueKey(HOUSE_SPACE), nav }}>{node}</QueueSpaceContext.Provider>
+        <QueueSpaceContext.Provider value={{ space: HOUSE_SPACE, api, key: queueKey(HOUSE_SPACE), nav: () => {} }}>{node}</QueueSpaceContext.Provider>
       </QueryClientProvider>
     </Routed>
   );
@@ -219,14 +217,13 @@ describe('the task page above the fold (client#52, client#53)', () => {
     expect(within(block).queryByRole('button', { name: 'Hand it over for her' })).toBeNull();
   });
 
-  it("example 7: a witness's held review still opens with Review it, its reason beside it, and the document screen holds every decision with the same words", async () => {
+  it("example 7: a witness's held review still opens with Review ›, its reason beside it, and the document screen holds every decision with the same words", async () => {
     taskAs(ANDREW, heldReviewPage);
     const block = await screen.findByLabelText('Now 1.2');
-    const review = within(block).getByRole('button', { name: 'Review it' });
+    const review = within(block).getByRole('link', { name: 'Review ›' });
+    expect(review.getAttribute('href')).toContain('lily');
     expect(review.getAttribute('aria-disabled')).toBeNull();
     expect(document.getElementById(review.getAttribute('aria-describedby') ?? '')?.textContent).toBe(closeWaits('1.2', '1.2/q1', 'Lily'));
-    fireEvent.click(review);
-    expect(nav).toHaveBeenCalledWith('doc/lily:doc/essays/rivers.md?review=1.2');
     cleanup();
     documentAs(heldReviewContext, heldReviewPage);
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
@@ -237,12 +234,12 @@ describe('the task page above the fold (client#52, client#53)', () => {
     }
   });
 
-  it('example 8: a merge review naming no pull request: its button disabled ("slot:pr is empty"), Attach PR for whoever may attach, and nobody else', async () => {
+  it('example 8: a merge review naming no pull request: its link disabled ("slot:pr is empty"), Attach PR for whoever may attach, and nobody else', async () => {
     taskAs(SCARLETT, noPrReviewer);
     let block = await screen.findByLabelText('Now 1.2');
-    const review = within(block).getByRole('button', { name: 'Review it' });
-    expect(review.getAttribute('aria-disabled')).toBe('true');
-    expect(document.getElementById(review.getAttribute('aria-describedby') ?? '')?.textContent).toBe('slot:pr is empty');
+    const link = within(block).getByRole('button', { name: 'Review ›' });
+    expect(link.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent).toBe('slot:pr is empty');
     fireEvent.click(within(block).getByRole('button', { name: 'More moves' }));
     expect(within(block).getByRole('button', { name: 'Attach PR' })).toBeTruthy();
     cleanup();

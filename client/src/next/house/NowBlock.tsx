@@ -107,7 +107,7 @@ const MOVES: Record<string, Move> = {
 const ROW = ['ask', 'block', 'take', 'finish', 'reopen'];
 const MORE = ['fail', 'skip', 'assign', 'hand_off', 'own_layer', 'attach_pr', 'waive', 'unwaive', 'runs_back', 'withdraw_close'];
 const PRIMARY = ['take', 'finish', 'reopen'];
-/** Decisions made on the document screen whose holds also appear beside Review it. */
+/** A review's decisions are on its document's screen: here they make the link Review ›. */
 const DECISIONS = ['approve', 'changes', 'declined', 'waive'];
 
 /** A resident's step's runs since it last moved (sunna#101, #106), said in the give-back's form. */
@@ -125,17 +125,17 @@ function RunsCount({ a }: { a: QueueActivity }) {
 }
 
 /**
- * Review it binds a viewer's live review even when the list gives her
- * no decisions (client#182). The list still supplies all decision holds.
- * Only an unfilled document slot disables navigation.
+ * The link to the step's document: Review › for a review whose decisions
+ * the list gives the viewer, Open document otherwise. It is navigation,
+ * never held by the list: what holds the decision shows beside it. The
+ * one disabled case is a document not filled yet ("slot:pr is empty").
  */
-export function DocLink({ a, list, prefix, me }: { a: QueueActivity; me: string; list: QueueAction[] | null; prefix: string }) {
+export function DocLink({ a, list, prefix }: { a: QueueActivity; list: QueueAction[] | null; prefix: string }) {
   const nav = useWorkNav();
   if (!a.artifact) return null;
   const decisions = (list ?? []).filter((x) => DECISIONS.includes(x.action));
-  const live = a.view === 'ready' || a.view === 'active';
-  const review = a.type === 'review' && (decisions.length > 0 || (live && a.assignee === me));
-  const label = review ? 'Review it' : 'Open document';
+  const review = a.type === 'review' && decisions.length > 0;
+  const label = review ? 'Review ›' : 'Open document';
   const holds = [...new Set(decisions.filter((x) => !x.enabled).flatMap((x) => x.reasons.map((r) => r.words)))];
   if (a.artifact.startsWith('slot:'))
     return (
@@ -152,23 +152,17 @@ export function DocLink({ a, list, prefix, me }: { a: QueueActivity; me: string;
   const target = review ? workPath.reviewIt(a.artifact, a.act_id) : workPath.doc(a.artifact);
   return (
     <>
-      {review ? (
-        <button type="button" className={css.primary} aria-describedby={holds.length ? `${prefix}-holds` : undefined} onClick={() => nav(target)}>
-          {label}
-        </button>
-      ) : (
-        <a
-          className={css.secondary}
-          href={workHref(target)}
-          aria-describedby={holds.length ? `${prefix}-holds` : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            nav(target);
-          }}
-        >
-          {label}
-        </a>
-      )}
+      <a
+        className={review ? css.primary : css.secondary}
+        href={workHref(target)}
+        aria-describedby={holds.length ? `${prefix}-holds` : undefined}
+        onClick={(e) => {
+          e.preventDefault();
+          nav(target);
+        }}
+      >
+        {label}
+      </a>
       {holds.length > 0 && (
         <span id={`${prefix}-holds`} className={css.meta}>
           {holds.join(' ')}
@@ -245,7 +239,7 @@ export function StepButtons({ page, a, list, names, overview, prefix, flat = fal
   return (
     <>
       <div className={w.moveRow}>
-        {link && <DocLink a={a} me={overview.me} list={list} prefix={prefix} />}
+        {link && <DocLink a={a} list={list} prefix={prefix} />}
         {row.map(button)}
         {rest.length > 0 && (
           <button type="button" className={css.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
@@ -358,7 +352,7 @@ export function NowBlock({ page, a, names, overview, head = true, openStep = tru
       {list === null ? (
         <>
           <div className={w.moveRow}>
-            <DocLink a={a} me={overview.me} list={null} prefix={prefix} />
+            <DocLink a={a} list={null} prefix={prefix} />
           </div>
           <p className={css.note}>{NO_ACTIONS}</p>
         </>
@@ -368,7 +362,7 @@ export function NowBlock({ page, a, names, overview, head = true, openStep = tru
             {a.act_id} is {holder}'s
           </p>
           <div className={w.moveRow}>
-            <DocLink a={a} me={overview.me} list={list} prefix={prefix} />
+            <DocLink a={a} list={list} prefix={prefix} />
           </div>
         </>
       ) : (
