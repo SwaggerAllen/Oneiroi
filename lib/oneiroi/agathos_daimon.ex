@@ -157,6 +157,10 @@ defmodule Oneiroi.AgathosDaimon do
   @spec names([String.t()]) :: %{String.t() => String.t()}
   defexport(names(ids), do: Residents.names(ids))
 
+  @doc "Residents' slugs by id, `%{id => slug}`, those that exist: a house's mention handles (gaia#89), a cross-tenant read under the platform scope by name."
+  @spec slugs([String.t()]) :: %{String.t() => String.t()}
+  defexport(slugs(ids), do: Residents.slugs(ids))
+
   @doc "The residents an account witnesses, as rows."
   @spec for_witness(String.t()) :: [Oneiroi.AgathosDaimon.Store.Resident.t()]
   defexport(for_witness(account_id), do: Residents.for_witness(account_id))

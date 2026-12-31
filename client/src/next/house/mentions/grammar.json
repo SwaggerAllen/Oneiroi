@@ -1,0 +1,504 @@
+{
+  "about": "seshat/turns#4's one grammar: each text, who the house's mention reader names (named, Mentions.named_among: members by id, every one for @all) and what the task mention reader finds (TaskMentions.parse: bare @T<n> numbers, sessions and coders as [number, resident id] or [number, {unknown: word}], plain resident ids). Numbers are strings, since one is too large for a JavaScript number. In a house thread a post reaches named and the @T forms; in a task's thread plain residents reach their sessions on it, the witnesses in named are notified, and the @T forms as seshat/turns#3 says. Run by test/oneiroi/seshat/mention_grammar_test.exs and client/src/next/house/mentions/grammar.test.ts; a row they disagree on fails each.",
+  "members": [
+    {
+      "kind": "resident",
+      "id": "lily",
+      "name": "Lily",
+      "handles": [
+        "lily",
+        "Lily"
+      ]
+    },
+    {
+      "kind": "resident",
+      "id": "scarlett",
+      "name": "Scarlett",
+      "handles": [
+        "scarlett",
+        "Scarlett"
+      ]
+    },
+    {
+      "kind": "witness",
+      "id": "andrew",
+      "name": "Andrew",
+      "handles": [
+        "Andrew",
+        "andrew"
+      ]
+    },
+    {
+      "kind": "witness",
+      "id": "mary",
+      "name": "Mary Ann",
+      "handles": [
+        "Mary Ann",
+        "mary-ann"
+      ]
+    },
+    {
+      "kind": "witness",
+      "id": "unnamed",
+      "name": "Lily's witness",
+      "handles": [
+        "Lily's witness"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "text": "Thanks @scarlett's note",
+      "named": [
+        "scarlett"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": [
+        "scarlett"
+      ]
+    },
+    {
+      "text": "(@scarlett)",
+      "named": [
+        "scarlett"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": [
+        "scarlett"
+      ]
+    },
+    {
+      "text": "@scarlett-x",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "allen@scarlett",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@@scarlett",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "é@lily",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "-@lily",
+      "named": [
+        "lily"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Lily",
+      "named": [
+        "lily"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": [
+        "lily"
+      ]
+    },
+    {
+      "text": "`@lily` in a code span",
+      "named": [
+        "lily"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": [
+        "lily"
+      ]
+    },
+    {
+      "text": "lily@example.com",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@scarlett́",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@lily‿",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@lily_",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@lily2",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Andrew and @mary-ann",
+      "named": [
+        "andrew",
+        "mary"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Mary Ann, are you there?",
+      "named": [
+        "mary"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Mary Annie",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Mary",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@Lily's witness, hello",
+      "named": [
+        "lily",
+        "unnamed"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": [
+        "lily"
+      ]
+    },
+    {
+      "text": "@all",
+      "named": [
+        "lily",
+        "scarlett",
+        "andrew",
+        "mary",
+        "unnamed"
+      ],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@all-x",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9",
+      "named": [],
+      "bare": [
+        "9"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@t9",
+      "named": [],
+      "bare": [
+        "9"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T90",
+      "named": [],
+      "bare": [
+        "90"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9.",
+      "named": [],
+      "bare": [
+        "9"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9x",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "x@T9",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9 and @T9 again",
+      "named": [],
+      "bare": [
+        "9"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          {
+            "unknown": ""
+          }
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-!",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          {
+            "unknown": ""
+          }
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9- ok",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          {
+            "unknown": ""
+          }
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-lily's",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          "lily"
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-Lily",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          "lily"
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-lily-coder",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [
+        [
+          "9",
+          "lily"
+        ]
+      ],
+      "plain": []
+    },
+    {
+      "text": "@T9-lily-coder's",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [
+        [
+          "9",
+          "lily"
+        ]
+      ],
+      "plain": []
+    },
+    {
+      "text": "@T9-lily-coders",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          {
+            "unknown": "lily-coders"
+          }
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-nobody",
+      "named": [],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          {
+            "unknown": "nobody"
+          }
+        ]
+      ],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9-nobody-coder",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [
+        [
+          "9",
+          {
+            "unknown": "nobody"
+          }
+        ]
+      ],
+      "plain": []
+    },
+    {
+      "text": "@T9-scarlett and @lily",
+      "named": [
+        "lily"
+      ],
+      "bare": [],
+      "sessions": [
+        [
+          "9",
+          "scarlett"
+        ]
+      ],
+      "coders": [],
+      "plain": [
+        "lily"
+      ]
+    },
+    {
+      "text": "@T٣",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T9٣",
+      "named": [],
+      "bare": [],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    },
+    {
+      "text": "@T99999999999999999999",
+      "named": [],
+      "bare": [
+        "99999999999999999999"
+      ],
+      "sessions": [],
+      "coders": [],
+      "plain": []
+    }
+  ]
+}
