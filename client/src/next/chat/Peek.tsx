@@ -101,7 +101,7 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
         </span>
         {followed.data?.resolved && !wholeThread && !individualRow && (
           <span>
-            {pin && <span className={css.path}>Showing {pin.slice(0, 12)} </span>}
+            {pin && <span className={css.path}>{citation.pin ? 'Cited at' : 'Showing'} {pin.slice(0, 12)} </span>}
             <CopyCitation header scope={citation.slug} {...parts} pin={pin} />
           </span>
         )}

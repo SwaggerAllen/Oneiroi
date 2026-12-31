@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { CopyCitation } from '../shell/CopyCitation';
-import type { QueueRecord } from '../../api/client';
+import { whyFailed, type QueueRecord } from '../../api/client';
 import { useQueueSpace } from './queueSpace';
 import { spaceApi, spaceRoot, type Space } from './space';
 
@@ -9,7 +9,9 @@ type Target = { kind: string; target: string | number | null; pin?: string | nul
 
 export function SpaceCopy({ space, ...target }: Target & { space: Space }) {
   const shelf = useQuery({ queryKey: [...spaceRoot(space), 'name'], queryFn: () => spaceApi(space).shelf(0), staleTime: 60000 });
-  return <CopyCitation scope={space.kind + '/' + (shelf.data?.slug ?? '')} {...target} />;
+  const name = space.kind === 'house' ? 'the house shelf' : 'the succession shelf';
+  const scopeReason = shelf.isPending ? `Reading ${name}…` : shelf.isError ? `Couldn't read ${name} — ${whyFailed(shelf.error)}` : undefined;
+  return <CopyCitation scopeReason={scopeReason} scope={space.kind + '/' + (shelf.data?.slug ?? '')} {...target} />;
 }
 
 export function QueueCopy(props: Target) {

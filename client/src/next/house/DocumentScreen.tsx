@@ -155,7 +155,7 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
       {refused && revision && (
         <p className={css.refused}>
           The revision at {short(revision)} could not be shown
-          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}. Approval at it stays off.
+          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}.{bound && ' Approval at it stays off.'}
         </p>
       )}
       {headNow && opened && <HeadMoved head={headNow} opened={opened} before={read.data?.content ?? ''} path={place?.path ?? ''} house={!!place?.house} residentId={residentId} onReread={reread} />}

@@ -55,6 +55,8 @@ describe('following a chip', () => {
     expect(screen.getByText('cited at abc1234; changed since; @abc1234 reads the cited version')).toBeTruthy();
     expect(follow).toHaveBeenCalledWith('r1', 'lily:writing/old@abc1234');
     await screen.findByText('Now.');
+    expect(screen.getByText('Cited at abc1234')).toBeTruthy();
+    expect(screen.queryByText('Showing abc1234')).toBeNull();
     expect(read).toHaveBeenLastCalledWith('r1', 'writing/new.md');
     expect(await screen.findByRole('button', { name: 'Copy citation lily@home.example:writing/old.md@abc1234' })).toBeTruthy();
   });

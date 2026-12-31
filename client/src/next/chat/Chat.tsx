@@ -1,7 +1,7 @@
 import { CopyCitation } from '../shell/CopyCitation';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../../api/client';
+import { api, whyFailed } from '../../api/client';
 import { MailThreadCard } from '../inbox/Mail';
 import { mailThreads, wokeFor } from '../inbox/mailThreads';
 import { residentsKey } from '../state/keys';
@@ -97,6 +97,7 @@ export function Chat({
   // still belongs to its resident, whose slug Boot has already read.
   const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents, enabled: !!session });
   const subject = useSubject();
+  const scopeReason = !session ? undefined : residents.isPending ? 'Reading residents…' : residents.isError ? "Couldn't read residents — " + whyFailed(residents.error) : undefined;
   const slug = session ? residents.data?.find(r => r.id === residentId)?.slug ?? '' : subject.slug;
   const reacts = useReacts(residentId, chat.key);
   const presence = usePresence();
@@ -348,6 +349,7 @@ export function Chat({
               key={m.cursor ?? `${m.turn_ref}-${i}`}
               m={m}
               slug={slug}
+              scopeReason={scopeReason}
               unreadRule={i === firstUnread}
               domainRule={breaks.has(i) ? (breaks.get(i) ?? 'common room') : null}
               onCite={openCite}
@@ -528,6 +530,7 @@ const firstWords = (text: string) => {
 export function MessageView({
   m,
   slug,
+  scopeReason,
   unreadRule,
   domainRule,
   onCite,
@@ -537,6 +540,7 @@ export function MessageView({
 }: {
   m: Message;
   slug?: string;
+  scopeReason?: string;
   unreadRule: boolean;
   domainRule: string | null;
   onCite: (c: Citation) => void;
@@ -563,7 +567,7 @@ export function MessageView({
     </>
   );
 
-  const copy = <CopyCitation scope={slug} kind="transcript" target={m.turn_ref && m.session_key ? `${m.session_key}/${m.turn_ref}` : null} />;
+  const copy = <CopyCitation scope={slug} scopeReason={scopeReason} kind="transcript" target={m.turn_ref && m.session_key ? `${m.session_key}/${m.turn_ref}` : null} />;
   if (m.role === 'user') {
     return (
       <>

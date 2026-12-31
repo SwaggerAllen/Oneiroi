@@ -19,7 +19,7 @@ export const button = style({
   color: vars.color.textMuted,
   background: 'transparent',
   ':hover': { background: vars.color.surfaceRaised, color: vars.color.text },
-  ':disabled': { cursor: 'help', color: vars.color.textFaint },
+  selectors: { '&[aria-disabled="true"]': { cursor: 'help', color: vars.color.textFaint } },
   '@media': { [wide + ' and (hover: hover) and (pointer: fine)']: { minHeight: 32, minWidth: 32 } },
 });
 export const row = style({
@@ -29,6 +29,7 @@ export const row = style({
     },
   },
 });
+export const visuallyHidden = style({ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' });
 export const notice = style({
   position: 'fixed',
   bottom: 'max(80px, env(safe-area-inset-bottom))',

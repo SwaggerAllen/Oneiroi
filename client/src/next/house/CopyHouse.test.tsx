@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { me } from '../../stories/data';
 import { LILY } from '../../stories/env';
-import { fail, installApi, type ApiMocks } from '../../stories/mockApi';
+import { fail, installApi, PENDING, type ApiMocks } from '../../stories/mockApi';
 import { SubjectContext } from '../state/resident';
 import { StepChat } from '../succession/Thread';
 import { thread as entries } from '../succession/storyData';
@@ -105,7 +105,7 @@ it('1. Document at the shown head', async () => {
   vi.useFakeTimers();
   await act(async () => control.click());
   expect(write).toHaveBeenCalledWith(text);
-  const notice = document.querySelector('[aria-live="polite"]:not(:empty)');
+  const notice = screen.getByText('Copied');
   act(() => vi.advanceTimersByTime(4999));
   expect(notice?.textContent).toBe('Copied ' + text);
   act(() => vi.advanceTimersByTime(1));
@@ -115,6 +115,12 @@ it('1. Document at the shown head', async () => {
 it('2. Older version on screen', async () => {
   documentView('9f31c2a', '@9f31c2a');
   await copy(house + 'doc/' + path + '@9f31c2a');
+});
+
+it('reports a failed pinned read without referring to approval outside a review', async () => {
+  show(<DocumentScreen citation={house + 'doc/' + path + '@9f31c2a'} onBack={vi.fn()} />, { householdRead: fail(404, 'Missing revision') });
+  expect(await screen.findByText(/The revision at 9f31c2a could not be shown.*Missing revision/)).toBeTruthy();
+  expect(screen.queryByText(/Approval at it stays off/)).toBeNull();
 });
 
 it('4. Task, step, question: no pin', async () => {
@@ -195,8 +201,16 @@ it('11. Disabled with a reason', async () => {
   const user = userEvent.setup();
   const write = vi.spyOn(navigator.clipboard, 'writeText');
   const control = await screen.findByRole('button', { name: 'Copy citation', description: 'No commit loaded for this view; reload' });
-  expect(control.hasAttribute('disabled')).toBe(true);
+  expect(control.getAttribute('aria-disabled')).toBe('true');
+  for (let i = 0; i < 10 && document.activeElement !== control; i++) await user.tab();
+  expect(document.activeElement).toBe(control);
+  const description = document.getElementById(control.getAttribute('aria-describedby')!);
+  expect(description?.hidden).toBe(true);
+  expect(control.parentElement?.contains(description)).toBe(false);
+  await user.keyboard('{Enter}');
+  expect(description?.hidden).toBe(false);
   await user.click(control);
+  expect(description?.hidden).toBe(false);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -245,11 +259,25 @@ it('16. No server name', async () => {
   show(view, { ...mocks, me: { ...me, server: null } });
   const reason = 'This server has no name yet (APSU_SERVER_NAME), so no citation can be formed';
   await waitFor(() => expect(screen.getAllByTitle(reason)).toHaveLength(2));
+  for (const control of screen.getAllByTitle(reason)) expect(control.getAttribute('aria-disabled')).toBe('true');
   await copy(pr);
   cleanup();
   show(view, { ...mocks, me: fail(403, 'Account unavailable') });
   await waitFor(() => expect(screen.getAllByTitle(/Couldn't read your account.*Account unavailable/)).toHaveLength(2));
+  for (const control of screen.getAllByTitle(/Couldn't read your account/)) expect(control.getAttribute('aria-disabled')).toBe('true');
   expect(screen.queryByTitle(reason)).toBeNull();
+});
+
+it.each([
+  { householdShelf: PENDING, description: /Reading the house shelf…/ },
+  { householdShelf: fail(403, 'Shelf unavailable'), description: /Couldn't read the house shelf.*Shelf unavailable/ },
+] as const)('16. Shelf read $description', async ({ householdShelf, description }) => {
+  show(<DocumentScreen citation={house + 'doc/' + path} onBack={vi.fn()} />, {
+    householdShelf, householdRead: { ...weekDoc, path, commit: head },
+  });
+  const control = await screen.findByRole('button', { name: 'Copy citation', description });
+  expect(control.getAttribute('aria-disabled')).toBe('true');
+  expect(screen.queryByTitle('This house has no name for citations yet')).toBeNull();
 });
 
 it('18. No false success', async () => {
@@ -270,7 +298,7 @@ it('18. No false success', async () => {
   await waitFor(() => expect(screen.getAllByTitle("This id isn't a valid citation")).toHaveLength(2));
   const disabled = [...screen.getAllByTitle("This id isn't a valid citation"), screen.getByTitle('No commit loaded for this view; reload')];
   for (const control of disabled) {
-    expect(control.hasAttribute('disabled')).toBe(true);
+    expect(control.getAttribute('aria-disabled')).toBe('true');
     await user.click(control);
   }
   expect(write).not.toHaveBeenCalled();
@@ -338,11 +366,11 @@ it('no citation for an unopened Work thread, or a house with no name', async () 
   const tasks = structuredClone(workThreads.tasks);
   tasks[0].thread.last_at = null;
   show(<WorkChat overview={overview} thread={null} />, { householdWorkThreads: { tasks, commit: head } });
-  expect((await screen.findAllByTitle("This id isn't a valid citation"))[0].hasAttribute('disabled')).toBe(true);
+  expect((await screen.findAllByTitle("This id isn't a valid citation"))[0].getAttribute('aria-disabled')).toBe('true');
   expect(screen.queryByLabelText('Copy citation ' + house + 'thread/work-task-1@' + head)).toBeNull();
   cleanup();
   show(<TaskPage number={1} overview={overview} names={{}} />, { householdShelf: { ...named, slug: null } });
-  expect((await screen.findAllByTitle('This house has no name for citations yet'))[0].hasAttribute('disabled')).toBe(true);
+  expect((await screen.findAllByTitle('This house has no name for citations yet'))[0].getAttribute('aria-disabled')).toBe('true');
 });
 
 it('slots never copy an unresolved whole thread, a succession reply or a missing target', async () => {
@@ -357,7 +385,7 @@ it('slots never copy an unresolved whole thread, a succession reply or a missing
     cleanup();
   }
   show(<WorkRecords overview={overview} names={{}} />, { queueRecords: slots('slot:design', null, null) });
-  expect((await screen.findByTitle("This id isn't a valid citation")).hasAttribute('disabled')).toBe(true);
+  expect((await screen.findByTitle("This id isn't a valid citation")).getAttribute('aria-disabled')).toBe('true');
 });
 
 it('the house document bar and sheet copy the loaded thread and replies', async () => {

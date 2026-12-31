@@ -1,3 +1,4 @@
+import { CopyAnnouncements } from '../shell/CopyCitation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -69,7 +70,7 @@ it('History cites each version and disables an uncommitted row', async () => {
   });
   await copy('notes/the-lake.md@9f31c2a');
   expect(await copyButton('notes/the-lake.md@c47d0e1')).toBeTruthy();
-  expect(screen.getByTitle("This version isn't committed yet").hasAttribute('disabled')).toBe(true);
+  expect(screen.getByTitle("This version isn't committed yet").getAttribute('aria-disabled')).toBe('true');
 });
 
 it('uses the outside key even when the library added an extension', async () => {
@@ -95,7 +96,7 @@ it('6. Transcript turn', async () => {
     {},
   );
   await copy('transcript/main-1/t-2');
-  expect(screen.getByTitle('This turn has no id loaded; reload').hasAttribute('disabled')).toBe(true);
+  expect(screen.getByTitle('This turn has no id loaded; reload').getAttribute('aria-disabled')).toBe('true');
   expect(document.querySelector('details')?.open).toBe(false);
 });
 
@@ -143,14 +144,18 @@ const memory = {
 
 it('12. Keyboard and phone', async () => {
   const user = userEvent.setup();
-  show(<Memory onBack={vi.fn()} />, memory);
+  show(<CopyAnnouncements><Memory onBack={vi.fn()} /></CopyAnnouncements>, memory);
   const button = await copyButton('bookmark/42');
   for (let i = 0; i < 15 && document.activeElement !== button; i++) await user.tab();
   expect(document.activeElement).toBe(button);
+  const region = document.querySelector('[aria-live="polite"]');
+  expect(region?.textContent).toBe('');
+  expect(button.parentElement?.contains(region)).toBe(false);
   await user.keyboard('{Enter}');
   expect(await navigator.clipboard.readText()).toBe('lily@home.example:bookmark/42');
   expect(document.activeElement).toBe(button);
-  expect(document.querySelector('[aria-live="polite"]:not(:empty)')?.textContent).toBe('Copied lily@home.example:bookmark/42');
+  expect(document.querySelector('[aria-live="polite"]')).toBe(region);
+  expect(region?.textContent).toBe('Copied lily@home.example:bookmark/42');
 });
 
 it('13. Outside repository document', async () => {
@@ -163,7 +168,7 @@ it('13. Outside repository document', async () => {
   await copy('web/123456789abcdef0@a1b2c3d');
   cleanup();
   viewer(path, null, upstream);
-  expect((await screen.findByTitle("No commit of this resident's repository loaded for this copy; reload")).hasAttribute('disabled')).toBe(true);
+  expect((await screen.findByTitle("No commit of this resident's repository loaded for this copy; reload")).getAttribute('aria-disabled')).toBe('true');
 });
 
 it("19. A day's rows", async () => {

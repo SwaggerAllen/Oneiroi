@@ -1233,7 +1233,10 @@ history and edit stay theirs).
   **+ Start a task from this** (New task with it filled in) and **Add to
   task ▾**: search the open tasks, pick one, choose its role (an empty
   slot, which fills it, or a source), **Add to #N**.
-- **The document** in the voice's serif.
+- **The document** in the voice's serif. With no review bound, a pinned
+  address opens the words at that pin. If the read fails or cannot confirm
+  that revision, the screen says why, shows no substitute words and says
+  nothing about approval. An unpinned address opens the current words.
 - **The floating bar** at its foot: the thread's row (how many posts, the
   last one and whose, "also in the house" when her document is shared
   there; it opens the thread) and, when a review of this document is open

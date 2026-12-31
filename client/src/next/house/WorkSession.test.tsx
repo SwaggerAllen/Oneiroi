@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
-import { installApi, type ApiMocks } from '../../stories/mockApi';
+import { me } from '../../stories/data';
+import { fail, PENDING, installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { Sessions } from '../chat/Sessions';
 import { schedule, session } from '../chat/storyData';
@@ -55,6 +56,16 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+it.each([
+  { residents: PENDING, description: /Reading residents…/ },
+  { residents: fail(403, 'List unavailable'), description: /Couldn't read residents.*List unavailable/ },
+] as const)('16. Work chat residents read $description', async ({ residents, description }) => {
+  mount('#/work/chat/session/1/r1', { residents, me: { ...me, server: 'home.example' }, transcriptPage: workTranscript, queueTask: taskPageQuestions });
+  const controls = await screen.findAllByRole('button', { name: 'Copy citation', description });
+  for (const control of controls) expect(control.getAttribute('aria-disabled')).toBe('true');
+  expect(screen.queryByTitle("This id isn't a valid citation")).toBeNull();
 });
 
 describe("a task's sessions in Work's Chat (client#180)", () => {
