@@ -104,12 +104,12 @@ export const workPath = {
    */
   reviewIt: (artifact: string, act: string): string => workPath.doc(artifact, act),
   /** Work's Chat, a thread open in it, filtered (client#34). */
-  chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${threadText(thread)}` : 'chat', filters),
+  chat: (thread?: string | null, filters: { task?: number | null; events?: 1 } = {}) => withQuery(thread ? `chat/${threadText(thread)}` : 'chat', filters),
   /** A task's session in Work's Chat (client#43): a resident's by her id, or `worker`. */
   session: (task: number, who: string) => `chat/session/${task}/${routeText(who)}`,
   /** Work's Questions, filtered to a task and a status (client#34, sunna#197): open, answered, withdrawn or superseded. */
   questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
-  /** Work's Records, filtered to a task (client#35, #36). */
+  /** Work's Records, filtered to a task (client#35, client#85). */
   records: (filters: { task?: number | null } = {}) => withQuery('records', filters),
   /** Triage (client#44), under Backlog: with `all`, every decision, not the last seven days'. */
   triage: (all = false) => withQuery('triage', { all: all ? 'true' : null }),

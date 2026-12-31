@@ -1,4 +1,4 @@
-import { style } from '@vanilla-extract/css';
+import { globalStyle, style } from '@vanilla-extract/css';
 import { font, radius, vars, wide } from '../theme/contract.css';
 
 /**
@@ -100,3 +100,19 @@ export const sendToSelect = style({
   maxWidth: '100%',
 });
 export const sendToHint = style({ font: `500 11px ${font.mono}`, color: vars.color.textFaint });
+
+// Task history uses the same spacing as replies, with a quiet rule and
+// indivisible step and pin tokens for narrow displays (client#80).
+export const feed = style({ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0, overflowAnchor: 'none' });
+export const article = style({ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, overflowWrap: 'anywhere' });
+export const event = style({
+  borderLeft: `2px solid ${vars.color.borderStrong}`,
+  paddingLeft: 10,
+  font: `13px/20px ${font.ui}`,
+  color: vars.color.textMuted,
+  whiteSpace: 'pre-wrap',
+});
+export const token = style({ font: `500 12px ${font.mono}`, whiteSpace: 'nowrap' });
+export const tag = style([token, { background: vars.color.surfaceRaised, borderRadius: radius.s, color: vars.color.text, padding: '2px 6px' }]);
+export const target = style({ minWidth: 44 });
+globalStyle(`button.${target}, .${article} button`, { minHeight: 44, minWidth: 44 });

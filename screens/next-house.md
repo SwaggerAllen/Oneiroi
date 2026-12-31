@@ -942,8 +942,9 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   (the reviewing resident: a resident other than the author, chosen
   there). A task's page names its frozen proposal's pin and the successor
   documents once the transfer is done, and where an adjacent task was
-  found (sunna#152, #156); its owner or a witness adds a note to it under
-  its history, which moves nothing (sunna#159). An activity's page lists
+  found (sunna#152, #156). Its owner or a witness can add a note that
+  moves nothing, under the layers on a house task and in History on a
+  succession task (sunna#159, client#85). An activity's page lists
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
   naming the answerer, the decision needed and a lean (sunna#197): "Who answers"
@@ -1112,15 +1113,16 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     repointed, started work keeping its artifact, sunna#95) and
     **Detach** (sunna#91), for the task's owner, a witness or an
     activity's holder. Across tasks, the picker cleared, it offers none. A resident's or the house's Records gains none. A review's evidence offers no Change or Detach: it is no document of the task's.
-  - **The task's page** (client#36; built): it gains **Chat**, **Records** and
+  - **The task's page** (client#85; built): it gains **Chat**, **Records** and
     **Questions** links, each opening that tab filtered to the task, and
     loses its **Documents** card, which Records replaces as the place to
     read the task's documents and to add, change or detach them. Chat carries
     the viewer's unread count and Questions the task's open questions;
-    Records is a plain link. Nothing else on it changes,
-    and it has no sessions view: each work session's claim and release is
+    Records is a plain link. On a house task the fourth link, **History**,
+    opens the thread on Events only in place of the History card. The task
+    has no sessions view: each work session's claim and release is
     a one-line receipt in the task's history (sunna#188).
-  - **An activity's page** does not change (client#36; built: only Work's
+  - **An activity's page** does not change (client#85; built: only Work's
     header and bar around it).
   - **Questions as their own object** (sunna#197; built in PR #233, server and client: the task page's `questions`, `GET /queue/questions` and `/queue/tasks/:n/questions/:q`, the ask, answer, withdraw and route moves, and the screens below; a null decision, asker or asked time, as a migrated question may have, reads "not recorded").
     A question shows beside its asking step on the task page and the
@@ -1353,7 +1355,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 ## The task's thread with its history
 
-*Proposed by task #199's decision transfer, not built* (client#80 to client#85, sunna/queue#49 and #50). A house queue task's thread, opened in Work's Chat, shows the task's history beside its posts as one stream, newest first; the task's page loses its History card. A succession's queue is untouched.
+*Built in PR #510* (client#80 to client#85, sunna/queue#49 and #50). A house queue task's thread, opened in Work's Chat, shows the task's history beside its posts as one stream, newest first; the task's page loses its History card. A succession's queue is untouched.
 
 - **The stream** (client#80). The task page's history rows and the thread's entries together, a view over both reads that writes nothing. A row is one compact line, visibly not a post: its time, the history line's words as the task page has them today, and a tag naming its step (`199.3`) or `task`. A bar above it: **All**, **Posts only**, **Events only**, and the order toggle (newest first unless the viewer chose oldest first on this device). The filter is not remembered; the order is, per viewer per device.
 - **Each kind in each filter** (client#80, client#81):
@@ -1373,12 +1375,12 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **Marks** (client#83). The read mark goes only up to the oldest unread post not drawn, and with every unread post drawn, to the thread's newest entry, never a history row's instant; events after the viewer's mark carry a **new** pill that changes no count.
 - **Failed reads** (client#84). "Reading the task…"; "The task's history couldn't be read: events are missing here." with **Retry**; "The thread couldn't be read: posts and the platform's lines are missing." with **Retry** and no mark sent; both failed, one line with **Retry**; a stale read kept and marked.
 - **Not here.** Layer chips (T206), stamping a post with its layer, copy citation on event rows (T196), mentions and the citation picker (T194, T195), succession queues, retiring seshat#131's lines, and paging by the server.
-- **Its examples**, each a test the build writes:
+- **Its examples**, each covered by a test:
   1. *Newest on top.* 40 events and 3 posts, the latest an event "199.3 decided changes" at 20:10:05.120000Z: on opening, that row is first, tagged `199.3`.
   2. *The record unmoved.* After opening, scrolling, toggling and filtering, `threads/work-task-<n>` is at the same commit, and `queue_task` returns the same rows in the same order, the two added fields aside.
   3. *Matched by number.* `ReviewDecided` is event 9001, with a history row (9001, 0) and a line keyed `review:9001`: the view shows one entry, the row. With the history read lacking 9001 (stale), the line shows instead, then gives way to the row when it arrives, announced as in example 12.
   4. *No word matching.* Two decisions with identical notes in the same second, events 9001 and 9002: two rows, both lines hidden, each by its own number. A line keyed `review:9003` with no row 9003 in hand stays shown.
-  5. *One event, two rows.* `ArtifactRepointed` 9100 moved 199.3 and 199.4: rows (9100, 0) and (9100, 1) both show, in that order, and the `event:9100` line is hidden. A `BatchDeleted` numbered 9200 that moves tasks 199 and 206 out of a batch gives each task its own (9200, 0), and neither page shows the other's. A rearrangement that writes "left batch 3" and "joined batch 4" for one task from one event gives them ordinals 0 and 1.
+  5. *One event, two rows.* `ArtifactRepointed` 9100 moved 199.3 and 199.4: rows (9100, 0) and (9100, 1) both show, in that order (oldest first; newest first the reverse), and the `event:9100` line is hidden. A `BatchDeleted` numbered 9200 that moves tasks 199 and 206 out of a batch gives each task its own (9200, 0), and neither page shows the other's. A rearrangement that writes "left batch 3" and "joined batch 4" for one task from one event gives them ordinals 0 and 1.
   6. *Unmatched kinds.* A `draft:` line, a key-less review line and a line for an event whose rows have no numbers each show as platform lines in All and Events only, and never in Posts only. A link line shows in All and Posts only.
   7. *History link.* A viewer who chose oldest first on this device taps History: the thread opens on Events only, oldest first. Another viewer, or the same viewer on a device with nothing chosen, gets newest first. A plain Chat opening shows All.
   8. *Posts only, empty.* On a task with no posts: "No posts on this task yet."

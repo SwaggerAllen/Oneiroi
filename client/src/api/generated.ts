@@ -1837,7 +1837,7 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
-  /** What the task's links carry (client#36): the caller's unread in its threads, and its open questions. */
+  /** What the task's links carry (client#85): the caller's unread in its threads, and its open questions. */
   counts: { chat_unread: number; open_questions: number; };
   /** Each step whose artifact is a folder citation, by its act id: the folder's listing at its pin, path, title and bytes (A45). */
   folders?: Record<string, ({ bytes?: number | null; path: string; title?: string | null; })[]>;
@@ -1845,7 +1845,7 @@ export interface QueueTaskPage {
   frozen: { act: string; artifact: string | null; pin: string; } | null;
   /** Its gate sheet (sunna/queue#29, #30), as the viewer may act on it. */
   gates: GateSheet | null;
-  history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
+  history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; event_number: number | null; id: number; note: string | null; ordinal: number | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;

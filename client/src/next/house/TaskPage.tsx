@@ -99,10 +99,8 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
 }
 
 /**
- * A task's page (the queue mocks' Task): its documents first (each with
- * its role, an empty slot "not yet", and Add a document), then its
- * layers drawn, where it came from, and New activity; what waits on it,
- * its history, and Drop.
+ * A house task keeps the note and live runs under its layers. Its
+ * History link opens the events in Chat (client#85).
  */
 export function TaskPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
   const { key: QUEUE, api: qa, space } = useQueueSpace();
@@ -121,6 +119,14 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   // The reset buttons (sunna#205, #206): a witness's alone, on the house's queue, while the task is open.
   const mayReset = !scheduled && task.status === 'open' && overview.me.startsWith('witness:') && space.kind === 'house';
   const merge = page.data.merge ?? null;
+  const running = layers.flat().filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'));
+  const controls = (
+    <>
+      {/* A note-only move (sunna#159): the owner's or a witness's, moving nothing. */}
+      {mayEdit && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task.number, n).then(() => `Noted on task #${task.number}.`), QUEUE)} />}
+      {running.map((a) => <RunNow key={a.act_id} a={a} names={names} />)}
+    </>
+  );
   return (
     <>
       <WorkBack parent="" />
@@ -144,7 +150,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       {openedBy && <ScheduleLine task={task} />}
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit && !scheduled} />
-      <TaskLinks number={task.number} counts={page.data.counts} />
+      <TaskLinks thread={space.kind === 'house' ? page.data.thread : undefined} number={task.number} counts={page.data.counts} />
       {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
       {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
         <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
@@ -206,18 +212,15 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
             </div>
           ))}
       </section>
-      <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
-        <summary className={css.heading}>History · {history.length}</summary>
-        <History rows={history} names={names} />
-        {/* A note-only move (sunna#159): the owner's or a witness's, moving nothing. */}
-        {mayEdit && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task.number, n).then(() => `Noted on task #${task.number}.`), QUEUE)} />}
-        {layers
-          .flat()
-          .filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'))
-          .map((a) => (
-            <RunNow key={a.act_id} a={a} names={names} />
-          ))}
-      </details>
+      {space.kind === 'house' ? (
+        (mayEdit || running.length > 0) && <section className={css.card} aria-label="Task note and live runs">{controls}</section>
+      ) : (
+        <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
+          <summary className={css.heading}>History · {history.length}</summary>
+          <History rows={history} names={names} />
+          {controls}
+        </details>
+      )}
       <Resets resets={page.data.resets ?? []} names={names} />
       {mayReset && <ResetTask task={task.number} own={task.template} templates={overview.templates} />}
       {mayArchive && (!scheduled || mayEdit) && (
@@ -239,18 +242,19 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
 }
 
 /**
- * The task's three links (client#36), each opening its Work tab filtered
+ * The task's links (client#85), each opening its Work tab filtered
  * to the task: Chat with the viewer's unread in the task's threads,
  * Questions with its open questions, Records plain. Records replaces the
  * Documents card, its moves there (client#35).
  */
-export function TaskLinks({ number, counts }: { number: number; counts?: { chat_unread: number; open_questions: number } }) {
+export function TaskLinks({ number, counts, thread }: { number: number; thread?: string; counts?: { chat_unread: number; open_questions: number } }) {
   const nav = useWorkNav();
   const links = [
     { label: 'Chat', path: workPath.chat(null, { task: number }), count: counts?.chat_unread ? `${counts.chat_unread} unread` : null },
     { label: 'Questions', path: workPath.questions({ task: number }), count: counts?.open_questions ? `${counts.open_questions} open` : null },
     { label: 'Records', path: workPath.records({ task: number }), count: null },
   ];
+  if (thread) links.push({ label: 'History', path: workPath.chat(thread, { task: number, events: 1 }), count: null });
   return (
     <nav className={w.chips} aria-label="The task in Work">
       {links.map((l) => (

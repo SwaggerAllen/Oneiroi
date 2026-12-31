@@ -125,7 +125,7 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  * thread written, the house's reads and the unread counts; a react on a
  * thread's post, its thread's reads alone.
  *
- * Work's tabs (client#33 to #36) sit under these roots: its Chat's
+ * Work's tabs (client#33 to #35, client#85) sit under these roots: its Chat's
  * threads under the house's (`['household', 'work', 'threads']`), read
  * again on a thread written, with Work's unread; its Questions, Records
  * and a task's page (its counts) under the queue's, read again on a

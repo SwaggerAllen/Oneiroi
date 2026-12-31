@@ -6,6 +6,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
   reply's note on a mention that reached nobody, and the document context listing each
   thread with its kind, held to `DocumentContext`.
   """
+  # Sync: the thread and the queue must see the same log number (sunna/queue#49).
   use OneiroiWeb.ConnCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
@@ -16,6 +17,7 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Household.ReviewThreadWorker
   alias Oneiroi.Seshat.Household.TaskThreadWorker
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Queue.Service
@@ -75,6 +77,86 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
      h: h,
      n: n,
      house: house}
+  end
+
+  defp history(ctx) do
+    page = ctx.conn |> get("/v1/household/queue/tasks/#{ctx.n}") |> json_response(200)
+    assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
+    page["history"]
+  end
+
+  defp thread(ctx) do
+    ctx.conn
+    |> get("/v1/household/read", %{path: Seshat.task_thread_path(ctx.n)})
+    |> json_response(200)
+  end
+
+  test "2: reading both sources leaves the thread commit and the queue record alone", ctx do
+    {:ok, _} =
+      Seshat.household_reply(ctx.lily, Seshat.task_thread_path(ctx.n), %{"content" => "A post."})
+
+    before = Oneiroi.Sunna.queue_task(ctx.h, ctx.n).history
+    commit = Seshat.household_last_changed(ctx.andrew, Seshat.task_thread_path(ctx.n))
+    assert is_binary(commit)
+
+    for _ <- 1..2 do
+      assert Enum.map(history(ctx), & &1["id"]) == Enum.map(before, & &1.id)
+      assert %{"head" => ^commit, "replies" => [%{"body" => "A post." <> _}]} = thread(ctx)
+    end
+
+    assert Oneiroi.Sunna.queue_task(ctx.h, ctx.n).history == before
+    assert Seshat.household_last_changed(ctx.andrew, Seshat.task_thread_path(ctx.n)) == commit
+  end
+
+  test "20: a dispatched review has the same number on the task page and its thread line", ctx do
+    attrs = %{outcome: "approved", pin: "4e1c9a2", note: "Reviewed."}
+    assert :ok = Service.decide(ctx.h, ctx.n, "#{ctx.n}.1", attrs, ctx.andrew)
+
+    assert_enqueued([worker: ReviewThreadWorker], 2000)
+    assert [job] = all_enqueued(worker: ReviewThreadWorker)
+    assert :ok = perform_job(ReviewThreadWorker, job.args)
+
+    assert %{"event_number" => number, "ordinal" => 0} =
+             Enum.find(history(ctx), &(&1["what"] == "decided"))
+
+    assert is_integer(number)
+    key = "review:#{number}"
+    assert %{"replies" => [%{"meta" => %{"line" => ^key}}]} = thread(ctx)
+  end
+
+  test "5: a repoint shows every step in fold order at a tied instant", ctx do
+    alias Oneiroi.Sunna.Events.Queue.ArtifactRepointed
+    alias Oneiroi.Sunna.Queue.Projector
+
+    # Insert backwards by log number to distinguish the route's order
+    # from the rows' surrogate ids.
+    at = Clock.now()
+
+    for n <- [9101, 9100] do
+      event = %ArtifactRepointed{
+        id: ctx.h,
+        actor: Actor.platform(),
+        at: at,
+        task: ctx.n,
+        act: "#{ctx.n}.1",
+        acts: ["#{ctx.n}.3", "#{ctx.n}.4"],
+        from: "a",
+        to: "b"
+      }
+
+      :ok =
+        Projector.handle(event, %{
+          handler_name: "repoint-#{n}",
+          event_number: n,
+          stream_id: "task-#{ctx.h}-#{ctx.n}"
+        })
+    end
+
+    assert for(
+             %{"what" => "repointed"} = row <- history(ctx),
+             do: {row["event_number"], row["ordinal"], row["act_id"]}
+           ) ==
+             for(n <- [9100, 9101], i <- [0, 1], do: {n, i, "#{ctx.n}.#{3 + i}"})
   end
 
   test "Work's threads, its unread and its own mark, apart from the house's", ctx do

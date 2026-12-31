@@ -19,12 +19,12 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
-  alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Restream, as: QueueRestream
@@ -84,7 +84,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
         rows =
           from(r in t, where: r.household_id == ^h)
           |> Repo.all()
-          |> Enum.map(&(&1 |> Map.from_struct() |> Map.drop([:__meta__, :id])))
+          |> Enum.map(&(&1 |> Map.from_struct() |> Map.drop([:__meta__, :id, :event_number])))
           |> Enum.sort()
 
         {t, rows}
@@ -333,6 +333,117 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
       )
 
     assert n == 11
+  end
+
+  test "each history replay reproduces its own fold through the split and leaves the other writer alone",
+       ctx do
+    alias Oneiroi.Sunna.Commands
+    alias Oneiroi.Sunna.Work.Projector, as: WorkProjector
+
+    replay_old(ctx)
+    :ok = Service.attach_document(ctx.h, 3, "lily:design/later", nil, ctx.l)
+
+    assert {:ok, _} =
+             Oneiroi.Sunna.queue_action(
+               ctx.h,
+               "task_labels",
+               %{"task" => 3, "add" => ["bug", "feature"]},
+               Actor.new(:witness, ctx.h)
+             )
+
+    session = %{
+      id: ctx.l.id,
+      actor: Actor.new(:job, "sunna_work"),
+      at: Clock.now(),
+      space: ctx.h,
+      task: 3,
+      session_key: "test-session"
+    }
+
+    assert {:ok, _} =
+             Commands.work_dispatch(
+               struct!(Commands.OpenWorkSession, Map.put(session, :act, "3.1"))
+             )
+
+    assert {:ok, _} =
+             Commands.work_dispatch(
+               struct!(Commands.ReleaseWorkSession, Map.put(session, :reason, "complete"))
+             )
+
+    history = from(r in S.History, where: r.household_id == ^ctx.h)
+
+    snapshot = fn ->
+      Scope.platform(fn ->
+        history |> Repo.all() |> Enum.map(&Map.drop(&1, [:id, :__meta__])) |> Enum.sort()
+      end)
+    end
+
+    expected = snapshot.()
+    count = length(expected)
+    assert count > 40
+    assert Enum.all?(expected, &(is_integer(&1.event_number) and is_integer(&1.ordinal)))
+    assert Enum.any?(expected, &(&1.ordinal > 0))
+
+    # Write the legacy fixture without either field. The only source
+    # for the replacement rows is the original log, including task-3.
+    Scope.platform(fn ->
+      Repo.delete_all(history)
+
+      Repo.insert_all(
+        S.History,
+        Enum.map(expected, &Map.drop(&1, [:__struct__, :event_number, :ordinal]))
+      )
+    end)
+
+    # A fresh, numbered queue row from the work stream must survive too.
+    assert {:ok, _} =
+             Commands.work_dispatch(%Commands.ChangeCheckinRun{
+               id: ctx.l.id,
+               household: ctx.h,
+               actor: session.actor,
+               at: session.at,
+               task: 3,
+               act: "3.1",
+               action: "claim"
+             })
+
+    [claim] = Enum.filter(snapshot.(), &(&1.what == "run claim"))
+    assert is_integer(claim.event_number) and claim.ordinal == 0
+    expected = Enum.sort([claim | expected])
+    assert %{unnumbered: 2, rows: queue} = Projector.replay_history(ctx.h)
+    assert queue == length(expected) - 2
+
+    assert Enum.sort(for r <- snapshot.(), is_nil(r.event_number), do: r.what) ==
+             ["session claimed", "session released"]
+
+    assert %{unnumbered: 0, rows: 2} = WorkProjector.replay_history(ctx.h)
+    assert snapshot.() == expected
+    assert %{unnumbered: 0} = Projector.replay_history(ctx.h)
+    assert %{unnumbered: 0} = WorkProjector.replay_history(ctx.h)
+    assert snapshot.() == expected
+  end
+
+  test "replay refuses to replace a history with an extra indistinguishable row", ctx do
+    replay_old(ctx)
+    history = from(r in S.History, where: r.household_id == ^ctx.h, order_by: r.id)
+
+    before =
+      Scope.platform(fn ->
+        [%S.History{} = row | _] = Repo.all(history)
+
+        Repo.insert!(
+          %{row | id: nil, event_number: nil, ordinal: nil}
+          |> Ecto.put_meta(state: :built)
+        )
+
+        Repo.all(history, prefix: "public")
+      end)
+
+    assert_raise RuntimeError, ~r/history replay differs/, fn ->
+      Projector.replay_history(ctx.h)
+    end
+
+    assert Scope.platform(fn -> Repo.all(history, prefix: "public") end) == before
   end
 
   defp act(ctx, n, id),

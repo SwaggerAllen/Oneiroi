@@ -7,6 +7,7 @@ import type { QueueActivity, QueueOverview } from '../../api/types';
 import { factHeading, factLines, historyLine, holderChoices, removedBy, resetLine, showsRangeDiff, TYPES } from './queueText';
 import { DocumentScreen } from './DocumentScreen';
 import { conflictFact, documentReset, escalatedTaskPage, overview, prReviewDocContext, rangeDiffTaskPage, rerunFact, resetTaskPage, resolveTaskPage } from './storyData';
+import { TaskThread } from './TaskThread';
 import { ActivityPage, TaskPage } from './TaskPage';
 
 // Task #56 (sunna#198 to #207): resolve-conflicts, the merge pass's
@@ -195,13 +196,19 @@ describe('the reset buttons (sunna#205, #206)', () => {
   it('lists each reset in the history and in its inventory', async () => {
     vi.spyOn(api, 'queueTask').mockResolvedValue(resetTaskPage);
     withQueries(<TaskPage number={1} names={names} overview={overview} />);
-    expect(await screen.findByText(/document reset · Andrew: Documents reset by the witness: doc-to-pr version 3 → 3\. Detached: github:pr\/236/)).toBeTruthy();
-    expect(screen.getByText('Document reset by Andrew, 2026-12-10 · doc-to-pr version 3 → 3 · reason: onto current flow')).toBeTruthy();
+    expect(await screen.findByText('Document reset by Andrew, 2026-12-10 · doc-to-pr version 3 → 3 · reason: onto current flow')).toBeTruthy();
     expect(screen.getByText("Cancelled: 1.2 (Lily's coder)")).toBeTruthy();
     expect(screen.getByText('Withdrawn: 1.2/q1 (Scarlett)')).toBeTruthy();
-    expect(screen.getByText(/1\.2 1\.2\/q1 withdrawn · platform: Withdrawn by the document reset/)).toBeTruthy();
     expect(screen.getByText('Detached: github:pr/236, lily:design/x.md')).toBeTruthy();
     expect(screen.getByText('Slots at the click: pr github:pr/236')).toBeTruthy();
+    cleanup();
+    const path = resetTaskPage.thread;
+    vi.spyOn(api, 'householdRead').mockResolvedValue({ path, title: '', content: '' });
+    vi.spyOn(api, 'unread').mockResolvedValue({ residents: [], house: null });
+    withQueries(<TaskThread task={1} path={path} overview={asResident} events onJump={() => undefined} />);
+    const feed = await screen.findByRole('feed');
+    expect(feed.textContent).toContain('document reset · Andrew: Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236');
+    expect(feed.textContent).toContain('1.2 1.2/q1 withdrawn · platform: Withdrawn by the document reset');
   });
 });
 

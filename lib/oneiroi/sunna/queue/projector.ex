@@ -20,7 +20,24 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Task.Marks
   alias Oneiroi.Sunna.Rules
+  alias Oneiroi.Sunna.Store.HistoryReplay
   alias Oneiroi.Sunna.Store.Queue, as: S
+
+  @doc "Operator replay of this writer's history for a household (sunna/queue#50)."
+  def replay_history(h) do
+    if Oneiroi.Gaia.household_members(h) == [],
+      do: raise(ArgumentError, "a house queue is required")
+
+    HistoryReplay.run(h, :queue, &source?(&1, h), &handle/2)
+  end
+
+  defp source?(%{data: %Events.Restream.Copied{}}, _), do: false
+
+  defp source?(%{data: %Events.CheckinRunChanged{household: h}, stream_uuid: "work-" <> _}, h),
+    do: true
+
+  defp source?(%{stream_uuid: stream}, h),
+    do: stream == "queue-" <> h or String.starts_with?(stream, "task-#{h}-")
 
   # A handoff cleared clears its binding with it (sunna#219).
   @unbound [
@@ -2089,6 +2106,17 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  # Wrap the generated folds together so a board move and a queue
+  # receipt share the same sequence. Keep Commanded's no-op for events
+  # this projection does not handle.
+  def handle(_event, _metadata), do: :ok
+  defoverridable handle: 2
+
+  @impl Commanded.Event.Handler
+  def handle(event, metadata) do
+    S.History.with_event(metadata.event_number, fn -> super(event, metadata) end)
+  end
+
   defp reason_words(nil), do: ""
   defp reason_words(reason), do: " (#{reason})"
 
@@ -2328,7 +2356,7 @@ defmodule Oneiroi.Sunna.Queue.Projector do
   end
 
   defp history(multi, e, act_id, what, outcome, pin, note) do
-    Multi.insert(multi, {:history, what, act_id, Map.get(e, :task)}, %S.History{
+    row = %S.History{
       household_id: e.id,
       act_id: act_id,
       task: Map.get(e, :task) || Map.get(e, :number),
@@ -2340,7 +2368,11 @@ defmodule Oneiroi.Sunna.Queue.Projector do
       actor_id: actor_id(e.actor),
       cause_id: Map.get(e, :cause_id),
       at: e.at
-    })
+    }
+
+    Multi.insert(multi, {:history, what, act_id, Map.get(e, :task)}, fn _ ->
+      S.History.numbered(row)
+    end)
   end
 
   # The task's activities read again off the rows: each one's view, when

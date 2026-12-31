@@ -15,6 +15,7 @@ import { threadOf } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE } from './space';
 import * as threadCss from './threads.css';
+import { TaskThread } from './TaskThread';
 import { ThreadView } from './Threads';
 import { SessionRows, WorkSession } from './WorkSession';
 import * as w from './work.css';
@@ -44,7 +45,7 @@ export function WhoseFilter({ overview: q, value, onChange }: { overview: QueueO
  * Work's Chat (client#34; seshat#128 to #133): each task's one thread and
  * its work document threads, listed under the task, narrowed by task,
  * project, whose and unread only (the query holds them). A thread opens
- * at `#/work/chat/<its path>` in the house's thread view, with the house's
+ * at `#/work/chat/<its path>`, a task's with its history (client#80), with the house's
  * composer replying in it; its unread marks are Work's own. In a task's
  * thread a person's post starts or joins its round and `@T` mentions reach
  * the task's sessions (seshat/turns#2, #3); the composer still points to
@@ -68,10 +69,12 @@ export function WorkChat({ overview: q, thread, session = null }: { overview: Qu
   };
   const threads = useQuery({ queryKey: [...WORK_THREADS, filter], queryFn: () => api.householdWorkThreads(filter) });
   // The filters go with a thread opened, so its way back keeps them.
-  const query = params.toString() ? `?${params.toString()}` : '';
+  const listParams = new URLSearchParams(params);
+  listParams.delete('events');
+  const query = listParams.size ? `?${listParams}` : '';
   const open = (path: string) => nav(`${workPath.chat(path)}${query}`);
   if (session) return <WorkSession overview={q} task={session.task} who={session.who} threads={threads.data} onBack={() => nav(`chat${query}`)} />;
-  if (thread) return <OpenThread overview={q} path={thread} data={threads.data} onBack={() => nav(`chat${query}`)} onJump={open} />;
+  if (thread) return <OpenThread events={params.get('events') === '1'} overview={q} path={thread} data={threads.data} onBack={() => nav(`chat${query}`)} onJump={open} />;
   return (
     <div className={tabCss.tab}>
       <div className={chat.column}>
@@ -144,7 +147,7 @@ function ThreadRow({ t, onOpen }: { t: WorkThreadSummary; onOpen: () => void }) 
   );
 }
 
-function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: QueueOverview; path: string; data?: WorkThreads; onBack: () => void; onJump: (thread: string) => void }) {
+function OpenThread({ overview: q, path, data, onBack, onJump, events }: { events: boolean; overview: QueueOverview; path: string; data?: WorkThreads; onBack: () => void; onJump: (thread: string) => void }) {
   const at = threadOf(path, data);
   return (
     <div className={tabCss.tab}>
@@ -161,7 +164,11 @@ function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: Que
                 </a>
               )}
             </div>
-            <ThreadView space={HOUSE_SPACE} path={path} work={{ household: q.household_id }} onJump={onJump} />
+            {at.kind === 'task' && at.task ? (
+              <TaskThread key={`${q.me}:${path}:${events}`} overview={q} task={at.task} path={path} events={events} onJump={onJump} />
+            ) : (
+              <ThreadView space={HOUSE_SPACE} path={path} work={{ household: q.household_id }} onJump={onJump} />
+            )}
           </div>
         </ScrollArea>
         {at.task && q.me.startsWith('witness:') && <RoundLine task={at.task} thread={path} />}
