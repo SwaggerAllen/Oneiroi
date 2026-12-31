@@ -145,6 +145,14 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('8 announces the first post after a 404 thread', async () => {
+    const { queries } = mount({ householdRead: fail(404), queueTask: page(event(1)) });
+    await screen.findByRole('feed');
+    act(() => queries.setQueryData(thread(path), doc(post(2))));
+    await screen.findByText('Post 2');
+    expect(screen.getByText('1 new entry')).toBeTruthy();
+  });
+
   it('9 the sole note control and live runs stay under Layers and the note event is tagged task', async () => {
     const queueTask = { ...page({ ...event(1), what: 'note', act_id: null, note: 'The note' }), layers: [[activity(1, { assignee: 'resident:r1', status: 'active', view: 'active' })]] };
     mount({ queueTask, work: twoRuns }, task);
@@ -193,12 +201,23 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     vi.spyOn(anchor, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, anchor.previousElementSibling === newest ? 100 : 150, 360, 50));
     act(() => queries.setQueryData([...HOUSE, 'queue', 'task', 1], page(event(9))));
     const notice = await screen.findByText(/1 earlier entry arrived/);
+    expect(notice.textContent).toContain('1 earlier entry arrived: 199.3 decided changes');
+    expect(notice.textContent).not.toContain('Decision 9');
     expect(notice.closest('[aria-live="polite"]')).toBeTruthy();
     expect(articles().map((e) => e.id)).toEqual(['t:12', 'h:9:0', 't:8']);
     expect(region.scrollTop).toBe(50);
     expect(screen.getByDisplayValue('Keep me')).toBe(composer);
     click('Jump to it');
     expect(document.activeElement).toBe(articles()[1]);
+  });
+
+  it('12 names the task and omits a missing outcome for a late task note', async () => {
+    const { queries } = mount({ householdRead: doc(post(12)) });
+    await screen.findByRole('feed');
+    act(() => queries.setQueryData([...HOUSE, 'queue', 'task', 1], page({ ...event(9), act_id: null, what: 'note', outcome: null })));
+    const notice = await screen.findByText(/1 earlier entry arrived/);
+    expect(notice.textContent).toContain('1 earlier entry arrived: task note ·');
+    expect(notice.textContent).not.toContain('Decision 9');
   });
 
   it('15 a failed history hides no line, offers Retry and suppresses empty states', async () => {
@@ -212,6 +231,24 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     click('Retry');
     await screen.findByText(/Decision 9001/);
     expect(screen.queryByText('Review line')).toBeNull();
+    expect(button('Events only').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText(/now shown as its event/)).toBeNull();
+  });
+
+  it('15 Retry opens the newest 30 without announcing the first history read', async () => {
+    const rows = Array.from({ length: 40 }, (_, i) => event(i + 2));
+    const queueTask = vi.fn().mockRejectedValueOnce(new Error('missing')).mockResolvedValue(page(...rows));
+    mount({ queueTask, householdRead: doc(post(1), post(42), post(43)) });
+    await screen.findByText(/history couldn't be read/);
+    click('Newest first');
+    fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Keep me' } });
+    click('Retry');
+    await screen.findByText(/Decision 41/);
+    expect(articles()).toHaveLength(30);
+    expect(screen.queryByText(/earlier entry arrived/)).toBeNull();
+    expect(articles()[0].id).toBe('h:14:0');
+    expect(button('Load older (13)')).toBeTruthy();
+    expect(screen.getByDisplayValue('Keep me')).toBeTruthy();
   });
 
   it('16 a failed thread keeps events and sends no mark even in Posts only', async () => {
@@ -222,6 +259,20 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     expect(screen.getByRole('alert').textContent).toContain('posts and the platform');
     expect(screen.queryByText('No posts on this task yet.')).toBeNull();
     expect(markRead).not.toHaveBeenCalled();
+  });
+
+  it('16 Retry opens the newest 30 without announcing or marking undrawn posts', async () => {
+    const posts = Array.from({ length: 40 }, (_, i) => post(i + 2));
+    const householdRead = vi.fn().mockRejectedValueOnce(new Error('missing')).mockResolvedValue(doc(...posts));
+    const { markRead } = mount({ householdRead, queueTask: page(event(1), event(42), event(43)), unread: unread(40) });
+    await screen.findByText(/thread couldn't be read/);
+    click('Retry');
+    await screen.findByText('Post 41');
+    expect(articles()).toHaveLength(30);
+    expect(screen.queryByText(/earlier entry arrived/)).toBeNull();
+    expect(markRead).not.toHaveBeenCalled();
+    click('Load older (13)');
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith('work:h1', at(41), path));
   });
 
   it('16 a failed refresh keeps the thread stale and cannot mark newly drawn posts until Retry succeeds', async () => {
@@ -235,6 +286,17 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     expect(markRead).not.toHaveBeenCalled();
     click('Retry');
     await waitFor(() => expect(markRead).toHaveBeenCalledWith('work:h1', at(5), path));
+  });
+
+  it('16 announces a new post when a stale thread recovers', async () => {
+    const householdRead = vi.fn().mockResolvedValueOnce(doc(post(5))).mockRejectedValueOnce(new Error('missing')).mockResolvedValue(doc(post(5), post(6)));
+    const { queries } = mount({ householdRead });
+    await screen.findByText('Post 5');
+    await act(() => queries.invalidateQueries({ queryKey: thread(path) }));
+    await screen.findByText('The thread is stale.');
+    click('Retry');
+    await screen.findByText('Post 6');
+    expect(screen.getByText('1 new entry')).toBeTruthy();
   });
 
   it('17 an event after the mark is new even with zero unread and Chat stays clear', async () => {

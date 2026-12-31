@@ -51,14 +51,27 @@ export function TaskThread({ overview, task, path, events, onJump }: Props) {
   const [filter, setFilter] = useState<Filter>(events ? 'events' : 'all');
   const { newest, toggle } = useOrder(overview.me);
   const entries = useMemo(() => taskStream(doc.data, page.data?.history, filter), [doc.data, page.data?.history, filter]);
-  const [view, setView] = useState(() => ({ filter, entries: null as Entry[] | null, oldest: null as Entry | null, changes: null as ReturnType<typeof arrivals> | null }));
-  // Establish the boundary on the initial pair of reads. Later refreshes
-  // can add to the drawn set without pushing any earlier entry out.
+  const [view, setView] = useState(() => ({
+    filter,
+    heldHistory: false,
+    heldThread: false,
+    entries: null as Entry[] | null,
+    oldest: null as Entry | null,
+    changes: null as ReturnType<typeof arrivals> | null,
+  }));
+  // A 404 holds an empty thread, even while its next read is pending.
+  const unopened = doc.error instanceof RequestFailed && doc.error.status === 404;
+  const heldThread = view.heldThread || doc.data !== undefined || unopened;
+  const heldHistory = view.heldHistory || page.data !== undefined;
+  const firstRead = heldThread !== view.heldThread || heldHistory !== view.heldHistory;
   const pending = (doc.isPending || page.isPending) && (view.entries === null || (!page.data && !doc.data));
-  if (!pending && (view.entries !== entries || view.filter !== filter)) {
-    const reset = view.filter !== filter || view.entries === null;
+  // The first good read of either source opens a fresh window (client#82, client#84).
+  const reset = firstRead || view.filter !== filter || view.entries === null;
+  if (!pending && (reset || view.entries !== entries)) {
     setView({
       filter,
+      heldHistory,
+      heldThread,
       entries,
       oldest: streamWindow(entries, reset ? null : view.oldest, newest).oldest,
       changes: reset ? null : arrivals(view.entries ?? [], entries),
@@ -94,7 +107,7 @@ export function TaskThread({ overview, task, path, events, onJump }: Props) {
     });
   }, [mark, household, path, queries, task, key]);
 
-  const threadFailed = doc.isError && (doc.data || !(doc.error instanceof RequestFailed && doc.error.status === 404));
+  const threadFailed = doc.isError && (doc.data || !unopened);
   const failed = page.isError || threadFailed;
   const missingBoth = page.isError && threadFailed && !page.data && !doc.data;
   const retry = () => {
@@ -154,7 +167,7 @@ function Changes({ changes, go }: { changes: ReturnType<typeof arrivals>; go: (e
       {n > 0 && <div key={changes.fresh[0].id}>{n === 1 ? '1 new entry' : `${n} new entries`}</div>}
       {changes.earlier.map((e) => (
         <div key={e.id}>
-          1 earlier entry arrived: {e.kind === 'history' ? e.row.what : e.post.meta.by} · {when(e.at)}{' '}
+          1 earlier entry arrived: {e.kind === 'history' ? [e.row.act_id ?? 'task', e.row.what, e.row.outcome].filter(Boolean).join(' ') : e.post.meta.by} · {when(e.at)}{' '}
           <button type="button" className={`${chat.linkButton} ${css.target}`} onClick={() => go(e)}>Jump to it</button>
         </div>
       ))}
