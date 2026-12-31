@@ -26,6 +26,7 @@ paths:
   - test/oneiroi_web/tool_call_routes_test.exs
   - test/oneiroi_web/conversations_apart_test.exs
   - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi_web/adapter_open_late_test.exs
   - test/oneiroi/kumbukumbu/context_sited_test.exs
   - test/oneiroi_web/retry_test.exs
   - test/oneiroi/kumbukumbu/conversation_load_test.exs
@@ -167,6 +168,8 @@ Each is a named test, and its reviews check against it: call records and their r
 18. (B, V) Failed turn: two calls ran, then the provider failed; both open from the failed turn, and her transcript is unchanged.
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
 - **#2 A tool call of an adapter's lands on the open turn it names, stays in the conversation of a closed turn it names, and else lands on the adapter's newest.** Supersedes kumbukumbu#41. Every tool offers the turn's ref as an optional argument, which is taken out of the arguments the tool sees. The call lands on that turn when it is an open turn of this adapter's, for this resident. When it names a turn of one of this adapter's conversations that has closed, it lands on that conversation's open turn; with none open there it is refused, its words naming the turn it named, and runs nowhere, and a tool listing naming such a turn is refused the same way: never another conversation's turn. A ref no conversation of the adapter's holds, or no ref, lands on the adapter's newest open turn; else on none. How many were open and which rule held is reported. The MCP answer carries the turn and the rule; a write that fell back while more than one turn was open says which conversation it went to, and a write that stayed in a closed turn's conversation says so. A call that stayed in a closed turn's conversation came from it as surely as one naming its open turn, which is what sunna#219's take reads. Each turn's context names its ref (brain#44). No per-session signal reaches an HTTP MCP server from Claude Code, so the ref rides the model; the reasons file has what was read. A runner's calls are brain#172's.
+
+- **#6 An adapter's open that was recorded answers its key, and the Claude Code kit opens again only after a pause.** Adds to kumbukumbu#40, read with kumbukumbu#121. An adapter's open whose dispatch timed out waiting for its read copy was recorded: it answers with its key, as an open on time does, without waiting for the row. The slot is taken at the open when its row can be read, and otherwise by the opening's own reaction (kumbukumbu#178); a slot taking that fails or times out after the open was recorded is that reaction's to finish and never fails the open. Each call still opens a new conversation (kumbukumbu#40). The Claude Code kit, whose session has no key until an open answers one, opens again after a failed open only once a pause has passed: a minute after the first failure, doubling with each failure after it, up to thirty minutes, the count and the instant kept in that session's state and cleared by an open that answers. A turn in a pause carries no context and says the platform did not answer, as one the platform did not answer does, and its words wait in the spool.
 
 ## Depends on
 

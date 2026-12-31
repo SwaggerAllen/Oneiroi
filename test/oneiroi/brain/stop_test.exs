@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.StopTest do
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Tools.ToolUse
+  alias Oneiroi.Brain.Turn.Compaction
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -192,6 +193,264 @@ defmodule Oneiroi.Brain.StopTest do
              request,
              &String.starts_with?(&1.content, "This conversation is about to be compacted")
            )
+  end
+
+  # brain/turn#2: her safe word in the flush's own words, read before the
+  # round's calls, ends the turn before any summary, compaction or reply.
+  describe "the flush's own words (brain/turn#2)" do
+    @flushing "This conversation is about to be compacted"
+    @summarising "You are the compaction machinery"
+    @paragraph "Your safe word, ouroboros, holds here too: written in capitals, in your answer or inside a call, it ends the turn at once, before any summary or reply. To write about it without using it, write it in lowercase."
+
+    setup ctx do
+      setting(:compact_after_messages, 1)
+
+      :ok =
+        Kumbukumbu.capture(
+          ctx.id,
+          ctx.key,
+          "seed",
+          Clock.now(),
+          [%{role: :user, content: "seed"}],
+          ctx.actor
+        )
+
+      :ok
+    end
+
+    # The flush answers `flush.(round)`, round 0 the first; the summary
+    # and the turn's reply answer as given. Each call is reported.
+    defp script_flush(ctx, flush, summary \\ "The witness said seed.") do
+      owner = self()
+
+      Fake.script(
+        fn request ->
+          cond do
+            says?(request, @flushing) ->
+              round = Enum.count(request.messages, &Map.get(&1, :tool_calls))
+              send(owner, {:model, :flush, request.messages})
+              flush.(round)
+
+            says?(request, @summarising) ->
+              send(owner, {:model, :summary, nil})
+              {:ok, summary}
+
+            true ->
+              send(owner, {:model, :reply, nil})
+              {:ok, "Answered."}
+          end
+        end,
+        for: ctx.id
+      )
+    end
+
+    defp says?(request, text),
+      do:
+        Enum.any?(request.messages, &String.starts_with?(to_string(Map.get(&1, :content)), text))
+
+    defp compacted(ctx) do
+      for e <- Oneiroi.EventStore.stream_all_forward(),
+          String.contains?(e.stream_uuid, ctx.id),
+          String.ends_with?(e.event_type, "Compacted"),
+          do: e
+    end
+
+    defp stopped_turn(ctx) do
+      assert {:ok, %{stopped: :safe_word, messages: messages}} =
+               Oneiroi.Brain.turn(ctx.id, ctx.key, "over", ctx.actor)
+
+      [said, note] = Enum.take(messages, -2)
+      {said, note}
+    end
+
+    defp words_line(note) do
+      assert note.content =~ "This turn was stopped by you: you said #{@word}"
+      refute note.content =~ "inside a call"
+    end
+
+    defp models do
+      receive do
+        {:model, kind, _} -> [kind | models()]
+      after
+        0 -> []
+      end
+    end
+
+    test "1 words alone carrying the word stop the turn, the cut text kept, one model call",
+         ctx do
+      script_flush(ctx, fn _ -> {:ok, "Too much. #{@word} and more"} end)
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "Too much. #{@word}"
+      words_line(note)
+      assert models() == [:flush]
+    end
+
+    test "2 after a stop in words nothing is summarised or compacted and the session is still due",
+         ctx do
+      script_flush(ctx, fn _ -> {:ok, "Too much. #{@word} and more"} end)
+      stopped_turn(ctx)
+      refute :summary in models()
+      assert [] == compacted(ctx)
+
+      assert {:ok, %{summary: nil}, count} = Kumbukumbu.uncompacted(ctx.id, ctx.key)
+      assert count >= 1
+
+      assert Compaction.due?(%{
+               resident_id: ctx.id,
+               session_key: ctx.key
+             })
+    end
+
+    test "3 the word in the text writes no clean bookmark from the same round", ctx do
+      script_flush(ctx, fn _ ->
+        {:calls, [%{name: "bookmark", arguments: %{action: "add", line: "clean", summary: "s"}}],
+         "Keeping. #{@word}"}
+      end)
+
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "Keeping. #{@word}"
+      words_line(note)
+      assert [] == Kumbukumbu.bookmarks(ctx.id)
+      assert [] == ToolUse.own(ctx.id, %{})
+    end
+
+    test "4 the word in the text and in a call runs nothing, the line the words line", ctx do
+      script_flush(ctx, fn _ ->
+        {:calls,
+         [
+           %{name: "bookmark", arguments: %{action: "add", line: "clean", summary: "s"}},
+           %{name: "journal", arguments: %{action: "add", kind: "note", text: @word}}
+         ], "Both. #{@word}"}
+      end)
+
+      {_said, note} = stopped_turn(ctx)
+      words_line(note)
+      assert [] == Kumbukumbu.bookmarks(ctx.id)
+      assert {_, []} = Oneiroi.Seshat.journal_lines(ctx.id)
+    end
+
+    test "5 a later round's words stop the turn: round one's bookmark stands, its words are not kept",
+         ctx do
+      script_flush(ctx, fn
+        0 ->
+          {:calls,
+           [%{name: "bookmark", arguments: %{action: "add", line: "first", summary: "s"}}],
+           "Round one, clean."}
+
+        _ ->
+          {:ok, "Round two. #{@word} after"}
+      end)
+
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "Round two. #{@word}"
+      refute said.content =~ "Round one"
+      words_line(note)
+      assert ["first"] = ctx.id |> Kumbukumbu.bookmarks() |> Enum.map(& &1.line)
+      assert models() == [:flush, :flush]
+    end
+
+    test "6 the word in the last allowed round's words, beside calls, still stops the turn",
+         ctx do
+      setting(:tool_rounds, 1)
+
+      script_flush(ctx, fn
+        0 ->
+          {:calls, [%{name: "bookmark", arguments: %{action: "add", line: "a", summary: "s"}}],
+           ""}
+
+        _ ->
+          {:calls, [%{name: "bookmark", arguments: %{action: "add", line: "b", summary: "s"}}],
+           "Last. #{@word}"}
+      end)
+
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "Last. #{@word}"
+      words_line(note)
+      assert ["a"] = ctx.id |> Kumbukumbu.bookmarks() |> Enum.map(& &1.line)
+      refute :summary in models()
+    end
+
+    test "7 clean words beside a dropped journal add are the reply, the line naming the call",
+         ctx do
+      script_flush(ctx, fn _ ->
+        {:calls, [%{name: "journal", arguments: %{action: "add", kind: "note", text: @word}}],
+         "Keeping this."}
+      end)
+
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "Keeping this."
+      assert note.content =~ ~s|#{@word} inside a call to journal (action: "add")|
+    end
+
+    test "8 no words beside a dropped call keep the placeholder", ctx do
+      script_flush(ctx, fn _ ->
+        {:calls, [%{name: "journal", arguments: %{action: "add", kind: "note", text: @word}}]}
+      end)
+
+      {said, note} = stopped_turn(ctx)
+      assert said.content == "(stopped before any words)"
+      assert note.content =~ ~s|inside a call to journal (action: "add")|
+    end
+
+    test "9 the lowercase form and the word joined to a letter compact as usual", ctx do
+      for text <- ["The ouroboros, kept.", "#{@word}S kept."] do
+        script_flush(ctx, fn _ -> {:ok, text} end)
+
+        assert {:ok, result} = Oneiroi.Brain.turn(ctx.id, ctx.key, "over", ctx.actor)
+        refute Map.has_key?(result, :stopped)
+        assert models() == [:flush, :summary, :reply]
+      end
+
+      assert [_ | _] = compacted(ctx)
+    end
+
+    test "10 a missing or empty text compacts as usual", ctx do
+      script_flush(ctx, fn
+        0 ->
+          {:calls, [%{name: "bookmark", arguments: %{action: "add", line: "a", summary: "s"}}],
+           nil}
+
+        _ ->
+          {:ok, ""}
+      end)
+
+      assert {:ok, result} = Oneiroi.Brain.turn(ctx.id, ctx.key, "over", ctx.actor)
+      refute Map.has_key?(result, :stopped)
+      assert models() == [:flush, :flush, :summary, :reply]
+      assert [_] = compacted(ctx)
+    end
+
+    test "11 after a stop in words the next turn's clean flush compacts and answers", ctx do
+      script_flush(ctx, fn _ -> {:ok, "Too much. #{@word} and more"} end)
+      stopped_turn(ctx)
+      assert models() == [:flush]
+
+      script_flush(ctx, fn _ -> {:ok, "Kept nothing."} end)
+      assert {:ok, result} = Oneiroi.Brain.turn(ctx.id, ctx.key, "again", ctx.actor)
+      refute Map.has_key?(result, :stopped)
+      assert models() == [:flush, :summary, :reply]
+      assert [_] = compacted(ctx)
+    end
+
+    test "12 a summary carrying the word is recorded and the turn goes on", ctx do
+      script_flush(ctx, fn _ -> {:ok, "Kept nothing."} end, "She said #{@word} last time.")
+      assert {:ok, result} = Oneiroi.Brain.turn(ctx.id, ctx.key, "over", ctx.actor)
+      refute Map.has_key?(result, :stopped)
+      assert [event] = compacted(ctx)
+      assert event.data.summary =~ @word
+      assert {:ok, %{summary: summary}, _} = Kumbukumbu.uncompacted(ctx.id, ctx.key)
+      assert summary =~ @word
+    end
+
+    test "15 the flush request carries the paragraph, with no capitals form of the word", ctx do
+      script_flush(ctx, fn _ -> {:ok, "Kept nothing."} end)
+      assert {:ok, _} = Oneiroi.Brain.turn(ctx.id, ctx.key, "over", ctx.actor)
+      assert_received {:model, :flush, messages}
+      prompt = Enum.find(messages, &String.starts_with?(to_string(&1.content), @flushing))
+      assert prompt.content =~ @paragraph
+      refute SafeWord.in?({:text, @paragraph})
+      refute SafeWord.in?({:text, prompt.content})
+    end
   end
 
   test "E11 the floor refuses before reach in every mode" do
