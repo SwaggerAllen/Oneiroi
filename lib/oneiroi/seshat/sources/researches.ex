@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       session_key: session_key
     }
 
-    with {:ok, [event]} <- Library.router_dispatch_sited(command), do: {:ok, event.number}
+    with {:ok, [event]} <- Library.router_dispatch_recorded(command), do: {:ok, event.number}
   end
 
   # Nothing writes unclassified (kumbukumbu#134): a question the witness
@@ -72,7 +72,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
              provenance: provenance
            ),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.AnswerResearch{
+           Library.router_dispatch_recorded(%Commands.AnswerResearch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -104,7 +104,7 @@ defmodule Oneiroi.Seshat.Sources.Researches do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Library.router_dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_recorded(command) do
       if events != [],
         do:
           resident_id

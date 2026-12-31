@@ -73,7 +73,10 @@ defmodule Oneiroi.Router do
   no events with a timeout, so a caller that needs a number from them has
   none, and one nobody updated stops and says truthfully that the command
   was recorded. A caller that needs only to know the command landed
-  matches the kind, or its cause `:consistency_timeout`, and goes on.
+  matches the kind, or its cause `:consistency_timeout`, and goes on. One
+  that goes on and needs the events calls `dispatch_recorded/1`, which
+  reads them back from the stream by the command's own id (apsu#99); a
+  row it reads next it waits for itself (`Oneiroi.Awaited.readable/2`).
   What reaches `failed/2` may have been recorded (an execution timeout
   leaves the aggregate's process running the command), unless it is a
   refusal, so its words never say that nothing was.
@@ -200,6 +203,7 @@ defmodule Oneiroi.Router do
 
     quote do
       unquote(sited())
+      unquote(recorded())
       unquote(sited_answers())
       unquote(refusal())
     end
@@ -226,18 +230,19 @@ defmodule Oneiroi.Router do
       command bus's own failure as `failed/2` builds it (`Oneiroi.Router`).
       """
       @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, struct()}
-      def dispatch_sited(command) do
+      def dispatch_sited(command), do: command |> dispatched([]) |> sited_answer(command)
+
+      defp dispatched(command, opts) do
         awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
 
         extra =
           case Map.get(@oneiroi_router_timeouts, command.__struct__) ||
                  @oneiroi_router_default_timeout do
-            nil -> []
-            ms -> [timeout: ms]
+            nil -> opts
+            ms -> [timeout: ms] ++ opts
           end
 
         Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1 ++ extra), awaiting)
-        |> sited_answer(command)
       end
 
       # Read by the routers' test (conventions §8): what this router's
@@ -268,6 +273,35 @@ defmodule Oneiroi.Router do
             Enum.join(missing, " or ") <>
             ": every router builds its own error for a failed dispatch and for one " <>
             "recorded with its read copy late (Oneiroi.Router, conventions §8)"
+    end
+  end
+
+  # `dispatch_recorded/1` (apsu#99), beside `dispatch_sited/1` and built on it.
+  defp recorded do
+    quote do
+      @doc """
+      Dispatches `command` as `dispatch_sited/1` does, but recorded with
+      its read copy late it answers the events the command recorded, read
+      back from its stream by the command's own id (apsu#99): what an
+      on-time dispatch hands back, for a caller that goes on as recorded
+      and needs a number or an outcome from them. Events that cannot be
+      read back leave the late answer as `late/1` builds it.
+      """
+      @spec dispatch_recorded(struct()) :: {:ok, [struct()]} | {:error, struct()}
+      def dispatch_recorded(command) do
+        id = Commanded.UUID.uuid4()
+
+        case dispatched(command, command_uuid: id) do
+          {:error, :consistency_timeout} = late ->
+            case Oneiroi.Awaited.recorded(__stream__(command), id) do
+              {:ok, events} -> {:ok, events}
+              :error -> sited_answer(late, command)
+            end
+
+          other ->
+            sited_answer(other, command)
+        end
+      end
     end
   end
 

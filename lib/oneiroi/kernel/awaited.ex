@@ -39,6 +39,63 @@ defmodule Oneiroi.Awaited do
   # both waits (`Commanded.Subscriptions`); a test sets it to 0.
   @timeout 5_000
 
+  # How far back from a stream's end a late command's events are looked
+  # for (`recorded/2`): they were appended a moment before, so only what
+  # other commands appended since can lie between them and the end.
+  @recorded_window 200
+
+  # How often `readable/2` reads again.
+  @readable_poll_ms 100
+
+  @doc """
+  The events a command dispatched under `command_uuid` recorded on
+  `stream`, in order, read back from the store (apsu#99): what its
+  dispatch would have answered had its read copy not been late. `:error`
+  when none are found among the stream's last events, or the store
+  cannot be read.
+  """
+  @spec recorded(String.t() | nil, String.t()) :: {:ok, [struct()]} | :error
+  def recorded(nil, _command_uuid), do: :error
+
+  def recorded(stream, command_uuid) when is_binary(stream) and is_binary(command_uuid) do
+    case Oneiroi.EventStore.read_stream_backward(stream, -1, @recorded_window) do
+      {:ok, events} -> caused_by(events, command_uuid)
+      {:error, _} -> :error
+    end
+  end
+
+  # The events a command caused, oldest first, from the stream read newest first.
+  defp caused_by(events, command_uuid) do
+    case for(%{causation_id: ^command_uuid, data: data} <- events, do: data) do
+      [] -> :error
+      mine -> {:ok, Enum.reverse(mine)}
+    end
+  end
+
+  @doc """
+  What `read` answers once it answers anything but nil or false, read
+  again until then for at most `wait_ms` (apsu#99): the row a caller
+  reads after a command recorded with its read copy late. Nil when the
+  copy has not caught up within the wait.
+  """
+  @spec readable((-> term()), non_neg_integer()) :: term()
+  def readable(read, wait_ms) when is_function(read, 0) and is_integer(wait_ms),
+    do: readable(read, wait_ms, 0)
+
+  defp readable(read, wait_ms, waited) do
+    case read.() do
+      falsy when falsy in [nil, false] and waited < wait_ms ->
+        Process.sleep(@readable_poll_ms)
+        readable(read, wait_ms, waited + @readable_poll_ms)
+
+      falsy when falsy in [nil, false] ->
+        nil
+
+      found ->
+        found
+    end
+  end
+
   @doc """
   Says an eventual subscription has handled the event `metadata` names,
   when `result` is `:ok`; answers `result` as it came.

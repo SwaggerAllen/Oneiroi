@@ -49,7 +49,7 @@ defmodule Oneiroi.Seshat.Sources.Digests do
       nil ->
         resident_id
         |> asking(session_key, actor)
-        |> Library.router_dispatch_sited()
+        |> Library.router_dispatch_recorded()
         |> asked(resident_id)
     end
   end
@@ -92,7 +92,7 @@ defmodule Oneiroi.Seshat.Sources.Digests do
          path = path(key),
          :ok <- Library.rows_files_write(__MODULE__, resident_id, key, {row, found, items}, actor),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.AnswerDigest{
+           Library.router_dispatch_recorded(%Commands.AnswerDigest{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -124,7 +124,7 @@ defmodule Oneiroi.Seshat.Sources.Digests do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Library.router_dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_recorded(command) do
       if events != [],
         do: tell(resident_id, digest(resident_id, number), "could not be compiled: #{reason}")
 

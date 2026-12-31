@@ -121,6 +121,12 @@ defmodule Oneiroi.Seshat.Library do
        tag: :bound,
        usage:
          "how long one group of an index run's changed files may take to write its chunks and rows, in milliseconds (seshat/library#4); under DBConnection's fifteen seconds a group of large vectors ran past it on 2026-12-30 and the run failed; a bound, not measured"},
+      {:late_row_wait_ms, "SESHAT_LATE_ROW_WAIT_MS",
+       cast: :integer,
+       default: "15000",
+       tag: :bound,
+       usage:
+         "how long a library caller whose command was recorded with its read copy late waits for the row it reads next before it answers that the command was recorded (seshat/library#7, seshat/memory_reports#12), in milliseconds; three times Commanded's five-second wait, as KUMBUKUMBU_LATE_SESSION_WAIT_MS; a guess"},
       {:versions_limit, "SESHAT_VERSIONS_LIMIT",
        cast: :integer,
        default: "100",
@@ -587,6 +593,12 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "Dispatches `command` and returns its events, or an error that names its site: the aggregate's refusal as it decided it, or the command bus's own failure as `failed/2` builds it (`Oneiroi.Router`)."
   defexport(router_dispatch_sited(command), do: Router.dispatch_sited(command))
+
+  @doc "Dispatches `command` as `router_dispatch_sited/1` does; recorded with its read copy late, answers the events it recorded, read back (seshat/library#7, apsu#99)."
+  defexport(router_dispatch_recorded(command), do: Router.dispatch_recorded(command))
+
+  @doc "How long a caller whose command was recorded late waits for the row it reads next (`SESHAT_LATE_ROW_WAIT_MS`, seshat/library#7)."
+  defexport(late_row_wait_ms(), do: Oneiroi.Config.fetch!(:seshat, :late_row_wait_ms))
 
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."
   defexport(rows_files_write(renderer, resident_id, key, rows, actor),
