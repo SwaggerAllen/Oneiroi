@@ -6,10 +6,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
 
   A return reopens the task's resolve-conflicts step with the reason, the
   base it failed against and the pull request that merged ahead of it.
-  A conflict or failing checks sends the reviews after it back to
-  waiting with their approvals and waivers cleared, and counts a bounce;
-  a head behind staging counts none and leaves the reviews as they
-  stand, their approvals for the carry to judge (sunna#200). The return
+  A conflict or failing checks, the only reasons (sunna/merge_pass#5),
+  sends the reviews after it back to waiting with their approvals and
+  waivers cleared, and counts a bounce. A return recorded before PR #538
+  for a head behind staging folds as written: it counted none and
+  cleared nothing, its approvals left for the carry to judge
+  (sunna#200). The return
   that would bring the bounce count to three escalates instead: the step
   is not reopened, and the witness is asked beside it.
 
@@ -20,8 +22,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Rules
 
-  @counted ~w(conflict failing_checks)
-  @reasons ~w(conflict failing_checks behind_staging)
+  @reasons ~w(conflict failing_checks)
   @escalate_at 3
 
   @doc "The reasons a return is made for."
@@ -50,7 +51,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   @spec events(map(), map(), map(), map(), map(), map(), boolean()) :: [struct()]
   def events(s, task, review, rc, attrs, c, release?) do
     reason = attrs.reason
-    counted? = reason in @counted and not release?
+    counted? = not release?
     before = if release?, do: 0, else: Map.get(task, :bounces) || 0
     bounces = before + if(counted?, do: 1, else: 0)
     approved_base = approved_base(s, task, review)
@@ -72,12 +73,11 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
 
     if counted? and bounces >= @escalate_at,
       do: escalated(s, base, task, rc, attrs, c),
-      else: [returned(s, task, review, rc, base, reason)]
+      else: [returned(s, task, review, rc, base)]
   end
 
-  defp returned(s, task, review, rc, base, reason) do
-    later = later(s, task, rc, review)
-    cleared = if reason == "behind_staging", do: [], else: later
+  defp returned(s, task, review, rc, base) do
+    cleared = later(s, task, rc, review)
 
     %{
       base
@@ -228,21 +228,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Returns do
   @spec reason_words(String.t()) :: String.t()
   def reason_words("conflict"), do: "a conflict with staging"
   def reason_words("failing_checks"), do: "checks failing after the head's one re-run"
-  def reason_words("behind_staging"), do: "its head behind staging's tip"
   def reason_words(other), do: to_string(other)
 
   defp words(e, rc) do
-    counted =
-      if e.reason in @counted,
-        do: "bounce #{e.bounces}",
-        else: "no bounce, the count stays #{e.bounces}"
-
-    kept =
-      if e.reason in @counted,
-        do: "#{short(e.head)} lost approval",
-        else: "#{short(e.head)} keeps its approvals for the carry to judge"
-
-    "Returned to #{rc} for #{reason_words(e.reason)}: #{kept}, approved on #{short(e.approved_base)}, failed against #{short(e.failed_base)}#{ahead_words(e.ahead)}; #{counted} (sunna#202)."
+    "Returned to #{rc} for #{reason_words(e.reason)}: #{short(e.head)} lost approval, approved on #{short(e.approved_base)}, failed against #{short(e.failed_base)}#{ahead_words(e.ahead)}; bounce #{e.bounces} (sunna#202)."
   end
 
   defp ahead_words(nil), do: ""

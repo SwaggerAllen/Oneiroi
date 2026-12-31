@@ -891,6 +891,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     "n" => "3",
     "id" => "x1",
     "step" => "12.3",
+    "old id" => "12.3",
     "question" => "12.3/q1",
     "task" => "12",
     "act" => "3",
@@ -1211,6 +1212,96 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
         ] do
       assert {"record_noun", verb} = Verbs.verb_args("noun_record", old)
       assert {:ok, %{key: "noun_record"}, ^old} = with_entry(Verbs.translate("record_noun", verb))
+    end
+  end
+
+  # ---- brain/tools#18: every form with an example, a near miss named ----
+
+  test "every form a tool's address field takes has an example that parses back to that form" do
+    failures =
+      for e <- Verbs.compiled().entries,
+          {field, forms} <- [{"target", e.at} | Map.to_list(e.addr)],
+          {form, _} <- forms,
+          example = Verbs.form_example(form, e),
+          example == nil or Address.parse(example).form != form or
+            Verbs.address_refusal(e.tool, field, example) != nil,
+          uniq: true,
+          do: {e.tool, field, form, example}
+
+    assert failures == []
+
+    # A short form added without an example fails here, before any tool takes it.
+    for {form, _template} <- Address.short_forms() do
+      example = Address.example(form)
+      assert example != nil, "#{form} has no example"
+      assert Address.parse(example).form == form, "#{form}: #{example}"
+    end
+  end
+
+  test "a target's definition and help give each form with its example" do
+    d = defs()
+
+    assert said(d, "answer", "target") ==
+             "One of: a question by its citation, question/<step>/q<n> (as question/54.8/q1); an old question by its old id, question/<old id> (as question/54.9). For a question by its citation, question/<step>/q<n> or an old question by its old id, question/<old id>: The question's citation in target is at most 48 characters."
+
+    # A target carried as an address field is named too (it read "One of: .").
+    assert said(d, "stage_presence", "target") =~ "One of: presence/<item> (as presence/2)."
+    assert said(d, "read", "target") =~ "letter/<n> (as letter/57)"
+
+    offered = Map.new(Toolkit.action_all(), &{&1.key, :offered})
+    {list, _} = Verbs.definitions(offered)
+    assert Verbs.help("answer", nil, list) =~ "question/<step>/q<n> (as question/54.8/q1)"
+  end
+
+  test "a question's citation without its prefix is refused with the call that works, which never runs" do
+    assert refused_words("answer", %{"target" => "246.1/q1", "text" => "(a)"}) ==
+             ~s{Not done: "246.1/q1" is a path in your library, which answer does not take. Written as a question by its citation, question/<step>/q<n>, the call is answer(target: "question/246.1/q1", …).}
+
+    assert refused_words("withdraw", %{"target" => "246.1/q1", "note" => "x"}) =~
+             ~s{withdraw(target: "question/246.1/q1", …)}
+
+    assert refused_words("decide", %{"target" => "54.8", "outcome" => "approve"}) =~
+             ~s{decide(target: "step/54.8", …)}
+
+    assert refused_words("detach", %{"target" => "12"}) =~ ~s{detach(target: "task/12", …)}
+    assert Verbs.address_refusal("answer", "target", "246.1/q1") =~ ~s{"question/246.1/q1"}
+
+    # An address field's near miss names its call the same way.
+    assert refused_words("create", %{
+             "kind" => "mark",
+             "about" => "12",
+             "text" => "?",
+             "to" => "witness"
+           }) =~
+             ~s{create(about: "task/12", …)}
+  end
+
+  test "a text no single prefixed form takes lists every form with its example and names no call" do
+    for {tool, target} <- [
+          {"answer", "writing/notes.md"},
+          # A bare step is an old question's id's shape: no call is guessed.
+          {"answer", "246.1"},
+          # Several forms take a number: none is chosen.
+          {"close", "12"},
+          # Free text after a prefix fits any form: no call is guessed.
+          {"turn_off", "weather"}
+        ] do
+      words = refused_words(tool, %{"target" => target, "text" => "x"})
+      refute words =~ "the call is", words
+      assert words =~ "#{tool} takes target as: ", words
+      assert words =~ " (as ", words
+    end
+
+    assert refused_words("answer", %{"target" => "writing/notes.md", "text" => "x"}) =~
+             "question/<step>/q<n> (as question/54.8/q1); an old question by its old id, question/<old id> (as question/54.9)."
+
+    assert refused_words("close", %{"target" => "12"}) =~ "task/<n> (as task/54)"
+  end
+
+  defp refused_words(tool, args) do
+    case Verbs.translate(tool, args) do
+      {:refused, words} -> words
+      {:refused, words, _e} -> words
     end
   end
 end

@@ -1566,6 +1566,7 @@ export interface QueueMergeFact {
   new_base: string | null;
   new_head: string | null;
   pr: string | null;
+  /** Why it came back or was held; `behind_staging` only on a return written before sunna/merge_pass#5, which makes none for it. */
   reason: 'conflict' | 'failing_checks' | 'behind_staging' | 'head_mismatch' | 'checks_not_green' | 'blocked' | 'mergeability_pending' | 'mergeability_unresolved' | 'rerun';
   runs: number[];
   words: string | null;
