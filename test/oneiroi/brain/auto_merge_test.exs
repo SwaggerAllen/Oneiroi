@@ -356,6 +356,39 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert completions(ctx, n) == 1
   end
 
+  test "61 example 25: a document reset rebuilds the steps and the surviving wait clears without completion",
+       ctx do
+    n = all_approved(ctx)
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+    release = act(ctx, n, "Release")
+    assert release.awaiting_release
+    other = blocker(ctx, "other")
+    :ok = Service.set_task_wait(ctx.h, n, other, "needs it", ctx.andrew)
+    :ok = Service.settle_release(ctx.h, n, release.act_id, @head, Actor.platform())
+    assert %{state: "completion_held"} = Reads.wait_banners(ctx.h, [n])[n]
+
+    before = Reads.task(ctx.h, n).layers
+    old_ids = Enum.map(List.flatten(before), & &1.act_id)
+    :ok = Oneiroi.Sunna.queue_reset_documents(ctx.h, n, "start again", ctx.andrew)
+    rebuilt = Reads.task(ctx.h, n).layers
+    names = fn layers -> Enum.map(layers, fn layer -> Enum.map(layer, & &1.name) end) end
+    assert names.(rebuilt) == names.(before)
+
+    for step <- List.flatten(rebuilt) do
+      refute step.act_id in old_ids
+      assert step.status == "pending"
+    end
+
+    assert waits_of(ctx, n) == [other]
+    assert %{state: "unstarted"} = Reads.wait_banners(ctx.h, [n])[n]
+    complete(ctx, other)
+    assert [] = eventually(fn -> waits_of(ctx, n) end, &(&1 == []))
+    assert Reads.task(ctx.h, n).task.status == "open"
+    {:ok, recorded} = Oneiroi.EventStore.read_stream_forward("task-#{ctx.h}-#{n}", 0, 10_000)
+    assert Enum.any?(recorded, &match?(%E.TaskWaitCleared{}, &1.data))
+    refute Enum.any?(recorded, &match?(%E.TaskCompleted{}, &1.data))
+  end
+
   test "61 example 21: a release whose layer opened while the task waits is not waiting on main, and its settlement is refused",
        ctx do
     n = all_approved(ctx)

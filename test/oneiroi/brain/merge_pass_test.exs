@@ -298,7 +298,9 @@ defmodule Oneiroi.Brain.MergePassTest do
   test "61 example 19: a waiting task's pull request is not eligible for the pass, until the wait clears",
        ctx do
     t = ready(ctx, 11, "ha")
-    Pulls.status("staging", "ha", "ahead")
+    Pulls.tip("staging", "b1")
+    Pulls.status("staging", "ha", "behind")
+    assert :triggered = MergePass.watch(ctx.h)
 
     {:ok, other} =
       Oneiroi.Fixtures.queue_open_task(
@@ -318,8 +320,14 @@ defmodule Oneiroi.Brain.MergePassTest do
     refute Enum.any?(Pulls.writes(), &match?({:merge, 11, _, _}, &1))
     assert act(ctx, t, "PR review").status == "active"
 
+    # The wait landed after the watch. Clearing it must trigger another
+    # pass even with the same head, checks and staging tip (sunna/merge_pass#5).
     :ok = Service.clear_task_wait(ctx.h, t, other, "not needed after all", ctx.andrew)
+    assert :triggered = MergePass.watch(ctx.h)
+    assert :same = MergePass.watch(ctx.h)
     assert [{^t, {:merged, "ha"}}] = pass(ctx)
+    assert {:merge, 11, "ha", "ghp_write"} in Pulls.writes()
+    refute Enum.any?(facts(ctx, t), &(&1.kind == "return"))
   end
 
   test "example 2: a conflict returns the pull request to resolve-conflicts, the reviews back to waiting, a bounce counted",

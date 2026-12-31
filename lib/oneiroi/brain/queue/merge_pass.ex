@@ -103,13 +103,11 @@ defmodule Oneiroi.Brain.Queue.MergePass do
   end
 
   @doc """
-  The watch (sunna#199, brain#175): what the minute's tick reads of a
-  household, its staging tip and each eligible pull request's head,
-  mergeability and checks, as one fingerprint; when it changed since the
-  last read a trigger is made. So checks finishing, a push to a head, a
-  pull request becoming eligible and any merge into staging, by hand or
-  by the pass, are each learned of within the minute. A poll, with its
-  reason: GitHub calls no webhook here. `:triggered` or `:same`.
+  The minute's watch (sunna#199, brain#175) fingerprints staging's tip
+  and each eligible pull request's head, mergeability, checks and task
+  wait clearings. A change triggers a pass, including when the last wait
+  clears with the head and checks unchanged (sunna/merge_pass#4).
+  The watch polls because GitHub calls no webhook here.
   """
   @spec watch(String.t()) :: :triggered | :same | :none
   def watch(household_id) do
@@ -118,7 +116,7 @@ defmodule Oneiroi.Brain.Queue.MergePass do
     with [c | _] <- eligible,
          {:ok, token} <- token_quiet(c) do
       tip = staging_tip(token)
-      heads = for c <- eligible, do: {c.task, c.act, seen_of(c, token)}
+      heads = for c <- eligible, do: {c.task, c.act, c.waits_cleared, seen_of(c, token)}
 
       fingerprint =
         :sha256

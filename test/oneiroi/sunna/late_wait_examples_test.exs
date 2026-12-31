@@ -142,6 +142,22 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
     refute "#{r}.1" in offered(ctx, ctx.a_scarlett)
   end
 
+  test "3 (client#90): a listening step keeps going under the wait banner", ctx do
+    on = blocker(ctx, "on")
+    n = open(ctx, "t", [[step(ctx.a_lily)]])
+    id = "#{n}.1"
+    :ok = Service.take(ctx.h, n, id, ctx.lily)
+    event = %{kind: "external", number: 1, request: %{status: "asked"}}
+    assert {:ok, _} = Sunna.queue_listen(ctx.h, n, id, %{events: [event]}, ctx.lily)
+
+    :ok = wait(ctx, n, on)
+    assert %{status: "listening"} = act(ctx, n, id)
+    assert %{state: "started", steps: [^id], words: words} = banner(ctx, n)
+
+    assert words ==
+             "Blocked by ##{on}. #{id} keeps going; what follows it waits until ##{on} clears. Nothing was cancelled."
+  end
+
   test "3, 4 (client#90): a step resting on a question shows the banner; a stuck step stands beside it, apart",
        ctx do
     on = blocker(ctx, "on")
@@ -435,7 +451,7 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
     assert count(ctx, n, "completed") == 1
   end
 
-  test "24, 25 (sunna/queue#58): a held completion dropped, archived or reset is completed by no later clearing",
+  test "24 (sunna/queue#58): a held close dropped or archived is completed by no later clearing",
        ctx do
     on = blocker(ctx, "on")
 
