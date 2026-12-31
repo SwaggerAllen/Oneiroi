@@ -329,6 +329,23 @@ export interface CorrespondenceMessage {
   verified: boolean;
 }
 
+/** The cutover refold's record for one resident (kumbukumbu#162, kumbukumbu/edges#4), read now off the refold, which also learns from each new turn, so its counts keep growing: the turns folded and those replayed, split live, from before feedback every turn and by outputs alone; the turns with no feedback given; duplicate feedback skipped; turns waiting on a citable identity; returns with their path missing; the use-citations and turn connections held; how many learned weights the generation set aside holds; and each of those the refold did not reconstruct, with its two ends and its old weight, in the server's order. */
+export interface CutoverRecord {
+  duplicates_skipped: number;
+  historical: number;
+  live: number;
+  not_given: number;
+  not_reconstructed: ({ from: number; to: number; w: number; })[];
+  outputs_only: number;
+  path_missing: number;
+  replayed: number;
+  set_aside: number;
+  turn_connections: number;
+  turns: number;
+  unresolved_identity: number;
+  use_citations: number;
+}
+
 /** A secondary's run ended (sunna#218), the first end's answer on a repeat: its outcome, her fallback switch and the late letter's fate, `none` while the delegating turn is open, else `sent`, `held` (its binding ended) or `bell` (the step's binding is gone). */
 export interface DelegationEnded {
   delegation_id: string;
@@ -3105,20 +3122,29 @@ export interface Turn {
   turn_ref: string;
 }
 
+/** One turn's learning record (kumbukumbu#161, kumbukumbu/edges#4), one of three answers. The record: a learning record the reader can read in full, with its facts and the run. Facts only: a turn with no learning record, with the facts the reader can read (a fact he cannot read is left out, so it can be partial) and the run. The reduced answer: the turn's ref, empty facts and the run, for a learning record withheld whole or a turn with no learning record and no fact he can read. The run is sent only when the turn recorded one, the turn is not withheld and every route in it is readable; it is never sent in part. */
 export interface TurnLearning {
   at?: string;
   changes?: ({ after: number | null; before: number | null; from: string | number; step: string; to: string | number; })[];
   cited?: ({ source: string; target: string; })[];
   duplicates?: number;
   facts: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; routes?: ({ at: string; evidence: { anchor?: string | null; budget?: { lines: number; outcome: string; spent: number; tokens: number; }; deduplicated?: boolean; lineage?: string | null; origins?: ({ alias?: string | null; anchor?: string | null; origin: string; path?: ({ from?: number | string; label?: string; to?: number | string; type?: string; })[] | null; person?: string; pin?: string | null; target?: string | null; topic?: string | null; weight?: number; })[]; path?: string | null; pin?: string | null; pinned?: boolean; pinned_at?: string | null; requested?: string | null; revision?: number | string; score?: number | null; span?: (string | null)[]; } | null; via: string; })[]; score?: number | null; span?: (string | null)[]; } | null; stage: string; target: string; via: string; })[];
+  feedback_given?: boolean;
   identity?: string | null;
   missing?: ({ kind: string; target?: string; targets?: string[]; })[];
+  outputs?: ({ kind: string; ref: string; })[];
   paths?: Record<string, (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]>;
+  present?: ({ citations: string[]; records: (string | number)[]; section: string; })[];
   provenance?: string | null;
   reading?: string;
-  refused?: unknown[];
+  refused?: ({ name: string; reason: string; })[];
+  /** The turn's retrieval run as recorded (kumbukumbu#250), read back whole; a body not stored reads as its digest and status */
+  retrieval_run?: unknown;
   returned?: Record<string, string>;
+  returned_records?: ({ filing?: string | null; origin?: string; paths?: string | (({ from?: number | string; label?: string; to?: number | string; type?: string; })[])[]; reports?: unknown[]; stage?: string; target: string; via?: string; })[];
   session_key?: string;
+  /** Her feedback could not be settled (kumbukumbu#184): why, when, and whether and how it was resolved since */
+  settlement_failure?: { failed_at: string | null; how: string | null; reason: string | null; resolved_at: string | null; };
   turn_ref: string;
   used?: ({ source: string; target: string; })[];
 }
