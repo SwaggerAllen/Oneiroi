@@ -1392,7 +1392,7 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
   14. *Paging under arrival.* The viewer has drawn 60 entries; a new row arrives in the middle of the second page, then Load older is tapped: the third page begins strictly older than the oldest drawn key, and no entry is drawn twice or skipped.
   15. *History read fails.* Posts and all platform lines show, nothing is hidden, the failure line shows with Retry, and Events only shows the failure line rather than its empty state.
   16. *Thread read fails.* Events show, the failure line shows, no mark is sent, and Posts only shows the failure line.
-  17. *New pill.* `since` is 20:00: an event at 20:05 carries "new" and changes no count. On a thread the viewer never opened (`seen` null), no event carries "new".
+  17. *New pill.* With `since` at 20:00, an event at 20:05 carries "new" and changes no count, even on a thread with nothing unread. With `since` null, no event carries "new".
   18. *Succession untouched.* A succession queue's task page still shows its History card, oldest first.
   19. *Narrow and keyboard.* At 360 px rows wrap without cutting an act id or pin below 7 characters; the stream is a feed of articles, and the filter keeps focus on the chip it changed.
   20. *Number equality, proved.* In a synchronous test (not an async inline fold, whose numbers are stand-ins), a dispatched `ReviewDecided`'s history row has the event number N of its `review:N` line.

@@ -27,7 +27,15 @@ const page = (...history: typeof taskPage.history) => ({ ...taskPage, history })
 const post = (n: number, minute = n): HousePost => ({ path: `${path}/replies/${n}`, meta: { reply: String(n), by: 'Lily', by_id: 'r1', by_kind: 'resident', at: at(minute) }, body: `Post ${n}` });
 const line = { ...post(1), meta: { ...post(1).meta, by_kind: 'platform', line: 'review:9001' }, body: 'Review line' };
 const doc = (...replies: HousePost[]): HouseDoc => ({ path, title: 'On rivers', content: '', replies, commit: '0123456' });
-const unread = (count: number, seen: string | null = at(0)): Awaited<ReturnType<typeof api.unread>> => ({ residents: [], house: null, work: { count, threads: { [path]: count }, seen: seen ? { [path]: seen } : {} } });
+const unread = (count: number, seen: string | null = at(0)): Awaited<ReturnType<typeof api.unread>> => ({
+  residents: [],
+  house: null,
+  work: {
+    count,
+    threads: count ? { [path]: count } : {},
+    seen: seen ? { [path]: seen } : {},
+  },
+});
 const button = (name: string) => screen.getByRole('button', { name });
 const click = (name: string) => fireEvent.click(button(name));
 const articles = () => within(screen.getByRole('feed')).getAllByRole('article');
@@ -229,15 +237,28 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     await waitFor(() => expect(markRead).toHaveBeenCalledWith('work:h1', at(5), path));
   });
 
-  it('17 an event after the opening mark is new without a count or a read mark', async () => {
-    const { markRead } = mount({ queueTask: page(event(5)) });
+  it('17 an event after the mark is new even with zero unread and Chat stays clear', async () => {
+    const { markRead } = mount({ queueTask: page(event(5)), unread: unread(0, at(0)) });
     await screen.findByRole('feed');
     expect(within(articles()[0]).getByText('new')).toBeTruthy();
+    expect(within(screen.getByRole('navigation', { name: 'Work' })).getByRole('button', { name: 'Chat' })).toBeTruthy();
     expect(markRead).not.toHaveBeenCalled();
     cleanup();
     mount({ queueTask: page(event(5)), unread: unread(0, null) });
     await screen.findByRole('feed');
     expect(screen.queryByText('new')).toBeNull();
+  });
+
+  it('a drawn arrival advances the mark past old posts outside the window with zero unread at opening', async () => {
+    const old = Array.from({ length: 45 }, (_, i) => post(i + 1));
+    const { queries, markRead } = mount({ householdRead: doc(...old), unread: unread(0, at(45)) });
+    await screen.findByRole('feed');
+    expect(articles()).toHaveLength(30);
+    expect(markRead).not.toHaveBeenCalled();
+    act(() => queries.setQueryData(thread(path), doc(...old, post(46))));
+    await screen.findByText('Post 46');
+    expect(screen.queryByText('Post 1')).toBeNull();
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith('work:h1', at(46), path));
   });
 
   it('18 a succession keeps the History card oldest first and has no History link', async () => {

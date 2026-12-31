@@ -155,7 +155,10 @@ defmodule OneiroiWeb.UnreadTest do
            |> put("/v1/unread", %{subject: "house", thread: thread, at: at})
            |> response(204)
 
-    assert %{"house" => %{"count" => 0}} = ctx.conn |> get("/v1/unread") |> json_response(200)
+    assert %{"house" => %{"count" => 0, "seen" => seen}} =
+             ctx.conn |> get("/v1/unread") |> json_response(200)
+
+    assert seen == %{}
 
     assert ctx.conn |> put("/v1/unread", %{subject: "someone else", at: at}) |> json_response(422)
 

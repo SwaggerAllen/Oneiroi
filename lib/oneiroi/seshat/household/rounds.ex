@@ -193,9 +193,14 @@ defmodule Oneiroi.Seshat.Household.Rounds do
           reduce: %{},
           do: (acc -> Map.update(acc, w.target, 1, &(&1 + 1)))
 
-    # Where each thread with unread was read up to: a thread opens at
-    # the first post after it (seshat#97).
-    seen = Map.new(threads, fn {path, _n} -> {path, mark.(path)} end)
+    # Work also reports opened threads with no unread posts (seshat/household#23).
+    paths =
+      case subject do
+        "work:" <> _ -> Map.keys(Map.merge(threads, Map.delete(marks, "*")))
+        "house:" <> _ -> Map.keys(threads)
+      end
+
+    seen = Map.new(paths, &{&1, mark.(&1)})
 
     %{count: threads |> Map.values() |> Enum.sum(), threads: threads, seen: seen}
   end

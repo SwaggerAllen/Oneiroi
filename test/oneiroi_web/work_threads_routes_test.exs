@@ -159,11 +159,68 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
              for(n <- [9100, 9101], i <- [0, 1], do: {n, i, "#{ctx.n}.#{3 + i}"})
   end
 
+  test "Work leaves an unopened thread with no unread posts out of seen", ctx do
+    thread = Seshat.task_thread_path(ctx.n)
+    {:ok, _} = Seshat.household_reply(ctx.lily, thread, %{"content" => "Before the baseline."})
+    Clock.Fake.advance(60)
+    read_work(ctx)
+    Clock.Fake.advance(60)
+    assert read_work(ctx) == %{"count" => 0, "threads" => %{}, "seen" => %{}}
+  end
+
+  test "Work returns the later baseline for an opened thread after mark-all-read", ctx do
+    thread = Seshat.task_thread_path(ctx.n)
+    subject = "work:#{ctx.h}"
+    read_work(ctx)
+    Clock.Fake.advance(60)
+    at = DateTime.to_iso8601(Clock.now())
+
+    assert ctx.conn
+           |> put("/v1/unread", %{subject: subject, thread: thread, at: at})
+           |> response(204)
+
+    Clock.Fake.advance(60)
+    later = DateTime.to_iso8601(Clock.now())
+    assert ctx.conn |> put("/v1/unread", %{subject: subject, at: later}) |> response(204)
+
+    marks = Gaia.seen(ctx.andrew.id, subject)
+    Clock.Fake.advance(60)
+    assert read_work(ctx) == %{"count" => 0, "threads" => %{}, "seen" => %{thread => later}}
+    assert Gaia.seen(ctx.andrew.id, subject) == marks
+  end
+
+  defp read_work(ctx),
+    do: ctx.conn |> get("/v1/unread") |> json_response(200) |> Map.fetch!("work")
+
+  test "Work keeps an opened thread's mark with zero unread", ctx do
+    thread = Seshat.task_thread_path(ctx.n)
+    read_work(ctx)
+    Clock.Fake.advance(60)
+    at = DateTime.to_iso8601(Clock.now())
+
+    assert ctx.conn
+           |> put("/v1/unread", %{subject: "work:#{ctx.h}", thread: thread, at: at})
+           |> response(204)
+
+    opened = read_work(ctx)
+    assert opened["count"] == 0
+    assert opened["threads"] == %{}
+    assert opened["seen"] == %{thread => at}
+
+    assert %{"tasks" => [%{"thread" => %{"unread" => 0, "seen" => seen}}]} =
+             ctx.conn |> get("/v1/household/work/threads", %{task: ctx.n}) |> json_response(200)
+
+    assert {:ok, mark, _} = DateTime.from_iso8601(seen)
+    assert DateTime.compare(mark, Clock.now()) == :eq
+  end
+
   test "Work's threads, its unread and its own mark, apart from the house's", ctx do
     thread = Seshat.task_thread_path(ctx.n)
     spec = OneiroiWeb.ApiSpec.spec()
 
     # First looks set the baselines.
+    baseline = DateTime.to_iso8601(Clock.now())
+
     assert %{"house" => %{"count" => 0}, "work" => %{"count" => 0}} =
              ctx.conn |> get("/v1/unread") |> json_response(200)
 
@@ -194,8 +251,19 @@ defmodule OneiroiWeb.WorkThreadsRoutesTest do
              |> get("/v1/household/work/threads", %{who: "resident:nobody"})
              |> json_response(200)
 
-    assert %{"house" => %{"count" => 0}, "work" => %{"count" => 1, "threads" => %{^thread => 1}}} =
-             ctx.conn |> get("/v1/unread") |> json_response(200)
+    # An unread post before the first opening counts from the baseline.
+    assert %{
+             "house" => %{"count" => 0},
+             "work" => %{
+               "count" => 1,
+               "threads" => %{^thread => 1},
+               "seen" => %{^thread => ^baseline}
+             }
+           } = ctx.conn |> get("/v1/unread") |> json_response(200)
+
+    assert {:ok, seen, _} = DateTime.from_iso8601(task["thread"]["seen"])
+    assert {:ok, first_look, _} = DateTime.from_iso8601(baseline)
+    assert DateTime.compare(seen, first_look) == :eq
 
     # The thread read carries its kind and each reply's.
     assert %{"thread_kind" => "task", "task" => ^n, "replies" => replies} =
