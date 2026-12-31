@@ -114,7 +114,7 @@ defmodule Oneiroi.Seshat.Library.Published do
          :ok <- may_publish(resident_id, path, actor),
          {:ok, history} <- history(repo, path),
          {:ok, i} <- named(history, commit, path),
-         d = draft_index(repo, history, i),
+         {:ok, d} <- draft_index(repo, history, i),
          :ok <- after_public(repo, history, d, public_commit(resident_id, path), path) do
       {:ok, %{path: path, commit: Enum.at(history, d).commit}}
     end
@@ -142,8 +142,12 @@ defmodule Oneiroi.Seshat.Library.Published do
     case history(repo, path) do
       {:ok, history} ->
         case index_of(history, commit) do
-          nil -> commit
-          i -> Enum.at(history, draft_index(repo, history, i)).commit
+          nil ->
+            commit
+
+          i ->
+            with({:ok, d} <- draft_index(repo, history, i), do: Enum.at(history, d).commit)
+            |> or_commit(commit)
         end
 
       _none ->
@@ -152,7 +156,14 @@ defmodule Oneiroi.Seshat.Library.Published do
   end
 
   defp index_of(history, nil), do: if(history == [], do: nil, else: 0)
-  defp index_of(history, sha), do: Enum.find_index(history, &(&1.commit == sha))
+  # A commit named in full or by a prefix of seven or more, as a log
+  # names it.
+  defp index_of(history, sha) when byte_size(sha) >= 7 do
+    sha = String.downcase(sha)
+    Enum.find_index(history, &String.starts_with?(&1.commit, sha))
+  end
+
+  defp index_of(_history, _sha), do: nil
 
   # ---- who ----
 
@@ -228,30 +239,33 @@ defmodule Oneiroi.Seshat.Library.Published do
          commit: to_string(commit)
        )}
 
+  defp or_commit({:error, _unread}, commit), do: commit
+  defp or_commit(sha, _commit), do: sha
+
   # The draft a commit is: walked back over every commit whose words,
-  # the platform's front matter stripped, are its parent's.
+  # the platform's front matter stripped, are its parent's. A blob the
+  # repository can't read is its fault, never a guess at the draft.
   defp draft_index(repo, history, i) do
     case Enum.at(history, i + 1) do
       nil ->
-        i
+        {:ok, i}
 
       older ->
-        here = words(repo, Enum.at(history, i))
-
-        if here != nil and here == words(repo, older),
-          do: draft_index(repo, history, i + 1),
-          else: i
+        with {:ok, here} <- words(repo, Enum.at(history, i)),
+             {:ok, there} <- words(repo, older) do
+          if here != nil and here == there,
+            do: draft_index(repo, history, i + 1),
+            else: {:ok, i}
+        end
     end
   end
 
   defp words(repo, %{blob: blob}) when is_binary(blob) do
-    case SimaQian.repo_blob(repo, blob) do
-      {:ok, bytes} -> PlatformMatter.strip(bytes)
-      _unread -> nil
-    end
+    with {:ok, bytes} <- SimaQian.repo_blob(repo, blob), do: {:ok, PlatformMatter.strip(bytes)}
   end
 
-  defp words(_repo, _entry), do: nil
+  # A commit that removed the file holds no words.
+  defp words(_repo, _entry), do: {:ok, nil}
 
   # While a file is published, only a draft after the one public (the
   # witness: "publish this draft" on a later one, "already published"
@@ -261,19 +275,20 @@ defmodule Oneiroi.Seshat.Library.Published do
   defp after_public(repo, history, d, public, path) do
     p =
       case index_of(history, public) do
-        nil -> length(history)
+        nil -> {:ok, length(history)}
         i -> draft_index(repo, history, i)
       end
 
-    if d < p,
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:seshat_publish_already, :seshat_publish_not_after,
-           path: path,
-           published: String.slice(public, 0, 12)
-         )}
+    with {:ok, p} <- p, do: if(d < p, do: :ok, else: already(public, path))
   end
+
+  defp already(public, path),
+    do:
+      {:error,
+       Error.new(:seshat_publish_already, :seshat_publish_not_after,
+         path: path,
+         published: String.slice(public, 0, 12)
+       )}
 
   defp public_commit(resident_id, path) do
     case Map.get(state(resident_id).publications, path) do

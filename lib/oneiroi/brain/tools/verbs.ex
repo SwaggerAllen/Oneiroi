@@ -914,12 +914,16 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         form_refusal(tool, entries, address)
 
       taking ->
-        results = Enum.map(taking, &from_address(&1, address))
-
-        if Enum.any?(results, &match?({:ok, _}, &1)),
-          do: nil,
-          else: results |> hd() |> elem(1)
+        shadowed(tool, entries, address) || taken_refusal(taking, address)
     end
+  end
+
+  defp taken_refusal(taking, address) do
+    results = Enum.map(taking, &from_address(&1, address))
+
+    if Enum.any?(results, &match?({:ok, _}, &1)),
+      do: nil,
+      else: results |> hd() |> elem(1)
   end
 
   defp field_address_refusal(tool, field, text) do
@@ -961,8 +965,11 @@ defmodule Oneiroi.Brain.Tools.Verbs do
         do: Enum.filter(entries, &(&1.at == [])),
         else: Enum.filter(entries, &Keyword.has_key?(&1.at, address.form))
 
+    shadow = address && shadowed(tool, entries, address)
+
     cond do
       address != nil and by_form == [] -> {:refused, form_refusal(tool, entries, address)}
+      shadow != nil -> {:refused, shadow}
       by_form == [] -> {:refused, target_missing(tool, entries)}
       true -> by_form |> by_kind(tool, args) |> by_values(tool, args)
     end
@@ -1091,6 +1098,25 @@ defmodule Oneiroi.Brain.Tools.Verbs do
           given <> " #{tool} takes target as: " <> Enum.join(forms, "; ") <> "."
     end
   end
+
+  # A plain path the tool takes as one in her library, when one of its
+  # other forms takes the same text once its prefix is written (a
+  # question's citation without question/, to withdraw): never guessed
+  # either way, refused with both calls.
+  defp shadowed(tool, entries, %{form: :library, text: text}) do
+    taken =
+      for e <- entries, {form, _} <- e.at, form != :library, do: {form, e}
+
+    with false <- String.starts_with?(text, "library:"),
+         {form, e, whole} <- near_miss(taken, text) do
+      Toolkit.not_done() <>
+        "#{inspect(text)} could be #{form_words(form, e)} or a path in your library. Written as #{form_words(form, e)}, the call is #{tool}(target: #{inspect(whole)}, …); for the file, #{tool}(target: #{inspect("library:" <> text)}, …)."
+    else
+      _plain -> nil
+    end
+  end
+
+  defp shadowed(_tool, _entries, _address), do: nil
 
   # The one form whose literal prefix, written before `text`, makes an
   # address of that form, when only a value of a fixed shape (a number,

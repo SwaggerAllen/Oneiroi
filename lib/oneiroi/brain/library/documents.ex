@@ -72,7 +72,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "document_published",
-        "Your files published to your household now (seshat/library#22), newest publication first: each path, the commit public, when, by whom (you, or your witness for his own folder) and why. from pages on, as the answer says.",
+        "Your files published to your household now (seshat/library#22), newest publication first: each path, the commit public, when, by whom (you, or your witness for his own folder) and why. from pages on, from 0, as the answer says.",
         %{from: %{type: "integer", minimum: 0}},
         [],
         kind: :read
@@ -804,7 +804,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       end)
 
     shown = from + length(rows)
-    more = if shown < total, do: "\nMore: list with kind published and from: #{shown}.", else: ""
+    more = if shown < total, do: "\nMore from #{shown}.", else: ""
     "Published (#{from + 1} to #{shown} of #{total}), newest first:\n" <> lines <> more
   end
 end

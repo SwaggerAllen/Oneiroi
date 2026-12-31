@@ -277,6 +277,15 @@ defmodule Oneiroi.Brain.RefusalExamplesTest do
         [["queue", "task_list", "queue_task_list", "deny"]] ++
         for(op <- triage, do: ["queue", op, "queue_" <> op, "allow"])
 
+    # The publications' list and the unpublish (seshat/library#21, #22): the
+    # read denied to runners, the write allowed as the publish is.
+    additions =
+      additions ++
+        [
+          ["document", "published", "document_published", "deny"],
+          ["document", "unpublish", "document_unpublish", "allow"]
+        ]
+
     assert Enum.sort(before ++ additions) ==
              Enum.sort(
                for a <- Action.all(), do: [a.family, a.action, a.key, to_string(a.runner)]

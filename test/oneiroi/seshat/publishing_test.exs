@@ -230,7 +230,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
     assert listed =~ "- #{path} @ #{String.slice(first, 0, 12)}"
     assert listed =~ "for all"
     assert listed =~ "- #{other} @ #{String.slice(o, 0, 12)}"
-    assert verb("list", %{kind: "published", from: 1}, ctx.lily) =~ "(2 to 2 of 2)"
+    assert verb("list", %{kind: "published", offset: 1}, ctx.lily) =~ "(2 to 2 of 2)"
 
     pinned = "#{cite}@#{String.slice(first, 0, 12)}"
     assert run("household_read", %{path: pinned}, ctx.scarlett) =~ "Dear house."

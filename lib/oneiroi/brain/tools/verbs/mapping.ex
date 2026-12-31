@@ -155,7 +155,7 @@ defmodule Oneiroi.Brain.Tools.Verbs.Mapping do
     {"document_move", "rename",
      at: [library: %{"from" => "path"}], rename: %{"new_path" => "to"}},
     {"document_publish", "publish", at: @library},
-    {"document_published", "list", kind: "published"},
+    {"document_published", "list", kind: "published", rename: %{"offset" => "from"}},
     {"document_unpublish", "withdraw", at: @library},
     {"document_remove", "remove", at: @library},
     {"document_write", "write",

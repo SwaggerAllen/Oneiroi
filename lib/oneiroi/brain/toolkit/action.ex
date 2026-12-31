@@ -44,7 +44,7 @@ defmodule Oneiroi.Brain.Toolkit.Action do
     {"document", "edit", "document_edit", :allow},
     {"document", "move", "document_move", :allow},
     {"document", "publish", "document_publish", :allow},
-    {"document", "published", "document_published", :allow},
+    {"document", "published", "document_published", :deny},
     {"document", "remove", "document_remove", :allow},
     {"document", "unpublish", "document_unpublish", :allow},
     {"document", "write", "document_write", :allow},
