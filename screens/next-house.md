@@ -435,7 +435,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   the document screen at that revision bound to that activity, where the
   review is submitted; a pull request's or an external page's opens the
   page its activity page's **Review it** opens (the document screen at
-  its artifact, bound to no activity). A held review (an open question,
+  its artifact, bound to no activity; an artifact stored as its address
+  reaches it whole, client#181). A held review (an open question,
   its layer still to open, blocked, waived, waiting on its merge, a pull
   request with no revision the platform can read) gives no button. With two or
   more hers to submit now, the first in the task's layer order (on the
@@ -1219,8 +1220,9 @@ superseded conversation's turn applies only to steps still bound to its key.
 ## The document screen
 
 One screen for a document (design/document-threads.md §5), reached from
-a task's documents and cards (`#/work/doc/<citation>`), from a
-review (**Review it**), and from Records: the resident's viewer and the
+a task's documents and cards (`#/work/doc/<citation>`, the citation
+carried whole whatever its characters, a pull request or a page stored as
+its address included, client#181), from a review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 
