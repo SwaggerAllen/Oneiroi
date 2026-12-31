@@ -23,6 +23,7 @@ import type {
   QueueMove,
   QueueOverview,
   QueueBacklog,
+  QueueArranged,
   QueueSortPreview,
   BacklogArranged,
   QueueSpec,
@@ -122,12 +123,25 @@ import type {
 export class RequestFailed extends Error {
   readonly status: number;
   readonly error: ApiError | null;
+  /**
+   * The command was recorded and the server's read copy had not caught up
+   * (a `*_recorded_late` kind, conventions §8): not a failure, so it is
+   * said as recorded, and sending it again would repeat it.
+   */
+  readonly recorded: boolean;
 
   constructor(status: number, error: ApiError | null) {
-    super(error?.meaning ?? `request failed with ${status}`);
+    const recorded = isRecordedLate(error);
+    super(recorded ? `Recorded: ${error?.meaning ?? 'it was recorded'}. ${error?.remedy ?? ''}`.trim() : (error?.meaning ?? `request failed with ${status}`));
     this.status = status;
     this.error = error;
+    this.recorded = recorded;
   }
+}
+
+/** Whether an error answer means recorded, its read copy late (a kind ending `_recorded_late`). */
+export function isRecordedLate(error: Pick<ApiError, 'kind'> | null | undefined): boolean {
+  return typeof error?.kind === 'string' && error.kind.endsWith('_recorded_late');
 }
 
 /**
@@ -152,6 +166,7 @@ export class RequestTimedOut extends Error {
 export function whyFailed(error: unknown): string {
   if (error instanceof RequestTimedOut) return `the server did not answer within ${Math.round(error.ms / 1000)} seconds`;
   if (error instanceof RequestFailed) {
+    if (error.recorded) return error.message;
     if (error.status >= 500) return `the server answered with an error (${error.status})`;
     return error.error?.meaning ?? `the server refused it (${error.status})`;
   }
@@ -986,8 +1001,9 @@ export function queueRoutes(base: string) {
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueSortPreview: (batch: number) => call<QueueSortPreview>('GET', `${base}/backlog/sort/${batch}`),
     queueApplySort: (batch: number, { members, waits, leftovers }: Pick<QueueSortPreview, 'members' | 'waits' | 'leftovers'>) =>
-      call<{ ok: true }>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
-    queueArrange: (entries: BacklogArranged[], revision?: string) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries, revision }),
+      call<QueueArranged>('PUT', `${base}/backlog/sort/${batch}`, { members, waits, leftovers }),
+    /** Answers the backlog it wrote (sunna/backlog#14), set straight into the page's read. */
+    queueArrange: (entries: BacklogArranged[], revision?: string) => call<QueueArranged>('PUT', `${base}/backlog`, { entries, revision }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
       const q = new URLSearchParams();
@@ -1000,7 +1016,7 @@ export function queueRoutes(base: string) {
       return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
-    /** The viewer's reviews the backlog's cards carry (sunna/queue#4), in each task's layer order. The house's queue alone. */
+    /** The viewer's reviews the backlog's cards carry (sunna/queue#52), in each task's layer order. The house's queue alone. */
     queueReviewEntries: () => call<{ entries: ReviewEntry[] }>('GET', `${base}/reviews`),
     /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
     queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),
@@ -1748,6 +1764,8 @@ export const api = {
   schedule: (residentId: string) => call<ScheduleToday>('GET', `/v1/residents/${residentId}/schedule`),
   freeTimeRuns: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time${limit ? `?limit=${limit}` : ''}`),
+  // The slots missed in her last seven days, latest due first (sunna/free_time#4).
+  freeTimeMissed: (residentId: string) => call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time?missed=true`),
   rounds: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/rounds${limit ? `?limit=${limit}` : ''}`),
   addFreeTimeOnce: (residentId: string, time: string, day: string | null, surface_additions?: string[]) =>
@@ -2370,7 +2388,9 @@ export interface BookmarkProposal {
 export type NounPart = {
   id: string; op: string; actor: string; text?: string; observed?: string; recorded: string; source?: string;
   inference?: boolean; superseded_by?: string; supersedes?: string; disagreement?: string; disagrees?: string;
-  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string;
+  portrait?: string; links?: string[]; cites?: string[]; state?: string; reason?: string | { words?: string; source_time?: string; version?: string };
+  // An event's attachment or placement names its occurrences; none is a detach (kumbukumbu/memory#16).
+  occurrences?: string[];
   // A goal or project's parts (kumbukumbu/memory#5): his statement, a
   // quoted candidate, a proposed wording or side, an offered line.
   noun?: string | null; part?: string; status?: string; label?: string; written_by?: string; written_at?: string;
@@ -2383,6 +2403,21 @@ export type NounDocument = {
   summary: NounPart | null; backlinks: { noun: string; observation: string }[];
   statement?: NounPart[]; statement_versions?: NounPart[]; candidates?: NounPart[];
   offers?: NounPart[]; wordings?: NounPart[]; placements?: NounPart[];
+  event_page?: EventPage;
+};
+
+// An event's page as the reader's view reaches it (kumbukumbu/memory#12 to #19).
+export type EventPage = {
+  form: 'one_off' | 'recurring' | 'irregular' | null; zone: string; quiet: boolean;
+  versions: { id: string; words: string; from: string | null; to: string | null; superseded_by: string | null; in_force: boolean; proposed: boolean; inference: boolean; never_in_force?: boolean }[];
+  times: { id: string; words: string; superseded_by: string | null; proposed: boolean; inference: boolean }[];
+  occurrences: EventOccurrence[];
+};
+
+export type EventOccurrence = {
+  citation: string; time: string; due: string; moved_from: string | null; not_generated_since: boolean;
+  joined: { with: string } | null; retired: boolean;
+  observations: { id: string; text: string; position: 'before' | 'during' | 'after'; how: 'explicit' | 'placed'; placement: string | null; set: boolean }[];
 };
 export type GoalsEntry = { noun?: string; framing?: string; heading?: string | null; name?: string; tail?: string };
 export type GoalsState = { cut_over: boolean; list: GoalsEntry[]; framing: NounPart[]; migrated: NounPart | null };

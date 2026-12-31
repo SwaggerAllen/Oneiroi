@@ -384,7 +384,11 @@ defmodule Oneiroi.Seshat.DocumentsTest do
              Oneiroi.Brain.turn(id, ctx.key, "write up the garden", ctx.actor)
 
     tools = for %{role: :tool, content: c} <- messages, do: c
-    assert String.ends_with?(Enum.at(tools, 0), "-> Written writing/garden.md and indexed.")
+
+    assert String.ends_with?(
+             Enum.at(tools, 0),
+             "-> Written writing/garden.md. Search will find it shortly."
+           )
 
     assert Enum.at(tools, 2) =~
              "-> [writing/garden.md] passage from Garden: The roses by the gate"

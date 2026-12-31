@@ -333,7 +333,20 @@ defmodule Oneiroi.Brain.Bookmarks.Domains do
   # no sibling does.
   # The sealed exchange's other party, a member of her household.
   defp sealed_other(resident_id, parties) do
-    with [other_id] <- for("resident:" <> id <- parties, id != resident_id, do: id),
+    case for("resident:" <> id <- parties, id != resident_id, do: id) do
+      # A rerun sealed to her alone (kumbukumbu/letters#3): the record
+      # names nobody to send the receipt to, and says so.
+      [] ->
+        not_done() <>
+          "this turn's record doesn't say who the sealed exchange was with, so nothing was forwarded and no receipt was sent. To answer the letter, use letter (action: send)."
+
+      others ->
+        sealed_member(resident_id, others)
+    end
+  end
+
+  defp sealed_member(resident_id, others) do
+    with [other_id] <- others,
          %{members: members} <- Oneiroi.Gaia.resident_household(resident_id),
          %{} = other <- Enum.find(members, &(&1.id == other_id)) do
       {:ok, other}

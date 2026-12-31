@@ -96,6 +96,12 @@ defmodule Oneiroi.Seshat.MemoryReports do
     do: Service.get(resident_id, number, actor, turn)
   )
 
+  @doc "Ends lapsed each of her event effects that what she has since recorded overtakes (seshat/memory_reports#6)."
+  defexport(overtaken(resident_id), do: Service.overtaken(resident_id))
+
+  @doc "Ends resolved each occurrence-miscomputed effect whose report the platform resolved (seshat/memory_reports#6)."
+  defexport(resolve_handled(), do: Service.resolve_handled())
+
   @doc "Her filings, newest first: the dyad's alone."
   defexport(list(resident_id), do: Service.list(resident_id))
 

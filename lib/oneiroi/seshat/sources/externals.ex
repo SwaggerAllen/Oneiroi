@@ -120,12 +120,14 @@ defmodule Oneiroi.Seshat.Sources.Externals do
   @doc """
   Commissions the source a URL names and asks the reader for its first
   copy; `{:ok, number, :new | :known}`. A source already commissioned is
-  answered with its number, and nothing is asked again.
+  answered with its number, and nothing is asked again. Recorded with
+  its read copy late, the number is the one its event recorded
+  (seshat/library#7).
   """
   def commission(resident_id, session_key, url, %Actor{} = actor) do
     with {:ok, x} <- locate(url) |> located(),
          {:ok, events} <-
-           Library.router_dispatch_sited(%Commands.CommissionExternal{
+           Library.router_dispatch_recorded(%Commands.CommissionExternal{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -135,15 +137,23 @@ defmodule Oneiroi.Seshat.Sources.Externals do
              ref: x.ref,
              session_key: session_key
            }) do
-      row = Scope.resident(resident_id, fn -> Tables.external_by_key(x.key) end)
-      {:ok, row.number, if(events == [], do: :known, else: :new)}
+      commissioned(resident_id, x.key, events)
     end
+  end
+
+  # A new source's number is its event's, so a read copy still behind
+  # takes nothing from the answer; a known one's row is there already.
+  defp commissioned(_resident_id, _key, [%{number: number} | _]), do: {:ok, number, :new}
+
+  defp commissioned(resident_id, key, []) do
+    row = Scope.resident(resident_id, fn -> Tables.external_by_key(key) end)
+    {:ok, row.number, :known}
   end
 
   @doc "Asks the reader for a fresh copy of source `number`; `:ok`, or `:waiting` when one is already asked."
   def ask_fetch(resident_id, session_key, number, %Actor{} = actor) do
     with {:ok, events} <-
-           Library.router_dispatch_sited(%Commands.AskExternalFetch{
+           Library.router_dispatch_recorded(%Commands.AskExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -180,7 +190,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
              core: true
            ),
          {:ok, _} <-
-           Library.router_dispatch_sited(%Commands.RecordExternalFetch{
+           Library.router_dispatch_recorded(%Commands.RecordExternalFetch{
              actor: actor,
              at: now,
              id: resident_id,
@@ -243,7 +253,7 @@ defmodule Oneiroi.Seshat.Sources.Externals do
     reason = reason |> to_string() |> String.slice(0, 2_000)
 
     with {:ok, events} <-
-           Library.router_dispatch_sited(%Commands.FailExternalFetch{
+           Library.router_dispatch_recorded(%Commands.FailExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,

@@ -271,8 +271,11 @@ defmodule Oneiroi.Kumbukumbu.PassageNearestTest do
       end)
 
     assert {_, 3} = pages
-    # Two a page (the timeout's own set and reset are not listed).
-    assert length(statements) == 3 * 2
+    # Two a page, and the bound's savepoint and its release (apsu#83;
+    # the timeout's own set and reset are not listed).
+    assert length(statements) == 3 * 2 + 2
+    assert ["SAVEPOINT apsu_nearest_bound" | _] = statements
+    assert List.last(statements) == "RELEASE SAVEPOINT apsu_nearest_bound"
   end
 
   test "a statement past the timeout gives an error and leaves the transaction usable", c do

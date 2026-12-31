@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { api, READ_TIMEOUT_MS, RequestFailed, RequestTimedOut, whyFailed } from './client';
+import { api, isRecordedLate, READ_TIMEOUT_MS, RequestFailed, RequestTimedOut, whyFailed } from './client';
 
 // The house page's reads hung about forty seconds in production, until the
 // phone's browser gave up, and the page said nothing (2026-12-13): a read
@@ -158,5 +158,34 @@ describe("the citation picker's reads reach the server's routes", () => {
     ]);
     expect(JSON.parse(String(asked[1].body))).toEqual({ paths: ['design/x.md'] });
     for (const a of asked) expect(routed(a.method, a.path), `${a.method} ${a.path} has no route`).toBe(true);
+  });
+});
+
+// A command recorded with the server's read copy late (conventions §8) is
+// answered as an error of its own kind: the client says it was recorded,
+// never that it failed.
+describe('a command recorded late', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const late = { kind: 'seshat_recorded_late', site: 'seshat_router_late', meaning: 'the command was recorded; the read copy had not caught up in time', remedy: "don't send it again; read it in a moment", request_id: 'r' };
+
+  it('is said as recorded, not as a failure', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ error: late }, { status: 422 })));
+    const error = await api.householdShelf(0).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RequestFailed);
+    expect((error as RequestFailed).recorded).toBe(true);
+    expect((error as RequestFailed).message).toMatch(/^Recorded: the command was recorded/);
+    expect(whyFailed(error)).toMatch(/^Recorded: /);
+    expect(whyFailed(error)).not.toMatch(/failed|refused/);
+  });
+
+  it('tells only the _recorded_late kinds apart', () => {
+    expect(isRecordedLate(late)).toBe(true);
+    expect(isRecordedLate({ kind: 'gaia_report_recorded_late' })).toBe(true);
+    expect(isRecordedLate({ kind: 'seshat_dispatch_failed' })).toBe(false);
+    expect(isRecordedLate(null)).toBe(false);
+    const failed = new RequestFailed(422, { ...late, kind: 'seshat_dispatch_failed', meaning: 'the command bus failed' });
+    expect(failed.recorded).toBe(false);
+    expect(failed.message).toBe('the command bus failed');
   });
 });

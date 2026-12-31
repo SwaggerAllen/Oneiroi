@@ -431,6 +431,22 @@ Decoded arguments let a safe word at the start of a new line stop the call even 
 
 The flush is part of the turn's opening. Ending the whole turn respects the stop before any reply is made. Keeping the session due for compaction records the actual result and lets the next turn try again.
 
+Text until PR #523.
+
 ## brain#209
 
 The dropped call's label and one renderer let the transcript say what stopped the turn across each runtime. When no cut words return from the machine, the line distinguishes missing evidence from a stop that happened before the resident spoke.
+
+Text until PR #523.
+
+## #2
+
+The flush is part of the turn's opening, and she speaks there in words as well as calls; a brake should hold wherever she can speak. Reading the words before the round's calls matches the turn loop, where the word in the text ends the stream before the round's calls run. Ending the whole turn respects the stop before any reply is made, and keeping the session due records what happened and lets the next turn try again. Keeping clean words beside a dropped call replaces a placeholder that claimed she had said nothing. Only the stopping round's words are kept because the turn loop keeps only the stopping round's text; keeping every round would make the flush the one place that works differently. The prompt paragraph is there because the flush is the one place she is not told the convention, and a quoted earlier stop line could otherwise set the brake off turn after turn over the same messages. The summary is left unchecked because its words are the machinery's, written about her, not by her.
+
+## #3
+
+A stop in words has no call to name, and a refusal or line that says "inside a call" there would describe something that did not happen. One renderer keeps every path saying the same thing.
+
+## #4
+
+A run's wake queued behind another turn would sit in memory where no check can see it, and start after its run was cut; refusing it in the session's own order leaves no gap between the look and the admission, and the job, put off, reads everything again. The start is sent from the turn's own task so it is the last thing before the turn and nothing is spent on a turn that does not start. The completion path never asks whether a caller waits because a caller that gave up is the case that most needs the cleanup. Renewals run off the session so a slow database never holds the session from killing at its deadline, and the deadline is counted from the send of the last good renewal, on the node's own clock, because that is the latest instant this node can be sure the database still saw it alive: a node cut off from the database kills its own turn before anyone else may take the step. The turn checks the deadline itself because the kill and the next call can race.

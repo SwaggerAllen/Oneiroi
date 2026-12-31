@@ -94,6 +94,14 @@ defmodule Oneiroi.Sunna.Commands.RestFreeTime do
   use Oneiroi.Command, fields: [:id, :day, :slot, :reason]
 end
 
+defmodule Oneiroi.Sunna.Commands.RecordFreeTimeMissed do
+  # The tick's candidates for missed slots (sunna/free_time#3), all at once:
+  # `misses` a list of %{day, slot, due, reason}; `default_times` the
+  # default list (config, which no event carries), the list in force
+  # before her first FreeTimeScheduled.
+  use Oneiroi.Command, fields: [:id, :misses, :default_times]
+end
+
 defmodule Oneiroi.Sunna.Commands.AddFreeTimeOnce do
   # A one-off free-time slot (sunna#45): a day and a time in her zone,
   # either party's, on top of the standing list.
@@ -248,24 +256,37 @@ defmodule Oneiroi.Sunna.Commands.EndActivityRun do
       :moved,
       :stopped_by,
       :touched,
-      :failure
+      :failure,
+      :seen_turn
     ]
 end
 
-# A live run's turn begun (sunna#163): nothing unless the run is live.
+# A run's turn starting (sunna#163, sunna/work#13): sent from the session as the
+# turn begins, refused by name unless the run is live and running and
+# this turn comes after the last one started; `turn_ref` the turn's.
 defmodule Oneiroi.Sunna.Commands.TurnActivityRun do
-  use Oneiroi.Command, fields: [:id, :run_id, :turn]
+  use Oneiroi.Command, fields: [:id, :run_id, :turn, :turn_ref]
 end
 
-# A live run's turn ended, and why (sunna#210): nothing unless the run
-# is live.
+# A live run's turn ended, and why (sunna#210): only a turn that has
+# started and whose end is not yet recorded (sunna/work#13), each refused
+# by name; nothing once the run has ended.
 defmodule Oneiroi.Sunna.Commands.EndActivityRunTurn do
   use Oneiroi.Command, fields: [:id, :run_id, :turn, :cause]
 end
 
-# The turn a paused run waits to take (sunna#165): nothing unless paused.
+# The turn a paused run waits to take (sunna#165): nothing unless paused,
+# and refused by name for a turn that has already started (sunna/work#13).
 defmodule Oneiroi.Sunna.Commands.HoldActivityRun do
   use Oneiroi.Command, fields: [:id, :run_id, :turn]
+end
+
+# Whether a queue write from a run's turn may go through (sunna/work#13,
+# brain#113 amended): nothing when the run is live or ended by her own
+# move or decision; refused by name when it was cut or stopped or a later
+# run has the step. Records nothing either way.
+defmodule Oneiroi.Sunna.Commands.CheckActivityRunTurn do
+  use Oneiroi.Command, fields: [:id, :run_id, :act]
 end
 
 # Her N (sunna#265): the witness's, with a note, held to the ceiling in

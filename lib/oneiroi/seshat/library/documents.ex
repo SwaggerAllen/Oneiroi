@@ -15,6 +15,8 @@ defmodule Oneiroi.Seshat.Library.Documents do
   witness's (spec §10's Library screen).
   """
 
+  require Logger
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -26,6 +28,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.IndexWorker
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.WorkFiles
@@ -49,7 +52,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
            writable_kind(resident_id, path, Keyword.get(opts, :core, false) or run?, actor),
          :ok <- size_ok(content),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
-         current = SimaQian.repo_at(repo(resident_id), files, path),
+         {:ok, current} <- held_at(resident_id, files, path),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -57,30 +60,60 @@ defmodule Oneiroi.Seshat.Library.Documents do
          {:ok, %{text: content, rewrites: rewrites}} <- cited(actor, content, current, opts),
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
-         {:ok, events} <-
-           Router.dispatch_sited(%Commands.WriteDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             kind: kind.kind,
-             hash: hash(content),
-             bytes: byte_size(content),
-             note: note(Keyword.get(opts, :note)),
-             # The writing turn (seshat#100): its words inherit its taint.
-             session_key: provenance(opts)[:session_key],
-             turn_ref: provenance(opts)[:turn_ref],
-             ledger: ledger(opts, actor),
-             composed_for: provenance(opts)[:composed_for],
-             source: Keyword.get(opts, :source)
-           }) do
+         {:ok, _events} <-
+           recorded(
+             Router.dispatch_sited(%Commands.WriteDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: kind.kind,
+               hash: hash(content),
+               bytes: byte_size(content),
+               note: note(Keyword.get(opts, :note)),
+               edit: Keyword.get(opts, :edit),
+               # The writing turn (seshat#100): its words inherit its taint.
+               session_key: provenance(opts)[:session_key],
+               turn_ref: provenance(opts)[:turn_ref],
+               ledger: ledger(opts, actor),
+               composed_for: provenance(opts)[:composed_for],
+               source: Keyword.get(opts, :source)
+             })
+           ) do
       # The record first, as the aggregate may refuse; then the file,
-      # through the repositories' port (sima-qian#57).
-      with {:ok, _} <- put(resident_id, path, content, current, Map.get(files, path), actor),
-           {:ok, answer} <- written(resident_id, path, kind, events, actor) do
-        {:ok, Map.put(answer, :rewrites, rewrites)}
+      # through the repositories' port (sima-qian#57). The answer is the
+      # file's (seshat/library#6): changed, unchanged, or not known.
+      with {:ok, changed} <-
+             put(resident_id, path, content, current, Map.get(files, path), actor) do
+        indexed = after_commit(resident_id, [{path, content}])
+
+        {:ok,
+         %{path: path, kind: kind.kind, changed: changed, indexed: indexed, rewrites: rewrites}}
       end
     end
+  end
+
+  @doc """
+  Whether an edit request was applied already (seshat/library#8): the
+  path's latest version, as the library aggregate holds it, came from
+  the request `digest` names, and `words`, the file as read now, are
+  still that version's. Decided on the aggregate, never on the read
+  copy, which is what may be late.
+  """
+  @spec edit_applied?(String.t(), String.t(), String.t(), binary()) :: boolean()
+  def edit_applied?(resident_id, path, digest, words) when is_binary(digest) do
+    stream = Router.__stream_prefix__() <> resident_id
+
+    state =
+      Commanded.aggregate_state(
+        Module.concat([Oneiroi, Commanded]),
+        Module.concat([Oneiroi, Seshat, Library, Aggregate]),
+        stream
+      )
+
+    expected = hash(words)
+
+    match?(%{edit: ^digest, hash: ^expected}, Map.get(state.documents, path))
   end
 
   @doc """
@@ -93,13 +126,16 @@ defmodule Oneiroi.Seshat.Library.Documents do
   def write_all(resident_id, entries, %Actor{} = actor, message) when is_list(entries) do
     with {:ok, checked} <- check_all(resident_id, entries, actor),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
+         # Read before anything is recorded: unreadable stops here.
+         {:ok, before} <- held_all(resident_id, files, Enum.map(checked, &elem(&1, 0))),
          :ok <- record_all(resident_id, checked, actor),
          changes =
            for({path, _kind, content} <- checked, do: {:put, path, content, Map.get(files, path)}),
-         {:ok, _} <-
-           SimaQian.repo_write(repo(resident_id), changes, message, SimaQian.repo_author(actor)) do
-      index = Index.run(resident_id, actor)
-      {:ok, %{paths: Enum.map(checked, &elem(&1, 0)), indexed: match?({:ok, _}, index)}}
+         sent = for({path, _kind, content} <- checked, do: {path, content}),
+         {:ok, _changed} <-
+           committed(resident_id, changes, message, actor, sent, before, :write) do
+      indexed = after_commit(resident_id, sent)
+      {:ok, %{paths: Enum.map(checked, &elem(&1, 0)), indexed: indexed}}
     end
   end
 
@@ -121,36 +157,26 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
   defp record_all(resident_id, checked, actor) do
     Enum.reduce_while(checked, :ok, fn {path, kind, content}, :ok ->
-      case Router.dispatch_sited(%Commands.WriteDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             kind: kind.kind,
-             hash: hash(content),
-             bytes: byte_size(content),
-             note: nil,
-             ledger: ledger([], actor)
-           }) do
+      case recorded(
+             Router.dispatch_sited(%Commands.WriteDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: kind.kind,
+               hash: hash(content),
+               bytes: byte_size(content),
+               note: nil,
+               ledger: ledger([], actor)
+             })
+           ) do
         {:ok, _events} -> {:cont, :ok}
         refused -> {:halt, refused}
       end
     end)
   end
 
-  defp written(resident_id, path, kind, events, actor) do
-    index = Index.run(resident_id, actor)
-
-    {:ok,
-     %{
-       path: path,
-       kind: kind.kind,
-       changed: events != [],
-       indexed: match?({:ok, _}, index)
-     }}
-  end
-
-  @doc "Adopts a file found in the repository under a kind's folder, as it is; the index runs."
+  @doc "Adopts a file found in the repository under a kind's folder, as it is; its row is brought up to date and an index run asked for."
 
   def adopt(resident_id, path, %Actor{} = actor) do
     with {:ok, path} <- normalize(resident_id, path),
@@ -158,19 +184,19 @@ defmodule Oneiroi.Seshat.Library.Documents do
          {:ok, content} <- read_file(resident_id, path),
          kind = Kinds.kind_of(resident_id, path),
          {:ok, events} <-
-           Router.dispatch_sited(%Commands.AdoptDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             kind: kind.kind,
-             hash: hash(content),
-             bytes: byte_size(content)
-           }) do
-      index = Index.run(resident_id, actor)
-
-      {:ok,
-       %{path: path, kind: kind.kind, adopted: events != [], indexed: match?({:ok, _}, index)}}
+           recorded(
+             Router.dispatch_sited(%Commands.AdoptDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: kind.kind,
+               hash: hash(content),
+               bytes: byte_size(content)
+             })
+           ) do
+      indexed = after_commit(resident_id, [{path, content}])
+      {:ok, %{path: path, kind: kind.kind, adopted: events != [], indexed: indexed}}
     end
   end
 
@@ -197,7 +223,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
       {adopted, skipped} =
         Enum.split_with(paths, &(register(resident_id, &1, actor) == :ok))
 
-      indexed = adopted == [] or match?({:ok, _}, Index.run(resident_id, actor))
+      indexed = adopted == [] or foreground_run(resident_id, actor)
       {:ok, %{adopted: adopted, skipped: skipped, indexed: indexed}}
     end
   end
@@ -213,7 +239,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
 
   def adopt_originals(resident_id, files, %Actor{} = actor) when is_list(files) do
     with {:ok, adopted} <- register_originals(resident_id, files, actor) do
-      indexed = adopted == [] or match?({:ok, _}, Index.run(resident_id, actor))
+      indexed = adopted == [] or foreground_run(resident_id, actor)
       {:ok, %{adopted: adopted, indexed: indexed}}
     end
   end
@@ -224,16 +250,18 @@ defmodule Oneiroi.Seshat.Library.Documents do
            true <- Kinds.originals?(path) || refused_original(path),
            {:ok, content} <- read_file(resident_id, path),
            {:ok, events} <-
-             Router.dispatch_sited(%Commands.AdoptDocument{
-               actor: actor,
-               at: Clock.now(),
-               id: resident_id,
-               path: path,
-               kind: Kinds.kind_of(resident_id, path).kind,
-               hash: hash(content),
-               bytes: byte_size(content),
-               provenance: provenance
-             }) do
+             recorded(
+               Router.dispatch_sited(%Commands.AdoptDocument{
+                 actor: actor,
+                 at: Clock.now(),
+                 id: resident_id,
+                 path: path,
+                 kind: Kinds.kind_of(resident_id, path).kind,
+                 hash: hash(content),
+                 bytes: byte_size(content),
+                 provenance: provenance
+               })
+             ) do
         {:cont, {:ok, if(events == [], do: acc, else: acc ++ [path])}}
       else
         {:error, _} = refused -> {:halt, refused}
@@ -259,15 +287,17 @@ defmodule Oneiroi.Seshat.Library.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, content} <- read_file(resident_id, path),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.AdoptDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             kind: Kinds.kind_of(resident_id, path).kind,
-             hash: hash(content),
-             bytes: byte_size(content)
-           }) do
+           recorded(
+             Router.dispatch_sited(%Commands.AdoptDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: Kinds.kind_of(resident_id, path).kind,
+               hash: hash(content),
+               bytes: byte_size(content)
+             })
+           ) do
       :ok
     else
       _refused -> :error
@@ -522,13 +552,15 @@ defmodule Oneiroi.Seshat.Library.Documents do
   def record_published(resident_id, path, url, %Actor{} = actor) do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, _} <-
-           Router.dispatch_sited(%Commands.PublishPiece{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             url: url
-           }),
+           recorded(
+             Router.dispatch_sited(%Commands.PublishPiece{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               url: url
+             })
+           ),
          {:ok, %{content: content}} <- fetch(resident_id, path),
          {:ok, _} <-
            write(
@@ -558,7 +590,10 @@ defmodule Oneiroi.Seshat.Library.Documents do
     who = Atom.to_string(actor.kind)
 
     with {:ok, path} <- normalize(resident_id, path),
-         {:ok, content, sha} <- read_with_sha(resident_id, path) do
+         {:ok, content, sha} <- read_with_sha(resident_id, path),
+         # What the archive's path holds, read before anything is recorded:
+         # unreadable stops here, and nothing changed (seshat/library#6).
+         {:ok, at_to} <- held(resident_id, to) do
       archived =
         "---\narchived_from: #{path}\narchived_by: #{who}\narchived_at: #{when_}\nwhy: #{inspect(to_string(why))}\n---\n" <>
           content
@@ -579,15 +614,18 @@ defmodule Oneiroi.Seshat.Library.Documents do
         tombstone_bytes: byte_size(tombstone)
       }
 
-      with {:ok, _} <- Router.dispatch_sited(command),
-           {:ok, _} <-
-             SimaQian.repo_write(
-               repo(resident_id),
+      with {:ok, _} <- recorded(Router.dispatch_sited(command)),
+           {:ok, _changed} <-
+             committed(
+               resident_id,
                [{:put, to, archived, :any}, {:put, path, tombstone, sha}],
                "Archive: #{path}",
-               SimaQian.repo_author(actor)
+               actor,
+               [{to, archived}, {path, tombstone}],
+               %{to => at_to, path => content},
+               :other
              ) do
-        _ = Index.run(resident_id, actor)
+        _asked = request_index(resident_id, [], true)
         {:ok, %{from: path, to: to}}
       end
     end
@@ -741,29 +779,35 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- not_theme(to, false),
          {:ok, from_kind} <- movable(resident_id, from, actor, core),
          {:ok, to_kind} <- movable(resident_id, to, actor, core),
-         :ok <- target_free(to, SimaQian.repo_exists?(repo(resident_id), to)),
+         :ok <- target_free(to, held(resident_id, to)),
          {:ok, content, sha} <- source(resident_id, from),
          {:ok, _events} <-
-           Router.dispatch_sited(%Commands.MoveDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             from: from,
-             to: to,
-             from_kind: from_kind.kind,
-             to_kind: to_kind.kind,
-             hash: hash(content)
-           }),
-         {:ok, _} <-
-           SimaQian.repo_write(
-             repo(resident_id),
+           recorded(
+             Router.dispatch_sited(%Commands.MoveDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               from: from,
+               to: to,
+               from_kind: from_kind.kind,
+               to_kind: to_kind.kind,
+               hash: hash(content)
+             })
+           ),
+         {:ok, _changed} <-
+           committed(
+             resident_id,
              [{:create, to, content}, {:delete, from, sha}],
              "Move: #{from} to #{to}",
-             SimaQian.repo_author(actor)
+             actor,
+             [{to, content}, {from, nil}],
+             %{to => nil, from => content},
+             :other
            ) do
       # The citations moved with the file: memory hears them under the
-      # new path and drops the old (kumbukumbu#53).
-      Index.cite(resident_id, actor)
+      # new path and drops the old (kumbukumbu#53), in the run the move
+      # asks for (seshat/library#5).
+      _asked = request_index(resident_id, [], true)
       {:ok, %{from: from, to: to, kind: to_kind.kind}}
     end
   end
@@ -791,19 +835,24 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end
   end
 
-  defp target_free(to, taken?) do
-    if taken?,
-      do: {:error, Error.new(:seshat_move_target_taken, :seshat_documents_move_taken, path: to)},
-      else: :ok
-  end
+  # Unreadable is not free: the move stops before anything is recorded.
+  defp target_free(_to, {:ok, nil}), do: :ok
+
+  defp target_free(to, {:ok, _words}),
+    do: {:error, Error.new(:seshat_move_target_taken, :seshat_documents_move_taken, path: to)}
+
+  defp target_free(_to, {:error, _unread} = failed), do: failed
 
   defp source(resident_id, from) do
     case SimaQian.repo_read(repo(resident_id), from) do
       {:ok, content, sha} ->
         {:ok, content, sha}
 
-      {:error, _absent} ->
+      {:error, %{kind: :sima_qian_repos_absent}} ->
         {:error, Error.new(:seshat_no_such_document, :seshat_documents_move_absent, path: from)}
+
+      {:error, _unread} = failed ->
+        failed
     end
   end
 
@@ -818,18 +867,21 @@ defmodule Oneiroi.Seshat.Library.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          kind when not is_nil(kind) <- Kinds.kind_of(resident_id, path),
          :ok <- removable(kind, actor),
+         command = %Commands.RemoveDocument{
+           actor: actor,
+           at: Clock.now(),
+           id: resident_id,
+           path: path,
+           kind: kind.kind
+         },
+         # Asked before the file goes (seshat/library#6): a removal the
+         # library would refuse leaves the file where it is.
+         :ok <- Router.refusal(command),
          {:ok, _} <- unwrite(resident_id, path, actor),
-         {:ok, _events} <-
-           Router.dispatch_sited(%Commands.RemoveDocument{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             path: path,
-             kind: kind.kind
-           }) do
-      Index.run(resident_id, actor)
-      # A removed document's citations are taken back (kumbukumbu#53).
-      Index.cite(resident_id, actor)
+         {:ok, _events} <- recorded(Router.dispatch_sited(command)) do
+      # The index forgets its chunks, and a removed document's citations
+      # are taken back (kumbukumbu#53), in the run it asks for.
+      _asked = request_index(resident_id, [], true)
       :ok
     else
       nil ->
@@ -1126,28 +1178,261 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp repo(resident_id), do: {:resident, resident_id}
 
   # The file, through the repositories' port: unchanged bytes are no
-  # commit; changed ones are put where the file was as read.
-  defp put(_resident_id, _path, content, content, _sha, _actor), do: {:ok, :nothing}
+  # commit (`{:ok, false}`); changed ones are put where the file was as
+  # read, `{:ok, true}` once the file holds them (seshat/library#6).
+  defp put(_resident_id, _path, content, content, _sha, _actor), do: {:ok, false}
 
-  defp put(resident_id, path, content, _current, sha, actor),
+  defp put(resident_id, path, content, current, sha, actor),
     do:
-      SimaQian.repo_write(
-        repo(resident_id),
+      committed(
+        resident_id,
         [{:put, path, content, sha}],
         "Write: #{path}",
-        SimaQian.repo_author(actor)
+        actor,
+        [{path, content}],
+        %{path => current},
+        :write
       )
 
-  # The file out of the repository, when it is there.
+  # The file out of the repository, when it is there. Only the
+  # repository's "absent" is absent: a file that can't be read stops the
+  # removal before its dispatch, and nothing changed (seshat/library#6).
   defp unwrite(resident_id, path, actor) do
-    if SimaQian.repo_exists?(repo(resident_id), path),
-      do:
-        SimaQian.repo_write(
-          repo(resident_id),
+    case SimaQian.repo_read(repo(resident_id), path) do
+      {:ok, content, _sha} ->
+        committed(
+          resident_id,
           [{:delete, path, :any}],
           "Remove: #{path}",
-          SimaQian.repo_author(actor)
-        ),
-      else: {:ok, :nothing}
+          actor,
+          [{path, nil}],
+          %{path => content},
+          :other
+        )
+
+      {:error, %{kind: :sima_qian_repos_absent}} ->
+        {:ok, false}
+
+      {:error, _unread} = failed ->
+        failed
+    end
+  end
+
+  # What a path holds before a call, for the answer's judgement
+  # (seshat/library#6): `{:ok, words}`, `{:ok, nil}` when the repository
+  # says it is absent, or its error when it can't be read, so no call goes
+  # ahead on a guess that it was absent.
+  defp held(resident_id, path) do
+    case SimaQian.repo_read(repo(resident_id), path) do
+      {:ok, words, _sha} -> {:ok, words}
+      {:error, %{kind: :sima_qian_repos_absent}} -> {:ok, nil}
+      {:error, _unread} = failed -> failed
+    end
+  end
+
+  # The same, from a snapshot of the head: absent from it is absent; a
+  # blob it names that can't be read is the repository's error.
+  defp held_at(resident_id, files, path) do
+    case Map.get(files, path) do
+      nil -> {:ok, nil}
+      sha -> SimaQian.repo_blob(repo(resident_id), sha)
+    end
+  end
+
+  defp held_all(resident_id, files, paths) do
+    Enum.reduce_while(paths, {:ok, %{}}, fn path, {:ok, acc} ->
+      case held_at(resident_id, files, path) do
+        {:ok, words} -> {:cont, {:ok, Map.put(acc, path, words)}}
+        failed -> {:halt, failed}
+      end
+    end)
+  end
+
+  # ---- what the file says (seshat/library#6) ----
+
+  # A command recorded whose read copy had not caught up in time is
+  # recorded (seshat/library#7): the write goes on and puts its file.
+  # Matched on the cause, which the routers' late kind keeps.
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, :late}
+  defp recorded(other), do: other
+
+  # The repository's write, judged by the files: `sent` what each path
+  # was to hold (nil, gone) and `before` what it held before the call.
+  # `{:ok, true}` once every file holds what was sent; the repository's
+  # error as it is when the write is known to have ended before any
+  # commit, or when it answered and every file is as before; otherwise
+  # the files are read once more, and the answer is that the write may
+  # still land, or that it is not known whether anything changed.
+  # `retry` says what a repeat is: `:write` (a write or an edit, safe
+  # to send again) or `:other`.
+  defp committed(resident_id, changes, message, actor, sent, before, retry) do
+    case write_or_raised(resident_id, changes, message, actor) do
+      {:ok, _} -> {:ok, true}
+      {:error, error} -> judged(resident_id, error, sent, before, retry)
+    end
+  end
+
+  defp write_or_raised(resident_id, changes, message, actor) do
+    SimaQian.repo_write(repo(resident_id), changes, message, SimaQian.repo_author(actor))
+  rescue
+    exception ->
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_write_raised, exception)
+
+      logged("seshat: the repository's write raised", failure, exception, __STACKTRACE__)
+      {:error, failure}
+  end
+
+  # Only these mean nothing was sent, or nothing of it landed: a
+  # condition refused, a write held past its wait, the branch moved on
+  # every try, the repository being moved, archived, or not set up.
+  @before_commit [
+    :sima_qian_repos_conflict,
+    :sima_qian_repos_busy,
+    :sima_qian_repos_head_moved,
+    :sima_qian_repos_moving,
+    :sima_qian_repos_archived,
+    :sima_qian_gitea_off
+  ]
+
+  # The repository answered, with a status nobody expected.
+  @answered [:sima_qian_gitea_failed]
+
+  defp judged(_resident_id, %{kind: kind} = error, _sent, _before, _retry)
+       when kind in @before_commit,
+       do: {:error, error}
+
+  defp judged(resident_id, error, sent, before, retry) do
+    now = for {path, _} <- sent, into: %{}, do: {path, now(resident_id, path)}
+    paths = Enum.map(sent, &elem(&1, 0))
+
+    cond do
+      Enum.all?(sent, fn {path, words} -> now[path] == {:ok, words} end) ->
+        {:ok, true}
+
+      Enum.all?(paths, &(now[&1] == {:ok, before[&1]})) and answered?(error) ->
+        {:error, error}
+
+      Enum.all?(paths, &(now[&1] == {:ok, before[&1]})) ->
+        {:error,
+         Error.new(:seshat_write_may_land, :seshat_documents_write_may_land,
+           paths: paths,
+           retry: retry
+         )}
+
+      true ->
+        {:error, Error.new(:seshat_write_unknown, :seshat_documents_write_unknown, paths: paths)}
+    end
+  end
+
+  defp answered?(%{kind: kind}), do: kind in @answered
+  defp answered?(_other), do: false
+
+  # A file read once more: `{:ok, words}`, `{:ok, nil}` when it is not
+  # there, `:unread` when it cannot be read.
+  defp now(resident_id, path) do
+    case SimaQian.repo_read(repo(resident_id), path) do
+      {:ok, words, _sha} -> {:ok, words}
+      {:error, %{kind: :sima_qian_repos_absent}} -> {:ok, nil}
+      _unread -> :unread
+    end
+  rescue
+    exception ->
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_reread_raised, exception)
+
+      logged("seshat: a written file could not be read again", failure, exception, __STACKTRACE__)
+      :unread
+  end
+
+  # ---- after the commit (seshat/library#5) ----
+
+  # Nothing here turns the answer into a failure: each written file's
+  # own row is brought up to date (title, status, hash, citations), and
+  # one index run is asked for. A failure in either is logged by its
+  # class and stack, and the write still answers that it landed; whether
+  # the run was asked for is the answer's `indexed`.
+  defp after_commit(resident_id, written) do
+    absent =
+      for {path, content} <- written,
+          own_row(resident_id, path, content) == :absent,
+          do: path
+
+    request_index(resident_id, absent, false)
+  end
+
+  defp own_row(resident_id, path, content) do
+    Index.written_row(resident_id, path, content)
+  rescue
+    exception ->
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_own_row_raised, exception)
+
+      logged(
+        "seshat: a written file's row was not brought up to date",
+        failure,
+        exception,
+        __STACKTRACE__
+      )
+
+      :failed
+  end
+
+  defp request_index(resident_id, awaits, cite?) do
+    case IndexWorker.request(resident_id, awaits, cite?) do
+      {:ok, _job} ->
+        true
+
+      {:error, reason} ->
+        Logger.warning(
+          "seshat: an index run was not asked for; the nightly run picks the files up",
+          [component: "seshat"] ++ Oneiroi.Error.metadata(reason)
+        )
+
+        false
+    end
+  rescue
+    exception ->
+      failure =
+        Error.caught(
+          :seshat_after_commit_raised,
+          :seshat_documents_index_request_raised,
+          exception
+        )
+
+      logged("seshat: an index run was not asked for", failure, exception, __STACKTRACE__)
+      false
+  end
+
+  # A run in the foreground (an import, the originals import): it
+  # reports the run's result, under the same one-run-a-resident rule;
+  # a raise in it is logged and reported as not indexed, never as the
+  # import's failure.
+  defp foreground_run(resident_id, actor) do
+    match?({:ok, _}, Index.run(resident_id, actor))
+  rescue
+    exception ->
+      failure =
+        Error.caught(
+          :seshat_after_commit_raised,
+          :seshat_documents_foreground_run_raised,
+          exception
+        )
+
+      logged("seshat: an index run raised", failure, exception, __STACKTRACE__)
+      false
+  end
+
+  # The exception's class and its stack, never its message, which can
+  # hold the words written (seshat/library#5, brain#85).
+  defp logged(line, failure, exception, stack) do
+    Logger.error(
+      line,
+      [
+        component: "seshat",
+        error_class: inspect(exception.__struct__),
+        error_stack: Exception.format_stacktrace(stack)
+      ] ++ Oneiroi.Error.metadata(failure)
+    )
   end
 end

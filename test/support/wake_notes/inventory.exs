@@ -165,6 +165,9 @@ defmodule Oneiroi.WakeNotes.Inventory do
         "a recorded tool name matched as a key"
       ),
 
+      # oneiroi/brain/needs_you/retry.ex
+      note("lib/oneiroi/brain/needs_you/retry.ex", "@sealed_note"),
+
       # oneiroi/brain/needs_you/succession.ex
       other(
         "lib/oneiroi/brain/needs_you/succession.ex",
@@ -1004,6 +1007,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
       forwards("lib/oneiroi/sunna/questions/routes.ex", "step_letter/5", @carries),
       forwards("lib/oneiroi/sunna/questions/routes.ex", "letter/3", @carries),
       forwards("lib/oneiroi/sunna/questions/routes.ex", "wake/4", @carries),
+      forwards("lib/oneiroi/sunna/questions/routes.ex", "chat_wake/4", @carries),
 
       # oneiroi/sunna/queue_task/gates.ex
       other(
@@ -1085,6 +1089,7 @@ defmodule Oneiroi.WakeNotes.Inventory do
 
       # oneiroi/sunna/work/task_turns.ex, a task session's turns (sunna/wakes#6)
       forwards("lib/oneiroi/sunna/work/task_turns.ex", "turn/3", @carries),
+      forwards("lib/oneiroi/sunna/work/task_turns.ex", "queue_turn/6", @carries),
       forwards("lib/oneiroi/sunna/work/loop.ex", "wake/7", @carries),
 
       # oneiroi/sunna/work/step_runs.ex

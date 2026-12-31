@@ -16,10 +16,14 @@ defmodule Oneiroi.Sunna.Commands.Errors do
        "the house queue's command was refused before the queue read it: a decision's note, an actor or an instant was missing, or a name was too long",
        remedy:
          "send it again with what is named; nothing was recorded, and the same call is refused the same way"},
-      {:sunna_queue_dispatch_failed, "the house queue's command was not recorded",
-       remedy: "try again; a repeat is a fault to report"},
-      {:sunna_dispatch_failed, "the schedule's command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
+      {:sunna_queue_dispatch_failed,
+       "the command bus failed on the house queue's command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read the task before sending it again; a repeat is a fault to report"},
+      {:sunna_dispatch_failed,
+       "the command bus failed on the schedule's or the work line's command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read before sending it again; a repeat is a fault to report"},
+      {:sunna_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

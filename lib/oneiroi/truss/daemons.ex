@@ -21,7 +21,7 @@ defmodule Oneiroi.Truss.Daemons do
   @doc "Registers a daemon for `machine`: `{:ok, raw_token, registration}`; the token is shown once."
   def register(account_id, machine, %Actor{} = actor) do
     with {:ok, machine} <- machine(machine),
-         {:ok, raw, hash} <- Gaia.issue_token(account_id, machine, actor, scope: "truss") do
+         {:ok, raw, hash} <- issued(Gaia.issue_token(account_id, machine, actor, scope: "truss")) do
       row =
         Scope.account(account_id, fn ->
           Store.insert_daemon!(%Daemon{
@@ -36,6 +36,11 @@ defmodule Oneiroi.Truss.Daemons do
       {:ok, raw, view(row)}
     end
   end
+
+  # A token recorded with its read copy behind (`Oneiroi.Gaia.issue_token/4`)
+  # is shown once all the same; the daemon's first hello comes after.
+  defp issued({:ok, raw, hash, :not_ready_yet}), do: {:ok, raw, hash}
+  defp issued(result), do: result
 
   @doc "The account's registered daemons, by machine."
   def list(account_id),

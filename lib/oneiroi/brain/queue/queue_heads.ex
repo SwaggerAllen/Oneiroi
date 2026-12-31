@@ -34,6 +34,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Queue.Pulls
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -46,7 +47,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     cond do
       String.starts_with?(citation, "slot:") -> nil
       folder = folder_of(citation) -> folder_head(household_id, folder)
-      String.contains?(citation, "@") -> nil
+      Ref.pin_of(citation) != nil -> nil
       String.starts_with?(citation, "house/") -> house(household_id, citation)
       String.starts_with?(citation, "succession/") -> succession(household_id, citation)
       pr = pull_of(citation) -> pull(pr)
@@ -69,7 +70,7 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
   def read(household_id, citation) when is_binary(citation) do
     cond do
       String.starts_with?(citation, "slot:") -> :none
-      String.contains?(citation, "@") -> :none
+      Ref.pin_of(citation) != nil -> :none
       String.starts_with?(citation, "house/") -> found(house(household_id, citation), citation)
       String.starts_with?(citation, "succession/") -> succession_read(household_id, citation)
       pr = pull_of(citation) -> pull_read(pr)

@@ -16,7 +16,6 @@ defmodule Oneiroi.Sunna.Wake.Log do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
-  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Store.Wake
 
   @doc """
@@ -38,7 +37,17 @@ defmodule Oneiroi.Sunna.Wake.Log do
       delivered: Keyword.get(opts, :delivered, true)
     }
 
-    with {:ok, _} <- dispatch(command), do: {:ok, wake_id}
+    with {:ok, _} <- manifested(command), do: {:ok, wake_id}
+  end
+
+  # A manifest whose outcome is unknown (the command bus failed, not a
+  # refusal) is sent once more under the same wake id, which the schedule
+  # records once (sunna/wake#3): never a second wake for one.
+  defp manifested(command) do
+    case dispatch(command) do
+      {:error, %{kind: :sunna_dispatch_failed}} -> dispatch(command)
+      other -> other
+    end
   end
 
   @doc "Marks a wake read: its note went into her turn. Nothing for nil, or a wake read already."
@@ -170,16 +179,14 @@ defmodule Oneiroi.Sunna.Wake.Log do
 
   defp stringify(%{} = cause), do: Map.new(cause, fn {k, v} -> {to_string(k), v} end)
 
+  # The schedule's sited dispatch (`Oneiroi.Router`). Recorded with its
+  # read copy late counts as recorded: the wake goes on under the id it
+  # already has and is not tried again (conventions §8).
   defp dispatch(command) do
-    case Commands.schedule_dispatch(command) do
-      {:ok, _} = ok ->
-        ok
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_wake_failed, :sunna_wakes_dispatch, reason)}
+    case Commands.schedule_dispatch_sited(command) do
+      {:ok, _} = ok -> ok
+      {:error, %{cause: :consistency_timeout}} -> {:ok, []}
+      {:error, _} = failed -> failed
     end
   end
 end

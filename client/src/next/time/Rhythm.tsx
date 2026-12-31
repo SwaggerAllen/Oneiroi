@@ -7,7 +7,7 @@ import type { CheckinPart, ScheduleCheckin, ScheduleToday } from '../../api/type
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { surfaceAdditionLabel, surfaceAdditionNames } from '../state/surfaceAdditions';
-import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS, workInQuietWords } from './rules';
+import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, missedWords, moveSlot, slotWords, SLOTS, workInQuietWords } from './rules';
 import * as css from './time.css';
 import { timeKey } from './keys';
 import { useAction, type Said } from '../state/useAction';
@@ -359,7 +359,7 @@ function FreeTime({ s }: { s: ScheduleToday }) {
         <label key={f.time} className={css.rowHers}>
           <span>
             Daily
-            <span className={css.meta}> · {f.today === null ? 'NOT YET TODAY' : f.today === 'ran' ? 'RAN TODAY' : `TODAY: ${f.today.toUpperCase()}`}</span>
+            <span className={css.meta}> · {slotWords(f.today, f.due, s.now)}</span>
             <ExpandedForSlot names={f.surface_additions} by={f.surface_additions_by} resident={name} />
           </span>
           <input
@@ -442,7 +442,26 @@ function FreeTime({ s }: { s: ScheduleToday }) {
         </button>
       </div>
       <Failed said={once.said} />
+      <Missed />
     </section>
+  );
+}
+
+/** The slots missed in her last seven days (sunna/free_time#3), hidden when there are none. */
+function Missed() {
+  const { id } = useSubject();
+  const missed = useQuery({ queryKey: timeKey(id, 'free-time-missed'), queryFn: () => api.freeTimeMissed(id) });
+  const rows = missed.data ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <h2 className={css.headingHers}>MISSED</h2>
+      {rows.map((m) => (
+        <div key={`${m.day}-${m.slot}`} className={css.rowHers}>
+          <span className={css.meta}>{missedWords(m)}</span>
+        </div>
+      ))}
+    </>
   );
 }
 

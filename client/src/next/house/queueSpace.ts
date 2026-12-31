@@ -1,5 +1,8 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { createContext, useContext } from 'react';
 import { api, queueRoutes } from '../../api/client';
+import type { BacklogEntry, QueueArranged, QueueBacklog } from '../../api/types';
+import { orderKeys } from '../live/notices';
 import { HOUSE_SPACE, spaceRoot, type Space } from './space';
 
 /** The house queue's calls, over one queue's routes (sunna#135). */
@@ -19,6 +22,46 @@ export function queueApi(space: Space): QueueApi {
 export const queueKey = (space: Space): unknown[] => [...spaceRoot(space), 'queue'];
 
 export const backlogArrangementKey = (queue: unknown[]) => [...queue, 'arrange-backlog'];
+
+/** Each live task's batch in these entries, or null when loose. */
+function batches(entries: BacklogEntry[]): Map<number, number | null> {
+  const of = new Map<number, number | null>();
+  for (const e of entries) {
+    if (e.kind === 'batch') for (const t of e.tasks ?? []) of.set(t, e.number);
+    else of.set(e.number, null);
+  }
+  return of;
+}
+
+/** Whether any task's batch differs between two backlogs: what the overview and the task pages show of it. */
+function moved(before: BacklogEntry[] | undefined, after: BacklogEntry[]): boolean {
+  if (!before) return true;
+  const was = batches(before);
+  const now = batches(after);
+  return was.size !== now.size || [...now].some(([t, b]) => was.get(t) !== b);
+}
+
+/**
+ * After an arrangement or a sort's Apply settles (sunna/backlog#14). Its
+ * answer is the backlog it wrote: set straight into the backlog's read,
+ * so the next move names that revision at once, and only the reads that
+ * carry the one order read again, the overview and the task pages too
+ * when a task's batch changed. Its own notice, at the same revision,
+ * reads nothing (apsu#98). Refused, or with no answer, every read of the
+ * queue is refreshed and the save holds until the backlog is read back.
+ */
+export function settleArrangement(queries: QueryClient, queue: unknown[], backlog: unknown[], answer?: QueueArranged['backlog']): Promise<void> {
+  const same = JSON.stringify(backlog);
+  if (!answer) {
+    void queries.invalidateQueries({ queryKey: queue, predicate: (q) => JSON.stringify(q.queryKey) !== same });
+    return queries.invalidateQueries({ queryKey: backlog, exact: true });
+  }
+  const before = queries.getQueryData<QueueBacklog>(backlog)?.entries;
+  queries.setQueryData<QueueBacklog>(backlog, (old) => ({ finished: [], ...old, entries: answer.entries, revision: answer.revision }));
+  if (moved(before, answer.entries)) void queries.invalidateQueries({ queryKey: queue, predicate: (q) => JSON.stringify(q.queryKey) !== same });
+  else for (const queryKey of orderKeys(queue).filter((k) => JSON.stringify(k) !== same)) void queries.invalidateQueries({ queryKey });
+  return Promise.resolve();
+}
 
 /**
  * Which queue the Work screens show, and how they move between their

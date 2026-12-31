@@ -35,6 +35,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defmodule Outlasted do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     alias Oneiroi.Brain.Error
 
     # The wake port answering as the session does when the turn outlasts
@@ -53,6 +54,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   defmodule InFlight do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     # The wake port with a turn in flight: whatever the test put in
     # `:in_flight` lands while the turn is mid-call (a stop, a resume),
     # then the turn finishes with its rounds spent, so its run goes on.

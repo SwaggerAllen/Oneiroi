@@ -41,6 +41,21 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
     end
   end
 
+  @doc """
+  A check-in's step for a resident who is paused (sunna/checkins#22):
+  pauses are not respected, so an occurrence whose window closed while
+  she was paused is recorded missed here, at the tick, and rings. Nothing
+  else is done: no claim, hold or deferral, since she is not woken.
+  """
+  def miss_step(resident_id, checkin, day, local, outcome, %Actor{} = actor) do
+    late = Config.fetch!(:sunna, :late_minutes) * 60
+
+    case Oneiroi.Sunna.Clock.due(checkin, local, nil, outcome, late) do
+      :miss -> Claims.resident(resident_id, checkin, day, actor, :miss)
+      _other -> :wait
+    end
+  end
+
   defp fire_after_digest(resident_id, checkin, day, local, outcome, actor)
        when is_nil(outcome) or elem(outcome, 0) == :quiet do
     if digest?(checkin) and asked_and_pending?(resident_id) do
@@ -154,7 +169,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       day: day
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   def defer_wake(resident_id, key, day, until, %Actor{} = actor, reason \\ nil) do
@@ -168,7 +183,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       until: until
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   @doc """
@@ -187,7 +202,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       slot: slot
     }
 
-    with {:ok, [_started]} <- Commands.schedule_dispatch_sited(claim),
+    with {:ok, [_started]} <- claimed(Commands.schedule_dispatch_sited(claim)),
          {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
@@ -235,9 +250,19 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       reason: reason
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)),
          do: if(reason, do: result, else: :ok)
   end
+
+  # A claim recorded late is a claim made (sunna/checkins#21): a claim already
+  # held writes nothing and so is never late, and one given up here
+  # would leave the slot claimed and the round never run.
+  defp claimed({:error, %{cause: :consistency_timeout}}), do: {:ok, [:claimed_late]}
+  defp claimed(other), do: other
+
+  # A record recorded late is recorded, as free time's (sunna/checkins#21).
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, []}
+  defp recorded(other), do: other
 
   # The rounds line (sunna#39), as the round's note says it.
   defp rounds_words(resident_id) do

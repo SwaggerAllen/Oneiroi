@@ -208,8 +208,11 @@ defmodule Oneiroi.Seshat.Library.UserKinds do
          do: :ok
   end
 
+  # Recorded with its read copy late, the events are read back, so a
+  # kind defined still relearns and a gate still says what it did
+  # (seshat/library#7).
   defp dispatch(command) do
-    with {:ok, events} <- KindsRouter.dispatch_sited(command) do
+    with {:ok, events} <- KindsRouter.dispatch_recorded(command) do
       if Enum.any?(events, &match?(%Events.KindDefined{}, &1)),
         do: Citations.relearn()
 
