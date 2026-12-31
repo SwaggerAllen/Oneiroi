@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.QueueDocsTest do
     assert :ok = QueueDocs.check(ctx.h, "#{ctx.slug}:design/mine.md")
     assert :ok = QueueDocs.check(ctx.h, "#{ctx.slug}:design/mine.md@abc1234")
 
-    # A pin that is not a commit's shape is no pin (apsu#100): the file it
+    # A pin that is not a commit's shape is no pin (apsu#101): the file it
     # would name, `mine.md@abc123`, is not there.
     assert {:error, %{kind: :brain_queue_document_absent}} =
              QueueDocs.check(ctx.h, "#{ctx.slug}:design/mine.md@abc123")

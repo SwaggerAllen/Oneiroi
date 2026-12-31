@@ -1,6 +1,6 @@
 defmodule Oneiroi.RefPinTest do
   @moduledoc """
-  One pin rule for a stored citation (apsu#100): the shared
+  One pin rule for a stored citation (apsu#101): the shared
   table `test/fixtures/ref/pins.json`, which the client's `splitPin` is
   held to as well (`client/src/next/shell/pin.test.ts`), and the rule's
   properties over generated texts.

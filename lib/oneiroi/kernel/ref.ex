@@ -140,12 +140,12 @@ defmodule Oneiroi.Ref do
   def pinned(ref, commit), do: ref <> "@" <> commit
 
   # What may follow a stored citation's last `@` for it to be a pin: a
-  # commit, then the grammar's anchor if any (apsu#100).
+  # commit, then the grammar's anchor if any (apsu#101).
   @pin_tail ~r/\A([0-9a-f]{7,40})(?:#([A-Za-z0-9_-](?:[A-Za-z0-9_.:-]*[A-Za-z0-9_-])?))?\s*\z/
 
   @doc """
   A stored citation and its pin, `{unpinned, pin | nil}`
-  (apsu#100): the pin is what follows the text's last `@`
+  (apsu#101): the pin is what follows the text's last `@`
   when that is a commit (7 to 40 lowercase hex characters, an anchor
   `#<anchor>` and trailing whitespace allowed after it), and the
   unpinned text is everything before that `@`, the anchor kept. Anything
@@ -175,12 +175,12 @@ defmodule Oneiroi.Ref do
     end
   end
 
-  @doc "A stored citation's pin, or nil (`split_pin/1`, apsu#100)."
+  @doc "A stored citation's pin, or nil (`split_pin/1`, apsu#101)."
   @spec pin_of(String.t() | nil) :: String.t() | nil
   def pin_of(nil), do: nil
   def pin_of(text) when is_binary(text), do: text |> split_pin() |> elem(1)
 
-  @doc "A stored citation without its pin, as written (`split_pin/1`, apsu#100)."
+  @doc "A stored citation without its pin, as written (`split_pin/1`, apsu#101)."
   @spec unpinned(String.t()) :: String.t()
   def unpinned(text) when is_binary(text), do: text |> split_pin() |> elem(0)
 

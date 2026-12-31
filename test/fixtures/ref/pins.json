@@ -1,5 +1,5 @@
 {
-  "about": "One pin rule for a stored citation (apsu#100): the pin is what follows the text's last '@' when that is a commit (7 to 40 lowercase hex), an anchor and trailing whitespace allowed after it; else there is no pin and the text is its own unpinned form. Read by test/oneiroi/kernel/ref_pin_test.exs (Oneiroi.Ref.split_pin/1) and client/src/next/shell/pin.test.ts (splitPin).",
+  "about": "One pin rule for a stored citation (apsu#101): the pin is what follows the text's last '@' when that is a commit (7 to 40 lowercase hex), an anchor and trailing whitespace allowed after it; else there is no pin and the text is its own unpinned form. Read by test/oneiroi/kernel/ref_pin_test.exs (Oneiroi.Ref.split_pin/1) and client/src/next/shell/pin.test.ts (splitPin).",
   "cases": [
     {
       "text": "lily:design/x.md@4e1c9a2b",

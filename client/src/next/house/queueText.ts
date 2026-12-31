@@ -532,7 +532,7 @@ export function blockedLine(c: QueueCard): string {
 // (apsu#63, client#38) with any kind word a document's, never by
 // patterns of their own.
 
-/** A stored citation's pin, if it has one (apsu#100): `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2, an address too. A malformed pin is none. */
+/** A stored citation's pin, if it has one (apsu#101): `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2, an address too. A malformed pin is none. */
 export const pinOf = (citation: string) => splitPin(citation).pin;
 
 /** A stored citation as written without its pin; one with no pin, as it is. */

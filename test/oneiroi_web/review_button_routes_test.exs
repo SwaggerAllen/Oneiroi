@@ -393,7 +393,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert b["controls"]["approve"] == nil
   end
 
-  test "apsu#100: an address with an @ in its path is pinned at its last @, and has no pin without one",
+  test "apsu#101: an address with an @ in its path is pinned at its last @, and has no pin without one",
        ctx do
     pinned = "https://example.com/notes/@lily/today@fed4321"
     n = task!(ctx, [[review(ctx, pinned)]])

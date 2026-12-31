@@ -411,7 +411,7 @@ function base(form: Form, p: Parts, pin: string | null, malformed: string | null
   return { form, scope: p.scope, server: p.server, kind: p.kind, ref: p.ref, pin, anchor: p.anchor, identity: null, spelling, malformed };
 }
 
-// A stored citation's pin (apsu#100): what follows its last `@`
+// A stored citation's pin (apsu#101): what follows its last `@`
 // when that is a commit, an anchor and trailing whitespace allowed after
 // it; else none, and the text is its own unpinned form. Any string takes
 // it, an address included. The server's Oneiroi.Ref.split_pin/1, held to

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { splitPin } from './citation';
 import { pinOf, unpinned } from '../house/queueText';
 
-// One pin rule for a stored citation (apsu#100), held to the
+// One pin rule for a stored citation (apsu#101), held to the
 // table the server's Oneiroi.Ref.split_pin/1 is held to
 // (test/oneiroi/kernel/ref_pin_test.exs).
 interface Pins {
@@ -29,7 +29,7 @@ const commit = (r: R) => string(r, '0123456789abcdef', 7, 40);
 const TAIL = /^[0-9a-f]{7,40}(?:#[A-Za-z0-9_-](?:[A-Za-z0-9_.:-]*[A-Za-z0-9_-])?)?\s*$/;
 const SEEDS = Array.from({ length: 500 }, (_, i) => i + 1);
 
-describe('one pin rule (apsu#100)', () => {
+describe('one pin rule (apsu#101)', () => {
   it('reads every case of the shared table as the server does', () => {
     expect(PINS.cases.length).toBeGreaterThan(10);
     for (const { text, unpinned: u, pin, why } of PINS.cases) {
