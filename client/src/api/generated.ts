@@ -2082,6 +2082,8 @@ export interface ReviewBinding {
   authorizes: ReviewAuthorizes | null;
   controls: ReviewControls | null;
   hold: ReviewHold | null;
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
   /** the revision its decision is checked against: its approved pin while waiting on its merge, its citation's pin, else its artifact's head; null with neither */
@@ -2110,6 +2112,8 @@ export interface ReviewEntry {
   layer: number;
   name: string | null;
   opens: { kind: 'document' | 'pull_request' | 'activity'; url: string | null; };
+  /** read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it */
+  own_page: boolean;
   position: number;
   /** whether the document screen can display the content at that revision */
   readable: boolean;
@@ -2117,7 +2121,7 @@ export interface ReviewEntry {
   revision: string | null;
   slot: string | null;
   state: ReviewHold | null;
-  /** hers to submit now (sunna/queue#51): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry */
+  /** hers to submit now (sunna/queue#52): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (own_page) and submitted on the screen bound to it at its revision; the card's one Review button goes to the first such entry */
   submittable: boolean;
   task: number;
   /** why not, when not */

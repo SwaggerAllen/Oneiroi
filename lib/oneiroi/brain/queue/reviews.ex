@@ -69,7 +69,7 @@ defmodule Oneiroi.Brain.Queue.Reviews do
         position: read.act.position,
         hold: entry_hold(read, v),
         opens: opens(household_id, read.artifact, v.readable),
-        submittable: submittable?(v, own_page?(household_id, read.artifact))
+        submittable: submittable?(v)
       })
     end
   end
@@ -87,23 +87,25 @@ defmodule Oneiroi.Brain.Queue.Reviews do
       revision: revision,
       readable: readable,
       unreadable: why,
+      own_page: own_page?(household_id, read.artifact),
       authorizes: Sunna.queue_review_authorizes(read),
       state: controls.state,
       controls: Map.delete(controls, :state)
     }
   end
 
-  # Hers to submit now (sunna/queue#51): her approval held by nothing,
+  # Hers to submit now (sunna/queue#52): her approval held by nothing,
   # by the read's own holds of the decide route (sunna/queue#3), where it
   # is submitted: the document screen bound to it when that screen can
   # display the revision, else, for one read only on its own page, the
-  # unbound screen its activity page's Review it opens. A held, waiting
-  # or waived review, one waiting on a question or its merge, and a
-  # document the screen cannot display at its revision are not.
-  defp submittable?(v, own_page?),
-    do: is_nil(v.controls.approve) and (v.readable == true or own_page?)
+  # screen bound to it too, which submits it at its revision without
+  # displaying it. A held, waiting or waived review, one
+  # waiting on a question or its merge, and a document the screen cannot
+  # display at its revision are not.
+  defp submittable?(v),
+    do: is_nil(v.controls.approve) and (v.readable == true or v.own_page)
 
-  # Read only on its own page (sunna/queue#51): a citation the document
+  # Read only on its own page (sunna/queue#52): a citation the document
   # screen never displays as a document, such as another repository's pull
   # request or an external page. A house or member document that cannot
   # be displayed at its revision is not: its words are what is approved.

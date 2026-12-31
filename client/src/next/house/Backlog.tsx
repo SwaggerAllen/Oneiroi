@@ -402,16 +402,16 @@ function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
 }
 
 /**
- * Where the card's Review button goes (client#58): for an entry the
+ * Where the card's Review button goes (client#182): for an entry the
  * document screen can display, that screen at the entry's revision, bound
  * to that activity, where its decision is submitted; for one read only on
  * its own page (another repository's pull request, an external page), the
- * very target its activity page's Review it opens, through the same
- * function. Only an entry the server says is hers to submit now gets a
- * button (sunna/queue#51).
+ * very target its activity page's Review it opens, bound to that activity
+ * too, through the same function. Only an entry the server says is hers
+ * to submit now gets a button (sunna/queue#52).
  */
 function reviewPath(e: Pick<ReviewEntry, 'act' | 'artifact' | 'revision' | 'readable'>): string {
-  if (!e.readable) return workPath.reviewIt(e.artifact ?? '');
+  if (!e.readable) return workPath.reviewIt(e.artifact ?? '', e.act);
   const artifact = unpinned(e.artifact ?? '');
   return workPath.doc(e.revision ? `${artifact}@${e.revision}` : artifact, e.act);
 }

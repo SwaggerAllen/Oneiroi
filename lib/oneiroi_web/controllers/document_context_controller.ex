@@ -104,6 +104,7 @@ defmodule OneiroiWeb.DocumentContextController do
       revision: nil,
       readable: false,
       unreadable: nil,
+      own_page: false,
       authorizes: nil,
       state: nil,
       controls: nil
@@ -161,6 +162,7 @@ defmodule OneiroiWeb.DocumentContextController do
       revision: b.revision,
       readable: b.readable,
       unreadable: b.unreadable,
+      own_page: b.own_page,
       authorizes: b.authorizes,
       state: b.state,
       controls: b.controls

@@ -31,7 +31,9 @@ const card = (artifact: string) => ({ act: '1.4', task: 1, layer: 0, name: 'Revi
 
 /** The server's document context: the review open for her only for exactly its artifact's citation. */
 function serve(artifact: string) {
-  const asked = vi.spyOn(api, 'documentContext').mockImplementation(async (citation: string) => ({ citation, resident_id: null, mine: null, house: null, threads: [], tasks: [], review: citation === artifact ? card(artifact) : null, revision: citation === artifact ? REV : null, binding: null, returns: null, merge: null }) as unknown as DocumentContext);
+  // Named for 1.4 (client#182), its binding: read only on its own page, at its revision.
+  const bound = (review?: string | null) => (review === '1.4' ? { activity: '1.4', hold: null, revision: REV, readable: false, unreadable: `${artifact} is not read on the document screen: open it on its own page`, own_page: true, authorizes: null, state: null, controls: null } : null);
+  const asked = vi.spyOn(api, 'documentContext').mockImplementation(async (citation: string, review?: string | null) => ({ citation, resident_id: null, mine: null, house: null, threads: [], tasks: [], review: citation === artifact ? card(artifact) : null, revision: citation === artifact ? REV : null, binding: citation === artifact ? bound(review) : null, returns: null, merge: null }) as unknown as DocumentContext);
   vi.spyOn(api, 'queue').mockResolvedValue(overview);
   vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1' } as Awaited<ReturnType<typeof api.me>>);
   const review = { ...resolveTaskPage.layers[0][0], act_id: '1.4', type: 'review', name: 'Review the PR', assignee: me, view: 'ready', status: 'pending', artifact, action: null, awaiting_merge: false, approved_pin: null, waived_by: null } as QueueActivity;
@@ -49,11 +51,11 @@ async function landed(asked: ReturnType<typeof serve>, artifact: string) {
       <HouseWork />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  // Bound to its activity (client#182), the controls open at once.
   expect(await screen.findByRole('button', { name: 'Approve' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Ask for changes' })).toBeTruthy();
   expect(screen.getByText(`Reviewing the revision at ${REV.slice(0, 7)}: an approval names it.`)).toBeTruthy();
-  expect(asked.mock.calls.every(([c]) => c === artifact)).toBe(true);
+  expect(asked.mock.calls.every(([c, review]) => c === artifact && review === '1.4')).toBe(true);
 }
 
 const ARTIFACTS = ['https://github.com/SwaggerAllen/Oneiroi/pull/503', 'https://example.com/essays/rivers?draft=2#part-2'];
@@ -73,7 +75,7 @@ describe("a review stored as an address: Review it lands where it is submitted (
 
     it(`the backlog card's Review button, for ${artifact}`, async () => {
       const asked = serve(artifact);
-      const entry = { task: 1, act: '1.4', name: 'Review the PR', layer: 0, position: 0, artifact, slot: 'pr', revision: REV, readable: false, unreadable: null, authorizes: null, state: null, controls: null, hold: null, opens: { kind: 'activity', url: null }, submittable: true } as unknown as ReviewEntry;
+      const entry = { task: 1, act: '1.4', name: 'Review the PR', layer: 0, position: 0, artifact, slot: 'pr', revision: REV, readable: false, unreadable: null, own_page: true, authorizes: null, state: null, controls: null, hold: null, opens: { kind: 'activity', url: null }, submittable: true } as unknown as ReviewEntry;
       vi.spyOn(api, 'queueReviewEntries').mockResolvedValue({ entries: [entry] } as Awaited<ReturnType<typeof api.queueReviewEntries>>);
       vi.spyOn(api, 'queueBacklog').mockResolvedValue({ revision: '', entries: [{ kind: 'task', number: 1, open: true, top: true }], finished: [] } as Awaited<ReturnType<typeof api.queueBacklog>>);
       render(

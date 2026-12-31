@@ -208,6 +208,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
         description: "whether the document screen can display the content at that revision"
       },
       unreadable: %Schema{type: :string, nullable: true, description: "why not, when not"},
+      own_page: %Schema{
+        type: :boolean,
+        description:
+          "read only on its own page (sunna/queue#52): another repository's pull request or an external page, which the screen bound to it submits at its revision without displaying it"
+      },
       authorizes: nullable_ref("ReviewAuthorizes"),
       state: nullable_ref("ReviewHold"),
       controls: nullable_ref("ReviewControls")
@@ -250,6 +255,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         :revision,
         :readable,
         :unreadable,
+        :own_page,
         :authorizes,
         :state,
         :controls
@@ -266,7 +272,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
       type: :object,
       additionalProperties: false,
       required:
-        ~w(task act name layer position artifact slot revision readable unreadable authorizes state controls hold opens submittable)a,
+        ~w(task act name layer position artifact slot revision readable unreadable own_page authorizes state controls hold opens submittable)a,
       properties:
         binding_properties()
         |> Map.delete(:activity)
@@ -282,7 +288,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
           submittable: %Schema{
             type: :boolean,
             description:
-              "hers to submit now (sunna/queue#51): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (another repository's pull request, an external page) and taken from the unbound screen its activity page's Review it opens; the card's one Review button goes to the first such entry"
+              "hers to submit now (sunna/queue#52): her approval held by nothing the read names, on a document screen that can display its revision, or read only on its own page (own_page) and submitted on the screen bound to it at its revision; the card's one Review button goes to the first such entry"
           },
           opens: %Schema{
             type: :object,
