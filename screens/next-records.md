@@ -223,6 +223,40 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   browser on the local server: a new conversation saved, a second paste
   added under its date, and a repeat of an existing conversation's name
   refused rather than overwritten.
+- **Add a message** (proposed by task #202's decision transfer, not built;
+  client#190, seshat/library#10 to #19): it takes Paste a conversation's
+  place, under Add a document, and Import a book then sits under Add a
+  message. One message an add: a new conversation (who it is with, and a
+  title, optional) or one already there; From, a plain line of text;
+  Written, the browser's now with its offset on open; an optional link;
+  the text. The server builds the message's section and places it in
+  written order; the document opens on the first add. States:
+  - *Batch warning* on text that looks like several messages, "about n",
+    with "It's really one" for this text only; Add stays enabled.
+  - *Duplicate*: "Already in this conversation (<from>, <earlier
+    written>). Add anyway?" inline above Add, with **Add anyway** (the
+    refused submission resent with the confirmation) and **Cancel**
+    (the draft kept); editing any field closes it.
+  - *Taken*: "A conversation at <path> already exists. Add this message
+    to it?", which switches the target and resends.
+  - *Busy*: Add disabled, `aria-busy`, "Adding…", Ctrl/Cmd-Enter
+    ignored, until the answer; the busy words, or after no answer "No
+    answer came, so this may already be added. Try again: it won't be
+    added twice.", the draft kept.
+  - *After an add*: text and link cleared, the conversation kept, From
+    switched to the other party, Written kept and selected, focus in the
+    text, and a polite live region "Added <from>, <written>.", with
+    "(placed before n later messages)" or, for a hand-edited document,
+    "Added at the end: this conversation was edited by hand at line N,
+    so it couldn't be placed in order."
+  - *Refused*: nothing cleared, focus on the message that explains it.
+  - Narrow screens, keyboard and focus as the rest of the page. Not
+    decided: a sticky Add on long conversations (the build's).
+- **A message in the viewer** (proposed by task #202's decision
+  transfer, not built, for its review to settle; client#191): in a
+  human-correspondence/ document, each message section's marker line is
+  not shown, and its added line reads as plain small text without its
+  `<sub>` tags; the file is unchanged.
 
 Checked in a browser on the local server: an edit saved with a note, the
 history with a diff against an older committed version, a restore, and a

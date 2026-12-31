@@ -144,3 +144,11 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #190
+
+The form exists to enter a history one message at a time. A batch warning, not a refusal, because only the person entering it knows whether a text that looks like several messages is really one. One request at a time and one submission for a draft are what let the server promise that a retry never adds twice. Written keeps its last value after an add because the next message of a history is usually near the last one; From switches to the other party because a conversation alternates.
+
+## #191
+
+The marker and the added line's tags are for the parser and for plain-text readers of the file; shown literally, they would put a line of JSON above every message and markup around every added line. Hiding them only where the parser finds a real message section keeps what a reader sees honest: text that merely looks like a marker is someone's words and is shown.
