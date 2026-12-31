@@ -169,7 +169,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       day: day
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   def defer_wake(resident_id, key, day, until, %Actor{} = actor, reason \\ nil) do
@@ -183,7 +183,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       until: until
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   @doc """
@@ -202,7 +202,7 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       slot: slot
     }
 
-    with {:ok, [_started]} <- Commands.schedule_dispatch_sited(claim),
+    with {:ok, [_started]} <- claimed(Commands.schedule_dispatch_sited(claim)),
          {:ok, row} <- Wake.wake_resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
@@ -250,9 +250,19 @@ defmodule Oneiroi.Sunna.Checkins.Firings do
       reason: reason
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)),
          do: if(reason, do: result, else: :ok)
   end
+
+  # A claim recorded late is a claim made (sunna/checkins#21): a claim already
+  # held writes nothing and so is never late, and one given up here
+  # would leave the slot claimed and the round never run.
+  defp claimed({:error, %{cause: :consistency_timeout}}), do: {:ok, [:claimed_late]}
+  defp claimed(other), do: other
+
+  # A record recorded late is recorded, as free time's (sunna/checkins#21).
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, []}
+  defp recorded(other), do: other
 
   # The rounds line (sunna#39), as the round's note says it.
   defp rounds_words(resident_id) do

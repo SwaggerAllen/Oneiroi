@@ -5,3 +5,7 @@ A question's wake to a resident (T154, 2026-12-27) was manifested, read, and wok
 
 ## #4
 The free-time slot threw away the id its wake was logged under, so its wake never read failed whatever its turn did, and a slot whose record was lost could not be told from one still running. Free time opening matters more than its log: with no id she still gets her slot.
+
+## #5
+
+A wake's manifest answered as failed while its event was in sent the caller to try again under a new id, so one wake could be logged twice, or a turn that was going to run was given up.

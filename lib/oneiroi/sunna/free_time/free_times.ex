@@ -58,7 +58,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
         cost_nanos: cost
       }
 
-      with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+      with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
     end
   end
 
@@ -114,7 +114,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: reason
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   @doc """
@@ -427,9 +427,14 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: failure && Atom.to_string(failure.kind)
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)),
          do: if(key, do: :ok, else: {:error, failure})
   end
+
+  # A record recorded late is recorded (sunna/free_time#5): its read copy
+  # catches up, and reading it as failed would run the slot again.
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, []}
+  defp recorded(other), do: other
 
   @doc "Whether the free-time line is set and spent: nothing left this period."
   def spent?(resident_id) do

@@ -16,4 +16,11 @@ defmodule Oneiroi.HuginnMuninn.Router do
       Error.caught(:huginn_muninn_dispatch_failed, :huginn_muninn_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:huginn_muninn_recorded_late, :huginn_muninn_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

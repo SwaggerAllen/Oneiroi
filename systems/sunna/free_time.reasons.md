@@ -212,3 +212,6 @@ now has rests and misses in it as well as runs and failures, and a miss
 is told from a run by its noticed instant, never by its words. The
 seven-day read of misses alone is what the witness's screen lists.
 
+## #5
+
+A late read copy is not a failure of the slot: the record is on the log and the read copy catches up. Six slots in a row from 2026-12-29 were recorded failed on that kind while check-ins and work runs woke all day, so free time lost its runs to the slowest read copy of the hour. Reading a late record as failed would also put a run the budget already paid for in front of her again.

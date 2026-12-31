@@ -122,12 +122,25 @@ import type {
 export class RequestFailed extends Error {
   readonly status: number;
   readonly error: ApiError | null;
+  /**
+   * The command was recorded and the server's read copy had not caught up
+   * (a `*_recorded_late` kind, conventions §8): not a failure, so it is
+   * said as recorded, and sending it again would repeat it.
+   */
+  readonly recorded: boolean;
 
   constructor(status: number, error: ApiError | null) {
-    super(error?.meaning ?? `request failed with ${status}`);
+    const recorded = isRecordedLate(error);
+    super(recorded ? `Recorded: ${error?.meaning ?? 'it was recorded'}. ${error?.remedy ?? ''}`.trim() : (error?.meaning ?? `request failed with ${status}`));
     this.status = status;
     this.error = error;
+    this.recorded = recorded;
   }
+}
+
+/** Whether an error answer means recorded, its read copy late (a kind ending `_recorded_late`). */
+export function isRecordedLate(error: Pick<ApiError, 'kind'> | null | undefined): boolean {
+  return typeof error?.kind === 'string' && error.kind.endsWith('_recorded_late');
 }
 
 /**
@@ -152,6 +165,7 @@ export class RequestTimedOut extends Error {
 export function whyFailed(error: unknown): string {
   if (error instanceof RequestTimedOut) return `the server did not answer within ${Math.round(error.ms / 1000)} seconds`;
   if (error instanceof RequestFailed) {
+    if (error.recorded) return error.message;
     if (error.status >= 500) return `the server answered with an error (${error.status})`;
     return error.error?.meaning ?? `the server refused it (${error.status})`;
   }

@@ -862,10 +862,18 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
   defp where(other, _how), do: other
 
   defp letter(resident_id, key, text),
-    do: Kumbukumbu.letter_to_session(resident_id, key, text, @actor)
+    do: resident_id |> Kumbukumbu.letter_to_session(key, text, @actor) |> sent()
 
   defp chat_letter(resident_id, text),
-    do: Kumbukumbu.send_letter(resident_id, nil, %{to: "Oneiroi chat", text: text}, @actor)
+    do:
+      resident_id
+      |> Kumbukumbu.send_letter(nil, %{to: "Oneiroi chat", text: text}, @actor)
+      |> sent()
+
+  # A letter recorded with its read copy behind is sent (conventions §8):
+  # the wake is delivered, and the run it starts goes on.
+  defp sent({:error, %{cause: :consistency_timeout}}), do: {:ok, :recorded_late}
+  defp sent(result), do: result
 
   defp resident(id) do
     case AgathosDaimon.fetch(id) do

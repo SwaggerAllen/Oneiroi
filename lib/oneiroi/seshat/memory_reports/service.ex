@@ -280,7 +280,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       account: account
     }
 
-    with {:ok, [e]} <- MemoryReportsRouter.dispatch_sited(command),
+    with {:ok, [e]} <- MemoryReportsRouter.dispatch_recorded(command),
          do: {:ok, %{proposed: e.number, preview: preview}}
   end
 
@@ -321,9 +321,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   end
 
   defp filed(resident_id, command, s, actor) do
-    with {:ok, _events} <- MemoryReportsRouter.dispatch_sited(command) do
-      after_annotation(resident_id, s, actor)
-      filing = filing_by_key(resident_id, command.key)
+    with {:ok, _events} <- MemoryReportsRouter.dispatch_recorded(command),
+         _ = after_annotation(resident_id, s, actor),
+         {:ok, filing} <- filed_row(resident_id, command.key) do
       send_report(resident_id, filing, actor)
 
       with :ok <- Library.noun_book_archive_report(filing, actor),
@@ -513,14 +513,58 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       effect: next
     }
 
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(c),
-         updated = filing(f.resident_id, f.number),
-         :ok <- Library.noun_book_archive_report(updated, actor) do
-      current = Annotations.effect_of(updated)
-      {:repeat, answer} = Annotations.effect_check(current, actor, move, key, next["target"])
-      {:ok, %{text: answer}}
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(c),
+         {:ok, updated, answer} <- moved(f, actor, move, key, next) do
+      with :ok <- Library.noun_book_archive_report(updated, actor), do: {:ok, %{text: answer}}
     end
   end
+
+  # The filing once it shows the move, which is when the move answers as
+  # its own repeat would: at once on time, waited for when the read copy
+  # is late (seshat/memory_reports#12).
+  defp moved(f, actor, move, key, next) do
+    shown = fn ->
+      updated = filing(f.resident_id, f.number)
+
+      case Annotations.effect_check(
+             Annotations.effect_of(updated),
+             actor,
+             move,
+             key,
+             next["target"]
+           ) do
+        {:repeat, answer} -> {updated, answer}
+        _not_yet -> nil
+      end
+    end
+
+    case late_row(shown) do
+      {updated, answer} ->
+        {:ok, updated, answer}
+
+      nil ->
+        {:error,
+         Error.caught(:seshat_recorded_late, :seshat_memory_move_late, :consistency_timeout,
+           number: f.number
+         )}
+    end
+  end
+
+  # A filing just recorded, waited for when its read copy is late
+  # (seshat/memory_reports#12); still unread after the wait, the filing is
+  # answered as recorded, and never filed again.
+  defp filed_row(resident_id, key) do
+    case late_row(fn -> filing_by_key(resident_id, key) end) do
+      nil ->
+        {:error,
+         Error.caught(:seshat_recorded_late, :seshat_memory_filing_late, :consistency_timeout)}
+
+      filing ->
+        {:ok, filing}
+    end
+  end
+
+  defp late_row(read), do: Oneiroi.Awaited.readable(read, Library.late_row_wait_ms())
 
   # ---- his proposals, her answers ----
 
@@ -564,9 +608,9 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
         report: report
       }
 
-      with {:ok, _events} <- MemoryReportsRouter.dispatch_sited(command) do
-        after_annotation(resident_id, s, actor)
-        filing = filing_by_key(resident_id, command.key)
+      with {:ok, _events} <- MemoryReportsRouter.dispatch_recorded(command),
+           _ = after_annotation(resident_id, s, actor),
+           {:ok, filing} <- filed_row(resident_id, command.key) do
         # The report's words are his account: he is its reporter.
         send_report(resident_id, filing, witness)
         {:ok, %{filed: true, filing: filing}}
@@ -583,7 +627,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
       note: note_or(note)
     }
 
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(command),
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(command),
          do: {:ok, %{declined: p.number}}
   end
 
@@ -596,7 +640,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Service do
   @spec open_notice(String.t(), String.t(), Actor.t()) :: :ok | {:error, Error.t()}
   def open_notice(resident_id, notice, %Actor{} = actor) do
     command = %C.OpenMemoryNotice{actor: actor, at: Clock.now(), id: resident_id, notice: notice}
-    with {:ok, _} <- MemoryReportsRouter.dispatch_sited(command), do: :ok
+    with {:ok, _} <- MemoryReportsRouter.dispatch_recorded(command), do: :ok
   end
 
   @doc "The notices for `to` (`witness` or `resident`), unread first and then newest first; listing marks nothing read."

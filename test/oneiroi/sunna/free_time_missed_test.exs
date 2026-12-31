@@ -107,7 +107,7 @@ defmodule Oneiroi.Sunna.FreeTimeMissedTest do
 
   defp same?(a, b), do: DateTime.compare(a, b) == :eq
 
-  defp dispatch!(command), do: assert({:ok, _} = Commands.schedule_dispatch(command))
+  defp dispatch!(command), do: assert({:ok, _} = Commands.schedule_dispatch_sited(command))
 
   defp record(id, day, slot, at, opts \\ []) do
     Clock.Fake.put(at)

@@ -22,4 +22,11 @@ defmodule Oneiroi.Kumbukumbu.Conversation.Router do
       Error.caught(:kumbukumbu_dispatch_failed, :kumbukumbu_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:kumbukumbu_recorded_late, :kumbukumbu_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

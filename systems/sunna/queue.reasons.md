@@ -264,6 +264,10 @@ A count that includes steps that cannot be acted on yet is a count nobody can br
 
 ## sunna#194
 On task T54, a review decided without its note was refused by the command middleware, and the house queue's routers answered that refusal as "the house queue's command was not recorded. Try again; a repeat is a fault to report." Scarlett retried, the same refusal came back each time, and she filed two platform reports and blocked the review. Janus had the same fault and was fixed the same way (janus#89). A refusal of what was sent names what was missing; only a fault of the store asks for a retry.
+Text until PR #542.
+
+## #106
+The reason of sunna#194 stands. A fault of the store asked for a retry while the command could already be recorded, and a consistency timeout, which means recorded, was answered as that fault too, so a decision recorded twice, or a resident told a recorded move had failed, followed from the old words; apsu#99 says why.
 
 ## sunna#205
 Many tasks ran on older doc-to-pr versions, and bringing one up to date meant handwork with no record of what was undone. A reset is safe only on a task that has not started, so the check is made on the live record at the click, and a taken step or an open question counts as started.

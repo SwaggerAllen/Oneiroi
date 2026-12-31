@@ -19,4 +19,11 @@ defmodule Oneiroi.Seshat.Library.NounHistoryRouter do
       Error.caught(:seshat_dispatch_failed, :seshat_noun_history_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:seshat_recorded_late, :seshat_noun_history_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

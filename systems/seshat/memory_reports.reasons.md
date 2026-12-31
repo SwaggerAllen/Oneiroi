@@ -62,3 +62,6 @@ A miscomputed occurrence and a misplaced observation hold out different things, 
 
 ## #6
 Two paths can address the same error: correcting the time (a fact) and reporting the computation (handling). When the fact path overtakes what was filed, the effect would otherwise keep acting on something that no longer exists or fall silent; ending it as lapsed and saying so keeps both paths honest. A fix by the platform ends an effect its filer never moved, so these two ends are the only moves not hers. An ended effect is not restored, since what it held out is gone; a new filing is the way back.
+
+## #12
+A filing recorded late was answered as recorded and then stopped before its report was sent or its noun's book kept it, so a recorded filing could be one nobody was told of. Its correction had already been applied, and filing it again would apply nothing new, so going on is the only way to finish what was recorded.
