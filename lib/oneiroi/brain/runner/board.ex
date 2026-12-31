@@ -95,14 +95,15 @@ defmodule Oneiroi.Brain.Runner.Board do
   the turn its run's own MCP config names, is that turn when this adapter
   holds it and refused by its check when it does not, never another;
   without it, the turn `named` in the call when this adapter holds it,
-  else its newest held, nil when it holds none.
+  refused by name when her witness stopped it (brain#157), else its
+  newest held that is not stopped, nil when it holds none.
   """
   @spec held_turn(String.t(), String.t(), String.t() | nil, String.t() | nil, String.t() | nil) ::
           {:ok, map()} | {:error, Error.t()} | {:safe_word, String.t()} | nil
   def held_turn(resident_id, adapter, named, pinned \\ nil, label \\ nil),
     do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned, label})
 
-  @doc "Resolve tools/list by the same rules as tools/call, even before start."
+  @doc "Resolve tools/list by the same rules as tools/call (`held_turn/5`), even before start."
   def listing_target(id, adapter, named, pinned),
     do: GenServer.call(@name, {:listing_target, id, adapter, named, pinned})
 
@@ -374,6 +375,11 @@ defmodule Oneiroi.Brain.Runner.Board do
 
       _ when is_binary(pinned) ->
         held(s, id, pinned, adapter)
+
+      # Named, held by this adapter and stopped by her witness: refused
+      # by that name, never sent to her newest other turn (brain#157).
+      %{stopped: :witness, lease: %{adapter: ^adapter}} ->
+        held(s, id, named, adapter)
 
       _ ->
         eligible =
