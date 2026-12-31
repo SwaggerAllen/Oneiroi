@@ -175,7 +175,8 @@ defmodule Oneiroi.Sunna.PostSessionWakeTest do
 
     for {words, reply_note} <- [
           {"@T#{ctx.n}-Wren which name do you want?", nil},
-          {"@Wren does the short one hold?", nil}
+          {"@Wren does the short one hold?", nil},
+          {"@T#{ctx.n} where are we? @T#{ctx.n}-Wren too.", nil}
         ] do
       {:ok, written} = Seshat.household_reply(ctx.andrew, ctx.thread, %{"content" => words})
       assert written[:note] == reply_note
@@ -232,6 +233,20 @@ defmodule Oneiroi.Sunna.PostSessionWakeTest do
     assert turns("post", ctx.wren) == []
     assert session_key(ctx, ctx.wren) == nil
     assert chat_letters(ctx.wren) == []
+  end
+
+  test "a resident not active is told in her chat as before, and no session is opened for her",
+       ctx do
+    {:ok, _} = from_session(ctx, ctx.lily, "Drafted both.")
+    [job] = post_jobs(ctx.wren)
+    :ok = AgathosDaimon.lapse(ctx.wren.id, "agreement lapsed", Actor.platform())
+    assert {:ok, %{state: state}} = AgathosDaimon.fetch(ctx.wren.id)
+    assert state != "active"
+
+    assert :ok = perform_job(TaskPostWorker, job)
+    assert [_letter] = chat_letters(ctx.wren)
+    assert turns("post", ctx.wren) == []
+    assert session_key(ctx, ctx.wren) == nil
   end
 
   # Every way a post in the task's thread can reach her, run through the

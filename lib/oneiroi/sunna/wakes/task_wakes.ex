@@ -256,7 +256,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
     on = TaskRounds.on_task(household_id, task)
 
     {singles, notes} =
-      known(household_id, task, own.sessions ++ own.plain, reached(household_id, task, on))
+      known(household_id, task, own.sessions ++ own.plain, mention_reach(household_id, task, on))
 
     {coders, coder_notes} = known(household_id, task, own.coders, on)
 
@@ -266,9 +266,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       # question takes no turn in the round but her mention's turn
       # (sunna/wakes#7).
       own.bare ->
-        for id <- singles -- on, do: mention_turn(household_id, task, post, id, 0)
-
-        {%{woken: [], round: start(household_id, task, post, singles, true)},
+        {%{woken: [], round: bare_round(household_id, task, post, singles, on)},
          notes ++ coder_notes}
 
       # Single sessions named: one turn each, and no round.
@@ -290,6 +288,13 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       true ->
         {%{woken: [], round: start(household_id, task, post, [], false)}, notes ++ coder_notes}
     end
+  end
+
+  # A person's `@T<n>`: the round, and a mention's turn for each named
+  # who only answers the task's question (sunna/wakes#7).
+  defp bare_round(household_id, task, post, singles, on) do
+    for id <- singles -- on, do: mention_turn(household_id, task, post, id, 0)
+    start(household_id, task, post, singles, true)
   end
 
   defp start(household_id, task, post, named, worker?) do
@@ -317,7 +322,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
 
   # Whom a mention of a single session on the task reaches: the residents
   # on it and the answerers of its open questions (sunna/wakes#7).
-  defp reached(household_id, task, on),
+  defp mention_reach(household_id, task, on),
     do:
       Enum.uniq(
         on ++ for(q <- answering(household_id, task), id = resident_of_member(q.answerer), do: id)
@@ -438,7 +443,7 @@ defmodule Oneiroi.Sunna.Wakes.TaskWakes do
       not TaskRounds.open?(household_id, n) ->
         {:note, "Task ##{n} is closed, so a mention of its sessions woke nobody."}
 
-      id not in reached(household_id, n, TaskRounds.on_task(household_id, n)) ->
+      id not in mention_reach(household_id, n, TaskRounds.on_task(household_id, n)) ->
         {:note,
          "#{name(household_id, "resident:" <> id)} is not on task ##{n}, so naming her woke nobody."}
 
