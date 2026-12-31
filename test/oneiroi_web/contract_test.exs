@@ -262,6 +262,7 @@ defmodule OneiroiWeb.ContractTest do
     {"GET", "/v1/residents/:id/reader/pieces"},
     {"POST", "/v1/residents/:id/reader/pieces/drafted"},
     {"POST", "/v1/residents/:id/reader/pieces/published"},
+    {"POST", "/v1/residents/:id/reader/pieces/failed"},
     {"GET", "/v1/residents/:id/reader/presence"},
     {"POST", "/v1/residents/:id/reader/presence/:number/claim"},
     {"POST", "/v1/residents/:id/reader/presence/:number/sent"},
