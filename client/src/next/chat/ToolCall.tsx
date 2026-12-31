@@ -44,14 +44,18 @@ export function CopyText({ text, label }: { text: string; label: string }) {
 
 type Side = NonNullable<ToolCall['emitted']>;
 
-function ArgumentPanel({ side, name, undecodable }: { side: Side | undefined; name: string; undecodable?: number | null }) {
+/** A platform stream's count (brain/tools#20): 0 said as 0, a count never kept said so. */
+function undecodableWords(undecodable: number | null | undefined): string {
+  if (undecodable === null || undecodable === undefined) return 'Stream events that could not be decoded: not recorded';
+  return `${undecodable.toLocaleString()} stream ${undecodable === 1 ? 'event' : 'events'} could not be decoded`;
+}
+
+function ArgumentPanel({ side, name, stream }: { side: Side | undefined; name: string; stream?: boolean }) {
   if (!side) return <div className={own.block} data-panel={name}><p className={css.note}>Nothing was given for this side.</p></div>;
   return (
     <div className={own.block} data-panel={name}>
       <p className={own.caption}>{side.label}</p>
-      {undecodable !== null && undecodable !== undefined && (
-        <p className={own.caption}>{undecodable.toLocaleString()} stream {undecodable === 1 ? 'event' : 'events'} could not be decoded</p>
-      )}
+      {stream && side.recorded && Array.isArray(side.pieces) && <p className={own.caption}>{undecodableWords(side.undecodable)}</p>}
       {side.recorded && side.text !== null ? (
         side.text === '' ? <p className={css.note}>Empty: no characters.</p> : <CopyText text={side.text} label={`arguments ${name}`} />
       ) : (
@@ -91,6 +95,7 @@ export function ToolCallView({ data }: { data: ToolCall }) {
     head?.round != null ? `round ${head.round}` : 'round unknown',
     head?.at ? new Date(head.at).toLocaleString() : null,
     head?.model ?? null,
+    head ? `host ${head.host ?? 'not recorded'}` : null,
     head?.runtime ?? null,
   ].filter(Boolean);
   return (
@@ -112,7 +117,7 @@ export function ToolCallView({ data }: { data: ToolCall }) {
             </ul>
           )}
           <div style={PANELS_STYLE} data-panels="argument">
-            <ArgumentPanel side={data.emitted} name="as emitted" undecodable={data.emitted?.undecodable} />
+            <ArgumentPanel side={data.emitted} name="as emitted" stream={head?.runtime === 'platform'} />
             <ArgumentPanel side={data.received} name="as received" />
           </div>
           {data.matched === false && <p className={css.note}>not matched</p>}

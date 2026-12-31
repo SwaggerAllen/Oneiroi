@@ -9,6 +9,7 @@ defmodule OneiroiWeb.ToolCallRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Turn.CallRecords
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
@@ -60,11 +61,53 @@ defmodule OneiroiWeb.ToolCallRoutesTest do
     assert %{"state" => "open", "calls" => [%{"number" => 1}]} =
              conn |> get(calls(ctx, "t-1")) |> json_response(200)
 
-    assert %{"state" => "open", "received" => %{"text" => ~s({"action":"list"})}} =
-             login(ctx.account) |> get(calls(ctx, "t-1") <> "/1") |> json_response(200)
+    assert %{
+             "state" => "open",
+             "received" => %{"text" => ~s({"action":"list"})},
+             "head" => %{"host" => nil}
+           } = login(ctx.account) |> get(calls(ctx, "t-1") <> "/1") |> json_response(200)
 
     assert %{"error" => %{"meaning" => "This turn has 1 call; there is no call 2."}} =
              login(ctx.account) |> get(calls(ctx, "t-1") <> "/2") |> json_response(404)
+  end
+
+  # brain/tools#20: the host the stream named and the stream's count, 0
+  # kept as 0 and a count never kept as null, as the route gives them.
+  test "a recorded call gives its host beside the model, and its stream's count", ctx do
+    for {ref, host, undecodable} <- [{"t-h", "SomeHost", 0}, {"t-n", nil, nil}] do
+      :ok =
+        CallRecords.record(
+          %{
+            mode: :chat,
+            resident_id: ctx.id,
+            session_key: ctx.key,
+            turn_ref: ref,
+            model: "fake/model",
+            resident: ctx.lily,
+            surface: %{},
+            calls: [
+              %{
+                round: 0,
+                tool: "bookmark",
+                call_id: "c",
+                digest: nil,
+                emitted: %{pieces: [~s({"action":"list"})], undecodable: undecodable},
+                received: ~s({"action":"list"}),
+                result: "Listed.",
+                shown_back: nil,
+                reached: true,
+                host: host
+              }
+            ]
+          },
+          "captured"
+        )
+
+      assert %{
+               "head" => %{"model" => "fake/model", "host" => ^host},
+               "emitted" => %{"undecodable" => ^undecodable}
+             } = login(ctx.account) |> get(calls(ctx, ref) <> "/1") |> json_response(200)
+    end
   end
 
   test "a sealed turn and a private session answer which they are, with no calls or count", ctx do

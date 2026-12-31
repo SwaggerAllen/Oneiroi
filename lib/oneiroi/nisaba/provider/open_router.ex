@@ -132,7 +132,12 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
     waited = System.monotonic_time(:millisecond) - started
 
     case result do
-      {:ok, %Req.Response{status: 200, private: %{sse_state: state}}} ->
+      {:ok, %Req.Response{status: 200, private: %{sse_state: state} = private}} ->
+        # The unfinished end of the stream, counted once now it has
+        # ended, unless the cut was ours (brain/tools#20).
+        state =
+          __MODULE__.SSE.finish(state, Map.get(private, :sse_buffer) || "", Halt.halted?())
+
         trace_assembled(state, trace?)
         {__MODULE__.SSE.outcome(state), state, waited}
 
@@ -373,7 +378,8 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
        finish_reason: finish,
        refusal?: is_binary(refusal) or finish == "content_filter",
        tool_calls: tool_calls(Map.get(message, "tool_calls")),
-       usage: usage(Map.get(body, "usage"))
+       usage: usage(Map.get(body, "usage")),
+       host: host(Map.get(body, "provider"))
      }}
   end
 
@@ -383,6 +389,11 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
        Error.new(:nisaba_request_refused, :nisaba_open_router_completion_body,
          reason: {:unexpected_body, summarize(other)}
        )}
+
+  # The upstream host a reply names (brain/tools#20): kept as a record,
+  # nil when it names none.
+  defp host(value) when is_binary(value) and value != "", do: value
+  defp host(_none), do: nil
 
   @doc "Usage from OpenRouter's usage object; absent cost is estimated zero, marked."
   @spec usage(term()) :: Usage.t()
@@ -548,6 +559,10 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
       |> Enum.flat_map(fn
         "data: [DONE]" -> [:done]
         "data: " <> json -> decode_json(json)
+        # A data line without the space after its colon: counted with
+        # the events that do not decode, and still not read
+        # (brain/tools#20).
+        "data:" <> _no_space -> [:undecodable]
         # A comment line, OpenRouter's ": OPENROUTER PROCESSING" among
         # them: no data, but the router alive (nisaba#32).
         ":" <> _comment -> [:keepalive]
@@ -562,6 +577,36 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
       case Jason.decode(json) do
         {:ok, %{} = chunk} -> [chunk]
         _other -> [:undecodable]
+      end
+    end
+
+    @doc """
+    The stream at its end, with what was left unfinished in the buffer
+    (brain/tools#20): a leftover that held data is counted once among
+    the undecodable events, and never read. A leftover of blank lines,
+    comments, `data: [DONE]` or the event's other fields (`event:`,
+    `id:`, `retry:`) lost nothing and is not counted; nor is any
+    leftover when the stream was cut by our own stop (`halted?`), since
+    that cut is ours and no loss.
+    """
+    @spec finish(state(), String.t(), boolean()) :: state()
+    def finish(state, _rest, true), do: state
+
+    def finish(state, rest, false) do
+      if rest |> String.split(~r/\r?\n/) |> Enum.any?(&held_data?/1),
+        do: %{state | undecodable: Map.get(state, :undecodable, 0) + 1},
+        else: state
+    end
+
+    defp held_data?(line) do
+      case String.trim(line) do
+        "" -> false
+        ":" <> _comment -> false
+        "data: [DONE]" -> false
+        "event:" <> _ -> false
+        "id:" <> _ -> false
+        "retry:" <> _ -> false
+        _data_or_part -> true
       end
     end
 
@@ -759,7 +804,8 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
         refusal?: refusal != "" or state.finish_reason == "content_filter",
         tool_calls: state.tool_calls |> Enum.sort_by(&elem(&1, 0)) |> Enum.map(&elem(&1, 1)),
         usage: state.usage || %Usage{estimated: true},
-        undecodable: Map.get(state, :undecodable, 0)
+        undecodable: Map.get(state, :undecodable, 0),
+        host: state.provider
       }
     end
   end

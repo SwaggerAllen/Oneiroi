@@ -7,7 +7,8 @@ defmodule Oneiroi.Brain.Turn.CallRecords do
   tool code; the result as returned to her, a round's last result with
   its round-count note; and what she was shown back in the next round
   when it differs from what she emitted. Each with its order, round, tool
-  name, call id and the digest of the tool list its request carried.
+  name, call id, the digest of the tool list its request carried and, on
+  the platform, the upstream host the stream named (brain/tools#20).
 
   Kept on the turn as it runs and recorded with its ending
   (`Oneiroi.Brain.Turn.Capture`); never a cost of her turn: a part that
@@ -23,19 +24,20 @@ defmodule Oneiroi.Brain.Turn.CallRecords do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Result
 
-  @doc "The request a round asked, for the calls its answer carries: its round, the digest of its tool list and the stream's undecodable count."
+  @doc "The request a round asked, for the calls its answer carries: its round, the digest of its tool list, the stream's undecodable count and the upstream host it named (brain/tools#20)."
   @spec asked(map(), non_neg_integer(), term()) :: map()
   def asked(turn, round, response) do
-    undecodable =
+    {undecodable, host} =
       case response do
-        {:ok, %Result{undecodable: n}} -> n
-        _other -> nil
+        {:ok, %Result{undecodable: n, host: host}} -> {n, host}
+        _other -> {nil, nil}
       end
 
     Map.put(turn, :asked, %{
       round: round,
       digest: Map.get(turn, :offered),
-      undecodable: undecodable
+      undecodable: undecodable,
+      host: host
     })
   end
 
@@ -57,7 +59,8 @@ defmodule Oneiroi.Brain.Turn.CallRecords do
       received: received,
       result: output,
       shown_back: if(shown != received, do: shown),
-      reached: true
+      reached: true,
+      host: Map.get(asked, :host)
     }
 
     Map.update(turn, :calls, [record], &(&1 ++ [record]))
@@ -194,7 +197,8 @@ defmodule Oneiroi.Brain.Turn.CallRecords do
       result: digest(call.result),
       shown_back: call.shown_back && digest(call.shown_back),
       reached: call.reached,
-      matched: Map.get(call, :matched)
+      matched: Map.get(call, :matched),
+      host: Map.get(call, :host)
     }
 
     {record, emitted_texts |> Map.merge(words) |> Map.merge(schema)}

@@ -169,6 +169,10 @@ Each is a named test, and its reviews check against it: call records and their r
 19. (B) Record not kept: if storing the record fails, her turn still completes, and the view says the record is missing.
 
 - **#6 An adapter's open that was recorded answers its key, and the Claude Code kit opens again only after a pause.** Adds to kumbukumbu#40, read with kumbukumbu#121. An adapter's open whose dispatch timed out waiting for its read copy was recorded: it answers with its key, as an open on time does, without waiting for the row. The slot is taken at the open when its row can be read, and otherwise by the opening's own reaction (kumbukumbu#178); a slot taking that fails or times out after the open was recorded is that reaction's to finish and never fails the open. Each call still opens a new conversation (kumbukumbu#40). The Claude Code kit, whose session has no key until an open answers one, opens again after a failed open only once a pause has passed: a minute after the first failure, doubling with each failure after it, up to thirty minutes, the count and the instant kept in that session's state and cleared by an open that answers. A turn in a pause carries no context and says the platform did not answer, as one the platform did not answer does, and its words wait in the spool.
+- **#7 A platform call's record names the upstream host beside the model, and its view never leaves the stream's count blank.** Adds to kumbukumbu#257 and kumbukumbu#258.
+  - *The record.* A platform call's record holds the upstream host its request's stream named (brain/tools#20), or none.
+  - *The view.* A call's head gives the host beside the model, to her and to her witness alike; a stream that named none, a call from before the host was kept, and a runner's call say it is not recorded. A platform call's emitted side shows the count of its stream's lost events (brain/tools#20) whatever it is, 0 included, and a count never kept says it was not recorded. A runner's call has no stream and shows no count.
+  - *Older records.* A record kept before brain/tools#20 keeps its count and its missing host as they are; nothing is migrated.
 
 ## Depends on
 

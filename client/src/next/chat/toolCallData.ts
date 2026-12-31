@@ -23,7 +23,7 @@ export const refusedRead: ToolCall = {
   of: 3,
   tool: 'records_read',
   action: 'read',
-  head: { round: 2, at: '2026-12-20T09:14:03Z', model: 'anthropic/claude-opus-5.5', runtime: 'platform' },
+  head: { round: 2, at: '2026-12-20T09:14:03Z', model: 'anthropic/claude-opus-5.5', host: null, runtime: 'platform' },
   emitted: {
     recorded: true,
     text: REFUSED_ARGS,

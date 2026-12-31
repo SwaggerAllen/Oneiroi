@@ -77,12 +77,17 @@ defmodule Oneiroi.Nisaba.Provider do
       refusal?: false,
       tool_calls: [],
       usage: %Usage{},
-      undecodable: 0
+      undecodable: 0,
+      host: nil
     ]
 
     # `undecodable`: the stream's events that could not be decoded, counted
-    # rather than dropped without a trace (brain#227). A streamed tool
-    # call carries `pieces`, its arguments as each piece came.
+    # rather than dropped without a trace (brain#227), a `data:` line
+    # without its space and a stream's unfinished end among them
+    # (brain/tools#20). A streamed tool call carries `pieces`, its
+    # arguments as each piece came. `host`: the upstream host OpenRouter
+    # named as serving the call, nil when it named none; a record only,
+    # nothing routes or chooses by it (brain/tools#20).
     @type t :: %__MODULE__{
             content: String.t(),
             model: String.t() | nil,
@@ -90,7 +95,8 @@ defmodule Oneiroi.Nisaba.Provider do
             refusal?: boolean(),
             tool_calls: [map()],
             usage: Usage.t(),
-            undecodable: non_neg_integer()
+            undecodable: non_neg_integer(),
+            host: String.t() | nil
           }
   end
 

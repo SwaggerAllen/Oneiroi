@@ -185,3 +185,36 @@ describe('opening a call from the chat', () => {
     expect(await screen.findByText('Identical, character for character.')).toBeTruthy();
   });
 });
+
+// brain/tools#20 (task #246, examples 6 to 8): the host beside the model,
+// and the stream's count said as 0 or as not recorded, never left blank.
+describe("a call's host and its stream's count", () => {
+  it('example 8: the host a stream named is shown beside the model; one that named none says not recorded', async () => {
+    vi.spyOn(api, 'toolCall').mockResolvedValue({ ...refusedRead, head: { ...refusedRead.head!, host: 'SomeHost' } });
+    const { unmount } = panel();
+    expect((await screen.findByText(/Call 1 of 3/)).textContent).toContain('anthropic/claude-opus-5.5 · host SomeHost · platform');
+    unmount();
+    vi.spyOn(api, 'toolCall').mockResolvedValue(refusedRead);
+    panel();
+    expect((await screen.findByText(/Call 1 of 3/)).textContent).toContain('anthropic/claude-opus-5.5 · host not recorded · platform');
+  });
+
+  it('a count of zero says 0, a count never kept says not recorded, and a runner has no stream count', async () => {
+    vi.spyOn(api, 'toolCall').mockResolvedValue({ ...refusedRead, emitted: { ...refusedRead.emitted!, undecodable: 0 } });
+    const { unmount } = panel();
+    expect(await screen.findByText('0 stream events could not be decoded')).toBeTruthy();
+    unmount();
+    vi.spyOn(api, 'toolCall').mockResolvedValue({ ...refusedRead, emitted: { ...refusedRead.emitted!, undecodable: 1 } });
+    const second = panel();
+    expect(await screen.findByText('1 stream event could not be decoded')).toBeTruthy();
+    second.unmount();
+    vi.spyOn(api, 'toolCall').mockResolvedValue(refusedRead);
+    const third = panel();
+    expect(await screen.findByText('Stream events that could not be decoded: not recorded')).toBeTruthy();
+    third.unmount();
+    vi.spyOn(api, 'toolCall').mockResolvedValue({ ...refusedRead, head: { ...refusedRead.head!, runtime: 'runner' }, emitted: { ...refusedRead.emitted!, pieces: null } });
+    panel();
+    await screen.findByText(/Call 1 of 3/);
+    expect(screen.queryByText(/could not be decoded/)).toBeNull();
+  });
+});
