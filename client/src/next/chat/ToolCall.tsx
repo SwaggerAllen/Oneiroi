@@ -45,7 +45,7 @@ export function CopyText({ text, label }: { text: string; label: string }) {
 type Side = NonNullable<ToolCall['emitted']>;
 
 /** A platform stream's count (brain/tools#20): 0 said as 0, a count never kept said so. */
-export function undecodableWords(undecodable: number | null | undefined): string {
+function undecodableWords(undecodable: number | null | undefined): string {
   if (undecodable === null || undecodable === undefined) return 'Stream events that could not be decoded: not recorded';
   return `${undecodable.toLocaleString()} stream ${undecodable === 1 ? 'event' : 'events'} could not be decoded`;
 }
