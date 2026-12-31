@@ -11,6 +11,7 @@ defmodule OneiroiWeb.DocumentContextController do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Gaia
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias OpenApiSpex.Reference
@@ -191,9 +192,9 @@ defmodule OneiroiWeb.DocumentContextController do
   # changed this file, the house's or a member's, exactly the head the
   # decision is checked against; or a pull request's head.
   defp revision(household, citation) do
-    case String.split(citation, "@", parts: 2) do
-      [_bare, pin] when pin != "" -> pin
-      _unpinned -> current(household, citation)
+    case Ref.pin_of(citation) do
+      nil -> current(household, citation)
+      pin -> pin
     end
   end
 
@@ -203,7 +204,7 @@ defmodule OneiroiWeb.DocumentContextController do
   defp current(household, citation) do
     if household,
       do: Oneiroi.Brain.queue_head(household, citation),
-      else: pr_head(Oneiroi.Ref.pull_request(citation, nil))
+      else: pr_head(Ref.pull_request(citation, nil))
   end
 
   # A pull request named with its repository (sunna#212), through the grammar.

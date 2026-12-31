@@ -329,12 +329,12 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
       assert post_jobs(n) == []
 
       finish!(ctx, n, "#{n}.1")
-      :ok = TaskWakes.draft_changed(ctx.h, n, doc <> "@p2", "p2")
-      :ok = TaskWakes.draft_changed(ctx.h, n, doc <> "@p2", "p2")
+      :ok = TaskWakes.draft_changed(ctx.h, n, doc <> "@abc1234", "abc1234")
+      :ok = TaskWakes.draft_changed(ctx.h, n, doc <> "@abc1234", "abc1234")
 
       assert [%{"recipient" => his, "about" => about}] = post_jobs(n)
       assert his == ctx.his
-      assert about["line"] =~ "p2"
+      assert about["line"] =~ "abc1234"
     end
 
     test "approved: the step its decision opens is told, the decider not", ctx do
