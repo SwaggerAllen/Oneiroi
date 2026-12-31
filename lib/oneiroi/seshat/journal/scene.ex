@@ -96,7 +96,8 @@ defmodule Oneiroi.Seshat.Journal.Scene do
            }),
          :ok <- summary_ok(c.summary),
          :ok <- mood_ok(c.mood),
-         {:ok, people} <- people(c.people) do
+         {:ok, people} <- people(c.people),
+         :ok <- not_repeated(days, c, people) do
       %Events.SceneWritten{
         actor: c.actor,
         at: c.at,
@@ -158,18 +159,10 @@ defmodule Oneiroi.Seshat.Journal.Scene do
              "rounds_ran_out" => false
            }),
          :ok <- summary_ok(c.summary) do
-      %Events.SceneSummaryCorrected{
-        actor: c.actor,
-        at: c.at,
-        note: c.note,
-        id: c.id,
-        day: c.day,
-        number: count(days, c.day) + 1,
-        corrects: c.corrects,
-        from_turn: String.trim(c.from_turn),
-        to_turn: String.trim(c.to_turn),
-        summary: String.trim(c.summary)
-      }
+      # One identical to the summary as it stands records nothing.
+      if current_summary(days, c.day, c.corrects) == String.trim(c.summary),
+        do: [],
+        else: summary_corrected(days, c)
     end
   end
 
@@ -199,8 +192,34 @@ defmodule Oneiroi.Seshat.Journal.Scene do
       "people" => e.people || []
     }
 
-    row = %{kind: "scene", facts: facts, mood: e.mood, mood_on: e.mood && e.written_on}
-    put_row(%{s | id: e.id}, e.day, e.number, row)
+    row = %{
+      kind: "scene",
+      facts: facts,
+      mood: e.mood,
+      mood_on: e.mood && e.written_on,
+      summary: e.summary
+    }
+
+    s = put_row(%{s | id: e.id}, e.day, e.number, row)
+    # The first scene of each words, for a repeat (seshat/journal#2);
+    # replayed from every scene recorded, so those from before it count.
+    seen(
+      s,
+      e.day,
+      written({
+        e.title,
+        e.from_turn,
+        e.to_turn,
+        e.from_time,
+        e.to_time,
+        e.summary,
+        e.mood,
+        e.rounds_ran_out,
+        e.register,
+        e.people
+      }),
+      e.number
+    )
   end
 
   def apply(%__MODULE__{} = s, %Events.SceneCorrected{} = e) do
@@ -221,15 +240,103 @@ defmodule Oneiroi.Seshat.Journal.Scene do
     %{s | days: Map.put(s.days, e.day, %{day | scenes: Map.put(day.scenes, e.number, scene)})}
   end
 
-  def apply(%__MODULE__{} = s, %Events.SceneSummaryCorrected{} = e),
-    do: put_row(s, e.day, e.number, %{kind: "correction", corrects: e.corrects})
+  def apply(%__MODULE__{} = s, %Events.SceneSummaryCorrected{} = e) do
+    s = put_row(s, e.day, e.number, %{kind: "correction", corrects: e.corrects})
+
+    # The scene's summary as it now stands: the latest correction's.
+    case get_in(s.days, [e.day, :scenes, e.corrects]) do
+      %{kind: "scene"} = scene ->
+        day = s.days[e.day]
+        scenes = Map.put(day.scenes, e.corrects, Map.put(scene, :summary, e.summary))
+        %{s | days: Map.put(s.days, e.day, %{day | scenes: scenes})}
+
+      _none ->
+        s
+    end
+  end
 
   def apply(%__MODULE__{} = s, %Events.ScenesClosed{} = e) do
     day = Map.get(s.days, e.day, new_day())
     %{s | id: e.id, days: Map.put(s.days, e.day, %{day | closed: true})}
   end
 
+  defp summary_corrected(days, c) do
+    %Events.SceneSummaryCorrected{
+      actor: c.actor,
+      at: c.at,
+      note: c.note,
+      id: c.id,
+      day: c.day,
+      number: count(days, c.day) + 1,
+      corrects: c.corrects,
+      from_turn: String.trim(c.from_turn),
+      to_turn: String.trim(c.to_turn),
+      summary: String.trim(c.summary)
+    }
+  end
+
   defp new_day, do: %{count: 0, closed: false, scenes: %{}}
+
+  # An identical scene on the same day is the one there (seshat/journal#2):
+  # refused by name with its number, which the write answers as found.
+  defp not_repeated(days, c, people) do
+    case repeat(days, c, people) do
+      nil ->
+        :ok
+
+      n ->
+        {:error,
+         Error.new(:seshat_scene_exists, :seshat_scene_write_exists, day: c.day, number: n)}
+    end
+  end
+
+  @doc "The number of the day's scene with the same words as `c`, or nil (seshat/journal#2)."
+  @spec repeat(map(), struct(), [String.t()] | nil) :: pos_integer() | nil
+  def repeat(days, c, people \\ nil) do
+    people = people || elem(people(c.people), 1)
+
+    key =
+      written({
+        String.trim(c.title),
+        String.trim(c.from_turn),
+        String.trim(c.to_turn),
+        c.from_time,
+        c.to_time,
+        String.trim(c.summary),
+        c.mood && String.trim(c.mood),
+        c.rounds_ran_out == true,
+        c.register,
+        people
+      })
+
+    get_in(days, [c.day, :seen, key])
+  end
+
+  defp written(
+         {title, from_turn, to_turn, from_time, to_time, summary, mood, ran_out, register, people}
+       ) do
+    :crypto.hash(
+      :sha256,
+      :erlang.term_to_binary(
+        {title, from_turn, to_turn, iso(from_time), iso(to_time), summary, mood, ran_out == true,
+         register, people || []}
+      )
+    )
+  end
+
+  defp seen(s, day, key, number) do
+    d = Map.fetch!(s.days, day)
+    seen = d |> Map.get(:seen, %{}) |> Map.put_new(key, number)
+    %{s | days: Map.put(s.days, day, Map.put(d, :seen, seen))}
+  end
+
+  # The summary a scene reads with now: its own, or its latest correction's.
+  defp current_summary(days, day, number) do
+    case get_in(days, [day, :scenes, number]) do
+      %{kind: "scene"} = scene -> scene |> Map.get(:summary) |> then(&(&1 && String.trim(&1)))
+      _none -> nil
+    end
+  end
 
   defp put_row(s, day, number, row) do
     d = Map.get(s.days, day, new_day())

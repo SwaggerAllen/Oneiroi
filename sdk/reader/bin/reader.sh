@@ -82,6 +82,12 @@ setup() {
     { say "the reader is not configured (url, resident or token missing)"; exit 0; }
   STATE="$READER/state"
   WORK="$READER/work"
+  # What the reader made and what it reported, kept until Oneiroi takes
+  # it (xenia#32, xenia#33).
+  ANSWERS="$STATE/answers"
+  SENT="$STATE/sent"
+  DRAFTED="$STATE/drafted"
+  PUBLISHED="$STATE/published"
   mkdir -p "$STATE" "$WORK" && chmod 700 "$STATE" "$WORK"
   OUT="$(mktemp)"
   trap reader_exit EXIT
@@ -135,8 +141,10 @@ sites() {
   RESEARCH_ORIGINS=""
   SUBSTACK_STANDS=1
   GMAIL_STANDS=1
+  ROUTES_READ=""
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/reader/routes" "" "$WORK/routes.json")"
   if [ "$status" = 200 ]; then
+    ROUTES_READ=1
     SCRAPE_ORIGINS="$(jq -r '[.profiles[] | select(.key == "substack") | .sites[]] | join(";")' "$WORK/routes.json")"
     RESEARCH_ORIGINS="$(jq -r '[.profiles[] | select(.key == "research") | .sites[]] | join(";")' "$WORK/routes.json")"
     stands substack || SUBSTACK_STANDS=""
@@ -161,14 +169,19 @@ wait_for_work() {
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to what waits"; return 0; }
   touch "$STATE/given-up" "$STATE/research-given-up" "$STATE/fetch-given-up"
-  fresh="$(jq -r --rawfile gone "$STATE/given-up" \
-    '($gone | split("\n")) as $g | [.replies[] | select((.number | tostring) as $n | ($g | index([$n])) == null)] | length' \
+  # A reply recorded sent is never to send again (xenia#33): only its
+  # report is owed, and a report alone starts no model run.
+  recorded_replies > "$OUT.recorded" 2>/dev/null || echo '[]' > "$OUT.recorded"
+  fresh="$(jq -r --rawfile gone "$STATE/given-up" --slurpfile r "$OUT.recorded" \
+    '($gone | split("\n")) as $g | [.replies[] | select((.number | tostring) as $n | ($g | index([$n])) == null)
+       | select(.number as $num | ($r[0] | index([$num])) == null)] | length' \
     "$OUT" 2>/dev/null)"
-  asked="$(jq -r --rawfile gone "$STATE/research-given-up" \
-    '($gone | split("\n")) as $g | [(.research // [])[] | select((.number | tostring) as $n | ($g | index([$n])) == null)] | length' \
-    "$OUT" 2>/dev/null)"
-  if [ "${fresh:-0}" -gt 0 ]; then
-    say "$fresh approved repl$([ "$fresh" = 1 ] && echo y || echo ies) to send"
+  rm -f "$OUT.recorded"
+  # A question given up on is still taken up while it is open: its
+  # failure is owed until it lands (xenia#32).
+  asked="$(jq -r '(.research // []) | length' "$OUT" 2>/dev/null)"
+  if [ "${fresh:-0}" -gt 0 ] || reports_owed; then
+    [ "${fresh:-0}" -gt 0 ] && say "$fresh approved repl$([ "$fresh" = 1 ] && echo y || echo ies) to send"
     send
     rmdir "$STATE/lock" 2>/dev/null
     hook wait-gap
@@ -209,57 +222,440 @@ wait_for_work() {
   fi
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   touch "$STATE/route-given-up"
-  if [ "$(jq -r --rawfile gone "$STATE/route-given-up" \
-      '($gone | split("\n")) as $g | [(.routes // [])[] | select((.number | tostring) as $n | ($g | index([$n])) == null)] | length' \
-      "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
+  if [ "$(jq -r '(.routes // []) | length' "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
     say "a route of hers is asked"
     route
   fi
+}
+
+# Whether a reply's report is owed, or a run's report waits in work/ to
+# be recorded.
+reports_owed() {
+  local f
+  [ -e "$WORK/sent.json" ] && [ -e "$WORK/outbox.json" ] && return 0
+  for f in "$SENT"/reply-*.owed; do [ -e "$f" ] && return 0; done
+  return 1
+}
+
+# What the reader made, kept until Oneiroi takes it (xenia#32): a digest,
+# a research question's notes and a route's reading are each saved in
+# state/answers/ before they are first sent, as the exact request, and
+# sent again, byte for byte, at each later wait, never compiled again
+# while one is there. At most 2 model runs for one number (one counted
+# as its answer is saved, or as it ends with nothing usable) and 6 sends,
+# one a wait; a request that never left (curl could not resolve, connect
+# or shake hands) is no send. After the 2nd empty run or the 6th send the
+# reason is saved and the failure posted, and posted again each wait,
+# with nothing else, until the number is no longer open. A 200 or a 204
+# settles; the open list, read with a 200, decides what is finished.
+ANSWER_SENDS="${ONEIROI_READER_ANSWER_SENDS:-6}"
+
+# A call to Oneiroi the reader settles by: prints "<status> <curl's exit>",
+# 000 for no answer. Apart from the hooks' shared `oneiroi_api`, which
+# hides curl's exit; an answer waits up to 60 seconds, as a copy does.
+reader_api() {
+  local method="$1" path="$2" body="$3" out="$4" code rc
+  local -a data=()
+  [ -n "$body" ] && data=(--data-binary "@$body")
+  code="$(printf 'header = "Authorization: Bearer %s"\n' "$ONEIROI_TOKEN" |
+    curl -sS -K - -X "$method" --max-time "${ONEIROI_ANSWER_TIMEOUT:-60}" \
+      -H 'Content-Type: application/json' -H 'Accept: application/json' \
+      ${data[@]+"${data[@]}"} -o "$out" -w '%{http_code}' "$ONEIROI_URL$path" 2>/dev/null)"
+  rc=$?
+  echo "${code:-000} $rc"
+}
+
+# Whether curl's exit says the request never reached Oneiroi: the name
+# lookup (5, 6), the connection (7) or the TLS handshake (35, 60) failed.
+# A timeout (28) and everything else may have been acted on.
+never_left() { case "$1" in 5 | 6 | 7 | 35 | 60) return 0 ;; *) return 1 ;; esac; }
+
+accepted() { [ "$1" = 200 ] || [ "$1" = 204 ]; }
+
+# Whether a folder of state/ takes a file: written, then moved into place.
+writable() {
+  local dir="$1" probe
+  mkdir -p "$dir" 2>/dev/null || return 1
+  probe="$dir/.probe.$$.$RANDOM"
+  if ! { echo ok > "$probe.tmp" && mv -f "$probe.tmp" "$probe"; } 2> "$OUT.probe"; then
+    say "writing to $dir failed: $(head -c 200 "$OUT.probe" 2>/dev/null)"
+    rm -f "$probe.tmp" "$OUT.probe" 2>/dev/null
+    return 1
+  fi
+  rm -f "$probe" "$OUT.probe"
+}
+
+# Writes `$2` (a file) to `$1` whole: a temporary file beside it, then a
+# move into place. On any failure the temporary file goes and `$1` is
+# as it was.
+keep() {
+  local dest="$1" from="$2" tmp
+  tmp="$(dirname "$dest")/.$(basename "$dest").$$"
+  hook keeping "$(basename "$dest")"
+  { cp "$from" "$tmp" && mv -f "$tmp" "$dest"; } 2>/dev/null && return 0
+  rm -f "$tmp" 2>/dev/null
+  return 1
+}
+
+# A kind's words and places: digest, research, route.
+label() { case "$1" in digest) echo "digest #$2" ;; research) echo "research #$2" ;; route) echo "route run #$2" ;; esac; }
+answered_word() { case "$1" in digest) echo compiled ;; research) echo answered ;; route) echo landed ;; esac; }
+answer_url() {
+  case "$1" in
+    digest) echo "/v1/residents/$ONEIROI_RESIDENT/digests/$2/answer" ;;
+    research) echo "/v1/residents/$ONEIROI_RESIDENT/research/$2/answer" ;;
+    route) echo "/v1/residents/$ONEIROI_RESIDENT/reader/routes/runs/$2/landed" ;;
+  esac
+}
+failed_url() {
+  case "$1" in
+    digest) echo "/v1/residents/$ONEIROI_RESIDENT/digests/$2/failed" ;;
+    research) echo "/v1/residents/$ONEIROI_RESIDENT/research/$2/failed" ;;
+    route) echo "/v1/residents/$ONEIROI_RESIDENT/reader/routes/runs/$2/failed" ;;
+  esac
+}
+# Where its file may be when Oneiroi kept it unrecorded; a route's
+# folder is its kind's, which the reader does not know.
+folder() { case "$1" in digest) echo "; its file may still be under feeds/digests/" ;; research) echo "; its file may still be under research/" ;; esac; }
+tries_file() { echo "$STATE/$1-tries"; }
+given_up_file() { case "$1" in route) echo "$STATE/route-given-up" ;; research) echo "$STATE/research-given-up" ;; digest) echo "$STATE/digest-given-up" ;; esac; }
+# Today's words, for a number given up on before reasons were kept.
+empty_reason() {
+  case "$1" in
+    digest) echo "the reader ran twice and wrote no digest" ;;
+    research) echo "the reader ran twice and wrote no notes" ;;
+    route) echo "the reader ran twice and wrote nothing" ;;
+  esac
+}
+# What a run left in work/: its answer, and the input naming its number.
+work_answer() { case "$1" in digest) echo "$WORK/digested.json" ;; research) echo "$WORK/found.json" ;; route) echo "$WORK/landed.json" ;; esac; }
+work_input() { case "$1" in digest) echo "$WORK/digest.json" ;; research) echo "$WORK/research.json" ;; route) echo "$WORK/route.json" ;; esac; }
+
+# Whether a run's answer is usable, and the request made of it.
+# Usable is an answer of the right shape whose request can be built: an
+# entry that is no object makes no request, so the answer counts as an
+# empty run rather than a save that failed, and a leftover of it never
+# holds a job. A route's request takes two fields of an object, which
+# any object gives, so its shape check is enough.
+usable() {
+  case "$1" in
+    digest) jq -e '(.summary | type == "string") and (.items | type == "array")' "$2" > /dev/null 2>&1 ;;
+    research) jq -e '(.summary | type == "string") and (.sources | type == "array")' "$2" > /dev/null 2>&1 ;;
+    route) jq -e '(.text | type == "string") and (.text != "")' "$2" > /dev/null 2>&1 ;;
+  esac || return 1
+  request_of "$1" "$2" > /dev/null 2>&1
+}
+request_of() {
+  case "$1" in
+    # When it was saved (seshat/sources#2): the file's "to" and its day,
+    # so a send again writes the same file.
+    digest)
+      jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        '{summary, items: [.items[] | {source, title, link, notes}], compiled_at: $at}' "$2" ;;
+    research) jq -c '{summary, sources: [.sources[] | {url, title, notes}]}' "$2" ;;
+    route) jq -c '{title, text}' "$2" ;;
+  esac
+}
+
+# Saves a run's answer for a number, the model run counted as it is:
+# the request written whole into state/answers/, then the run's answer
+# out of work/. A route's saved reading keeps its route's key. Fails,
+# leaving work/ as it is, when state/ does not take it.
+save_answer() {
+  local kind="$1" n="$2" route_key="${3:-}"
+  request_of "$kind" "$(work_answer "$kind")" > "$OUT.request" 2>/dev/null || { rm -f "$OUT.request"; return 1; }
+  if [ -n "$route_key" ]; then
+    printf '%s\n' "$route_key" > "$OUT.route"
+    keep "$ANSWERS/$kind-$n.route" "$OUT.route" || { rm -f "$OUT.request" "$OUT.route"; return 1; }
+    rm -f "$OUT.route"
+  fi
+  if ! keep "$ANSWERS/$kind-$n.json" "$OUT.request"; then
+    rm -f "$OUT.request"
+    return 1
+  fi
+  rm -f "$OUT.request"
+  echo "$n" >> "$(tries_file "$kind")"
+  # A run that wrote an answer, so a later reason never says none was.
+  : > "$ANSWERS/$kind-$n.wrote" 2>/dev/null
+  rm -f "$(work_answer "$kind")"
+}
+
+forget() { rm -f "$ANSWERS/$1-$2.json" "$ANSWERS/$1-$2.sends" "$ANSWERS/$1-$2.route" "$ANSWERS/$1-$2.failed" "$ANSWERS/$1-$2.posted" "$ANSWERS/$1-$2.wrote"; }
+
+# A failure is owed while its reason is saved, or while the number is on
+# the given-up list (an entry from before reasons were kept) and its
+# failure has not been accepted.
+failure_owed() {
+  [ -e "$ANSWERS/$1-$2.failed" ] && return 0
+  [ -e "$ANSWERS/$1-$2.posted" ] && return 1
+  grep -qx "$2" "$(given_up_file "$1")" 2>/dev/null
+}
+
+# A number whose failure Oneiroi took: nothing more is owed for it.
+failure_posted() { [ -e "$ANSWERS/$1-$2.posted" ] && [ ! -e "$ANSWERS/$1-$2.failed" ]; }
+
+# Posts the failure owed: the saved reason, else today's words. Accepted,
+# its reason goes and the number is marked posted; it stays given up.
+post_failure() {
+  local kind="$1" n="$2" got status rc
+  if [ -e "$ANSWERS/$kind-$n.failed" ]; then
+    cp "$ANSWERS/$kind-$n.failed" "$OUT.body"
+  else
+    jq -cn --arg reason "$(empty_reason "$kind")" '{reason: $reason}' > "$OUT.body"
+  fi
+  got="$(reader_api POST "$(failed_url "$kind" "$n")" "$OUT.body" "$OUT")"
+  rm -f "$OUT.body"
+  status="${got% *}"
+  rc="${got#* }"
+  if never_left "$rc"; then
+    say "$(label "$kind" "$n") said failed, but the request never left (curl $rc); it is said again next time"
+    return 0
+  fi
+  say "$(label "$kind" "$n") said failed; Oneiroi answered $status"
+  if accepted "$status"; then
+    : > "$ANSWERS/$kind-$n.posted" 2>/dev/null
+    rm -f "$ANSWERS/$kind-$n.failed"
+  fi
+  return 0
+}
+
+# Gives up on a number: its reason saved, the number listed, its saved
+# answer dropped, and the failure posted.
+give_up() {
+  local kind="$1" n="$2" reason="$3"
+  # A route's failure keeps its route's key, as its reading does.
+  if [ "$kind" = route ] && [ -n "${ROUTE_KEY:-}" ] && [ ! -e "$ANSWERS/route-$n.route" ]; then
+    printf '%s\n' "$ROUTE_KEY" > "$OUT.route" && keep "$ANSWERS/route-$n.route" "$OUT.route"
+    rm -f "$OUT.route"
+  fi
+  jq -cn --arg reason "$reason" '{reason: $reason}' > "$OUT.reason"
+  keep "$ANSWERS/$kind-$n.failed" "$OUT.reason" || say "the reason for $(label "$kind" "$n") could not be kept in $ANSWERS; today's words go with it"
+  rm -f "$OUT.reason"
+  grep -qx "$n" "$(given_up_file "$kind")" 2>/dev/null || echo "$n" >> "$(given_up_file "$kind")"
+  rm -f "$ANSWERS/$kind-$n.json" "$ANSWERS/$kind-$n.sends"
+  post_failure "$kind" "$n"
+}
+
+# Sends a number's saved answer, exactly as saved.
+send_answer() {
+  local kind="$1" n="$2" got status rc sends
+  got="$(reader_api POST "$(answer_url "$kind" "$n")" "$ANSWERS/$kind-$n.json" "$OUT")"
+  status="${got% *}"
+  rc="${got#* }"
+  if never_left "$rc"; then
+    say "$(label "$kind" "$n") $(answered_word "$kind"), but the request never left (curl $rc); it is sent again next time, no send counted"
+    return 0
+  fi
+  if accepted "$status"; then
+    say "$(label "$kind" "$n") $(answered_word "$kind"); Oneiroi answered $status"
+    forget "$kind" "$n"
+    return 0
+  fi
+  echo "$status" >> "$ANSWERS/$kind-$n.sends"
+  sends="$(grep -c . "$ANSWERS/$kind-$n.sends" 2>/dev/null)"
+  say "$(label "$kind" "$n") $(answered_word "$kind"); Oneiroi answered $status (send ${sends:-1} of $ANSWER_SENDS)"
+  if [ "${sends:-1}" -ge "$ANSWER_SENDS" ]; then
+    give_up "$kind" "$n" "the reader compiled it, but Oneiroi did not accept it in $ANSWER_SENDS sends (last answer: $status)$(folder "$kind")"
+  fi
+  return 0
+}
+
+# What a number owes before any model runs: its failure, else its saved
+# answer. 0 when it was dealt with, 1 when it needs a run.
+owed() {
+  local kind="$1" n="$2" file="$ANSWERS/$1-$2.json"
+  failure_posted "$kind" "$n" && return 0
+  if failure_owed "$kind" "$n"; then
+    post_failure "$kind" "$n"
+    return 0
+  fi
+  if [ -e "$file" ]; then
+    if jq -e . "$file" > /dev/null 2>&1; then
+      send_answer "$kind" "$n"
+      return 0
+    fi
+    say "the saved answer for $(label "$kind" "$n") is not whole; it is compiled again"
+    rm -f "$file" "$ANSWERS/$kind-$n.sends"
+  fi
+  return 1
+}
+
+# The run's answer a killed run (or a save that failed) left in work/,
+# saved for the number its input names when that number is still open,
+# has nothing saved and was not given up on. 0 when nothing stands in
+# the way, 1 when the save failed and the job stops for this wait.
+recover() {
+  local kind="$1" open="$2" n
+  [ -e "$(work_answer "$kind")" ] && [ -e "$(work_input "$kind")" ] || return 0
+  n="$(jq -r '.number // empty' "$(work_input "$kind")" 2>/dev/null)"
+  [ -n "$n" ] || return 0
+  printf '%s\n' "$open" | grep -qx "$n" || return 0
+  [ -e "$ANSWERS/$kind-$n.json" ] && return 0
+  failure_owed "$kind" "$n" && return 0
+  failure_posted "$kind" "$n" && return 0
+  usable "$kind" "$(work_answer "$kind")" || return 0
+  if save_answer "$kind" "$n"; then
+    say "$(label "$kind" "$n"): the answer a run left in work/ is saved, and sent with no model run"
+    return 0
+  fi
+  say "$(label "$kind" "$n"): the answer a run left in work/ could not be saved in $ANSWERS; it waits there for next time"
+  return 1
+}
+
+# Answers saved, and reasons owed, for numbers the open list no longer
+# names: settled, so they go. Only after a 200 for that list.
+settle_kind() {
+  local kind="$1" open="$2" f n
+  for f in "$ANSWERS/$kind"-*.json "$ANSWERS/$kind"-*.failed "$ANSWERS/$kind"-*.posted "$ANSWERS/$kind"-*.wrote; do
+    [ -e "$f" ] || continue
+    n="${f##*/$kind-}"
+    n="${n%.*}"
+    printf '%s\n' "$open" | grep -qx "$n" || forget "$kind" "$n"
+  done
+}
+
+# Whether a number may have a model run: given up after its second
+# counted run, or the run refused when state/ takes no answer. 0 when it
+# was given up on and the job goes on, 1 when the job stops for this
+# wait, 2 when the model is to run.
+compile() {
+  local kind="$1" n="$2" tries
+  tries="$(tries_of "$n" "$(tries_file "$kind")")"
+  if [ "$tries" -ge 2 ]; then
+    give_up "$kind" "$n" "$(spent_reason "$kind" "$n")"
+    return 0
+  fi
+  writable "$ANSWERS" ||
+    { say "the reader can't write to $ANSWERS, so no model runs for $(label "$kind" "$n") and nothing is counted"; return 1; }
+  return 2
+}
+
+# After the run: its answer saved and sent, or the empty run counted.
+compiled() {
+  local kind="$1" n="$2" route_key="${3:-}" tries
+  if usable "$kind" "$(work_answer "$kind")"; then
+    if save_answer "$kind" "$n" "$route_key"; then
+      send_answer "$kind" "$n"
+      return 0
+    fi
+    say "$(label "$kind" "$n"): the answer could not be saved in $ANSWERS; it waits in work/ and nothing is sent this time"
+    return 1
+  fi
+  rm -f "$(work_answer "$kind")"
+  echo "$n" >> "$(tries_file "$kind")"
+  tries="$(tries_of "$n" "$(tries_file "$kind")")"
+  say "$(label "$kind" "$n") $( [ "$kind" = route ] && echo "wrote nothing" || echo "not $(answered_word "$kind")") (try $tries of 2)"
+  [ "$tries" -ge 2 ] && give_up "$kind" "$n" "$(spent_reason "$kind" "$n")"
+  return 0
+}
+
+# The reason two runs are spent: none wrote an answer, or one did and
+# what was saved of it was found cut short on disk.
+spent_reason() {
+  if [ -e "$ANSWERS/$1-$2.wrote" ]; then
+    echo "the reader compiled it, but the answer it saved was found cut short on disk, and its two runs are spent$(folder "$1")"
+  else
+    empty_reason "$1"
+  fi
+}
+
+# A new run's input, written whole after the old answer is gone, so an
+# old answer never sits beside a new number. `$1` the kind, stdin the
+# input.
+fresh_input() {
+  rm -f "$(work_answer "$1")"
+  hook input-cleared "$1"
+  cat > "$(work_input "$1").next" && mv -f "$(work_input "$1").next" "$(work_input "$1")"
+  hook input-written "$1"
 }
 
 # Her own routes (xenia#19): each run asked, read through its route's
 # profile and nothing else, read-only. The request is the route's text,
 # handed as data; the sites and the browser are the profile's, from
 # Oneiroi, never from the request; where the notes land is Oneiroi's.
-# A run that writes nothing is tried twice, then said failed.
+# A reading is kept and sent as above (xenia#32), with its route's key:
+# while its route cannot fire (which lists nothing) it is kept and not
+# sent, and it goes only once that route reads ready without its number,
+# or is gone from the list.
 route() {
-  local number status tries sites browser
+  local number key sites browser state rc
   lock
   sites
   touch "$STATE/route-given-up"
-  for number in $(jq -r '[.routes[] | select(.built_in | not) | select(.state == "ready") | .pending[].number] | .[]' "$WORK/routes.json"); do
-    grep -qx "$number" "$STATE/route-given-up" && continue
-    jq --argjson n "$number" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0]
-      | {number, request: .prompt, sites}' "$WORK/routes.json" > "$WORK/route.json"
+  mkdir -p "$ANSWERS" 2>/dev/null
+  route_recover || return 0
+  [ -n "$ROUTES_READ" ] && route_settle
+  for number in $(jq -r '[.routes[] | select(.built_in | not) | select(.state == "ready") | .pending[]? | select(has("prompt")) | .number] | .[]' "$WORK/routes.json"); do
+    owed route "$number" && continue
+    key="$(jq -r --argjson n "$number" '[.routes[] | select(any(.pending[]?; .number? == $n)) | .key][0] // empty' "$WORK/routes.json")"
+    ROUTE_KEY="$key"
+    compile route "$number"
+    rc=$?
+    [ "$rc" -eq 0 ] && continue
+    [ "$rc" -eq 1 ] && return 0
     sites="$(jq -r --argjson n "$number" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0] | .sites | join(";")' "$WORK/routes.json")"
     browser="$(jq -r --argjson n "$number" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0] | .browser // empty' "$WORK/routes.json")"
-    rm -f "$WORK/landed.json"
     # A run on a profile a sign-in holds waits for next time, no try
     # counted (xenia#23).
     [ -z "$browser" ] || guard "$(profile_key "$browser")" "$browser" || continue
+    jq --argjson n "$number" --arg key "$key" '[.routes[].pending[]? | select(.number? == $n and has("prompt"))][0]
+      | {number, route: $key, request: .prompt, sites}' "$WORK/routes.json" | fresh_input route
     if [ -n "$browser" ] && [ -n "$sites" ]; then
       model route "Read(/work/route.json),Edit(/work/landed.json),$(browser read)" "$sites" "$browser" ||
         say "route run #$number ended badly"
     else
       say "route run #$number: its profile has no browser and sites to read through"
     fi
-    if jq -e '(.text | type == "string") and (.text != "")' "$WORK/landed.json" > /dev/null 2>&1; then
-      jq '{title, text}' "$WORK/landed.json" > "$OUT.body"
-      status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/routes/runs/$number/landed" "$OUT.body" "$OUT")"
-      rm -f "$OUT.body"
-      say "route run #$number landed; Oneiroi answered $status"
-    else
-      tries="$(( $(tries_of "$number" "$STATE/route-tries") + 1 ))"
-      echo "$number" >> "$STATE/route-tries"
-      say "route run #$number wrote nothing (try $tries of 2)"
-      if [ "$tries" -ge 2 ]; then
-        echo "$number" >> "$STATE/route-given-up"
-        jq -n '{reason: "the reader ran twice and wrote nothing"}' > "$OUT.body"
-        status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/routes/runs/$number/failed" "$OUT.body" "$OUT")"
-        rm -f "$OUT.body"
-        say "route run #$number said failed; Oneiroi answered $status"
-      fi
-    fi
+    compiled route "$number" "$key" || return 0
+  done
+}
+
+# A route's reading a killed run left: saved with its route's key when
+# that route lists the number and nothing is saved for it, or kept when
+# the route cannot fire, since then nothing is listed. Fails when the
+# save failed.
+route_recover() {
+  local n key state
+  [ -e "$WORK/landed.json" ] && [ -e "$WORK/route.json" ] || return 0
+  n="$(jq -r '.number // empty' "$WORK/route.json" 2>/dev/null)"
+  key="$(jq -r '.route // empty' "$WORK/route.json" 2>/dev/null)"
+  [ -n "$n" ] && [ -n "$key" ] || return 0
+  [ -e "$ANSWERS/route-$n.json" ] && return 0
+  failure_owed route "$n" && return 0
+  failure_posted route "$n" && return 0
+  usable route "$WORK/landed.json" || return 0
+  state="$(jq -r --arg k "$key" '[.routes[] | select(.key == $k) | .state][0] // empty' "$WORK/routes.json")"
+  if [ "$state" = ready ]; then
+    jq -e --arg k "$key" --argjson n "$n" 'any(.routes[]; .key == $k and any(.pending[]?; .number? == $n))' \
+      "$WORK/routes.json" > /dev/null 2>&1 || return 0
+  elif [ -z "$state" ]; then
+    return 0
+  fi
+  if save_answer route "$n" "$key"; then
+    say "route run #$n: the reading a run left in work/ is saved, and sent with no model run"
+    return 0
+  fi
+  say "route run #$n: the reading a run left in work/ could not be saved in $ANSWERS; it waits there for next time"
+  return 1
+}
+
+# Saved readings and reasons whose route reads ready without their
+# number, or is gone: settled. One whose route cannot fire is kept.
+route_settle() {
+  local f n key state
+  for f in "$ANSWERS"/route-*.route; do
+    [ -e "$f" ] || continue
+    n="${f##*/route-}"
+    n="${n%.route}"
+    key="$(cat "$f" 2>/dev/null)"
+    state="$(jq -r --arg k "$key" '[.routes[] | select(.key == $k) | .state][0] // empty' "$WORK/routes.json")"
+    case "$state" in
+      "") forget route "$n" ;;
+      ready)
+        jq -e --arg k "$key" --argjson n "$n" 'any(.routes[]; .key == $k and any(.pending[]?; .number? == $n))' \
+          "$WORK/routes.json" > /dev/null 2>&1 || forget route "$n"
+        ;;
+    esac
   done
 }
 
@@ -267,84 +663,70 @@ route() {
 # mailbox since the instant Oneiroi gives (newsletters, Substack's posts
 # and notes, what she subscribes to), read through the Gmail connector
 # and, for a post's page, the correspondence allowlist; a summary and an
-# item per piece, in the reader's words. Tried twice, then said failed.
+# item per piece, in the reader's words. Kept and sent as above
+# (xenia#32): a saved one is sent with no browser, before the sign-in
+# guard.
 digest() {
-  local number since status tries
+  local number since status open rc
   lock
-  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/digests" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the digests"; return 0; }
-  number="$(jq -r '.[0].number // empty' "$OUT")"
+  mkdir -p "$ANSWERS" 2>/dev/null
+  cp "$OUT" "$WORK/open-digests.json"
+  open="$(jq -r '.[].number' "$WORK/open-digests.json")"
+  settle_kind digest "$open"
+  recover digest "$open" || return 0
+  number="$(jq -r '.[0].number // empty' "$WORK/open-digests.json")"
   [ -n "$number" ] || return 0
+  owed digest "$number" && return 0
+  compile digest "$number"
+  rc=$?
+  [ "$rc" -eq 2 ] || return 0
+  guard substack browser-profile || return 0
   [ -n "$GMAIL_STANDS" ] || { say "the Gmail profile is revoked; the digest waits"; return 0; }
-  since="$(jq -r '.[0].since' "$OUT")"
-  jq -n --arg since "$since" --arg email "${EMAIL_ACCOUNT:-}" --arg substack "${SUBSTACK_ACCOUNT:-}" \
-    '{since: $since, email_account: $email, substack_account: $substack}' > "$WORK/digest.json"
-  rm -f "$WORK/digested.json"
+  since="$(jq -r '.[0].since' "$WORK/open-digests.json")"
+  jq -n --argjson n "$number" --arg since "$since" --arg email "${EMAIL_ACCOUNT:-}" --arg substack "${SUBSTACK_ACCOUNT:-}" \
+    '{number: $n, since: $since, email_account: $email, substack_account: $substack}' | fresh_input digest
 
   model digest "Read(/work/digest.json),Edit(/work/digested.json),$(browser read),mcp__claude_ai_Gmail__search_threads,mcp__claude_ai_Gmail__get_thread" \
     "$SCRAPE_ORIGINS" browser-profile "${ONEIROI_READER_DIGEST_TURNS:-150}" ||
     say "the digest run ended badly"
-
-  if jq -e '(.summary | type == "string") and (.items | type == "array")' "$WORK/digested.json" > /dev/null 2>&1; then
-    jq '{summary, items: [.items[] | {source, title, link, notes}]}' "$WORK/digested.json" > "$OUT.body"
-    status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/digests/$number/answer" "$OUT.body" "$OUT")"
-    rm -f "$OUT.body"
-    say "digest #$number compiled; Oneiroi answered $status"
-  else
-    tries="$(( $(tries_of "$number" "$STATE/digest-tries") + 1 ))"
-    echo "$number" >> "$STATE/digest-tries"
-    say "digest #$number not compiled (try $tries of 2)"
-    if [ "$tries" -ge 2 ]; then
-      jq -n '{reason: "the reader ran twice and wrote no digest"}' > "$OUT.body"
-      status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/digests/$number/failed" "$OUT.body" "$OUT")"
-      rm -f "$OUT.body"
-      say "digest #$number said failed; Oneiroi answered $status"
-    fi
-  fi
+  compiled digest "$number" || return 0
 }
 
 # Research (seshat#38): each open question in turn, in its own profile
 # signed in nowhere, held to the research allowlist. An answer is the
-# notes it wrote; a question it could not answer is tried twice, then
-# said failed with the reason.
+# notes it wrote, kept and sent as above (xenia#32); a saved one, or a
+# failure owed, needs no browser and no allowlist.
 research() {
-  local number status tries
+  local number status open rc runs=yes
   lock
-  guard research research-profile || return 0
-  [ -n "$RESEARCH_ORIGINS" ] || { say "no research allowlist; the witness sets it on Connections"; return 0; }
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/research" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the research"; return 0; }
   touch "$STATE/research-given-up"
+  mkdir -p "$ANSWERS" 2>/dev/null
   cp "$OUT" "$WORK/open-research.json"
-  for number in $(jq -r '.[].number' "$WORK/open-research.json"); do
-    grep -qx "$number" "$STATE/research-given-up" && continue
+  open="$(jq -r '.[].number' "$WORK/open-research.json")"
+  settle_kind research "$open"
+  recover research "$open" || return 0
+  for number in $open; do
+    owed research "$number" && continue
+    [ -n "$runs" ] || continue
+    compile research "$number"
+    rc=$?
+    [ "$rc" -eq 0 ] && continue
+    [ "$rc" -eq 1 ] && return 0
+    # A run needs its profile and its allowlist; a send did not.
+    guard research research-profile || { runs=""; continue; }
+    [ -n "$RESEARCH_ORIGINS" ] || { say "no research allowlist; the witness sets it on Connections"; runs=""; continue; }
     jq --argjson n "$number" --arg sites "$RESEARCH_ORIGINS" \
       '[.[] | select(.number == $n)][0] | {number, question, urls, sites: ($sites | split(";"))}' \
-      "$WORK/open-research.json" > "$WORK/research.json"
-    rm -f "$WORK/found.json"
+      "$WORK/open-research.json" | fresh_input research
 
     model research "Read(/work/research.json),Edit(/work/found.json),$(browser write)" \
       "$RESEARCH_ORIGINS" research-profile "${ONEIROI_READER_RESEARCH_TURNS:-200}" ||
       say "the research run ended badly"
-
-    if jq -e '(.summary | type == "string") and (.sources | type == "array")' "$WORK/found.json" > /dev/null 2>&1; then
-      jq '{summary, sources: [.sources[] | {url, title, notes}]}' "$WORK/found.json" > "$OUT.body"
-      status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/research/$number/answer" "$OUT.body" "$OUT")"
-      say "research #$number answered; Oneiroi answered $status"
-      rm -f "$OUT.body"
-    else
-      tries="$(( $(tries_of "$number" "$STATE/research-tries") + 1 ))"
-      echo "$number" >> "$STATE/research-tries"
-      say "research #$number not answered (try $tries of 2)"
-      if [ "$tries" -ge 2 ]; then
-        echo "$number" >> "$STATE/research-given-up"
-        jq -n '{reason: "the reader ran twice and wrote no notes"}' > "$OUT.body"
-        status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/research/$number/failed" "$OUT.body" "$OUT")"
-        rm -f "$OUT.body"
-        say "research #$number said failed; Oneiroi answered $status"
-      fi
-    fi
+    compiled research "$number" || return 0
   done
 }
 
@@ -453,45 +835,123 @@ fetch_doc() {
     { echo "the file is not text"; return 0; }
 }
 
+# Replies (xenia#33): a reply the run reported sent is recorded in
+# state/sent/ before any report is posted, and from then on is never
+# given to the model again; its report is posted each wait until a 200
+# or a 204, or until the approved list, read with a 200, no longer names
+# it. A reply is its number, which Oneiroi never gives twice.
 send() {
-  local status number tries url
+  local status number tries got rc
   lock
-  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/replies" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the replies"; return 0; }
+  cp "$OUT" "$WORK/approved.json"
   touch "$STATE/given-up"
+  mkdir -p "$SENT" 2>/dev/null
+  # A run killed before its record, or one whose record failed: recorded
+  # first, against the outbox beside it; until then nothing is reported
+  # and no run starts.
+  if [ -e "$WORK/sent.json" ] && [ -e "$WORK/outbox.json" ]; then
+    record_sent ||
+      { say "the replies a run reported sent could not be recorded in $SENT; nothing is reported or sent until they are"; return 0; }
+  fi
+  report_sent
   # Only what a standing sink serves (xenia#19): a reply whose route's
   # profile is revoked waits, as one not yet approved does.
   # Against an Oneiroi without routes (`registry` false), every approved one.
   jq '{registry: ((.routes // []) | length > 0),
        served: [(.routes // [])[] | select(.direction == "sink" and .state == "ready" and .runner == "send") | .pending[].number]}' \
     "$WORK/routes.json" > "$WORK/servable.json" 2>/dev/null || echo '{"registry": false, "served": []}' > "$WORK/servable.json"
-  jq --rawfile gone "$STATE/given-up" --slurpfile s "$WORK/servable.json" \
+  recorded_replies > "$WORK/recorded.json"
+  jq --rawfile gone "$STATE/given-up" --slurpfile s "$WORK/servable.json" --slurpfile r "$WORK/recorded.json" \
     '($gone | split("\n")) as $g
      | [.[] | select((.number | tostring) as $n | ($g | index([$n])) == null)
+            | select(.number as $num | ($r[0] | index([$num])) == null)
             | select(.number as $num | ($s[0].registry | not) or ($s[0].served | index([$num])) != null)
             | {number, platform, account, thread, to, in_reply_to, text}]' \
-    "$OUT" > "$WORK/outbox.json" || return 0
-  [ "$(jq length "$WORK/outbox.json")" -gt 0 ] || return 0
+    "$WORK/approved.json" > "$OUT.outbox" || { rm -f "$OUT.outbox"; return 0; }
+  [ "$(jq length "$OUT.outbox")" -gt 0 ] || { rm -f "$OUT.outbox"; return 0; }
+  guard substack browser-profile || { rm -f "$OUT.outbox"; return 0; }
+  writable "$SENT" ||
+    { rm -f "$OUT.outbox"; say "the reader can't write its record of sent replies in $SENT, so nothing is sent"; return 0; }
   rm -f "$WORK/sent.json"
+  mv -f "$OUT.outbox" "$WORK/outbox.json"
 
   model send "Read(/work/outbox.json),Edit(/work/sent.json),$(browser write)$([ -n "$GMAIL_STANDS" ] && echo ,mcp__claude_ai_Gmail__reply)" ||
     say "the send run ended badly"
 
-  # Each reply the run says it sent is marked sent with where it is now;
-  # one it did not is tried again later, up to ATTEMPTS times.
+  hook sent-run send
+  [ -e "$WORK/sent.json" ] || echo '[]' > "$WORK/sent.json"
+  record_sent ||
+    { say "the replies the run reported sent could not be recorded in $SENT; nothing is reported or sent until they are"; return 0; }
+  report_sent
+
+  # One the run did not report is tried again later, up to ATTEMPTS times.
   for number in $(jq -r '.[].number' "$WORK/outbox.json"); do
-    url="$(jq -r --argjson n "$number" '[.[]? | select(.number == $n)][0].url // empty' "$WORK/sent.json" 2>/dev/null)"
-    if jq -e --argjson n "$number" 'any(.[]?; .number == $n)' "$WORK/sent.json" > /dev/null 2>&1; then
-      jq -n --arg url "$url" 'if $url == "" then {} else {url: $url} end' > "$OUT.body"
-      status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/replies/$number/sent" "$OUT.body" "$OUT")"
-      say "reply #$number sent; Oneiroi answered $status"
-      rm -f "$OUT.body"
-    else
-      tries="$(( $(tries_of "$number" "$STATE/tries") + 1 ))"
-      echo "$number" >> "$STATE/tries"
-      say "reply #$number not sent (try $tries of $ATTEMPTS)"
-      [ "$tries" -lt "$ATTEMPTS" ] || { echo "$number" >> "$STATE/given-up"; say "reply #$number left for the witness"; }
+    [ -e "$SENT/reply-$number.json" ] && continue
+    tries="$(( $(tries_of "$number" "$STATE/tries") + 1 ))"
+    echo "$number" >> "$STATE/tries"
+    say "reply #$number not sent (try $tries of $ATTEMPTS)"
+    [ "$tries" -lt "$ATTEMPTS" ] || { echo "$number" >> "$STATE/given-up"; say "reply #$number left for the witness"; }
+  done
+}
+
+# The numbers recorded sent, as a JSON array.
+recorded_replies() {
+  local f n
+  for f in "$SENT"/reply-*.json; do
+    [ -e "$f" ] || continue
+    n="${f##*/reply-}"
+    echo "${n%.json}"
+  done | jq -R 'tonumber? // empty' | jq -s .
+}
+
+# Every reply in work/sent.json that work/outbox.json gave the run,
+# recorded whole with its address and its report owed, all before any
+# report; an entry that is no object is passed over, never the list. Fails at the first it cannot write, leaving work/ as it is.
+record_sent() {
+  local number url
+  for number in $(jq -r '.[].number' "$WORK/outbox.json" 2>/dev/null); do
+    jq -e --argjson n "$number" 'any(.[]? | objects; .number == $n)' "$WORK/sent.json" > /dev/null 2>&1 || continue
+    [ -e "$SENT/reply-$number.json" ] && continue
+    url="$(jq -r --argjson n "$number" '[.[]? | objects | select(.number == $n)][0].url // empty' "$WORK/sent.json" 2>/dev/null)"
+    jq -n --arg url "$url" 'if $url == "" then {} else {url: $url} end' > "$OUT.record"
+    : > "$OUT.owed"
+    keep "$SENT/reply-$number.owed" "$OUT.owed" && keep "$SENT/reply-$number.json" "$OUT.record" ||
+      { rm -f "$OUT.record" "$OUT.owed" "$SENT/reply-$number.owed"; return 1; }
+    rm -f "$OUT.record" "$OUT.owed"
+  done
+  rm -f "$WORK/sent.json"
+  return 0
+}
+
+# Each report owed, posted: no count, no model, no browser. A 422 to a
+# report that carries an address sends the next without it.
+report_sent() {
+  local f number got status rc
+  for f in "$SENT"/reply-*.owed; do
+    [ -e "$f" ] || continue
+    number="${f##*/reply-}"
+    number="${number%.owed}"
+    if ! jq -e --argjson n "$number" 'any(.[]; .number == $n)' "$WORK/approved.json" > /dev/null 2>&1; then
+      rm -f "$f"
+      continue
+    fi
+    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/replies/$number/sent" "$SENT/reply-$number.json" "$OUT")"
+    status="${got% *}"
+    rc="${got#* }"
+    if never_left "$rc"; then
+      say "reply #$number sent, but its report never left (curl $rc); it is reported again next time"
+      continue
+    fi
+    say "reply #$number sent; Oneiroi answered $status"
+    hook reported "reply-$number"
+    if accepted "$status"; then
+      rm -f "$f"
+    elif [ "$status" = 422 ] && jq -e 'has("url")' "$SENT/reply-$number.json" > /dev/null 2>&1; then
+      echo '{}' > "$OUT.record"
+      keep "$SENT/reply-$number.json" "$OUT.record" && say "reply #$number: its address was refused, so its next report goes without one"
+      rm -f "$OUT.record"
     fi
   done
 }
@@ -568,31 +1028,167 @@ presence() {
 # drafted piece is watched until it is live, and its public URL goes back
 # to Oneiroi, which writes it into the piece. Draft-first by the
 # witness's and her call: a post is public under her name.
+#
+# A draft is recorded in state/drafted/ by its path and its approval's
+# time (seshat/library#10) before it is reported, and a recorded one is
+# never given to the model again; its report, carrying that time back,
+# is posted each wait until it is taken, and only while Oneiroi lists
+# that same approval to draft. A
+# published address is saved in state/published/ by path and draft
+# address and posted until it is accepted or the piece is no longer
+# watched; until then the piece is not watched again.
 publish() {
-  local status path url
+  local status pub
   [ -n "${SUBSTACK_PUBLICATION:-}" ] ||
     { say "no SUBSTACK_PUBLICATION in reader.conf; the approved writing waits"; return 0; }
   lock
-  guard substack browser-profile || return 0
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/reader/pieces" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to the pieces"; return 0; }
-  jq --arg pub "${SUBSTACK_PUBLICATION%/}" '{publication: $pub, to_draft, to_watch}' "$OUT" > "$WORK/pieces.json" || return 0
-  [ "$(jq '(.to_draft | length) + (.to_watch | length)' "$WORK/pieces.json")" -gt 0 ] || return 0
+  pub="${SUBSTACK_PUBLICATION%/}"
+  jq '{to_draft: [(.to_draft // [])[] | . + {decided_at: (.decided_at // "")}], to_watch: (.to_watch // [])}' \
+    "$OUT" > "$WORK/listed.json" || return 0
+  mkdir -p "$DRAFTED" "$PUBLISHED" 2>/dev/null
+  # What a killed run, or one whose record failed, left: recorded first.
+  if [ -e "$WORK/drafted.json" ] && [ -e "$WORK/pieces.json" ]; then
+    record_drafted "$pub" ||
+      { say "the drafts a run made could not be recorded in $DRAFTED; nothing is reported or drafted until they are"; return 0; }
+  fi
+  if [ -e "$WORK/published.json" ] && [ -e "$WORK/pieces.json" ]; then
+    record_published ||
+      { say "the published addresses a run found could not be saved in $PUBLISHED; nothing is watched until they are"; return 0; }
+  fi
+  report_pieces
+
+  # What is left for the model: approvals with no draft recorded, and
+  # drafted pieces with no address saved.
+  jq --arg pub "$pub" --slurpfile d "$(drafted_list)" --slurpfile p "$(published_list)" \
+    '{publication: $pub,
+      to_draft: [.to_draft[] | select([.path, .decided_at] as $k | ($d[0] | index([$k])) == null)],
+      to_watch: [.to_watch[] | select(.path as $x | ($p[0] | index([$x])) == null)]}' \
+    "$WORK/listed.json" > "$OUT.pieces" || { rm -f "$OUT.pieces"; return 0; }
+  [ "$(jq '(.to_draft | length) + (.to_watch | length)' "$OUT.pieces")" -gt 0 ] || { rm -f "$OUT.pieces"; return 0; }
+  guard substack browser-profile || { rm -f "$OUT.pieces"; return 0; }
+  writable "$DRAFTED" && writable "$PUBLISHED" ||
+    { rm -f "$OUT.pieces"; say "the reader can't write its record of drafts in $STATE, so nothing is drafted"; return 0; }
   rm -f "$WORK/drafted.json" "$WORK/published.json"
+  mv -f "$OUT.pieces" "$WORK/pieces.json"
 
   model publish "Read(/work/pieces.json),Edit(/work/drafted.json),Edit(/work/published.json),$(browser write)" ||
     say "the publish run ended badly"
 
-  for kind in drafted published; do
-    [ -r "$WORK/$kind.json" ] || continue
-    jq -c '.[]? | select((.path | type == "string") and (.url | type == "string"))' "$WORK/$kind.json" 2>/dev/null |
-      while read -r item; do
-        path="$(jq -r .path <<<"$item")"
-        printf '%s' "$item" > "$OUT.body"
-        status="$(oneiroi_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/$kind" "$OUT.body" "$OUT")"
-        say "$path $kind; Oneiroi answered $status"
-        rm -f "$OUT.body"
-      done
+  hook publish-run publish
+  [ -e "$WORK/drafted.json" ] || echo '[]' > "$WORK/drafted.json"
+  [ -e "$WORK/published.json" ] || echo '[]' > "$WORK/published.json"
+  record_drafted "$pub" ||
+    { say "the drafts the run made could not be recorded in $DRAFTED; nothing is reported or drafted until they are"; return 0; }
+  record_published ||
+    { say "the published addresses the run found could not be saved in $PUBLISHED; nothing is watched until they are"; return 0; }
+  report_pieces
+}
+
+# A record's name: a digest of what identifies it.
+record_name() { printf '%s\n%s' "$1" "$2" | shasum -a 256 | cut -c1-40; }
+
+# The recorded drafts' identities, `[[path, decided_at], …]`, in a file.
+drafted_list() {
+  local f
+  for f in "$DRAFTED"/*.json; do [ -e "$f" ] && jq -c '[.path, .decided_at]' "$f" 2>/dev/null; done | jq -s . > "$WORK/drafted-list.json"
+  echo "$WORK/drafted-list.json"
+}
+
+published_list() {
+  local f
+  for f in "$PUBLISHED"/*.json "$PUBLISHED"/*.done; do [ -e "$f" ] && jq -c '.path' "$f" 2>/dev/null; done | jq -s . > "$WORK/published-list.json"
+  echo "$WORK/published-list.json"
+}
+
+# Each piece the run reports drafted that work/pieces.json gave it, by
+# path, recorded with the approval it was given; one with no usable
+# address is drafted all the same, at the publication's posts page.
+record_drafted() {
+  local pub="$1" item path decided url name
+  jq -c '.[]? | objects | select(.path | type == "string")' "$WORK/drafted.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
+  while read -r item; do
+    path="$(jq -r .path <<<"$item")"
+    jq -e --arg p "$path" 'any(.to_draft[]? | objects; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
+    decided="$(jq -r --arg p "$path" '[.to_draft[]? | objects | select(.path == $p)][0].decided_at // ""' "$WORK/pieces.json")"
+    url="$(jq -r 'if (.url | type == "string") and (.url | test("^https?://")) then .url else "" end' <<<"$item")"
+    if [ -z "$url" ]; then
+      url="$pub/publish/posts"
+      say "$path: the run drafted it but gave no address; it is reported at $url, where its draft is found by its title"
+    fi
+    name="$(record_name "$path" "$decided")"
+    [ -e "$DRAFTED/$name.json" ] && continue
+    jq -n --arg path "$path" --arg url "$url" --arg d "$decided" '{path: $path, url: $url, decided_at: $d}' > "$OUT.record"
+    keep "$DRAFTED/$name.json" "$OUT.record" || { rm -f "$OUT.record" "$OUT.items"; return 1; }
+    rm -f "$OUT.record"
+  done < "$OUT.items"
+  rm -f "$OUT.items" "$WORK/drafted.json"
+  return 0
+}
+
+# Each address the run found for a watched piece, saved by path and draft
+# address.
+record_published() {
+  local item path draft name
+  jq -c '.[]? | objects | select((.path | type == "string") and (.url | type == "string"))' "$WORK/published.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
+  while read -r item; do
+    path="$(jq -r .path <<<"$item")"
+    draft="$(jq -r --arg p "$path" '[.to_watch[]? | objects | select(.path == $p)][0].draft_url // empty' "$WORK/pieces.json" 2>/dev/null)"
+    jq -e --arg p "$path" 'any(.to_watch[]? | objects; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
+    name="$(record_name "$path" "$draft")"
+    jq -n --arg path "$path" --arg url "$(jq -r .url <<<"$item")" --arg d "$draft" '{path: $path, url: $url, draft_url: $d}' > "$OUT.record"
+    keep "$PUBLISHED/$name.json" "$OUT.record" || { rm -f "$OUT.record" "$OUT.items"; return 1; }
+    rm -f "$OUT.record"
+  done < "$OUT.items"
+  rm -f "$OUT.items" "$WORK/published.json"
+  return 0
+}
+
+# Reports owed: a recorded draft while that same approval is listed to
+# draft; a saved address while its piece is watched with that draft
+# address, dropped once accepted or no longer watched.
+report_pieces() {
+  local f path decided draft got status rc
+  for f in "$DRAFTED"/*.json; do
+    [ -e "$f" ] || continue
+    path="$(jq -r .path "$f" 2>/dev/null)"
+    decided="$(jq -r .decided_at "$f" 2>/dev/null)"
+    if ! jq -e --arg p "$path" --arg d "$decided" 'any(.to_draft[]; .path == $p and .decided_at == $d)' \
+      "$WORK/listed.json" > /dev/null 2>&1; then
+      rm -f "${f%.json}.reported"
+      continue
+    fi
+    [ -e "${f%.json}.reported" ] && continue
+    jq '{path, url} + (if .decided_at == "" then {} else {decided_at} end)' "$f" > "$OUT.body"
+    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/drafted" "$OUT.body" "$OUT")"
+    rm -f "$OUT.body"
+    status="${got% *}"
+    rc="${got#* }"
+    if never_left "$rc"; then say "$path drafted, but its report never left (curl $rc); it is reported again next time"; continue; fi
+    say "$path drafted; Oneiroi answered $status"
+    accepted "$status" && : > "${f%.json}.reported"
+  done
+  for f in "$PUBLISHED"/*.json "$PUBLISHED"/*.done; do
+    [ -e "$f" ] || continue
+    path="$(jq -r .path "$f" 2>/dev/null)"
+    draft="$(jq -r .draft_url "$f" 2>/dev/null)"
+    if ! jq -e --arg p "$path" --arg d "$draft" 'any(.to_watch[]; .path == $p and ((.draft_url // "") == $d))' \
+      "$WORK/listed.json" > /dev/null 2>&1; then
+      rm -f "$f"
+      continue
+    fi
+    # Accepted, and still listed by a list read before it was: left
+    # out until the list drops it.
+    case "$f" in *.done) continue ;; esac
+    jq '{path, url}' "$f" > "$OUT.body"
+    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/published" "$OUT.body" "$OUT")"
+    rm -f "$OUT.body"
+    status="${got% *}"
+    rc="${got#* }"
+    if never_left "$rc"; then say "$path published, but its report never left (curl $rc); it is reported again next time"; continue; fi
+    say "$path published; Oneiroi answered $status"
+    accepted "$status" && mv -f "$f" "${f%.json}.done"
   done
 }
 

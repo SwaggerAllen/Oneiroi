@@ -288,6 +288,54 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   @doc """
+  The house tasks holding any of these pull requests on a step (apsu#100,
+  the release pull request's changelog): `pulls` full citations
+  (sunna#212), each matched against every step's artifact in whatever
+  spelling it was stored (full, address or the legacy `github:pr/<n>`
+  naming `pulls_repo`), and answered with the task's number and title,
+  nothing more. A succession workspace's tasks are left out, and a task
+  holding one on several steps is named once.
+  """
+  def tasks_holding(pulls, pulls_repo) when is_list(pulls) do
+    # A repository's name is matched without its case, as GitHub does.
+    wanted = Map.new(pulls, &{String.downcase(&1), &1})
+
+    rows =
+      if pulls == [],
+        do: [],
+        else:
+          Scope.platform(fn ->
+            Repo.all(
+              from(a in S.Activity,
+                join: t in S.Task,
+                on: t.household_id == a.household_id and t.number == a.task,
+                where: like(a.artifact, "%pr/%") or like(a.artifact, "%/pull/%"),
+                select: %{
+                  key: a.household_id,
+                  artifact: a.artifact,
+                  task: t.number,
+                  title: t.title
+                }
+              )
+            )
+          end)
+
+    held =
+      for r <- rows,
+          {:ok, %{full: full}} <- [Oneiroi.Ref.pull_request(r.artifact, pulls_repo)],
+          {:ok, pr} <- [Map.fetch(wanted, String.downcase(full))],
+          do: %{key: r.key, pr: pr, task: r.task, title: r.title}
+
+    houses =
+      for key <- held |> Enum.map(& &1.key) |> Enum.uniq(),
+          not Space.workspace?(key),
+          into: MapSet.new(),
+          do: key
+
+    for(r <- held, MapSet.member?(houses, r.key), do: Map.delete(r, :key)) |> Enum.uniq()
+  end
+
+  @doc """
   Every release step waiting on main (sunna#161), in every household, for
   the platform's watch (brain#164): household, task, act, the pull
   request's citation and the branch it is released into.
@@ -716,7 +764,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   a new head (sunna#202).
   """
   def merge(%S.Task{resolve_conflicts: true} = task, facts, questions) do
-    pass = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: fact(f)
+    rows = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: f
+    pass = Enum.map(rows, &fact/1)
 
     %{
       latest: List.last(pass),
@@ -729,7 +778,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             Enum.any?(questions, &(&1.citation == task.escalation_act and &1.status == "open")),
           do: task.escalation_act
         ),
-      range_diff: range_diff(pass)
+      range_diff: range_diff(Enum.zip(pass, Enum.map(rows, &(&1.data["carried"] == true))))
     }
   end
 
@@ -758,18 +807,25 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   # The latest return whose approvals did not carry, once its new head is
-  # named: old base and approved head against new base and head. A
-  # behind-staging return's approvals carry unless the head moved by more
-  # than a clean merge of staging, a lapse after it (sunna#200, #202).
+  # named: old base and approved head against new base and head. Each
+  # fact comes with whether its return left the approvals standing, as
+  # the returns written before sunna/merge_pass#5 for a head behind
+  # staging did; those carry unless a lapse follows (sunna#200, #202).
   defp range_diff(pass) do
-    case Enum.find_index(Enum.reverse(pass), &(&1.kind == "return" and not &1.escalated)) do
-      nil -> nil
-      i -> endpoints(Enum.at(pass, length(pass) - 1 - i), Enum.take(pass, -i))
+    case Enum.find_index(Enum.reverse(pass), fn {f, _} ->
+           f.kind == "return" and not f.escalated
+         end) do
+      nil ->
+        nil
+
+      i ->
+        {r, carried?} = Enum.at(pass, length(pass) - 1 - i)
+        endpoints(r, carried?, pass |> Enum.take(-i) |> Enum.map(&elem(&1, 0)))
     end
   end
 
-  defp endpoints(%{new_head: h2} = r, after_it) when is_binary(h2) do
-    if r.reason != "behind_staging" or Enum.any?(after_it, &(&1.kind == "lapsed")) do
+  defp endpoints(%{new_head: h2} = r, carried?, after_it) when is_binary(h2) do
+    if not carried? or Enum.any?(after_it, &(&1.kind == "lapsed")) do
       b0 = r.approved_base
       b1 = r.new_base
 
@@ -784,7 +840,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end
   end
 
-  defp endpoints(_no_new_head, _after_it), do: nil
+  defp endpoints(_no_new_head, _carried?, _after_it), do: nil
 
   @doc """
   The range-diff of a task's latest return (sunna#202), for a review of
@@ -1515,6 +1571,63 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       [{t, ""}, {k, ""}] -> {t, k}
       _other -> {0, act}
     end
+  end
+
+  @doc """
+  The residents whose line a backlog change could move (sunna/backlog#14),
+  by id: each holding, herself or through her coder, a ready or active
+  step on a task whose order among her own such tasks, or whose entry's
+  open state, differs between the two backlogs' entries. Her next step
+  is the first of those in the one order (sunna#265), so a resident
+  outside this list has the same next step after the change as before.
+  """
+  def lines_moved(household_id, before, later) do
+    if before == later do
+      []
+    else
+      holders =
+        Scope.platform(fn ->
+          Repo.all(
+            from(a in S.Activity,
+              where: a.household_id == ^household_id and a.view in ["ready", "active"],
+              select: {a.task, a.assignee}
+            )
+          )
+        end)
+
+      moved_holders(holders, before, later)
+    end
+  end
+
+  @doc false
+  # Pure: `holders` the `{task, assignee}` of every ready or active step.
+  def moved_holders(holders, before, later) do
+    was = sequence(before)
+    now = sequence(later)
+
+    holders
+    |> Enum.flat_map(fn {task, assignee} ->
+      case Rules.assignee_parse(assignee) do
+        {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] -> [{id, task}]
+        _other -> []
+      end
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.filter(fn {_id, tasks} ->
+      mine = MapSet.new(tasks)
+
+      Enum.filter(was, &MapSet.member?(mine, elem(&1, 0))) !=
+        Enum.filter(now, &MapSet.member?(mine, elem(&1, 0)))
+    end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+  end
+
+  # The backlog's tasks in order, each with whether its entry is open.
+  defp sequence(entries) do
+    for e <- entries,
+        t <- if(e.kind == "batch", do: e.tasks, else: [e.number]),
+        do: {t, e.open == true}
   end
 
   # Every task's place in the backlog (sunna#264): its entry's index over

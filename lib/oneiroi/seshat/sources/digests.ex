@@ -49,7 +49,7 @@ defmodule Oneiroi.Seshat.Sources.Digests do
       nil ->
         resident_id
         |> asking(session_key, actor)
-        |> Library.router_dispatch_sited()
+        |> Library.router_dispatch_recorded()
         |> asked(resident_id)
     end
   end
@@ -87,12 +87,19 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   def answer(resident_id, number, %{} = found, %Actor{} = actor) do
     with %Store.Digest{status: "open"} = row <- digest(resident_id, number) || absent(number),
          items = found |> field(:items) |> List.wrap() |> Enum.take(@max_items),
-         key =
-           {number, AgathosDaimon.local_day(AgathosDaimon.local_zone(resident_id), Clock.now())},
+         to = compiled_at(found, row),
+         key = {number, AgathosDaimon.local_day(AgathosDaimon.local_zone(resident_id), to)},
          path = path(key),
-         :ok <- Library.rows_files_write(__MODULE__, resident_id, key, {row, found, items}, actor),
+         :ok <-
+           Library.rows_files_write_landed(
+             __MODULE__,
+             resident_id,
+             key,
+             {row, found, items, to},
+             actor
+           ),
          {:ok, _events} <-
-           Library.router_dispatch_sited(%Commands.AnswerDigest{
+           Library.router_dispatch_recorded(%Commands.AnswerDigest{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -124,9 +131,9 @@ defmodule Oneiroi.Seshat.Sources.Digests do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- Library.router_dispatch_sited(command) do
+    with {:ok, events} <- Library.router_dispatch_recorded(command) do
       if events != [],
-        do: tell(resident_id, digest(resident_id, number), "could not be compiled: #{reason}")
+        do: tell(resident_id, digest(resident_id, number), "failed: #{reason}")
 
       :ok
     end
@@ -156,11 +163,31 @@ defmodule Oneiroi.Seshat.Sources.Digests do
   def path({number, day}), do: "feeds/digests/#{number}-#{day}.md"
 
   @doc "A digest's file from its row and what the reader found."
-  @spec render({pos_integer(), String.t()}, {map(), map(), [map()]}) :: String.t()
+  @spec render({pos_integer(), String.t()}, {map(), map(), [map()], DateTime.t()}) :: String.t()
   @impl Oneiroi.SimaQian.RowsFile
-  def render(_key, {row, found, items}), do: render(row, found, items)
+  def render(_key, {row, found, items, to}), do: render(row, found, items, to)
 
-  defp render(row, found, items) do
+  # The instant the answer covers to (seshat/sources#2): the reader's
+  # `compiled_at`, so the same answer sent again renders the same file,
+  # unless it is missing, unreadable, before the asking or more than
+  # five minutes ahead of this clock; then this clock, as before.
+  @ahead_seconds 300
+
+  @doc false
+  def compiled_at(found, row) do
+    now = Clock.now()
+
+    with at when is_binary(at) <- field(found, :compiled_at),
+         {:ok, at, _offset} <- DateTime.from_iso8601(at),
+         false <- DateTime.compare(at, row.asked_at) == :lt,
+         false <- DateTime.diff(at, now, :second) > @ahead_seconds do
+      at
+    else
+      _not_usable -> now
+    end
+  end
+
+  defp render(row, found, items, to) do
     listed =
       Enum.map_join(items, "\n\n", fn item ->
         title = text(field(item, :title)) |> blank("(untitled)")
@@ -174,7 +201,7 @@ defmodule Oneiroi.Seshat.Sources.Digests do
     """
     # Digest ##{row.number}
 
-    What reached your streams from #{stamp(row, row.since)} to #{stamp(row, Clock.now())}, compiled by the reader on the witness's machine; asked by #{row.asked_by}. Notes are the reader's words; the link keeps the piece's own.
+    What reached your streams from #{stamp(row, row.since)} to #{stamp(row, to)}, compiled by the reader on the witness's machine; asked by #{row.asked_by}. Notes are the reader's words; the link keeps the piece's own.
 
     #{found |> field(:summary) |> text() |> blank("No summary was written.")}
 

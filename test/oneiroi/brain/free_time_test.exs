@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.FreeTimeTest do
   @moduledoc """
-  Free time remembered (brain#53, sunna#25): each run with the
+  Free time remembered (brain#53, sunna/free_time#4): each run with the
   conversation it opened and the receipts of what it made, for her
   (free_time_list, then transcript_read for the pass itself) and for the
   witness (the receipts alone).

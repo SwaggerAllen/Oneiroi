@@ -19,6 +19,10 @@ defmodule Oneiroi.Gaia.Accounts do
   alias Oneiroi.Gaia.Throttle
   alias Oneiroi.Scope
 
+  # What a secret shown once says when its record is in and the read copy
+  # behind it (conventions §8).
+  @not_ready_yet "recorded; it may take a moment before it works"
+
   @doc "Creates an account; the password is hashed here and only the hash travels."
   def create(email, password, %Actor{} = actor) when is_binary(email) and is_binary(password) do
     id = Ecto.UUID.generate()
@@ -45,7 +49,9 @@ defmodule Oneiroi.Gaia.Accounts do
   `gaia_session_unavailable`, unthrottled: the steward's login answered
   401 invalid credentials during a deploy's overlap, when the session's
   dispatch timed out waiting on a projector, and each retry of the right
-  password grew the delay.
+  password grew the delay. A session recorded whose read copy had not
+  caught up is `gaia_session_not_ready`, unthrottled too: it can sign
+  nobody in, and logging in again opens a new one.
   """
   def login(email, password, code) do
     now = Clock.now()
@@ -80,9 +86,16 @@ defmodule Oneiroi.Gaia.Accounts do
       expires_at: DateTime.add(now, Config.fetch!(:gaia, :session_ttl_days), :day)
     }
 
-    case Router.dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, _events} ->
         {:ok, raw, %Principal{account_id: account.id, email: account.email, via: :session}}
+
+      # Recorded, and the sessions' read copy had not caught up: a session
+      # it lacks signs nobody in, so this stays a failure with words of its
+      # own (conventions §8). Logging in again opens a new one; nobody holds
+      # this one's key, and it expires on its own.
+      {:error, %Error{cause: :consistency_timeout}} ->
+        {:error, Error.new(:gaia_session_not_ready, :gaia_login_session_late)}
 
       {:error, reason} ->
         {:error, Error.caught(:gaia_session_unavailable, :gaia_login_session_not_opened, reason)}
@@ -148,17 +161,30 @@ defmodule Oneiroi.Gaia.Accounts do
       secret_ciphertext: ciphertext
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command) do
+    with {:ok, ready} <- shown_once(Router.dispatch_sited(command)) do
       email = Scope.account(account_id, fn -> Store.account(account_id).email end)
       issuer = Config.fetch!(:gaia, :totp_issuer)
 
       {:ok,
-       %{
-         secret: Base.encode32(secret, padding: false),
-         uri: NimbleTOTP.otpauth_uri("#{issuer}:#{email}", secret, issuer: issuer)
-       }}
+       ready(
+         %{
+           secret: Base.encode32(secret, padding: false),
+           uri: NimbleTOTP.otpauth_uri("#{issuer}:#{email}", secret, issuer: issuer)
+         },
+         ready
+       )}
     end
   end
+
+  # A secret shown once (conventions §8): recorded with the read copy late
+  # counts as recorded, and the caller hands over the secret it holds,
+  # since it can never be read again; it works once the copy catches up.
+  defp shown_once({:ok, _events}), do: {:ok, true}
+  defp shown_once({:error, %Error{cause: :consistency_timeout}}), do: {:ok, false}
+  defp shown_once({:error, _} = failed), do: failed
+
+  defp ready(shown, true), do: shown
+  defp ready(shown, false), do: Map.put(shown, :note, @not_ready_yet)
 
   @doc """
   Stores the witness's OpenRouter key, encrypted under the vault, on the
@@ -356,7 +382,11 @@ defmodule Oneiroi.Gaia.Accounts do
     if scope == "ops" and not Door.operator?(account_id) do
       {:error, Error.new(:gaia_token_scope_invalid, :gaia_accounts_ops_token_not_operator)}
     else
-      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, raw, hash(raw)}
+      case shown_once(Router.dispatch_sited(command)) do
+        {:ok, true} -> {:ok, raw, hash(raw)}
+        {:ok, false} -> {:ok, raw, hash(raw), :not_ready_yet}
+        {:error, _} = failed -> failed
+      end
     end
   end
 

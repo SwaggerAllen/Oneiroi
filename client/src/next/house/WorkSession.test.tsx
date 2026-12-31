@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
@@ -10,13 +10,14 @@ import { schedule, session } from '../chat/storyData';
 import { LiveContext } from '../live/context';
 import type { Live, SessionEvents } from '../live/live';
 import { useDrafts } from '../state/drafts';
+import { useGenerations } from '../state/generations';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { here, startAt } from '../state/testing';
 import { closedTaskSessions, firstOpenedSessions, noSessionYetSessions, otherWitnessSessions, queueApi, taskPageQuestions, taskSessions, taskThreadWithWorker, workTranscript } from './storyData';
 
-// Task #257's client (client#43): a task's sessions in Work's Chat, the
+// Task #257's client (client#180): a task's sessions in Work's Chat, the
 // session view drawn as Work's other chats are, and Chat's Sessions
 // opening a work session into it.
 
@@ -42,9 +43,12 @@ function mount(at: string, mocks: ApiMocks = {}) {
   return render(frame(WORK, <WorkHome />));
 }
 
-const box = () => screen.queryByLabelText('Your message');
+const box = () => screen.queryByLabelText(/^Message /);
 
 beforeEach(() => {
+  // A message's outbox is kept in this browser by its session's key: none carries between tests.
+  localStorage.clear();
+  useGenerations.setState({ by: {} } as never);
   useShell.setState(useShell.getInitialState(), true);
   useNavMemory.setState(useNavMemory.getInitialState(), true);
 });
@@ -53,7 +57,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("a task's sessions in Work's Chat (client#43)", () => {
+describe("a task's sessions in Work's Chat (client#180)", () => {
   it('lists, after the task\'s thread, one entry for each resident on the task, then its worker', async () => {
     const householdTaskSessions = vi.fn((task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }));
     mount('#/work/chat', { householdTaskSessions });
@@ -75,7 +79,7 @@ describe("a task's sessions in Work's Chat (client#43)", () => {
     mount('#/work/chat/session/1/r1', { transcriptPage, submit, householdReply, queueTask: taskPageQuestions });
     expect(await screen.findByText(/the lake is where the river stops being one thing/)).toBeTruthy();
     expect(screen.getByText('Why does the middle section lean on the lake rather than the river?')).toBeTruthy();
-    expect(transcriptPage).toHaveBeenCalledWith('r1', 'work-1-r1', 60);
+    expect(transcriptPage).toHaveBeenCalledWith('r1', 'work-1-r1', 40);
     expect(screen.getByText('Talk here. Decide on the step.')).toBeTruthy();
     // The steps and questions waiting on the viewer are linked beside the line.
     const where = screen.getByLabelText('Where decisions go');
@@ -84,7 +88,7 @@ describe("a task's sessions in Work's Chat (client#43)", () => {
     for (const q of waiting) expect(within(where).getByRole('link', { name: q.citation }).getAttribute('href')).toBe(`#/work/task/1/act/${q.citation}`);
     fireEvent.change(box() as HTMLElement, { target: { value: 'Is the lake the right turn?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(submit).toHaveBeenCalledWith('r1', 'work-1-r1', 'Is the lake the right turn?', expect.any(String)));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('r1', 'work-1-r1', 'Is the lake the right turn?', expect.any(String), undefined));
     // Her answer is the session's: the task's thread gets nothing from it.
     expect(householdReply).not.toHaveBeenCalled();
   });
@@ -133,7 +137,7 @@ describe("a task's sessions in Work's Chat (client#43)", () => {
   });
 });
 
-describe('his first message opens her session (client#43, sunna/work#5)', () => {
+describe('his first message opens her session (client#180, sunna/work#5)', () => {
   afterEach(() => useDrafts.setState({ drafts: {} }));
 
   /** The sessions read: none for Lily until the open goes through, then hers. */
@@ -175,19 +179,19 @@ describe('his first message opens her session (client#43, sunna/work#5)', () => 
     expect(screen.getByText('Talk here. Decide on the step.')).toBeTruthy();
     fireEvent.change(box() as HTMLElement, { target: { value: 'Shall we start on the middle section?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() => expect(submit).toHaveBeenCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', expect.any(String)));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', expect.any(String), undefined));
     expect(open).toHaveBeenCalledWith(1, 'r1');
     expect(order).toEqual(['open', 'submit']);
     // Her session is open now: its words are read, and the box is still there.
-    await waitFor(() => expect(transcriptPage).toHaveBeenCalledWith('r1', 'work-1-r1', 60));
+    await waitFor(() => expect(transcriptPage).toHaveBeenCalledWith('r1', 'work-1-r1', 40));
     expect((box() as HTMLTextAreaElement).value).toBe('');
   });
 
-  it('the open goes through and the send fails: his words stay in the box, and sending again does not open again', async () => {
+  it('the open goes through and the send fails: the message is named not sent, and sending it again does not open again', async () => {
     // The sessions read again still answers none (it has not caught up), so only the key the open gave can carry the next send.
     const householdTaskSessions = vi.fn(() => noSessionYetSessions);
     const householdTaskSessionOpen = vi.fn(async (_task: number, _resident: string) => ({ key: 'work-1-r1' }));
-    const submit = vi.fn(async (): Promise<{ turn_ref: string; state: 'running' }> => {
+    const submit = vi.fn(async (_r: string, _k: string, _t: string, _ref: string): Promise<{ turn_ref: string; state: 'running' }> => {
       throw new RequestFailed(500, null);
     });
     mount('#/work/chat/session/1/r1', { householdTaskSessions, householdTaskSessionOpen, submit, transcriptPage: workTranscript, queueTask: taskPageQuestions });
@@ -195,16 +199,15 @@ describe('his first message opens her session (client#43, sunna/work#5)', () => 
     fireEvent.change(box() as HTMLElement, { target: { value: 'Shall we start on the middle section?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    await screen.findByRole('status');
+    // Named as not sent, under his words, with the way to send it again.
+    expect(await screen.findByText('Not sent')).toBeTruthy();
+    expect(screen.getByText('Shall we start on the middle section?')).toBeTruthy();
     expect(householdTaskSessionOpen).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect((box() as HTMLTextAreaElement).value).toBe('Shall we start on the middle section?'));
-    // The session the open made is the one the next send goes to.
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
-    expect(submit).toHaveBeenLastCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', expect.any(String));
+    // The session the open made is the one it goes to, under the same ref.
+    expect(submit).toHaveBeenLastCalledWith('r1', 'work-1-r1', 'Shall we start on the middle section?', submit.mock.calls[0][3], undefined);
     expect(householdTaskSessionOpen).toHaveBeenCalledTimes(1);
-    expect((box() as HTMLTextAreaElement).value).toBe('Shall we start on the middle section?');
   });
 
   it('she has not agreed and has none: no box, no open, and nothing says a session exists', async () => {
@@ -289,7 +292,100 @@ describe('a session made private while it is open (sunna/work#3)', () => {
   });
 });
 
-describe("Chat's Sessions (screen:next-chat, client#43)", () => {
+describe("her task session is the chat's conversation (the chat's outbox, working line and failures)", () => {
+  afterEach(() => {
+    useDrafts.setState({ drafts: {} });
+    useGenerations.setState({ by: {} } as never);
+  });
+
+  function fakeLive() {
+    const joined: { residentId: string; key: string; on: SessionEvents }[] = [];
+    const live = {
+      session: (residentId: string, key: string, on: SessionEvents) => {
+        joined.push({ residentId, key, on });
+        return () => undefined;
+      },
+      house: () => () => undefined,
+      workspace: () => () => undefined,
+      run: () => () => undefined,
+    } as unknown as Live;
+    return { live, joined };
+  }
+
+  function mountLive(at: string, mocks: ApiMocks, live: Live) {
+    installApi({ ...queueApi, residents, ...mocks });
+    startAt(at);
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queries}>
+        <LiveContext.Provider value={live}>
+          <SubjectContext.Provider value={WORK}>
+            <WorkHome />
+          </SubjectContext.Provider>
+        </LiveContext.Provider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it('his message shows in the conversation at once, before the server has taken it', async () => {
+    // The send never comes back: what shows is the outbox's alone.
+    const submit = vi.fn(() => new Promise<never>(() => undefined));
+    mount('#/work/chat/session/1/r1', { transcriptPage: workTranscript, submit, queueTask: taskPageQuestions });
+    await screen.findByText(/the lake is where the river stops being one thing/);
+    fireEvent.change(box() as HTMLElement, { target: { value: 'Is the lake the right turn?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Is the lake the right turn?')).toBeTruthy();
+    expect(screen.getByText('sending')).toBeTruthy();
+    expect((box() as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('a turn that fails is named under his message, with Run it again', async () => {
+    const submit = vi.fn(async () => ({ turn_ref: 'w-9', state: 'running' as const }));
+    const { live, joined } = fakeLive();
+    mountLive('#/work/chat/session/1/r1', { transcriptPage: workTranscript, submit, captureFailures: [], queueTask: taskPageQuestions }, live);
+    await screen.findByText(/the lake is where the river stops being one thing/);
+    fireEvent.change(box() as HTMLElement, { target: { value: 'Is the lake the right turn?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const ref = (submit.mock.calls[0] as unknown as string[])[3];
+    const channel = joined.find((j) => j.key === 'work-1-r1');
+    act(() => channel?.on.failed(ref, 'brain_turn_crashed'));
+    expect(await screen.findByText(/^No reply/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Run it again' })).toBeTruthy();
+  });
+
+  it('her reply comes in place: the working line under his message while she works, then her words', async () => {
+    let answered = false;
+    const reply = { ...workTranscript.messages[workTranscript.messages.length - 1] };
+    const transcriptPage = vi.fn(async () => (answered ? { ...workTranscript, messages: [...workTranscript.messages, ...sent(), { ...reply, cursor: 'c-reply', turn_ref: refOf(), content: 'The lake, yes: it is where the river rests.' }] } : workTranscript));
+    let ref = '';
+    const refOf = () => ref;
+    const sent = () => [{ ...reply, role: 'user' as const, cursor: 'c-sent', turn_ref: ref, content: 'Is the lake the right turn?' }];
+    const submit = vi.fn(async (_r: string, _k: string, _t: string, clientRef: string) => {
+      ref = clientRef;
+      return { turn_ref: clientRef, state: 'running' as const };
+    });
+    const { live, joined } = fakeLive();
+    mountLive('#/work/chat/session/1/r1', { transcriptPage, submit, queueTask: taskPageQuestions }, live);
+    await screen.findByText(/the lake is where the river stops being one thing/);
+    fireEvent.change(box() as HTMLElement, { target: { value: 'Is the lake the right turn?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const channel = joined.find((j) => j.key === 'work-1-r1');
+    act(() => channel?.on.started(ref));
+    expect(await screen.findByText('THINKING')).toBeTruthy();
+    act(() => channel?.on.status(ref, 'tool', { name: 'library_read' }));
+    expect(await screen.findByText('TOOL · library_read')).toBeTruthy();
+    answered = true;
+    act(() => channel?.on.turn(ref));
+    expect(await screen.findByText('The lake, yes: it is where the river rests.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/^TOOL/)).toBeNull());
+    // His message is the transcript's now, once.
+    expect(screen.getAllByText('Is the lake the right turn?')).toHaveLength(1);
+  });
+});
+
+describe("Chat's Sessions (screen:next-chat, client#180)", () => {
   it("(23) opens a work session into its task's entry in Work's Chat", async () => {
     const now = new Date().toISOString();
     vi.spyOn(api, 'sessions').mockResolvedValue([{ ...session, key: 'work-1-r1', kind: 'work', title: 'Work · #1', turns: 2, last_turn_at: now }]);

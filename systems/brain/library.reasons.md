@@ -142,3 +142,7 @@ Text until PR #462.
 
 ## #3
 The tools are where words cross from a turn into something kept, and back; labelling there covers every artifact. The oracle's audience and the redo are her ways to choose what goes into her context and to answer a held write, so they keep their audience (kumbukumbu/domains#16).
+
+## #4
+A resident who reads "Not done" sends the call again; when the file had changed, the second call landed too. The answer that names what the file holds is the one she can act on without reading it.
+

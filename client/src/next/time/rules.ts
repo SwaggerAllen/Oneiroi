@@ -52,3 +52,22 @@ export function workInQuietWords(name: string, work: 'on' | 'held', hasQuiet: bo
       : `Work in quiet hours: held. ${name}'s work line is held inside her quiet hours: it starts nothing, and a run's next step waits for their end.`;
   return hasQuiet ? said : `${said} With no quiet hours set, it has no effect.`;
 }
+
+/**
+ * A daily slot's words today (sunna/free_time#3): what was recorded, or,
+ * with nothing recorded, whether its due instant has come. Nothing recorded
+ * after it is due is never called missed: only a record is a miss.
+ */
+export function slotWords(today: string | null, due: string, now: string): string {
+  if (today === null) return Date.parse(due) > Date.parse(now) ? 'NOT YET TODAY' : 'DUE, NOTHING RECORDED YET';
+  if (today === 'ran') return 'RAN TODAY';
+  return `TODAY: ${today.toUpperCase()}`;
+}
+
+/** A missed slot's line in Rhythm's Missed list: day, time, one-off where it is one, and the reason. */
+export function missedWords(m: { day: string; slot: string | null; outcome: string }): string {
+  const once = m.slot?.startsWith('once ') ?? false;
+  const time = once ? (m.slot ?? '').slice(5) : (m.slot ?? '');
+  const reason = m.outcome.startsWith('missed: ') ? m.outcome.slice(8) : null;
+  return [`${m.day} ${time}`.trim(), once ? 'one-off' : null, reason].filter(Boolean).join(' · ');
+}

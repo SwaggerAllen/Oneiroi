@@ -270,6 +270,12 @@ defmodule Oneiroi.Seshat.Tables do
   @doc "Replaces a document's chunks: a delete and one insert, or the delete alone when there are none."
   defexport(replace_chunks(path, rows), do: Service.replace_chunks(path, rows))
 
+  @doc "Replaces a document's chunks with the statements' options (a group's `timeout:`, seshat/library#4)."
+  defexport(replace_chunks(path, rows, opts), do: Service.replace_chunks(path, rows, opts))
+
+  @doc "A document's hash, its row held until the transaction ends (seshat/library#5): `{:ok, hash}` or `:absent`."
+  defexport(document_hash_held(path), do: Service.document_hash_held(path))
+
   @doc "Replaces a house file's occurrences, a carried string keeping its binding, its moment and its identity (seshat#149)."
   defexport(replace_house_references(scope, path, rows),
     do: Service.replace_house_references(scope, path, rows)

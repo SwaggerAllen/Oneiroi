@@ -195,4 +195,58 @@ defmodule OneiroiWeb.ScheduleTest do
            |> put("/v1/residents/#{other.id}/timezone", %{timezone: "Europe/London"})
            |> json_response(404)
   end
+
+  # sunna/free_time#3 (Lily's design/missed-free-time-slots.md, test 41):
+  # each row carries `due` and `noticed_at`, null unless missed, and
+  # `missed=true` reads only the misses of the last seven local days.
+  test "41: the free-time route gives due and noticed_at on a miss and null otherwise; missed=true is seven days and nothing else",
+       %{conn: conn, id: id} do
+    alias Oneiroi.Apsu.Clock
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert conn
+           |> put("/v1/residents/#{id}/schedule/free-time", %{times: ["13:00", "14:00"]})
+           |> response(204)
+
+    Fake.reply("Herons.", for: id)
+    on_exit(fn -> Fake.clear(for: id) end)
+
+    # Made at the suite's 12:00: 13:00 lost; 14:00 runs; a week later,
+    # 13:00 lost again.
+    Clock.Fake.put(~U[2026-10-26 13:20:00.000000Z])
+    :ok = Oneiroi.Sunna.tick(id)
+    Clock.Fake.put(~U[2026-10-26 14:00:00.000000Z])
+    :ok = Oneiroi.Sunna.tick(id)
+    Clock.Fake.put(~U[2026-11-02 13:20:00.000000Z])
+    :ok = Oneiroi.Sunna.tick(id)
+
+    rows = conn |> get("/v1/residents/#{id}/schedule/free-time") |> json_response(200)
+
+    for row <- rows, do: assert_schema(row, "FreeTimeRun", spec)
+
+    # 14:00's row, whatever it did, is no miss.
+    assert %{"slot" => "14:00", "due" => nil, "noticed_at" => nil} =
+             Enum.find(rows, &(&1["slot"] == "14:00" and &1["day"] == "2026-10-26"))
+
+    assert [%{"day" => "2026-10-26", "due" => due, "noticed_at" => noticed, "at" => at} | _] =
+             for(r <- rows, r["outcome"] == "missed" and r["day"] == "2026-10-26", do: r)
+
+    assert due == at and is_binary(noticed)
+
+    # The last seven local days only, latest due first: 10-27 to 11-02.
+    missed =
+      conn |> get("/v1/residents/#{id}/schedule/free-time?missed=true") |> json_response(200)
+
+    assert [_ | _] = missed
+    assert Enum.all?(missed, &(&1["outcome"] =~ "missed" and &1["day"] >= "2026-10-27"))
+    assert hd(missed)["day"] == "2026-11-02"
+    assert Enum.map(missed, & &1["due"]) == Enum.sort(Enum.map(missed, & &1["due"]), :desc)
+
+    # Today's view gives each slot its due instant.
+    today = conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+    assert_schema(today, "ScheduleToday", spec)
+
+    assert [%{"time" => "13:00", "due" => "2026-11-02T13:00:00" <> _, "today" => "missed"} | _] =
+             today["free_times"]
+  end
 end

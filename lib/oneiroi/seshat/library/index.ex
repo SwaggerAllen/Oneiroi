@@ -36,10 +36,63 @@ defmodule Oneiroi.Seshat.Library.Index do
   # The documents whose files one `SimaQian.repo_blobs/2` call reads.
   @read_batch 250
 
-  @doc "Runs the index for a resident; returns the run's figures or the failure, recorded either way."
+  @doc """
+  Runs the index for a resident; returns the run's figures or the
+  failure, recorded either way. One run at a time for a resident
+  (seshat/library#5), whoever asks: a second waits for the first, or
+  with `wait: false` answers `seshat_index_busy` at once. `cite: true`
+  gives memory the bookmark citations even when nothing changed (a
+  retried run, whose last try may have raised in that pass).
+  """
   def run(resident_id, %Actor{} = actor, opts \\ []) do
+    case exclusive(resident_id, fn -> run_held(resident_id, actor, opts) end, opts) do
+      :busy -> {:error, Error.new(:seshat_index_busy, :seshat_index_run_busy)}
+      result -> result
+    end
+  end
+
+  @doc """
+  Runs `fun` as the resident's one index run (seshat/library#5): on
+  every node, under one lock a resident, so the nightly pass, a job a
+  write asked for and a run in the foreground (an import, a cutover, the
+  Library screen's index now) never overlap. `:busy` when another holds
+  it and `wait: false` was given. Reentrant in its process.
+  """
+  @spec exclusive(String.t(), (-> result), keyword()) :: result | :busy when result: term()
+  def exclusive(resident_id, fun, opts \\ []) when is_function(fun, 0) do
+    held = Process.get({__MODULE__, :held}, [])
+
+    if resident_id in held do
+      fun.()
+    else
+      retries = if Keyword.get(opts, :wait, true), do: :infinity, else: 0
+      Process.put({__MODULE__, :held}, [resident_id | held])
+
+      try do
+        case :global.trans(
+               {{__MODULE__, resident_id}, self()},
+               fun,
+               [node() | Node.list()],
+               retries
+             ) do
+          :aborted -> :busy
+          result -> result
+        end
+      after
+        Process.put({__MODULE__, :held}, held)
+      end
+    end
+  end
+
+  defp run_held(resident_id, actor, opts) do
     model = Config.fetch!(:seshat, :embedding_model)
     repo = {:resident, resident_id}
+
+    # The rows before the files (seshat/library#5): a write landing
+    # between the two reads leaves its row's hash newer than the one
+    # read, and the run's results for that file are not put (`fresh?/2`);
+    # read the other way round, the older words would pass the check.
+    docs = Scope.resident(resident_id, fn -> Tables.documents() end)
 
     # One tree call, then the files through the blob cache (sima-qian#57),
     # read together a batch at a time (sima-qian#90): a document unchanged
@@ -49,19 +102,18 @@ defmodule Oneiroi.Seshat.Library.Index do
     # statements and three minutes a write (2026-12-18).
     with {:ok, files} <- SimaQian.repo_snapshot(repo) do
       plan =
-        resident_id
-        |> Scope.resident(fn -> Tables.documents() end)
+        docs
         |> selection(opts[:refresh])
         |> Enum.chunk_every(@read_batch)
         |> Enum.flat_map(&plan_batch(&1, repo, files, model))
 
       with {:ok, pinned} <- pin_changes(repo, files, plan) do
-        embed_changes(resident_id, pinned, model, actor, opts[:run_id])
+        embed_changes(resident_id, pinned, model, actor, opts)
       end
     end
   end
 
-  defp embed_changes(resident_id, plan, model, actor, run_id) do
+  defp embed_changes(resident_id, plan, model, actor, opts) do
     changed = for {:changed, doc, content} <- plan, do: {doc, content}
     # The unread floor (seshat#98): a chapter she has not read is
     # embedded nowhere, so no search can hand it to her.
@@ -81,7 +133,7 @@ defmodule Oneiroi.Seshat.Library.Index do
     end)
     |> case do
       {:ok, figures} ->
-        write(resident_id, plan, figures, model, actor, run_id)
+        write(resident_id, plan, figures, model, actor, opts)
 
       {:error, reason, figures} ->
         record(
@@ -165,24 +217,36 @@ defmodule Oneiroi.Seshat.Library.Index do
     end
   end
 
+  # The group's transaction has a bound of its own (seshat/library#9):
+  # under DBConnection's fifteen seconds a group of large vectors ran
+  # past it while its chunks were inserted, the connection was closed,
+  # and the raise, no Postgres refusal, escaped the run (2026-12-30).
   defp written(resident_id, group, by_path, model, now) do
     {:ok,
-     Scope.resident(resident_id, fn ->
-       Enum.reduce(group, empty(), fn {{doc, content}, _}, acc ->
-         changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
-       end)
-     end)}
+     Scope.run(
+       {:resident, resident_id},
+       fn ->
+         Enum.reduce(group, empty(), fn {{doc, content}, _}, acc ->
+           changed(resident_id, doc, content, Map.get(by_path, doc.path, []), model, now, acc)
+         end)
+       end,
+       timeout: write_timeout()
+     )}
   rescue
-    e in Postgrex.Error ->
+    e in [Postgrex.Error, DBConnection.ConnectionError] ->
       {:refused,
        {code(e),
         Error.caught(:seshat_index_refused, :seshat_index_file_refused, e, code: code(e))}}
   end
 
+  defp write_timeout, do: Config.fetch!(:seshat, :index_write_timeout_ms)
+
   # Only the refusal's class and code are kept (`Error.caught/4`), never
-  # the refused row.
+  # the refused row. A connection the store closed has no Postgres code:
+  # it is named as that.
 
   defp code(%Postgrex.Error{postgres: %{code: code}}) when not is_nil(code), do: code
+  defp code(%DBConnection.ConnectionError{}), do: :connection_closed
   defp code(_error), do: :unknown
 
   defp empty, do: %{embedded: 0, chunks: 0, missing: 0, refused: %{}}
@@ -571,9 +635,34 @@ defmodule Oneiroi.Seshat.Library.Index do
     end
   end
 
+  @doc """
+  The write's own update of its file's row (seshat/library#5): its
+  title, status, hash and citations from the words just written, read
+  by the witness's lists, the shelf, `cited_by` and the links a
+  traversal follows without waiting for a run. A body that changed
+  clears the paragraph digest, so the next run embeds the file and
+  recall leaves its earlier passages out until it has; nothing is
+  embedded here and no other file is read. `:absent` when the row is
+  not there yet, its read copy late: the run the write asked for waits
+  for it.
+  """
+  @spec written_row(String.t(), String.t(), binary()) :: :ok | :absent
+  def written_row(resident_id, path, content) do
+    Scope.resident(resident_id, fn -> own_row(resident_id, Tables.document(path), content) end)
+  end
+
+  defp own_row(_resident_id, nil, _content), do: :absent
+
+  defp own_row(resident_id, doc, content) do
+    clear = if digest(doc, content) == doc.paragraph_digest, do: [], else: [paragraph_digest: nil]
+    update_metadata(resident_id, doc, content, clear)
+    :ok
+  end
+
   # ---- the write ----
 
-  defp write(resident_id, plan, written, model, actor, run_id) do
+  defp write(resident_id, plan, written, model, actor, opts) do
+    run_id = opts[:run_id]
     now = Clock.now()
     # Each metadata-only change in its own transaction, before the run's,
     # so one the store refuses is that file's alone (seshat/library#4).
@@ -601,8 +690,11 @@ defmodule Oneiroi.Seshat.Library.Index do
       end)
 
     # A run that changed nothing changed no citation, and stays three
-    # statements; a run that did gives memory the citations (#53).
-    if Enum.any?(plan, &(elem(&1, 0) != :same)), do: cite(resident_id, actor)
+    # statements; a run that did gives memory the citations (#53), and
+    # so does a retried run, whose last try may have raised in that pass.
+    if opts[:cite] == true or Enum.any?(plan, &(elem(&1, 0) != :same)),
+      do: cite(resident_id, actor)
+
     {:ok, Map.merge(figures, %{scanned: length(plan), model: model})}
   end
 
@@ -643,7 +735,9 @@ defmodule Oneiroi.Seshat.Library.Index do
         acc
 
       {:pin, doc, commit}, acc ->
-        Tables.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
+        if fresh?(doc),
+          do: Tables.update_document(doc.path, indexed_path: doc.path, indexed_commit: commit)
+
         acc
 
       {:metadata, _doc, _content}, acc ->
@@ -661,12 +755,12 @@ defmodule Oneiroi.Seshat.Library.Index do
   # a changed file's is (seshat/library#4).
   defp metadata({doc, content}, acc) do
     Scope.resident(doc.resident_id, fn ->
-      update_metadata(doc.resident_id, doc, content, [])
+      if fresh?(doc), do: update_metadata(doc.resident_id, doc, content, [])
     end)
 
     acc
   rescue
-    e in Postgrex.Error ->
+    e in [Postgrex.Error, DBConnection.ConnectionError] ->
       error =
         Error.caught(:seshat_index_refused, :seshat_index_metadata_refused, e, code: code(e))
 
@@ -674,13 +768,30 @@ defmodule Oneiroi.Seshat.Library.Index do
   end
 
   defp missing(doc, now, acc) do
+    if fresh?(doc), do: missing_now(doc, now, acc), else: acc
+  end
+
+  defp missing_now(doc, now, acc) do
     Tables.replace_chunks(doc.path, [])
     Tables.replace_references(doc.path, [])
     Tables.update_document(doc.path, missing_at: now, chunks: 0)
     %{acc | missing: acc.missing + 1}
   end
 
+  # A write since the run read the rows moved the row's hash (its own
+  # update, seshat/library#5): what the run read of that file may be the
+  # older words, so nothing of it is put, and the next run, which the
+  # write asked for, indexes it. The row is held until the transaction
+  # ends, so the write's update waits rather than lands between.
+  defp fresh?(doc), do: Tables.document_hash_held(doc.path) == {:ok, doc.hash}
+
   defp changed(resident_id, doc, content, chunks, model, now, acc) do
+    if fresh?(doc),
+      do: changed_now(resident_id, doc, content, chunks, model, now, acc),
+      else: acc
+  end
+
+  defp changed_now(resident_id, doc, content, chunks, model, now, acc) do
     rows =
       Enum.map(chunks, fn {{{_path, i}, text}, vector} ->
         %{
@@ -692,7 +803,7 @@ defmodule Oneiroi.Seshat.Library.Index do
         }
       end)
 
-    Tables.replace_chunks(doc.path, rows)
+    Tables.replace_chunks(doc.path, rows, timeout: write_timeout())
 
     update_metadata(resident_id, doc, content,
       paragraph_digest: digest(doc, content),
@@ -786,6 +897,35 @@ defmodule Oneiroi.Seshat.Library.Index do
     else
       _not_yet -> rows
     end
+  end
+
+  @doc """
+  Records a run that raised as a failed run (seshat/library#5), named by
+  the exception's class alone, never its message: the job that ran it
+  is retried, and the Library screen's runs show the failure meanwhile.
+  """
+  @spec record_raised(String.t(), Exception.t(), Actor.t()) :: :ok
+  def record_raised(resident_id, exception, %Actor{} = actor) do
+    record(
+      resident_id,
+      %IndexRun{
+        outcome: "failed",
+        reason: "the run raised #{inspect(exception.__struct__)}; it is tried again",
+        model: Config.fetch!(:seshat, :embedding_model),
+        scanned: 0,
+        embedded: 0,
+        chunks: 0
+      },
+      actor
+    )
+
+    :ok
+  rescue
+    # The record is the run's own: a store that cannot take it leaves the
+    # job's retry to say the run failed.
+    exception ->
+      _ = Error.caught(:seshat_after_commit_raised, :seshat_index_record_raised, exception)
+      :ok
   end
 
   defp record(resident_id, %IndexRun{} = run, actor),

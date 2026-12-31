@@ -6,7 +6,8 @@ defmodule Oneiroi.Sunna.Queue.Task.MergePass do
   merge's review has not settled:
 
   - a return (sunna#202, `QueueTask.Returns`): a conflict, failing checks
-    after the head's one re-run, or a head behind staging; the third
+    after the head's one re-run, never a head behind staging alone
+    (sunna/merge_pass#5); the third
     counted return escalates instead (sunna#203);
   - a refusal that is not a return (sunna#201, #204), recorded when its
     reason or head changes;

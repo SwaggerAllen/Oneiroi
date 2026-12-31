@@ -373,7 +373,8 @@ defmodule Oneiroi.Sunna.Schedules.Service do
         firings: firings,
         last: last_checkin(checkins, firings, now),
         next: Oneiroi.Sunna.Clock.next_checkin(checkins, now),
-        free_times: for(time <- free_times_of(settings), do: free_time_slot(settings, ran, time)),
+        free_times:
+          for(time <- free_times_of(settings), do: free_time_slot(settings, ran, time, now)),
         free_time_last: settings && {settings.free_time_day, settings.free_time_outcome},
         quiet: Oneiroi.Sunna.Clock.quiet_of(settings),
         work_in_quiet_hours: work_in_quiet_hours_of(settings),
@@ -512,12 +513,15 @@ defmodule Oneiroi.Sunna.Schedules.Service do
 
   defp fresh_key, do: 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
-  defp free_time_slot(settings, ran, time) do
+  # Each slot with its due instant today (sunna/free_time#3), as the tick
+  # reads it, so a reader compares instants and not clock strings.
+  defp free_time_slot(settings, ran, time, now) do
     additions =
       get_in(Map.get(settings || %{}, :free_time_surface_additions) || %{}, [time]) || %{}
 
     %{
       time: time,
+      due: Oneiroi.Sunna.Clock.at_time(now, time),
       today: Map.get(ran, time, ran[nil]),
       surface_additions: additions["names"] || [],
       surface_additions_by: additions["added_by"]
