@@ -3,7 +3,7 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
   sunna/queue#61's acceptance examples for a late wait, run through the
   queue's service, its projection and its reads (sunna/queue#55 to #60,
   client#90's server read): each test names the examples it runs, by
-  number. The merge and release examples (17 to 22, 28) run in
+  number. The merge and release examples (17, 18, 20 to 22, 24, 25 and 28) run in
   `Oneiroi.Brain.AutoMergeTest`, beside the merge's own fixtures; the
   classification test reads the task router's dispatch list.
   """
@@ -451,7 +451,7 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
     assert count(ctx, n, "completed") == 1
   end
 
-  test "24 (sunna/queue#58): a held close dropped or archived is completed by no later clearing",
+  test "sunna/queue#55: a held close dropped or archived is completed by no later clearing",
        ctx do
     on = blocker(ctx, "on")
 

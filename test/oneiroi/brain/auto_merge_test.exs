@@ -334,14 +334,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   test "61 examples 20, 21, 22: a release settled while the task waits holds its completion until the clear; one never opened is refused its settlement",
        ctx do
     # 20, 22: the release waiting on main before the wait.
-    n = all_approved(ctx)
-    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
-    release = act(ctx, n, "Release")
-    assert release.awaiting_release
-    other = blocker(ctx, "other")
-    :ok = Service.set_task_wait(ctx.h, n, other, "needs it", ctx.andrew)
-
-    assert :ok = Service.settle_release(ctx.h, n, release.act_id, @head, Oneiroi.Actor.platform())
+    {n, other} = held_completion(ctx)
     assert %{status: "done"} = act(ctx, n, "Release")
     assert Reads.task(ctx.h, n).task.status == "open"
 
@@ -356,8 +349,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert completions(ctx, n) == 1
   end
 
-  test "61 example 25: a document reset rebuilds the steps and the surviving wait clears without completion",
-       ctx do
+  defp held_completion(ctx) do
     n = all_approved(ctx)
     assert [:merged] = AutoMerge.evaluate(ctx.h, n)
     release = act(ctx, n, "Release")
@@ -367,6 +359,145 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     :ok = Service.settle_release(ctx.h, n, release.act_id, @head, Actor.platform())
     assert %{state: "completion_held"} = Reads.wait_banners(ctx.h, [n])[n]
 
+    {n, other}
+  end
+
+  defp events(ctx, n) do
+    {:ok, recorded} = Oneiroi.EventStore.read_stream_forward("task-#{ctx.h}-#{n}", 0, 10_000)
+    Enum.map(recorded, & &1.data.__struct__)
+  end
+
+  defp marked_completion(ctx) do
+    {n, other} = held_completion(ctx)
+
+    assert {:ok, _} =
+             Oneiroi.Sunna.queue_action(
+               ctx.h,
+               "mark",
+               %{"task" => n, "question" => "Still needed?"},
+               ctx.andrew
+             )
+
+    {n, other}
+  end
+
+  defp clear_under_mark(ctx) do
+    {n, other} = marked_completion(ctx)
+    before = events(ctx, n)
+    :ok = Service.clear_task_wait(ctx.h, n, other, "no longer needed", ctx.andrew)
+    assert events(ctx, n) == before ++ [E.TaskWaitCleared]
+    n
+  end
+
+  defp proceed(ctx, n) do
+    assert {:ok, _} =
+             Oneiroi.Sunna.queue_action(
+               ctx.h,
+               "mark_answer",
+               %{"task" => n, "answer" => "proceed", "note" => "still needed"},
+               ctx.andrew
+             )
+  end
+
+  describe "held completion under a mark" do
+    test "clearing then proceed completes once", ctx do
+      n = clear_under_mark(ctx)
+      proceed(ctx, n)
+      assert Enum.take(events(ctx, n), -2) == [E.MarkChanged, E.TaskCompleted]
+      assert completions(ctx, n) == 1
+    end
+
+    test "clearing then withdrawal completes once", ctx do
+      n = clear_under_mark(ctx)
+
+      assert {:ok, _} =
+               Oneiroi.Sunna.queue_action(
+                 ctx.h,
+                 "mark_withdraw",
+                 %{"task" => n, "reason" => "settled"},
+                 ctx.andrew
+               )
+
+      assert Enum.take(events(ctx, n), -2) == [E.MarkChanged, E.TaskCompleted]
+      assert completions(ctx, n) == 1
+    end
+
+    test "proceed then clearing completes once", ctx do
+      {n, other} = marked_completion(ctx)
+      before = events(ctx, n)
+      proceed(ctx, n)
+      assert events(ctx, n) == before ++ [E.MarkChanged]
+      :ok = Service.clear_task_wait(ctx.h, n, other, "no longer needed", ctx.andrew)
+      assert events(ctx, n) == before ++ [E.MarkChanged, E.TaskWaitCleared, E.TaskCompleted]
+      assert completions(ctx, n) == 1
+    end
+
+    test "a drop after clearing records the drop", ctx do
+      n = clear_under_mark(ctx)
+      :ok = Service.drop(ctx.h, n, "not needed", ctx.andrew)
+      assert Enum.take(events(ctx, n), -2) == [E.MarkChanged, E.TaskDropped]
+    end
+
+    test "an archive after clearing drops first", ctx do
+      n = clear_under_mark(ctx)
+      :ok = Service.archive(ctx.h, n, "made by mistake", ctx.andrew)
+      assert Enum.take(events(ctx, n), -3) == [E.MarkChanged, E.TaskDropped, E.TaskArchived]
+    end
+  end
+
+  # A release already opened frees even a new dependant (sunna#208).
+  # To keep one waiting until the drop, settle an outside merge as the
+  # last step instead (sunna/queue#58).
+  defp held_with_dependant(ctx) do
+    {n, id} = build(ctx, docs: false)
+    :ok = decide(ctx, n, "As built review", "approved", ctx.lily)
+    other = blocker(ctx, "other")
+    dep = blocker(ctx, "dep")
+    :ok = Service.set_task_wait(ctx.h, dep, n, "after the build", ctx.andrew)
+    :ok = Service.set_task_wait(ctx.h, n, other, "needs it", ctx.andrew)
+    :ok = Service.settle_merge(ctx.h, n, id, @head, Actor.platform(), "staging")
+    assert %{state: "completion_held"} = Reads.wait_banners(ctx.h, [n])[n]
+    assert waits_of(ctx, dep) == [n]
+    {n, dep}
+  end
+
+  describe "61 example 24" do
+    test "drop after a settled release leaves no completion", ctx do
+      {n, other} = held_completion(ctx)
+      :ok = Service.drop(ctx.h, n, "not needed", ctx.andrew)
+      complete(ctx, other)
+      assert [] = eventually(fn -> waits_of(ctx, n) end, &(&1 == []))
+      assert Enum.take(events(ctx, n), -2) == [E.TaskDropped, E.TaskWaitCleared]
+      assert completions(ctx, n) == 0
+    end
+
+    test "archive after a settled release drops first and leaves no completion", ctx do
+      {n, other} = held_completion(ctx)
+      :ok = Service.archive(ctx.h, n, "made by mistake", ctx.andrew)
+      complete(ctx, other)
+      assert [] = eventually(fn -> waits_of(ctx, n) end, &(&1 == []))
+      assert Enum.take(events(ctx, n), -3) == [E.TaskDropped, E.TaskArchived, E.TaskWaitCleared]
+      assert completions(ctx, n) == 0
+    end
+
+    test "drop releases a dependant", ctx do
+      {n, dep} = held_with_dependant(ctx)
+      :ok = Service.drop(ctx.h, n, "not needed", ctx.andrew)
+      assert [] = eventually(fn -> waits_of(ctx, dep) end, &(&1 == []))
+      assert List.last(events(ctx, n)) == E.TaskDropped
+    end
+
+    test "archive drops first and releases a dependant", ctx do
+      {n, dep} = held_with_dependant(ctx)
+      :ok = Service.archive(ctx.h, n, "made by mistake", ctx.andrew)
+      assert [] = eventually(fn -> waits_of(ctx, dep) end, &(&1 == []))
+      assert Enum.take(events(ctx, n), -2) == [E.TaskDropped, E.TaskArchived]
+    end
+  end
+
+  test "61 example 25: a document reset rebuilds the steps and the surviving wait clears without completion",
+       ctx do
+    {n, other} = held_completion(ctx)
     before = Reads.task(ctx.h, n).layers
     old_ids = Enum.map(List.flatten(before), & &1.act_id)
     :ok = Oneiroi.Sunna.queue_reset_documents(ctx.h, n, "start again", ctx.andrew)
@@ -384,9 +515,9 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     complete(ctx, other)
     assert [] = eventually(fn -> waits_of(ctx, n) end, &(&1 == []))
     assert Reads.task(ctx.h, n).task.status == "open"
-    {:ok, recorded} = Oneiroi.EventStore.read_stream_forward("task-#{ctx.h}-#{n}", 0, 10_000)
-    assert Enum.any?(recorded, &match?(%E.TaskWaitCleared{}, &1.data))
-    refute Enum.any?(recorded, &match?(%E.TaskCompleted{}, &1.data))
+    recorded = events(ctx, n)
+    assert E.TaskWaitCleared in recorded
+    refute E.TaskCompleted in recorded
   end
 
   test "61 example 21: a release whose layer opened while the task waits is not waiting on main, and its settlement is refused",

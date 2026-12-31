@@ -272,14 +272,14 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
   def completed?(task), do: Map.get(task, :completed) == true
 
   @doc """
-  Whether a task is over (sunna/queue#58): its completion recorded, or its
-  graph complete with no wait holding the completion (a task imported
-  whole, which no pass completed). A graph complete while a wait stands
-  is finished with its completion held: an open task.
+  A recorded completion stands even with a wait (sunna/queue#58).
+  A task imported whole can have a complete graph without a recorded
+  completion. The graph alone counts only when no wait, mark or owed
+  folded work holds the task open.
   """
   @spec over?(map(), map()) :: boolean()
   def over?(s, task),
-    do: completed?(task) or (Rules.graph_complete?(task, s.acts) and not waiting?(task))
+    do: completed?(task) or (Rules.graph_complete?(task, s.acts) and not held_open?(task))
 
   @doc "The task, open and not yet complete, or the refusal."
   @spec open_task(map(), term()) :: {:ok, map()} | {:error, Error.t()}
