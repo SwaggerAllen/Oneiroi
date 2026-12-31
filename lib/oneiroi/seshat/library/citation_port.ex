@@ -4,6 +4,8 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
 
   alias Oneiroi.Seshat.Library.Aggregate
   alias Oneiroi.Seshat.Library.Documents
+  alias Oneiroi.Seshat.Library.EventRecall
+  alias Oneiroi.Seshat.Library.Events
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Published
 
@@ -16,6 +18,12 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   @impl true
   def noun_book_named(resident_id, reader, room, names, backlinks),
     do: NounBook.read_named(resident_id, reader, room, names, backlinks)
+
+  @impl true
+  def event_occurrence(resident_id, %{event: _} = doc, occurrence),
+    do: EventRecall.occurrence(doc, occurrence, Events.home(resident_id))
+
+  def event_occurrence(_resident_id, _doc, _occurrence), do: nil
 
   @impl true
   def noun_book_citing(resident_id, citations), do: NounBook.citing(resident_id, citations)

@@ -422,7 +422,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   Triage). A ready review, or a step working on with a question open,
   says nothing of it. Her coder's caps beneath N name the steps waiting
   on input that the count leaves out (`code: 3 of 4 (120.8, 123.8,
-  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5).
+  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5). The
+  header's count is every open task waiting, so under Status waiting on
+  input the Backlog lists apart, under **Outside the backlog**, those it
+  has no entry for (a task in triage, one a schedule opened), each
+  saying why; an empty list says `No open task is waiting on input`.
   *Built on PR #472 (sunna/queue#4, client#40):* each card carries a **Review** entry for each review of
   the viewer's on it, ready, active, pending behind a layer, blocked, waived or
   waiting on its merge: **Review →** for one, **Review (n) ▾** for
@@ -510,7 +514,10 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     further; clearing one leaves the rest. **Clear filters** shows
     whenever any of the four is on, Whose and Project included, and
     removes `who`, `project`, every `label` and every `status` in one
-    update, leaving any other query key as it was.
+    update, leaving any other query key as it was. The filter row wraps
+    onto further lines on a narrow screen and never scrolls sideways, so
+    a filter a link sets (the header's waiting on input) and **Clear
+    filters** are always in sight.
   - *Views only.* Choosing, changing or clearing a filter writes
     nothing: no order, batch membership, task or activity state, label
     or mark. While any filter is on, Whose and Project included, a
@@ -1058,9 +1065,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     nobody says the server's note, and why, under the box.
     Under each task, after its thread, one entry for each resident on the
     task, then its worker's where it has one, then its work document
-    threads (client#43, built at `#/work/chat/session/<task>/<resident or
-    worker>`): a resident's entry opens her task session in Work's chat
-    view, with a box reading "Talk here. Decide on the step." and links to
+    threads (client#180, built at `#/work/chat/session/<task>/<resident or
+    worker>`): a resident's entry opens her task session as her main
+    chat is drawn, its conversation and sending (his message shows at
+    once, her working line under it, her reply in its place, a failed
+    send or turn named with the way to send or run it again, earlier
+    messages paged in as he reads up), without her first day, the
+    navigator or the domain chip, with a box reading "Talk here. Decide
+    on the step." and links to
     the steps and questions waiting on the viewer, where the server says
     he may read and write it; a session locked to him (she has not agreed,
     it opened before her yes, or she is another witness's resident) shows
@@ -1070,8 +1082,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     a resident with no session yet reads "no session yet", in the list and
     in her entry, never that a session exists: where the server says he
     may write to her, the box shows and his first message opens her
-    session and then sends, his words staying in the box if the send
-    fails; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
+    session, once, and then sends, a send again going to the session it
+    opened; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
     the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
@@ -1326,6 +1338,6 @@ one, the sum is her counts. Filter the snapshot by any displayed field or refres
 
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
-- **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat and a task session use the thread composer, "+" and all.
+- **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat uses the thread composer, "+" and all; a task session uses her main chat's composer, "+" and all.
 - **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
 - **Chips naming this server** link as their short form does (client#46).

@@ -3,9 +3,9 @@ defmodule Oneiroi.Brain.MergePassTest do
   The merge pass (sunna#199 to #204, brain#175) and resolve-conflicts
   (sunna#198), through the queue and the brain, GitHub behind the pull
   requests port's fake: a task opened from a template whose layers hold
-  resolve-conflicts is walked, merged at its approved head, returned for
-  a conflict, failing checks or a head behind staging, held for anything
-  else, and escalated on its third counted return; a task on an older
+  resolve-conflicts is walked, merged at its approved head (behind
+  staging or not, sunna/merge_pass#5), returned for a conflict or failing
+  checks, held for anything else, and escalated on its third counted return; a task on an older
   version is never touched (sunna#207). The proposal's acceptance
   examples, adapted to the merge without GitHub's merge queue that the
   maintained documents settled, are named "example N".
@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain
   alias Oneiroi.Brain.Queue.MergePass
   alias Oneiroi.Brain.Queue.MergePassRetryWorker
@@ -24,6 +25,7 @@ defmodule Oneiroi.Brain.MergePassTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.MergePass.Pass
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Service
@@ -535,18 +537,90 @@ defmodule Oneiroi.Brain.MergePassTest do
     refute Enum.any?(facts(ctx, t), &(&1.kind == "return"))
   end
 
-  test "a head behind staging is a behind-staging return counting no bounce; the approvals stand and carry across a clean merge of staging",
+  test "sunna/merge_pass#5: a head behind staging, green and not conflicting, merges as it is at its approved head",
        ctx do
     t = ready(ctx, 171, "h1")
     Pulls.tip("staging", "b1")
     Pulls.status("staging", "h1", "behind")
 
-    assert [{^t, {:returned, "behind_staging"}}] = pass(ctx)
+    assert [{^t, {:merged, "h1"}}] = pass(ctx)
+    assert {:merge, 171, "h1", "ghp_write"} in Pulls.writes()
+    refute Enum.any?(facts(ctx, t), &(&1.kind == "return"))
+    assert page(ctx, t).task.bounces == 0
+    assert act(ctx, t, "PR review").status == "done"
+    assert act(ctx, t, "Release").status == "active"
+  end
+
+  test "sunna/merge_pass#5: behind staging and in conflict is a conflict return; behind and failing is a failing-checks return after its re-run",
+       ctx do
+    c = ready(ctx, 174, "h1")
+    Pulls.tip("staging", "b1")
+    Pulls.status("staging", "h1", "behind")
+    pull(174, "h1", %{"mergeable" => false, "mergeable_state" => "dirty"})
+
+    assert [{^c, {:returned, "conflict"}}] = pass(ctx)
+    assert page(ctx, c).task.bounces == 1
+
+    f = ready(ctx, 175, "f1")
+    Pulls.status("staging", "f1", "behind")
+    pull(175, "f1", %{}, @failed)
+    Pulls.runs("f1", [{7501, "completed", "failure"}])
+
+    assert [{^f, :rerun}] = pass(ctx)
+    assert [{^f, {:returned, "failing_checks"}}] = pass(ctx)
+    assert page(ctx, f).task.bounces == 1
+  end
+
+  test "sunna/merge_pass#5: a behind-staging return written before still folds as written, its approvals carried across a clean merge of staging",
+       ctx do
+    t = ready(ctx, 176, "h1")
+    review = act(ctx, t, "PR review")
+    rc = act(ctx, t, "Resolve")
+
+    # A return as the pass wrote one before sunna/merge_pass#5, appended
+    # as it was: resolve-conflicts reopened, nothing cleared, no bounce.
+    :ok =
+      Oneiroi.EventStore.append_to_stream(
+        "task-#{ctx.h}-#{t}",
+        :any_version,
+        [
+          %EventStore.EventData{
+            event_type: Atom.to_string(E.PrReturned),
+            data: %E.PrReturned{
+              actor: MergePass.actor(),
+              at: Clock.now(),
+              id: ctx.h,
+              task: t,
+              act: review.act_id,
+              pr: review.artifact,
+              reason: "behind_staging",
+              head: "h1",
+              approved_base: nil,
+              failed_base: "b1",
+              ahead: nil,
+              bounces: 0,
+              reopened: rc.act_id,
+              returned: [],
+              cleared: [],
+              escalated: false,
+              question: nil,
+              words:
+                "Returned to #{rc.act_id} for its head behind staging's tip: h1 keeps its approvals for the carry to judge, approved on an unknown commit, failed against b1; no bounce, the count stays 0 (sunna#202)."
+            },
+            metadata: %{}
+          }
+        ]
+      )
+
+    assert %{reason: "behind_staging", kind: "return"} =
+             eventually(fn -> List.last(facts(ctx, t)) end, &match?(%{kind: "return"}, &1))
+
     assert page(ctx, t).task.bounces == 0
     assert act(ctx, t, "PR review").approved_pin == "h1"
+    assert act(ctx, t, "Resolve").status != "done"
 
     # The builder merges staging in: h2, a clean merge of h1 and b1.
-    pull(171, "h2")
+    pull(176, "h2")
     Pulls.commits("staging", "h2", [{"h2", ["h1", "b1"]}])
     Pulls.commits("staging", "h1", [])
     Pulls.changed("h1", "b1", [{"lib/a.ex", "modified", "x1"}])

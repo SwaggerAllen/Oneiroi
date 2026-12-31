@@ -32,6 +32,10 @@ defmodule Oneiroi.Sunna.Questions.QuestionWorker do
       {:ok, _how} ->
         :ok
 
+      # A turn running in her task session is waited for (sunna/questions#6).
+      {:snooze, _seconds} = wait ->
+        wait
+
       {:error, reason} ->
         retries = Config.fetch!(:sunna, :question_wake_retries)
 
