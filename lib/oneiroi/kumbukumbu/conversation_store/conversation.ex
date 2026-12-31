@@ -122,6 +122,9 @@ defmodule Oneiroi.Kumbukumbu.ConversationStore.CaptureFailure do
     field(:surface_kind, :string)
     field(:feedback_settlement, :boolean, default: false)
     field(:sealed, :boolean, default: false)
+    # The parties of that seal (`resident:<id>` each, sorted, each once),
+    # nil when unsealed or recorded before they were kept.
+    field(:sealed_parties, {:array, :string})
     field(:failed_at, :utc_datetime_usec)
     field(:resolved_at, :utc_datetime_usec)
     field(:how, :string)
