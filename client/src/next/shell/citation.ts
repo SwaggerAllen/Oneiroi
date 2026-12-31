@@ -411,6 +411,21 @@ function base(form: Form, p: Parts, pin: string | null, malformed: string | null
   return { form, scope: p.scope, server: p.server, kind: p.kind, ref: p.ref, pin, anchor: p.anchor, identity: null, spelling, malformed };
 }
 
+// A stored citation's pin (apsu#101): what follows its last `@`
+// when that is a commit, an anchor and trailing whitespace allowed after
+// it; else none, and the text is its own unpinned form. Any string takes
+// it, an address included. The server's Oneiroi.Ref.split_pin/1, held to
+// the same table (test/fixtures/ref/pins.json).
+const PIN_TAIL = /^([0-9a-f]{7,40})(?:#([A-Za-z0-9_-](?:[A-Za-z0-9_.:-]*[A-Za-z0-9_-])?))?\s*$/;
+
+/** A stored citation without its pin, and its pin or null: `house/strut@home.example:doc/a.md@abcdef1` is `house/strut@home.example:doc/a.md` at abcdef1. */
+export function splitPin(text: string): { unpinned: string; pin: string | null } {
+  const at = text.lastIndexOf('@');
+  const m = at < 0 ? null : PIN_TAIL.exec(text.slice(at + 1));
+  if (!m) return { unpinned: text, pin: null };
+  return { unpinned: `${text.slice(0, at)}${m[2] ? `#${m[2]}` : ''}`, pin: m[1] };
+}
+
 // A pin as written: none, a commit, or malformed (`@`, `@xyz`, `@12`).
 function pinOf(raw: string | null): [string | null, string | null] {
   if (raw === null) return [null, null];
