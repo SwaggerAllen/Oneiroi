@@ -2,11 +2,13 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   @moduledoc """
   The minute tick (spec §6.7): over every active resident, in that
   resident's zone, mark the hour (P20 as amended: before any wake, no
-  model call, once an hour), then fire what is due within the late
-  window, miss what is later, defer what falls in quiet hours, and run
-  free time at its time. A cross-tenant job under the platform scope,
-  named here (sunna#11). Replay-safe: every outcome is an event the
-  aggregate takes once, so two ticks on one minute fire once.
+  model call, once an hour), record the free-time slots whose window
+  closed with nothing run (sunna/free_time#3, before check-ins, so the
+  first one after an outage already reads them), then fire what is due
+  within the late window, miss what is later, defer what falls in quiet
+  hours, and run free time at its time. A cross-tenant job under the
+  platform scope, named here (sunna#11). Replay-safe: every outcome is an
+  event the aggregate takes once, so two ticks on one minute fire once.
   """
   use Oneiroi.Worker, queue: :sunna_tick, unique: [period: 30]
 
@@ -46,8 +48,8 @@ defmodule Oneiroi.Sunna.Tick.Worker do
     case AgathosDaimon.fetch(resident_id) do
       # A resident formed through the creation flow schedules nothing
       # until their first agreement is in force (agathos-daimon#46).
-      {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] ->
-        tick_active(resident_id)
+      {:ok, %{state: "active", admission: admission} = row} when admission in ["open", nil] ->
+        tick_active(resident_id, Map.get(row, :schedulable_since))
 
       # A paused resident schedules nothing, but a check-in missed while
       # she is paused is recorded and rings: pauses are not respected
@@ -74,10 +76,11 @@ defmodule Oneiroi.Sunna.Tick.Worker do
     :skipped
   end
 
-  defp tick_active(resident_id) do
+  defp tick_active(resident_id, schedulable_since) do
     local = Schedules.local_now(resident_id)
     day = Clock.local_day(local)
     _ = Schedules.mark_hour(resident_id, local, @actor)
+    _ = FreeTime.record_missed(resident_id, local, schedulable_since, @actor)
 
     {checkins, settings} =
       Scope.resident(resident_id, fn -> {Store.checkins(), Store.settings()} end)
@@ -128,10 +131,12 @@ defmodule Oneiroi.Sunna.Tick.Worker do
   # it. A day recorded before slots (slot nil) still had its one.
   defp free_time(resident_id, settings, local, day) do
     ran = Scope.resident(resident_id, fn -> Schedules.free_time_ran(settings, day) end)
-    # A one-off or a woken run (sunna#44, #45) is not a standing slot's.
+    # A one-off or a woken run (sunna#44, #45) is not a standing slot's,
+    # and a miss (sunna/free_time#3) is no run: left out in the query, so
+    # a run of misses never pushes the real runs out of the eight.
     recent =
       resident_id
-      |> Scope.resident(fn -> Store.free_time_history(8) end)
+      |> Scope.resident(fn -> Store.free_time_ran_history(8) end)
       |> Enum.filter(&Clock.standing?(&1.slot))
 
     late = Oneiroi.Config.fetch!(:sunna, :late_minutes) * 60
@@ -195,7 +200,7 @@ defmodule Oneiroi.Sunna.Tick.Worker do
 
   defp standing_ran?(resident_id, instant, _slot) do
     resident_id
-    |> Scope.resident(fn -> Store.free_time_history(8) end)
+    |> Scope.resident(fn -> Store.free_time_ran_history(8) end)
     |> Enum.any?(&(Clock.standing?(&1.slot) and DateTime.compare(&1.at, instant) != :lt))
   end
 

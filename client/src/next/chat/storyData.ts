@@ -75,7 +75,7 @@ export const schedule = (filled = true): ScheduleToday => ({
   firings: [],
   last: null,
   next: filled ? { label: 'Morning check-in', time: '08:00', tomorrow: true } : null,
-  free_times: filled ? [{ time: '15:00', today: null }] : [],
+  free_times: filled ? [{ time: '15:00', due: '2026-11-30T15:00:00Z', today: null }] : [],
   free_time_once: [],
   free_time_last: null,
   quiet: null,

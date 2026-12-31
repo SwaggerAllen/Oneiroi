@@ -212,6 +212,10 @@ The presence pass leaves the night chain because it is now a step of a task its 
 
 The tick read only the current local day's outcomes and the occurrence's due time on that day, so a check-in held past midnight was neither claimed nor missed: 23:20 deferred to 07:00 was never sent, and the next night was deferred again. Claiming it for the day it was due keeps once a key and day (sunna#13) and leaves the next day's occurrence its own. Quiet hours ending a day of seconds on, rather than on the next calendar day, put the end two days on across the spring change.
 
+## #13
+
+The free-time part printed still ahead for any slot with no outcome, so on the morning after an outage it called a slot lost overnight still ahead. A slot whose time has come with nothing recorded is not yet known lost (its first turn may still be running), so it is said as it is and never called missed. The line of misses since yesterday is what a morning check-in needs: last night's losses and today's are named once, wherever they would otherwise go unseen.
+
 ## #22
 
 A miss was recorded with its reason and shown only in the occurrence history, so a check-in whose template had gone unfit failed silently day after day: nobody reads that history until something seems wrong. The bell is where the witness looks for what needs him. Only a recorded miss rings, since every skip by design already records something else or nothing, and an entry keyed on the occurrence rings once whatever the ticks do. It is counted because it is something he must look at, and it leaves the count on its own as it leaves the bell, the occurrence being gone (#5: no catch-up) and the next claim showing he fixed the schedule or its template; the house's is counted on one bell so the badge never counts it once per resident. Pauses are not respected because a pause is about what she is woken for, and a check-in that never ran is as much news to him paused or not: the miss is recorded at the tick without waking her.
