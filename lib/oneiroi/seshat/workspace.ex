@@ -493,14 +493,14 @@ defmodule Oneiroi.Seshat.Workspace do
     do: HouseUnits.units(house, acts, docs, threads)
   )
 
-  @doc "What a classification act leaves in its unit's front matter (seshat/household#23)."
+  @doc "What a classification act leaves in its unit's front matter (seshat/household#24)."
   @spec house_unit_classification(map()) :: map()
   defexport(house_unit_classification(act),
     span: false,
     do: HouseUnits.classification_of(act)
   )
 
-  @doc "The houses whose rows still hold a legacy acts file, its migration owed (seshat/household#23)."
+  @doc "The houses whose rows still hold a legacy acts file, its migration owed (seshat/household#24)."
   @spec house_legacy_acts() :: [String.t()]
   defexport(house_legacy_acts(), do: Model.legacy_acts_houses())
 

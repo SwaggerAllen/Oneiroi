@@ -3,7 +3,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   Deterministic view of the canonical shelf. Each classification act's
   result is its unit's own file's front matter, written in the act's
   commit and recorded by the existing HouseFileWritten stream
-  (seshat/household#23). A later act can restrict an earlier one without
+  (seshat/household#24). A later act can restrict an earlier one without
   moving its source pin.
   """
   alias Oneiroi.Actor
@@ -101,7 +101,7 @@ defmodule Oneiroi.Seshat.Household.Units do
 
   @doc """
   Whether the house has any classification act recorded
-  (seshat/household#23): a read space's from its rows, as the read found
+  (seshat/household#24): a read space's from its rows, as the read found
   it; a space not yet imported from its units' files.
   """
   def governed?(_w, %{model: %{governed: value}}) when is_boolean(value), do: value
@@ -111,11 +111,11 @@ defmodule Oneiroi.Seshat.Household.Units do
       Workspace.present_paths(view, [@acts]) != [] or
         Enum.any?(enumerate(w, view), &is_map(&1.classification))
 
-  @doc "The legacy acts file's path, until each house's migration takes it away (seshat/household#23)."
+  @doc "The legacy acts file's path, until each house's migration takes it away (seshat/household#24)."
   def acts_path, do: @acts
 
   # A house's legacy acts file, until its migration takes it away
-  # (seshat/household#23): each unit whose file carries no classification
+  # (seshat/household#24): each unit whose file carries no classification
   # yet is read by its latest act there.
   defp acts(view) do
     case Workspace.file(view, @acts) do
@@ -247,7 +247,7 @@ defmodule Oneiroi.Seshat.Household.Units do
   defp with_turn(row, _), do: row
 
   # Each act's result is written into its unit's own file's front matter
-  # (seshat/household#23), every act of a batch in one commit, which keeps
+  # (seshat/household#24), every act of a batch in one commit, which keeps
   # each file's revision: the act classified the unit, it did not edit it
   # (seshat/workspace#3).
   defp record(w, view, actor, result, rows) do

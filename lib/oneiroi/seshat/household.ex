@@ -108,7 +108,7 @@ defmodule Oneiroi.Seshat.Household do
     do: [
       # A household ballot closes at the instant its term ends (seshat#63).
       # And the houses' legacy acts files moved into their units' front
-      # matter (seshat/household#23), the sweep queuing each house that
+      # matter (seshat/household#24), the sweep queuing each house that
       # still holds one.
       {:seshat_household,
        cron: [{"7-59/10 * * * *", Oneiroi.Seshat.Household.ClassificationsMigrationWorker}]},

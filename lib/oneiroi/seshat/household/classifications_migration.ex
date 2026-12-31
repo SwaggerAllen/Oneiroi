@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Household.ClassificationsMigration do
   @moduledoc """
   A house's legacy `CLASSIFICATIONS.json` moved into its units' own
-  front matter (seshat/household#23), once, under the house's lock: each
+  front matter (seshat/household#24), once, under the house's lock: each
   unit whose file carries no classification yet gets its latest act's
   result there, and the acts file goes, in one commit under the
   platform's name. Every file it writes keeps its revision

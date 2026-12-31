@@ -101,7 +101,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   # ---- the reads (frozen, C0) ----
 
   # Whether the space is imported, and whether any classification act is
-  # recorded in it (seshat/household#23), in one statement: a unit row
+  # recorded in it (seshat/household#24), in one statement: a unit row
   # carrying its file's classification, or a legacy acts file not yet
   # migrated.
   def read_state(w) do
@@ -131,7 +131,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
     end)
   end
 
-  @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#23)."
+  @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#24)."
   @spec legacy_acts_houses() :: [String.t()]
   def legacy_acts_houses do
     platform(fn ->

@@ -710,7 +710,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   # A unit's classification is kept by every write to its file
-  # (seshat/household#23): a write that brings none carries the file's
+  # (seshat/household#24): a write that brings none carries the file's
   # own, so a rewrite never drops a restriction (seshat/household#2's
   # inheritance). Only a house's or a succession workspace's files carry
   # one.
