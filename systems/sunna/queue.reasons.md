@@ -449,6 +449,46 @@ A run that writes many documents needs one thing to cite. A folder at a commit i
 
 The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms rather than a paraphrase of them.
 
+## #75
+
+A household needs kinds of work the platform didn't ship, and writing a plugin for each needs a release. Building each type on a plugin keeps every rule the queue enforces in reviewed code: a type can only say less than its base, never more, so no type can carry a close rule, an action or a gate the code doesn't already hold. Most new kinds are simply something a person does and finishes, and without a plain base they would inherit a draft's proposal prompt. The flows whose steps only make sense inside one template (merge, implement, release and the rest) stay closed because the merge pass and conflict returns are built around one implement flow.
+
+## #76
+
+Code that asks whether a step is a review, and the merge pass among it, reads the type. Keeping the base's verb as the type and the house's verb beside it leaves all of that right with no change, and makes it impossible for a new verb to slip past a gate. Showing the house verb is what makes the type worth having to the people working the queue; filtering by the base keeps a house's reviews among the reviews.
+
+## #77
+
+The rule is that gates change only as their own visible, attributed act. A review-based type is a review, so putting one in or taking one out is a gate change by another name, and goes to the gate act; swapping one review type for another keeps the gate and only changes its words.
+
+## #78
+
+A type changing under a running task would be a change to that task by side effect. Versions keep every open task on the words it opened with; naming only the type in a template is what lets a later task have the improvement. Refusing an edit that would break a template finds the problem when it is made, rather than when a schedule fails to open its task.
+
+## #79
+
+Today any verb up to 40 characters is accepted, and one no plugin serves gets no guard, so a mistyped `publish` is an ungated step. Refusing unknown verbs from release turns that into an error, while what is already recorded keeps working exactly as it did. A type made later must not claim old steps, since they were never under its instructions or its gate.
+
+## #80
+
+Types are written like templates, by the people who know the work. A type's instructions reach other people's runs, so a resident's type built on a review or an external action is told to the witness. Tools are how residents act, so every act the app has, the tool has, refused the same way.
+
+## #81
+
+Liquid is what was asked for, in Solid, the Elixir implementation. The lists are small on purpose: adding a name or a filter later breaks nothing, and taking one away would break types people have written. Without loops, `assign` or includes a template can't grow without limit or read a file, and a bound computed over every branch is the only way to refuse at save what a trial render would let through. Solid's parse limits the tags but not the filters or names, and its strict options apply only at render, so the platform walks the parsed template itself; that walk also gives the line each refusal names. The outcome, the longest value, keeps its full 4,000 characters, so a type that prints it once never cuts it.
+
+## #82
+
+The instructions are what the type's author meant the holder to read, so a missing value is ordinary: there may simply be no end time, or no mocks yet. Saying so in plain words is honest, where a blank would mislead and a failure would block a step that has nothing wrong with it. A value that exists but can't be read is different: going ahead would show the holder less than the author meant, or show her what she may not see, so it fails before any turn, as plugins' guidance does. The title and outcome can change after a run, so a hash and pins cannot rebuild the words; a coder's conversation keeps no transcript the platform records, so the only faithful record for both holders is the text itself.
+
+## #83
+
+The slot map used for plugins' prompts takes the last done or skipped step holding a slot, in any layer. A review of a document holds the document's slot, so a review would replace the step that made it, and `results.mocks` would print the review's decision where the author meant the mocks; a step in the same or a later layer has not come before the running step at all. The latest earlier non-review step is what an author writing `results.<slot>` means.
+
+## #84
+
+The examples sit with the rules so the build is tested against the cases the proposal named, in the docs' terms. A35 to A37 are the cases the transfer adds for the rules it had to settle.
+
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.
 

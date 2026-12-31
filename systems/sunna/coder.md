@@ -126,6 +126,13 @@ A step's binding to her primary's conversation, its settlement and its end; what
   - *Not this rule's.* Caps per machine, shared by every coding agent on it; caps for anyone but a resident's Claude Code; measuring load or caps that adjust themselves; what one step runs inside itself; and a pause. The handoff flag a return leaves standing is fixed in the fold that leaves it, never worked around here.
   - *What it changes.* sunna#117, sunna#148, sunna#191 and sunna#265 state its effect on each.
 
+- **#13 A coder's step of a house type is handed off with the type's instructions rendered for it, refused when a value can't be read, and the handoff keeps what it carried; the step counts against its base's slot class.** (Proposed by task #151's decision transfer, not built.) Adds to sunna#117, sunna/coder#3 and sunna/coder#5; reads sunna/queue#76, sunna/queue#78 and sunna/queue#82.
+  - *Who may hold one.* A coder holds a step of a type only when its base allows a coder and the type's holders keep coders (sunna/queue#78), and only once attached, as for the base (sunna#117, sunna#217).
+  - *Carried.* At each handoff of such a step, the first and every later one under #3, the platform renders the type's instructions as the step's holder and delivers them with the handoff to the conversation it binds (sunna#219), in the block sunna/queue#76 names, after the base's guidance where the base has one. The resident's own words to her coder are hers and are not changed. An absent value prints its words (sunna/queue#82).
+  - *Refused.* A value that is there but can't be read refuses the handoff before anything is delivered or bound, naming the placeholder and why; the handoff can be made again once it can be read.
+  - *Recorded.* The handoff's record keeps the type's verb and version, each value's pin and the rendered instructions whole, as sunna/queue#82 has a run's: a coder's conversation records what its turns were handed and who spoke, never a transcript (brain#42, kumbukumbu#169), so nothing else holds what it was given.
+  - *Slots.* The step counts against its base's slot class (#5), and a house verb never changes it: the plain step's, a draft's, a review's and the gated bases' are code.
+
 ## #2 Depends on
 
 Boundary deps, as `Oneiroi.Sunna.Coder` declares them: agathos-daimon, gaia, kumbukumbu, sunna/commands, sunna/error, sunna/events, sunna/ports, sunna/queue, sunna/rules, sunna/store.
