@@ -269,3 +269,6 @@ The picker's filter offers what could be shared with an input's readers, and not
 
 ## #21
 A react recorded late was answered as recorded and stopped there: its number unheard and the thread's sidecar not rendered, though the ledger held the react. A sidecar rendered before the read copy holds the react would commit the thread's reacts without it, so it waits for the row, and a later react's render, which is whole, is the backstop.
+
+## #22
+The copy is the promotion's own act, made from the commit the stream recorded as published, and it reads nothing from `PUBLISHED.md`; stopping it for a line the platform is still writing would answer a recorded publication as a failure and leave her to send it again.

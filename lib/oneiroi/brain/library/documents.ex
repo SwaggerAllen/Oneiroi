@@ -54,7 +54,7 @@ defmodule Oneiroi.Brain.Library.Documents do
       ),
       spec(
         "document_publish",
-        "Publish a draft of a file of yours to your household (seshat#85): the file at one commit becomes readable by your housemates, who cite it as <your slug>:<path>; a later draft stays yours until you publish it too. commit names the draft (seven characters or more of a commit from its history; none, its latest), and only a draft after the one published can be. To make an earlier draft public again, restore it (a new commit with its words) and publish that. note says why. It is recorded in PUBLISHED.md at your root.",
+        "Publish a draft of a file of yours to your household (seshat#85): the file at one commit becomes readable by your housemates, who cite it as <your slug>:<path>; a later draft stays yours until you publish it too. commit names the draft (seven characters or more of a commit from its history; none, its latest), and only a draft after the one published can be. To make an earlier draft public again, restore it (a new commit with its words) and publish that. note says why. It is recorded in PUBLISHED.md at your root. An answer beginning Recorded: means the publish is recorded and its line in PUBLISHED.md isn't written yet: your housemates can't read the draft until it is, the platform keeps trying, and publishing it again records nothing new.",
         %{path: %{type: "string"}, commit: %{type: "string"}, note: %{type: "string"}},
         [:path],
         kind: :write,
@@ -254,6 +254,12 @@ defmodule Oneiroi.Brain.Library.Documents do
            args["note"],
            turn.resident
          ) do
+      # Recorded, its line not written yet (seshat/library#7): never a
+      # plain "Published", since the line is what her housemates' reads
+      # are checked against.
+      {:ok, %{pending: true} = p} ->
+        "Recorded: #{p.path} @ #{String.slice(p.commit, 0, 12)} is published. Its line in PUBLISHED.md isn't written yet, so your housemates can't read it until it is; the platform will keep trying. Don't publish it again."
+
       {:ok, p} ->
         "Published #{p.path} at #{String.slice(p.commit, 0, 12)}: your housemates read it by citation through household_read, as #{own_slug(turn)}:#{p.path}. " <>
           "It is not on the household shelf: household_post with path (in your turn) puts a copy there, and from: #{p.path} names this file as its source."

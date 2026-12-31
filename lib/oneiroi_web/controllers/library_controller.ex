@@ -301,7 +301,7 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:publish_draft,
     summary:
-      "Publish a draft to the household (seshat#85): a witness's own file in their name-folder, human/<name>/, at one commit (none: its latest); only a draft after the one published. Recorded in PUBLISHED.md in this resident's repository",
+      "Publish a draft to the household (seshat#85): a witness's own file in their name-folder, human/<name>/, at one commit (none: its latest); only a draft after the one published. Recorded in PUBLISHED.md in this resident's repository; pending: true in the answer means the publish is recorded and its line there is not written yet, which the platform keeps trying, so housemates cannot read the draft until it is, and the same draft sent again records nothing new",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the draft", "application/json",
