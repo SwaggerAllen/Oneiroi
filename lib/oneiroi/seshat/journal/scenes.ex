@@ -25,6 +25,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Annotations
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Journal.RenderWorker
   alias Oneiroi.Seshat.Journal.Scene
   alias Oneiroi.Seshat.Journal.SceneCommands, as: Commands
   alias Oneiroi.Seshat.Journal.SceneRouter, as: Router
@@ -110,7 +111,7 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
   def render_when_held(resident_id, day, number, %Actor{} = actor) do
     if is_integer(number) and held?(resident_id, day, number),
       do: render_day(resident_id, day, actor),
-      else: Oneiroi.Seshat.Journal.RenderWorker.queue(resident_id, "scenes", day, number)
+      else: RenderWorker.queue(resident_id, "scenes", day, number)
   end
 
   @doc "Whether the read copy holds a day's scene row `number`."
@@ -179,20 +180,25 @@ defmodule Oneiroi.Seshat.Journal.Scenes do
         {:error, %{kind: :seshat_scene_exists} = e} ->
           {:ok, %{day: day, number: Keyword.fetch!(e.details, :number), done: "already"}}
 
-        late when is_tuple(late) ->
-          if late?(late),
-            do:
-              {:ok,
-               %{day: day, number: late_number(resident_id, command), done: "written", late: true}},
-            else: late
+        other ->
+          late_written(other, resident_id, command, day)
       end
     end
+  end
+
+  defp late_written(result, resident_id, command, day) do
+    if late?(result),
+      do:
+        {:ok, %{day: day, number: late_number(resident_id, command), done: "written", late: true}},
+      else: result
   end
 
   defp late_number(resident_id, command) do
     Scene.repeat(state(resident_id).days, command)
   rescue
-    _ -> nil
+    exception ->
+      _ = Error.caught(:seshat_day_rows_late, :seshat_scenes_number_unread, exception)
+      nil
   end
 
   defp correct(resident_id, day, args, zone, actor) do

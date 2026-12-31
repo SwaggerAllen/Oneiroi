@@ -90,3 +90,10 @@ words go to lose their taint.
 
 ## seshat#195
 Memory owns the labels but cannot see scenes, and the library sees both, so it hands the range over where it already holds it and the derived facts commit with the row.
+
+## #2
+A retry after a timeout or a failure answer that was not one added the same row twice. A request key sent by the caller would allow deliberate duplicates, but only helps a client that repeats its key, and a resident retrying by hand does not; the same words on the same day are almost never meant twice, and a todo done is the one row that is.
+
+## #3
+The event being on the stream is what recording means; rendering the day's file from rows that lack the row would write a file that drops it, so the render waits for the copy instead.
+

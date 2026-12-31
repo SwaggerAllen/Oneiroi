@@ -57,6 +57,8 @@ runs of one item in eight minutes, each an empty conversation. A tool is
 one step in a turn; its failure is something to tell her, not a reason
 to end what she was doing.
 
+Text until PR #542.
+
 ## brain#93
 
 The preamble is reads alone, so a failure there did nothing and saying
@@ -235,3 +237,10 @@ Residents now make, arrange, open, close and delete batches and triage the backl
 ## #18
 
 A template alone did not say what goes in it: a question's citation sent without its prefix was refused in words that named the forms but not what to send. A concrete address of each form is unambiguous, and one the parser accepts cannot teach a shape that is refused, so every example is checked against the parser. Naming the working call teaches the spelling where it was missed, as brain/tools#9 does for an old call; it never runs, because a malformed call is refused and named back, never repaired. A bare step is not completed to an old question's id because it more often names a step, and one fit among several is a guess. The noun grammar's queue question takes a citation alone, so the same near miss there is refused with its own call.
+
+## #20
+A writing tool's "Not done" after a raise was false whenever the raise came after the write: on 2026-12-30 a reach record whose read copy was late raised after a call's work was done, and every such call answered that it had failed. "Not done" means nothing was done, which a reading tool can say and a writing tool cannot. An exception's message can carry the file's words or the call's, so the class and the stack are what the log keeps.
+
+## #21
+Recorded late is a success whose read copy is behind; answering it as a failure taught residents to repeat commands that had landed. A model that times out has no way to know a write landed, so the description says what a retry does.
+

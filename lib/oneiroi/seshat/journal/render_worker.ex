@@ -18,8 +18,6 @@ defmodule Oneiroi.Seshat.Journal.RenderWorker do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Journal.Journals
-  alias Oneiroi.Seshat.Journal.Scenes
 
   @actor Actor.new(:job, "seshat_journal")
 
@@ -48,13 +46,15 @@ defmodule Oneiroi.Seshat.Journal.RenderWorker do
          )}
   end
 
-  defp counted("journal", id, day), do: Journals.recorded_count(id, day)
-  defp counted("scenes", id, day), do: Scenes.recorded_count(id, day)
+  defp counted(file, id, day), do: service(file).recorded_count(id, day)
 
   defp held?(_file, _id, _day, nil), do: true
-  defp held?("journal", id, day, n), do: Journals.held?(id, day, n)
-  defp held?("scenes", id, day, n), do: Scenes.held?(id, day, n)
+  defp held?(file, id, day, n), do: service(file).held?(id, day, n)
 
-  defp render("journal", id, day), do: Journals.rerender(id, day, @actor)
-  defp render("scenes", id, day), do: Scenes.rerender(id, day, @actor)
+  defp render(file, id, day), do: service(file).rerender(id, day, @actor)
+
+  # The services queue this worker, so it names them as atoms, never
+  # aliases: `mix xref graph --format cycles` counts the runtime edge.
+  defp service("journal"), do: Module.concat([Oneiroi, Seshat, Journal, Journals])
+  defp service("scenes"), do: Module.concat([Oneiroi, Seshat, Journal, Scenes])
 end

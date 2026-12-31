@@ -38,6 +38,7 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.EventTime
   alias Oneiroi.Seshat.Library.Goals
   alias Oneiroi.Seshat.Library.Index
+  alias Oneiroi.Seshat.Library.IndexWorker
   alias Oneiroi.Seshat.Library.Leases
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Nouns
@@ -340,7 +341,7 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "Asks for one resident's index run in a few seconds (seshat/library#5): requests close together share it."
   defexport(index_request(resident_id),
-    do: Oneiroi.Seshat.Library.IndexWorker.request(resident_id)
+    do: IndexWorker.request(resident_id)
   )
 
   @doc "The nearest chunks to a query, its embedding billed under `purpose`, and how they were read (seshat#198): `:exact` within `SESHAT_SEARCH_TIMEOUT_MS` a statement; `:approximate` through the chunk index when the exact read ran past it or `approximate: true` asked; refused by name when the index cannot be read or the approximate read runs past the bound too. An empty library answers empty and exact with no model call."

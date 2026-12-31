@@ -1079,7 +1079,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   defp record_reach(_turn, nil), do: :ok
 
   # The reach's record comes after the call's work, its answer already
-  # given (brain#85): recorded with the read copy late is recorded, and a
+  # given (brain/tools#20): recorded with the read copy late is recorded, and a
   # record that failed is logged, never the call's failure.
   defp record_reach(turn, action) do
     ref = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
@@ -1895,7 +1895,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
       mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)
 
-      # The exception's class and its stack (brain#85), never its message
+      # The exception's class and its stack (brain/tools#20), never its message
       # or the call's arguments, which can hold private words.
       Logger.error(
         "brain: a tool raised in its handler",

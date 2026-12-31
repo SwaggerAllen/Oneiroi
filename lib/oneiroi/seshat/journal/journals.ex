@@ -21,6 +21,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   alias Oneiroi.Seshat.Journal.Aggregate
   alias Oneiroi.Seshat.Journal.Commands
   alias Oneiroi.Seshat.Journal.JournalRouter, as: Router
+  alias Oneiroi.Seshat.Journal.RenderWorker
   alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.Sunna
@@ -137,7 +138,10 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   defp recorded_number(resident_id, command) do
     Aggregate.repeat(state(resident_id).days, command)
   rescue
-    _ -> nil
+    # Unknown, then: the render waits on the day's count instead.
+    exception ->
+      _ = Error.caught(:seshat_day_rows_late, :seshat_journal_number_unread, exception)
+      nil
   end
 
   @doc """
@@ -151,7 +155,7 @@ defmodule Oneiroi.Seshat.Journal.Journals do
   def render_when_held(resident_id, day, number, %Actor{} = actor) do
     if is_integer(number) and held?(resident_id, day, number),
       do: render_day(resident_id, day, actor),
-      else: Oneiroi.Seshat.Journal.RenderWorker.queue(resident_id, "journal", day, number)
+      else: RenderWorker.queue(resident_id, "journal", day, number)
   end
 
   @doc "Whether the read copy holds a day's row `number`."
@@ -224,15 +228,28 @@ defmodule Oneiroi.Seshat.Journal.Journals do
 
   @doc "Marks a todo done; renders the day's file."
   def done(resident_id, day, number, %Actor{} = actor) do
-    with {:ok, _} <-
-           Router.dispatch_sited(%Commands.MarkTodoDone{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             day: day,
-             number: number
-           }),
-         do: render_day(resident_id, day, actor)
+    command = %Commands.MarkTodoDone{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      day: day,
+      number: number
+    }
+
+    case Router.dispatch_sited(command) do
+      {:ok, _} ->
+        render_day(resident_id, day, actor)
+
+      # Recorded with the read copy late (seshat/journal#3): the day's
+      # file is rendered once the copy has caught up, by the job.
+      {:error, %{cause: :consistency_timeout}} ->
+        with :queued <-
+               RenderWorker.queue(resident_id, "journal", day, nil),
+             do: :ok
+
+      other ->
+        other
+    end
   end
 
   @doc "A day: its row, its entries in order, and the delta; nil when the schedule never opened it."

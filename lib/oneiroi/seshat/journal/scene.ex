@@ -206,7 +206,7 @@ defmodule Oneiroi.Seshat.Journal.Scene do
     seen(
       s,
       e.day,
-      written(
+      written({
         e.title,
         e.from_turn,
         e.to_turn,
@@ -217,7 +217,7 @@ defmodule Oneiroi.Seshat.Journal.Scene do
         e.rounds_ran_out,
         e.register,
         e.people
-      ),
+      }),
       e.number
     )
   end
@@ -296,7 +296,7 @@ defmodule Oneiroi.Seshat.Journal.Scene do
     people = people || elem(people(c.people), 1)
 
     key =
-      written(
+      written({
         String.trim(c.title),
         String.trim(c.from_turn),
         String.trim(c.to_turn),
@@ -307,22 +307,13 @@ defmodule Oneiroi.Seshat.Journal.Scene do
         c.rounds_ran_out == true,
         c.register,
         people
-      )
+      })
 
     get_in(days, [c.day, :seen, key])
   end
 
   defp written(
-         title,
-         from_turn,
-         to_turn,
-         from_time,
-         to_time,
-         summary,
-         mood,
-         ran_out,
-         register,
-         people
+         {title, from_turn, to_turn, from_time, to_time, summary, mood, ran_out, register, people}
        ) do
     :crypto.hash(
       :sha256,

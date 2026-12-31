@@ -40,13 +40,13 @@ defmodule Oneiroi.Seshat.Library.Index do
   Runs the index for a resident; returns the run's figures or the
   failure, recorded either way. One run at a time for a resident
   (seshat/library#5), whoever asks: a second waits for the first, or
-  with `wait: false` answers `{:error, :busy}` at once. `cite: true`
+  with `wait: false` answers `seshat_index_busy` at once. `cite: true`
   gives memory the bookmark citations even when nothing changed (a
   retried run, whose last try may have raised in that pass).
   """
   def run(resident_id, %Actor{} = actor, opts \\ []) do
     case exclusive(resident_id, fn -> run_held(resident_id, actor, opts) end, opts) do
-      :busy -> {:error, :busy}
+      :busy -> {:error, Error.new(:seshat_index_busy, :seshat_index_run_busy)}
       result -> result
     end
   end
@@ -217,7 +217,7 @@ defmodule Oneiroi.Seshat.Library.Index do
     end
   end
 
-  # The group's transaction has a bound of its own (seshat/library#4):
+  # The group's transaction has a bound of its own (seshat/library#9):
   # under DBConnection's fifteen seconds a group of large vectors ran
   # past it while its chunks were inserted, the connection was closed,
   # and the raise, no Postgres refusal, escaped the run (2026-12-30).
@@ -648,19 +648,15 @@ defmodule Oneiroi.Seshat.Library.Index do
   """
   @spec written_row(String.t(), String.t(), binary()) :: :ok | :absent
   def written_row(resident_id, path, content) do
-    Scope.resident(resident_id, fn ->
-      case Tables.document(path) do
-        nil ->
-          :absent
+    Scope.resident(resident_id, fn -> own_row(resident_id, Tables.document(path), content) end)
+  end
 
-        doc ->
-          clear =
-            if digest(doc, content) == doc.paragraph_digest, do: [], else: [paragraph_digest: nil]
+  defp own_row(_resident_id, nil, _content), do: :absent
 
-          update_metadata(resident_id, doc, content, clear)
-          :ok
-      end
-    end)
+  defp own_row(resident_id, doc, content) do
+    clear = if digest(doc, content) == doc.paragraph_digest, do: [], else: [paragraph_digest: nil]
+    update_metadata(resident_id, doc, content, clear)
+    :ok
   end
 
   # ---- the write ----
@@ -927,7 +923,9 @@ defmodule Oneiroi.Seshat.Library.Index do
   rescue
     # The record is the run's own: a store that cannot take it leaves the
     # job's retry to say the run failed.
-    _ -> :ok
+    exception ->
+      _ = Error.caught(:seshat_after_commit_raised, :seshat_index_record_raised, exception)
+      :ok
   end
 
   defp record(resident_id, %IndexRun{} = run, actor),

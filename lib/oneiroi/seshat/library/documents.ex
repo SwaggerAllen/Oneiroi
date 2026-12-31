@@ -1235,8 +1235,11 @@ defmodule Oneiroi.Seshat.Library.Documents do
     SimaQian.repo_write(repo(resident_id), changes, message, SimaQian.repo_author(actor))
   rescue
     exception ->
-      logged("seshat: the repository's write raised", exception, __STACKTRACE__)
-      {:error, :raised}
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_write_raised, exception)
+
+      logged("seshat: the repository's write raised", failure, exception, __STACKTRACE__)
+      {:error, failure}
   end
 
   # Only these mean nothing was sent, or nothing of it landed: a
@@ -1293,7 +1296,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
       _unread -> :unread
     end
   rescue
-    _ -> :unread
+    exception ->
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_reread_raised, exception)
+
+      logged("seshat: a written file could not be read again", failure, exception, __STACKTRACE__)
+      :unread
   end
 
   # ---- after the commit (seshat/library#5) ----
@@ -1316,7 +1324,16 @@ defmodule Oneiroi.Seshat.Library.Documents do
     Index.written_row(resident_id, path, content)
   rescue
     exception ->
-      logged("seshat: a written file's row was not brought up to date", exception, __STACKTRACE__)
+      failure =
+        Error.caught(:seshat_after_commit_raised, :seshat_documents_own_row_raised, exception)
+
+      logged(
+        "seshat: a written file's row was not brought up to date",
+        failure,
+        exception,
+        __STACKTRACE__
+      )
+
       :failed
   end
 
@@ -1335,7 +1352,14 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end
   rescue
     exception ->
-      logged("seshat: an index run was not asked for", exception, __STACKTRACE__)
+      failure =
+        Error.caught(
+          :seshat_after_commit_raised,
+          :seshat_documents_index_request_raised,
+          exception
+        )
+
+      logged("seshat: an index run was not asked for", failure, exception, __STACKTRACE__)
       false
   end
 
@@ -1347,17 +1371,27 @@ defmodule Oneiroi.Seshat.Library.Documents do
     match?({:ok, _}, Index.run(resident_id, actor))
   rescue
     exception ->
-      logged("seshat: an index run raised", exception, __STACKTRACE__)
+      failure =
+        Error.caught(
+          :seshat_after_commit_raised,
+          :seshat_documents_foreground_run_raised,
+          exception
+        )
+
+      logged("seshat: an index run raised", failure, exception, __STACKTRACE__)
       false
   end
 
   # The exception's class and its stack, never its message, which can
   # hold the words written (seshat/library#5, brain#85).
-  defp logged(line, exception, stack) do
-    Logger.error(line,
-      component: "seshat",
-      error_class: inspect(exception.__struct__),
-      error_stack: Exception.format_stacktrace(stack)
+  defp logged(line, failure, exception, stack) do
+    Logger.error(
+      line,
+      [
+        component: "seshat",
+        error_class: inspect(exception.__struct__),
+        error_stack: Exception.format_stacktrace(stack)
+      ] ++ Oneiroi.Error.metadata(failure)
     )
   end
 end

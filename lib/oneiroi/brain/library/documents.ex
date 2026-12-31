@@ -296,13 +296,9 @@ defmodule Oneiroi.Brain.Library.Documents do
       # the file still that version, is applied already (seshat/library#8):
       # asked before any old is looked for, so an insertion is not
       # inserted twice.
-      if Seshat.edit_applied?(turn.resident_id, real, digest, content) do
-        "#{real}: this edit was already applied; nothing changed."
-      else
-        with {:ok, changed} <- edited(content, edits) do
-          write_document(%{"path" => real, "content" => changed}, turn, edit: digest)
-        end
-      end
+      if Seshat.edit_applied?(turn.resident_id, real, digest, content),
+        do: "#{real}: this edit was already applied; nothing changed.",
+        else: apply_edits(turn, real, content, edits, digest)
     end
   end
 
@@ -696,6 +692,11 @@ defmodule Oneiroi.Brain.Library.Documents do
       {:ok, %{from: from, to: to, kind: kind}} -> "Moved #{from} to #{to} (#{kind})."
       other -> outcome(other)
     end
+  end
+
+  defp apply_edits(turn, path, content, edits, digest) do
+    with {:ok, changed} <- edited(content, edits),
+         do: write_document(%{"path" => path, "content" => changed}, turn, edit: digest)
   end
 
   # The edit request's digest (seshat/library#8): the path and each

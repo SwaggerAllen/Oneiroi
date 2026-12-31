@@ -237,12 +237,19 @@ defmodule Oneiroi.Seshat.Library.Errors do
        "the file had not changed when it was read again, but the repository gave no answer to the write, so it may still land (seshat/library#6)",
        remedy:
          "for a write or an edit, sending exactly the same call again is safe; otherwise read the file before trying again"},
+      {:seshat_after_commit_raised,
+       "a step of the library's own raised inside the platform (a write's own row, its index run's request, a re-read): it is logged by its class and stack, and what the file holds is still the answer (seshat/library#5, #6)",
+       remedy:
+         "nothing is needed of her; an operator reads the log line carrying this error's site"},
+      {:seshat_index_busy, "the resident's index run is under way elsewhere (seshat/library#5)",
+       remedy: "nothing is needed: the run is tried again shortly"},
       {:seshat_write_unknown,
        "it isn't known whether the file changed: the repository's answer was lost and the file, read again, is neither as it was nor as it was sent, or could not be read (seshat/library#6)",
        remedy: "read it before trying again"},
       {:seshat_dispatch_failed,
-       "the command bus failed on this command; unless the cause is a refusal, it may have been recorded",
-       remedy: "read it before sending it again"}
+       "the command did not reach the library, the journal or the scenes aggregate: the command middleware or the event store refused it",
+       remedy:
+         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
     ]
   end
 end

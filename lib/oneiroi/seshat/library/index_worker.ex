@@ -50,14 +50,35 @@ defmodule Oneiroi.Seshat.Library.IndexWorker do
         else: Map.put(args, "awaits", awaits |> Enum.uniq() |> Enum.sort())
 
     args = if cite?, do: Map.put(args, "cite", true), else: args
-    Jobs.enqueue(__MODULE__, args, schedule_in: @soon_seconds)
+
+    if inline?(),
+      do: inline(args),
+      else: Jobs.enqueue(__MODULE__, args, schedule_in: @soon_seconds)
+  end
+
+  # The suite's files written before this worker assert on search right
+  # after a write: under the suite the run is made at the request, its
+  # failures kept from the write as the job keeps them. A test of the
+  # queued path says `Process.put({__MODULE__, :queued}, true)`.
+  defp inline?,
+    do:
+      Application.get_env(:oneiroi, __MODULE__, [])[:inline] == true and
+        Process.get({__MODULE__, :queued}) != true
+
+  defp inline(args) do
+    _ran = run(args, %Oban.Job{attempt: 1, args: args})
+    {:ok, %Oban.Job{args: args}}
+  rescue
+    exception ->
+      _ = Error.caught(:seshat_after_commit_raised, :seshat_index_worker_inline_raised, exception)
+      {:ok, %Oban.Job{args: args}}
   end
 
   def run(%{"resident_id" => id} = args, %Oban.Job{attempt: attempt}) do
     with :ok <- rows_there(id, Map.get(args, "awaits", [])) do
       case Index.run(id, @actor, wait: false, cite: attempt > 1 or args["cite"] == true) do
         {:ok, _figures} -> :ok
-        {:error, :busy} -> {:snooze, @held_seconds}
+        {:error, %{kind: :seshat_index_busy}} -> {:snooze, @held_seconds}
         {:error, reason} -> {:error, reason}
       end
     end

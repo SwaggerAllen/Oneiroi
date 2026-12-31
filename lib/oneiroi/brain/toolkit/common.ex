@@ -97,7 +97,7 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   def text({:error, reason}), do: not_done() <> "that did not work: #{inspect(reason)}"
 
   # A command recorded whose read copy had not caught up in time is no
-  # refusal (brain#93): its answer opens "Recorded:", never "Not done:".
+  # refusal (brain/tools#21): its answer opens "Recorded:", never "Not done:".
   # Read off the cause, which every late kind keeps, or the kind's name.
   @doc false
   def recorded_late?(%{cause: :consistency_timeout}), do: true
