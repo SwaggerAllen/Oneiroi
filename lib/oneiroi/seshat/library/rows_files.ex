@@ -13,13 +13,17 @@ defmodule Oneiroi.Seshat.Library.RowsFiles do
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.SimaQian
 
+  @doc "The core write's options for a file rendered from rows: the platform's kind, labelled by its rows."
+  @spec options() :: keyword()
+  def options, do: [core: true, rows: true]
+
   @doc "Renders `key`'s rows with `renderer` and writes every file: `:ok`, or the first refusal."
   @spec write(module(), String.t(), term(), term(), Actor.t()) :: :ok | {:error, term()}
   def write(renderer, resident_id, key, rows, %Actor{} = actor) do
     renderer
     |> SimaQian.rows_files(key, rows)
     |> Enum.reduce_while(:ok, fn {path, content}, :ok ->
-      case Documents.write(resident_id, path, content, actor, core: true, rows: true) do
+      case Documents.write(resident_id, path, content, actor, options()) do
         {:ok, _} -> {:cont, :ok}
         other -> {:halt, other}
       end
