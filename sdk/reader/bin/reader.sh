@@ -13,9 +13,9 @@
 #   reader.sh fetch     fetches the external sources asked for (seshat#46):
 #                       plain curl and a converter, no model
 
-#   reader.sh publish   drafts the approved writing on Substack, never
-#                       publishing it, and brings back the URL once the
-#                       witness has (seshat#42)
+#   reader.sh publish   tries each eligible approval once, then checks
+#                       public posts immediately. Only the witness
+#                       publishes on Substack (seshat#42).
 #   reader.sh route     does the runs asked of the resident's own routes
 #                       (xenia#19): read-only, through the route's profile
 #   reader.sh login [profile]  opens a profile's browser, visible, to sign
@@ -87,7 +87,7 @@ setup() {
   ANSWERS="$STATE/answers"
   SENT="$STATE/sent"
   DRAFTED="$STATE/drafted"
-  PUBLISHED="$STATE/published"
+  TRIES="$STATE/draft-tries"
   mkdir -p "$STATE" "$WORK" && chmod 700 "$STATE" "$WORK"
   OUT="$(mktemp)"
   trap reader_exit EXIT
@@ -165,7 +165,7 @@ stands() {
 }
 
 wait_for_work() {
-  local status fresh asked
+  local status fresh asked pieces
   status="$(oneiroi_api GET "/v1/residents/$ONEIROI_RESIDENT/waiting" "" "$OUT")"
   [ "$status" = 200 ] || { say "Oneiroi answered $status to what waits"; return 0; }
   touch "$STATE/given-up" "$STATE/research-given-up" "$STATE/fetch-given-up"
@@ -180,6 +180,8 @@ wait_for_work() {
   # A question given up on is still taken up while it is open: its
   # failure is owed until it lands (xenia#32).
   asked="$(jq -r '(.research // []) | length' "$OUT" 2>/dev/null)"
+  # Other jobs reuse OUT, so read the pieces before running any of them.
+  pieces="$(jq -r '(.pieces // []) | length' "$OUT" 2>/dev/null)"
   if [ "${fresh:-0}" -gt 0 ] || reports_owed; then
     [ "${fresh:-0}" -gt 0 ] && say "$fresh approved repl$([ "$fresh" = 1 ] && echo y || echo ies) to send"
     send
@@ -192,7 +194,7 @@ wait_for_work() {
     rmdir "$STATE/lock" 2>/dev/null
     hook wait-gap
   fi
-  if [ "$(jq -r '(.pieces // []) | length' "$OUT" 2>/dev/null || echo 0)" -gt 0 ]; then
+  if [ "${pieces:-0}" -gt 0 ]; then
     say "writing to draft or watch"
     publish
     rmdir "$STATE/lock" 2>/dev/null
@@ -1023,20 +1025,8 @@ presence() {
   done
 }
 
-# The writing gate (seshat#42): a piece her witness approved is typed into
-# a new Substack post and left a draft; he presses Publish himself. A
-# drafted piece is watched until it is live, and its public URL goes back
-# to Oneiroi, which writes it into the piece. Draft-first by the
-# witness's and her call: a post is public under her name.
-#
-# A draft is recorded in state/drafted/ by its path and its approval's
-# time (seshat/library#10) before it is reported, and a recorded one is
-# never given to the model again; its report, carrying that time back,
-# is posted each wait until it is taken, and only while Oneiroi lists
-# that same approval to draft. A
-# published address is saved in state/published/ by path and draft
-# address and posted until it is accepted or the piece is no longer
-# watched; until then the piece is not watched again.
+# One approval per model run, at most three tries (seshat#42). The lock
+# covers reports and the public check too. Only drafting needs Chrome.
 publish() {
   local status pub
   [ -n "${SUBSTACK_PUBLICATION:-}" ] ||
@@ -1047,60 +1037,156 @@ publish() {
   pub="${SUBSTACK_PUBLICATION%/}"
   jq '{to_draft: [(.to_draft // [])[] | . + {decided_at: (.decided_at // "")}], to_watch: (.to_watch // [])}' \
     "$OUT" > "$WORK/listed.json" || return 0
-  mkdir -p "$DRAFTED" "$PUBLISHED" 2>/dev/null
-  # What a killed run, or one whose record failed, left: recorded first.
+  draft_pieces "$pub"
+  watch_pieces "$pub" "${1:-scheduled}"
+}
+
+draft_pieces() {
+  local pub="$1" piece path decided name tries count
+  mkdir -p "$DRAFTED" "$TRIES" 2>/dev/null
+  # Recover a killed run against its own input before checking the limit.
   if [ -e "$WORK/drafted.json" ] && [ -e "$WORK/pieces.json" ]; then
     record_drafted "$pub" ||
       { say "the drafts a run made could not be recorded in $DRAFTED; nothing is reported or drafted until they are"; return 0; }
   fi
-  if [ -e "$WORK/published.json" ] && [ -e "$WORK/pieces.json" ]; then
-    record_published ||
-      { say "the published addresses a run found could not be saved in $PUBLISHED; nothing is watched until they are"; return 0; }
+  # Settle all outstanding reports even when the browser is unavailable.
+  : > "$WORK/pending.jsonl" || return 0
+  while IFS= read -r piece; do
+    path="$(jq -r .path <<<"$piece")"
+    decided="$(jq -r .decided_at <<<"$piece")"
+    name="$(record_name "$path" "$decided")"
+    tries="$TRIES/$name.json"
+    if [ -f "$DRAFTED/$name.json" ]; then
+      report_piece drafted "$DRAFTED/$name.json"
+      continue
+    fi
+    count=0
+    if [ -e "$tries" ]; then
+      count="$(jq -er '.count | numbers' "$tries")" ||
+        { say "$path: cannot read draft count in $tries"; continue; }
+    fi
+    if [ "$count" -ge 3 ]; then
+      report_piece failed "$tries"
+    else
+      jq -c --arg name "$name" --argjson count "$count" '{piece: ., name: $name, count: ($count+1)}' <<<"$piece" >> "$WORK/pending.jsonl"
+    fi
+  done < <(jq -c '.to_draft[]' "$WORK/listed.json")
+
+  [ -s "$WORK/pending.jsonl" ] || return 0
+  writable "$DRAFTED" || { say "the reader can't write its record of drafts in $STATE, so nothing is drafted"; return 0; }
+  while IFS= read -r piece <&3; do
+    guard substack browser-profile || return 0
+    draft_one "$pub" "$piece" || return 0
+  done 3< "$WORK/pending.jsonl"
+}
+
+draft_one() {
+  local pub="$1" item="$2" name tries path reason rc=0
+  name="$(jq -r .name <<<"$item")"
+  path="$(jq -r .piece.path <<<"$item")"
+  tries="$TRIES/$name.json"
+  rm -f "$WORK/undrafted.json" "$WORK/drafted.json" || return 1
+  jq --arg pub "$pub" '{publication: $pub, to_draft: [.piece]}' <<<"$item" > "$WORK/pieces.json" || return 1
+  # This is also the last reason if the reader dies during the run.
+  if ! jq '{count, path: .piece.path, decided_at: .piece.decided_at, reason: "the run was cut off"}' <<<"$item" > "$OUT.try" ||
+     ! keep "$tries" "$OUT.try"; then
+    say "$path: cannot write draft count in $TRIES; skipping this try"
+    rm -f "$OUT.try"
+    return 0
   fi
-  report_pieces
-
-  # What is left for the model: approvals with no draft recorded, and
-  # drafted pieces with no address saved.
-  jq --arg pub "$pub" --slurpfile d "$(drafted_list)" --slurpfile p "$(published_list)" \
-    '{publication: $pub,
-      to_draft: [.to_draft[] | select([.path, .decided_at] as $k | ($d[0] | index([$k])) == null)],
-      to_watch: [.to_watch[] | select(.path as $x | ($p[0] | index([$x])) == null)]}' \
-    "$WORK/listed.json" > "$OUT.pieces" || { rm -f "$OUT.pieces"; return 0; }
-  [ "$(jq '(.to_draft | length) + (.to_watch | length)' "$OUT.pieces")" -gt 0 ] || { rm -f "$OUT.pieces"; return 0; }
-  guard substack browser-profile || { rm -f "$OUT.pieces"; return 0; }
-  writable "$DRAFTED" && writable "$PUBLISHED" ||
-    { rm -f "$OUT.pieces"; say "the reader can't write its record of drafts in $STATE, so nothing is drafted"; return 0; }
-  rm -f "$WORK/drafted.json" "$WORK/published.json"
-  mv -f "$OUT.pieces" "$WORK/pieces.json"
-
-  model publish "Read(/work/pieces.json),Edit(/work/drafted.json),Edit(/work/published.json),$(browser write)" ||
-    say "the publish run ended badly"
-
+  rm -f "$OUT.try"
+  model publish "Read(/work/pieces.json),Edit(/work/drafted.json),Edit(/work/undrafted.json),$(browser write)" 3<&- || rc=$?
+  [ "$rc" -eq 0 ] || say "the publish run ended badly (exit $rc)"
   hook publish-run publish
-  [ -e "$WORK/drafted.json" ] || echo '[]' > "$WORK/drafted.json"
-  [ -e "$WORK/published.json" ] || echo '[]' > "$WORK/published.json"
-  record_drafted "$pub" ||
-    { say "the drafts the run made could not be recorded in $DRAFTED; nothing is reported or drafted until they are"; return 0; }
-  record_published ||
-    { say "the published addresses the run found could not be saved in $PUBLISHED; nothing is watched until they are"; return 0; }
-  report_pieces
+  if [ -e "$WORK/drafted.json" ]; then
+    record_drafted "$pub" ||
+      { say "the drafts the run made could not be recorded in $DRAFTED; nothing is reported or drafted until they are"; return 1; }
+  fi
+  if [ -f "$DRAFTED/$name.json" ]; then
+    report_piece drafted "$DRAFTED/$name.json"
+  elif [ "$(jq .count "$tries")" = 3 ]; then
+    # A signal killed the model but spared this script. The count
+    # already carries the cut-off reason for the next wait.
+    [ "$rc" -lt 128 ] || return 0
+    reason="$(jq -es --arg path "$path" '
+      select(length == 1) | .[0] | objects | select(keys == ["path","reason"] and .path == $path)
+      | .reason | strings | select(test("\\S")) | .[:300]' "$WORK/undrafted.json" 2>/dev/null)" ||
+      reason="\"the run ended without a draft and didn't say why\""
+    if jq --argjson reason "$reason" '.reason = $reason' "$tries" > "$OUT.try" && keep "$tries" "$OUT.try"; then
+      report_piece failed "$tries"
+    else
+      say "$path: cannot save the last draft reason"
+    fi
+    rm -f "$OUT.try"
+  fi
+  return 0
+}
+
+# Both reports are tied to the listed approval (seshat/library#10).
+report_piece() {
+  local kind="$1" f="$2" got status
+  [ ! -e "${f%.json}.reported" ] || return 0
+  jq 'del(.count) | if .decided_at == "" then del(.decided_at) else . end' "$f" > "$OUT.body" || return 1
+  got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/$kind" "$OUT.body" "$OUT")"
+  rm -f "$OUT.body"
+  status="${got% *}"
+  say "$(jq -r .path "$f") $kind; Oneiroi answered $status"
+  if accepted "$status"; then : > "${f%.json}.reported"; fi
+}
+
+# One public request per hour, including unsuccessful looks. A refused
+# report is rediscovered on the next look while the post is still listed.
+watch_pieces() {
+  local pub="$1" mode="$2" now last status rc match got
+  jq -e '.to_watch | length > 0' "$WORK/listed.json" >/dev/null || return 0
+  now="$(date +%s)"
+  last="$(cat "$STATE/last-look" 2>/dev/null || echo 0)"
+  if [ "$mode" != manual ] && [[ "$last" =~ ^[0-9]+$ ]] && (( now - last < 3600 )); then return 0; fi
+  echo "$now" > "$STATE/last-look" || { say "cannot record the last Substack look"; return 0; }
+  # Disable curlrc too: no cookies, credentials or redirects.
+  status="$(curl -q -sS --proto '=https' --max-time 30 -o "$OUT" -w '%{http_code}' \
+    "$pub/api/v1/archive?sort=new&limit=20" < /dev/null)"
+  rc=$?
+  if [ "$rc" != 0 ] || [ "$status" != 200 ]; then
+    say "Substack archive: ${status:-no answer} (curl $rc)"
+    return 0
+  fi
+  jq -es 'length == 1' "$OUT" >/dev/null 2>&1 ||
+    { say "Substack archive: invalid JSON (possibly HTML)"; return 0; }
+  jq -e '.posts | type == "array"' "$OUT" >/dev/null 2>&1 ||
+    { say "Substack archive: JSON without a posts list"; return 0; }
+  while IFS= read -r match; do
+    if ! jq -e '.url | strings | test("^https://[^/[:space:]]+[^[:space:]]*$")' <<<"$match" >/dev/null; then
+      say "$(jq -r .path <<<"$match"): no HTTPS canonical_url from Substack"
+      continue
+    fi
+    echo "$match" > "$OUT.body"
+    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/published" "$OUT.body" "$OUT")"
+    rm -f "$OUT.body"
+    say "$(jq -r .path <<<"$match") published; Oneiroi answered ${got% *}"
+  done < <(published_matches)
+}
+
+published_matches() {
+  # Both services give UTC instants. Compare fractions separately since
+  # jq's fromdateiso8601 only accepts whole seconds.
+  jq -c --slurpfile listed "$WORK/listed.json" '
+    def instant:
+      strings | capture("^(?<base>.*T[0-9:]+)(?<frac>\\.[0-9]+)?Z$")
+      | [( (.base + "Z") | fromdateiso8601 ), (("0" + (.frac // "")) | tonumber)];
+    [.posts[] | objects] as $posts
+    | $listed[0].to_watch[] | objects as $piece
+    | ([.draft_url | strings | capture("/(?<id>[0-9]+)/?([?#].*)?$").id][0]) as $id
+    | if $id then [$posts[] | select((.id | tostring) == $id)]
+      else [ $posts[] | select(.title != null and .title == $piece.title)
+             | select(try ((.post_date | instant) > ($piece.decided_at | instant)) catch false) ]
+      end
+    | select(length == 1) | {path: $piece.path, url: .[0].canonical_url}
+  ' "$OUT"
 }
 
 # A record's name: a digest of what identifies it.
 record_name() { printf '%s\n%s' "$1" "$2" | shasum -a 256 | cut -c1-40; }
-
-# The recorded drafts' identities, `[[path, decided_at], …]`, in a file.
-drafted_list() {
-  local f
-  for f in "$DRAFTED"/*.json; do [ -e "$f" ] && jq -c '[.path, .decided_at]' "$f" 2>/dev/null; done | jq -s . > "$WORK/drafted-list.json"
-  echo "$WORK/drafted-list.json"
-}
-
-published_list() {
-  local f
-  for f in "$PUBLISHED"/*.json "$PUBLISHED"/*.done; do [ -e "$f" ] && jq -c '.path' "$f" 2>/dev/null; done | jq -s . > "$WORK/published-list.json"
-  echo "$WORK/published-list.json"
-}
 
 # Each piece the run reports drafted that work/pieces.json gave it, by
 # path, recorded with the approval it was given; one with no usable
@@ -1125,71 +1211,6 @@ record_drafted() {
   done < "$OUT.items"
   rm -f "$OUT.items" "$WORK/drafted.json"
   return 0
-}
-
-# Each address the run found for a watched piece, saved by path and draft
-# address.
-record_published() {
-  local item path draft name
-  jq -c '.[]? | objects | select((.path | type == "string") and (.url | type == "string"))' "$WORK/published.json" 2>/dev/null > "$OUT.items" || : > "$OUT.items"
-  while read -r item; do
-    path="$(jq -r .path <<<"$item")"
-    draft="$(jq -r --arg p "$path" '[.to_watch[]? | objects | select(.path == $p)][0].draft_url // empty' "$WORK/pieces.json" 2>/dev/null)"
-    jq -e --arg p "$path" 'any(.to_watch[]? | objects; .path == $p)' "$WORK/pieces.json" > /dev/null 2>&1 || continue
-    name="$(record_name "$path" "$draft")"
-    jq -n --arg path "$path" --arg url "$(jq -r .url <<<"$item")" --arg d "$draft" '{path: $path, url: $url, draft_url: $d}' > "$OUT.record"
-    keep "$PUBLISHED/$name.json" "$OUT.record" || { rm -f "$OUT.record" "$OUT.items"; return 1; }
-    rm -f "$OUT.record"
-  done < "$OUT.items"
-  rm -f "$OUT.items" "$WORK/published.json"
-  return 0
-}
-
-# Reports owed: a recorded draft while that same approval is listed to
-# draft; a saved address while its piece is watched with that draft
-# address, dropped once accepted or no longer watched.
-report_pieces() {
-  local f path decided draft got status rc
-  for f in "$DRAFTED"/*.json; do
-    [ -e "$f" ] || continue
-    path="$(jq -r .path "$f" 2>/dev/null)"
-    decided="$(jq -r .decided_at "$f" 2>/dev/null)"
-    if ! jq -e --arg p "$path" --arg d "$decided" 'any(.to_draft[]; .path == $p and .decided_at == $d)' \
-      "$WORK/listed.json" > /dev/null 2>&1; then
-      rm -f "${f%.json}.reported"
-      continue
-    fi
-    [ -e "${f%.json}.reported" ] && continue
-    jq '{path, url} + (if .decided_at == "" then {} else {decided_at} end)' "$f" > "$OUT.body"
-    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/drafted" "$OUT.body" "$OUT")"
-    rm -f "$OUT.body"
-    status="${got% *}"
-    rc="${got#* }"
-    if never_left "$rc"; then say "$path drafted, but its report never left (curl $rc); it is reported again next time"; continue; fi
-    say "$path drafted; Oneiroi answered $status"
-    accepted "$status" && : > "${f%.json}.reported"
-  done
-  for f in "$PUBLISHED"/*.json "$PUBLISHED"/*.done; do
-    [ -e "$f" ] || continue
-    path="$(jq -r .path "$f" 2>/dev/null)"
-    draft="$(jq -r .draft_url "$f" 2>/dev/null)"
-    if ! jq -e --arg p "$path" --arg d "$draft" 'any(.to_watch[]; .path == $p and ((.draft_url // "") == $d))' \
-      "$WORK/listed.json" > /dev/null 2>&1; then
-      rm -f "$f"
-      continue
-    fi
-    # Accepted, and still listed by a list read before it was: left
-    # out until the list drops it.
-    case "$f" in *.done) continue ;; esac
-    jq '{path, url}' "$f" > "$OUT.body"
-    got="$(reader_api POST "/v1/residents/$ONEIROI_RESIDENT/reader/pieces/published" "$OUT.body" "$OUT")"
-    rm -f "$OUT.body"
-    status="${got% *}"
-    rc="${got#* }"
-    if never_left "$rc"; then say "$path published, but its report never left (curl $rc); it is reported again next time"; continue; fi
-    say "$path published; Oneiroi answered $status"
-    accepted "$status" && mv -f "$f" "${f%.json}.done"
-  done
 }
 
 scrape() {
@@ -1859,7 +1880,7 @@ case "${1:-}" in
   research) setup && sites && research ;;
   fetch) setup && fetch ;;
   digest) setup && sites && digest ;;
-  publish) setup && sites && publish ;;
+  publish) setup && sites && publish manual ;;
   route) setup && route ;;
   presence) setup && presence ;;
   *) echo "usage: reader.sh wait|send|scrape|research|fetch|digest|publish|route|presence|login [--closed] [profile]" >&2; exit 2 ;;

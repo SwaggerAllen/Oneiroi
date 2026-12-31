@@ -1,8 +1,8 @@
 defmodule Oneiroi.Seshat.Library.PieceReviews do
   @moduledoc """
   The writing gate's service (seshat#42): what waits for the witness's
-  review, his decision, what waits for the reader, and the reader's two
-  reports, the Substack draft it made and the URL once the witness
+  review, his decision, what waits for the reader, and the reader's
+  reports, the Substack draft it made or why it failed and the URL once the witness
   published it.
 
   A piece waits for review while its frontmatter says `status: review`
@@ -53,8 +53,11 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
             last: last(reviews[d.path])
           }
 
+    reviews = Map.drop(reviews, Enum.map(for_review, & &1.path))
+
     %{
       for_review: for_review,
+      not_drafted: out_in(reviews, docs, "not_drafted"),
       approved: out_in(reviews, docs, "approved"),
       drafted: out_in(reviews, docs, "drafted")
     }
@@ -86,9 +89,25 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
 
     %{
       to_draft: to_draft,
-      to_watch: for(p <- drafted, do: %{path: p.path, title: p.title, draft_url: p.draft_url})
+      to_watch:
+        for(
+          p <- drafted,
+          do: %{path: p.path, title: p.title, draft_url: p.draft_url, decided_at: p.decided_at}
+        )
     }
   end
+
+  @doc "The reader exhausted the tries for one approval."
+  def failed(resident_id, path, decided_at, reason, %Actor{} = actor),
+    do:
+      dispatch(%Commands.FailPieceDraft{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        path: path,
+        decided_at: decided_at,
+        reason: reason
+      })
 
   @doc "The reader made the Substack draft."
   def drafted(resident_id, path, draft_url, %Actor{} = actor),
@@ -152,7 +171,7 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
   defp out(r, docs) do
     doc = Enum.find(docs, &(&1.path == r.path))
 
-    %{
+    piece = %{
       path: r.path,
       title: doc && doc.title,
       state: r.state,
@@ -160,6 +179,10 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
       draft_url: r.draft_url,
       decided_at: r.decided_at
     }
+
+    if r.state == "not_drafted",
+      do: Map.merge(piece, Map.take(r, [:failed_reason, :failed_at])),
+      else: piece
   end
 
   defp none(path),

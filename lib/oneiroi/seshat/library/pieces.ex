@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Library.Pieces do
 
   def execute(%__MODULE__{pieces: pieces}, %Commands.DraftPiece{} = c) do
     cond do
-      Map.get(pieces, c.path) not in [:approved, :drafted] ->
+      not match?({:approved, _}, pieces[c.path]) and pieces[c.path] != :drafted ->
         {:error, Error.new(:seshat_not_approved, :seshat_pieces_draft_not_approved)}
 
       not (is_binary(c.draft_url) and Regex.match?(@url, c.draft_url)) ->
@@ -63,8 +63,44 @@ defmodule Oneiroi.Seshat.Library.Pieces do
     end
   end
 
+  def execute(%__MODULE__{pieces: pieces}, %Commands.FailPieceDraft{} = c) do
+    reason = c.reason
+
+    with true <- is_binary(c.decided_at),
+         {:ok, decided, _} <- DateTime.from_iso8601(c.decided_at),
+         {:ok, state, at} <- failure_target(pieces[c.path], reason),
+         :eq <- DateTime.compare(at, decided) do
+      cond do
+        state == :not_drafted ->
+          []
+
+        not noted?(reason) or String.length(reason) > 300 ->
+          {:error, Error.new(:seshat_draft_failure_invalid, :seshat_pieces_failure_reason)}
+
+        true ->
+          %Events.PieceDraftFailed{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            path: c.path,
+            decided_at: at,
+            reason: reason
+          }
+      end
+    else
+      _ -> {:error, Error.new(:seshat_draft_approval_mismatch, :seshat_pieces_failure_approval)}
+    end
+  end
+
+  defp failure_target({:approved, at}, _), do: {:ok, :approved, at}
+  defp failure_target({:not_drafted, at, reason}, reason), do: {:ok, :not_drafted, at}
+  defp failure_target(_, _), do: :error
+
+  def apply(%__MODULE__{} = s, %Events.PieceDraftFailed{} = e),
+    do: %{s | pieces: Map.put(s.pieces, e.path, {:not_drafted, e.decided_at, e.reason})}
+
   def apply(%__MODULE__{} = s, %Events.PieceReviewed{decision: "approve"} = e),
-    do: %{s | pieces: Map.put(s.pieces, e.path, :approved)}
+    do: %{s | pieces: Map.put(s.pieces, e.path, {:approved, e.at})}
 
   def apply(%__MODULE__{} = s, %Events.PieceReviewed{} = e),
     do: %{s | pieces: Map.put(s.pieces, e.path, :declined)}

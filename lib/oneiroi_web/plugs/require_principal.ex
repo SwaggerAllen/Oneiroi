@@ -85,9 +85,10 @@ defmodule OneiroiWeb.Plugs.RequirePrincipal do
   def adapter_path?("GET", ["v1", "residents", _id, "replies"]), do: true
   def adapter_path?("POST", ["v1", "residents", _id, "replies", _n, "sent"]), do: true
   # The writing gate (seshat#42): the reader's pieces, the draft it
-  # made, the URL once published; held to the `reader` role.
+  # made or failed to make, the URL once published; held to the `reader` role.
   def adapter_path?("GET", ["v1", "residents", _id, "reader", "pieces"]), do: true
   def adapter_path?("POST", ["v1", "residents", _id, "reader", "pieces", "drafted"]), do: true
+  def adapter_path?("POST", ["v1", "residents", _id, "reader", "pieces", "failed"]), do: true
   def adapter_path?("POST", ["v1", "residents", _id, "reader", "pieces", "published"]), do: true
   # The route registry (xenia#19): what to do route by route, and a run
   # of hers landed or failed; held to the `reader` role.

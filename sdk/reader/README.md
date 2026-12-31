@@ -95,8 +95,18 @@ Inside the reader, the same line again:
   copy into a new post on the resident's publication
   (`SUBSTACK_PUBLICATION` in reader.conf, which must also be on the
   correspondence allowlist) and leaves it a draft: it never presses
-  Publish. The witness publishes it on Substack; the next run sees it
-  live and gives Oneiroi the URL, which goes into the piece.
+  Publish. Each piece gets its own model run, at most once per check
+  and three times per approval. After three tries without a draft, the
+  reader reports why. The witness can check for an unfinished draft,
+  then approve again for three fresh tries or decline from the bell.
+
+  The witness publishes on Substack. While any drafts are waiting, the
+  reader checks the newest 20 public posts about once an hour without
+  a browser or model. The next look normally finds the post within
+  about an hour and gives Oneiroi its URL to write into the piece.
+  If Oneiroi refuses the URL, the reader must find it again on the
+  next look. Run `reader.sh publish` to draft within the same limit
+  and check immediately.
 
 - **Presence, when approved and due** (xenia#26). The likes, comments
   and restacks the witness approved on the presence review each go out

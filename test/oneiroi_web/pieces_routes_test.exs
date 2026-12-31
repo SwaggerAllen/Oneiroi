@@ -12,6 +12,7 @@ defmodule OneiroiWeb.PiecesRoutesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
 
@@ -65,7 +66,8 @@ defmodule OneiroiWeb.PiecesRoutesTest do
              ctx.reader |> as() |> get("/v1/residents/#{ctx.id}/waiting") |> json_response(200)
   end
 
-  test "review, a Substack draft, his Publish, the URL back in the piece", ctx do
+  test "11. approval time follows a Substack draft into to_watch, his Publish, the URL back in the piece",
+       ctx do
     path = "writing/weng.md"
 
     {:ok, _} =
@@ -133,6 +135,9 @@ defmodule OneiroiWeb.PiecesRoutesTest do
            })
            |> response(204)
 
+    assert %{"to_watch" => [%{"path" => ^path, "decided_at" => ^decided_at}]} =
+             reader_get(ctx, "reader/pieces")
+
     assert %{"drafted" => [%{"draft_url" => "https://lily.substack.com/publish/post/9"}]} =
              pieces =
              ctx.token |> as() |> get("/v1/residents/#{ctx.id}/pieces") |> json_response(200)
@@ -177,5 +182,141 @@ defmodule OneiroiWeb.PiecesRoutesTest do
              ctx.token |> as() |> get("/v1/residents/#{ctx.id}/pieces") |> json_response(200)
 
     assert_schema(pieces, "Pieces", OneiroiWeb.ApiSpec.spec())
+  end
+
+  @path "writing/flight.md"
+
+  defp reader_get(ctx, route),
+    do: as(ctx.reader) |> get("/v1/residents/#{ctx.id}/#{route}") |> json_response(200)
+
+  defp pieces(ctx),
+    do: as(ctx.token) |> get("/v1/residents/#{ctx.id}/pieces") |> json_response(200)
+
+  defp decide(ctx, decision) do
+    as(ctx.token)
+    |> post("/v1/residents/#{ctx.id}/pieces/review", %{
+      path: @path,
+      decision: decision,
+      note: "Read it."
+    })
+    |> response(204)
+  end
+
+  defp approve(ctx) do
+    Clock.Fake.advance(1)
+    decide(ctx, "approve")
+    %{"to_draft" => [%{"decided_at" => at}]} = reader_get(ctx, "reader/pieces")
+    %{path: @path, decided_at: at, reason: "The editor never loaded."}
+  end
+
+  defp fail_piece(ctx, report, status) do
+    as(ctx.reader)
+    |> post("/v1/residents/#{ctx.id}/reader/pieces/failed", report)
+    |> response(status)
+  end
+
+  defp failures(ctx) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("pieces-" <> ctx.id)
+    Enum.count(events, &String.ends_with?(&1.event_type, "PieceDraftFailed"))
+  end
+
+  defp bell(ctx),
+    do: Enum.filter(Oneiroi.Brain.needs_you(ctx.id), &(&1.kind == "piece_not_drafted"))
+
+  describe "a draft failure" do
+    setup ctx do
+      {:ok, _} =
+        Seshat.write(ctx.id, @path, "---\nstatus: review\n---\n# Flight\n\nBirds.", ctx.lily)
+
+      :ok
+    end
+
+    test "22. the bell offers another approval or decline after three tries", ctx do
+      report = approve(ctx)
+      fail_piece(ctx, report, 204)
+      assert %{"pieces" => []} = reader_get(ctx, "waiting")
+      assert %{"to_draft" => [], "to_watch" => []} = reader_get(ctx, "reader/pieces")
+      result = pieces(ctx)
+      assert_schema(result, "Pieces", OneiroiWeb.ApiSpec.spec())
+
+      assert %{
+               "not_drafted" => [%{"path" => @path, "failed_reason" => why, "failed_at" => at}],
+               "approved" => [],
+               "drafted" => [],
+               "for_review" => []
+             } = result
+
+      assert why == report.reason
+      assert {:ok, _, _} = DateTime.from_iso8601(at)
+      assert [%{ref: @path}] = bell(ctx)
+
+      assert Oneiroi.Brain.checkin_part(ctx.id, "needs_you") =~
+               "1 piece(s) the reader couldn't draft"
+
+      fresh = approve(ctx)
+      assert fresh.decided_at != report.decided_at
+      assert %{"not_drafted" => [], "approved" => [approved]} = pieces(ctx)
+      refute approved["failed_reason"]
+      assert bell(ctx) == []
+      fail_piece(ctx, fresh, 204)
+      decide(ctx, "decline")
+
+      assert %{"not_drafted" => [], "approved" => [], "for_review" => [], "drafted" => []} =
+               pieces(ctx)
+
+      assert bell(ctx) == []
+    end
+
+    test "22. a rewrite waiting for review is listed only there", ctx do
+      fail_piece(ctx, approve(ctx), 204)
+
+      {:ok, _} =
+        Seshat.write(ctx.id, @path, "---\nstatus: review\n---\n# Flight\n\nMore birds.", ctx.lily)
+
+      assert %{"for_review" => [%{"path" => @path}], "not_drafted" => []} = pieces(ctx)
+      assert bell(ctx) == []
+    end
+
+    test "23. only this pending approval can fail and only the same report is idempotent", ctx do
+      old = approve(ctx)
+      report = approve(ctx)
+      fail_piece(ctx, old, 422)
+      fail_piece(ctx, %{report | path: "writing/unknown.md"}, 422)
+      fail_piece(ctx, %{report | reason: ""}, 422)
+      assert failures(ctx) == 0
+      fail_piece(ctx, report, 204)
+      fail_piece(ctx, report, 204)
+      fail_piece(ctx, %{report | reason: "Different."}, 422)
+      assert failures(ctx) == 1
+
+      fresh = approve(ctx)
+
+      as(ctx.reader)
+      |> post("/v1/residents/#{ctx.id}/reader/pieces/drafted", %{
+        path: @path,
+        url: "https://example.org/publish/post/1"
+      })
+      |> response(204)
+
+      fail_piece(ctx, fresh, 422)
+      assert failures(ctx) == 1
+    end
+
+    test "24. a witness and another resident's reader cannot report a failure", ctx do
+      report = approve(ctx)
+      account = Fixtures.account!()
+      other = Fixtures.resident!(account)
+
+      {:ok, reader} =
+        AgathosDaimon.register_adapter(
+          other.id,
+          "scrape",
+          "reader",
+          Actor.new(:witness, account.id)
+        )
+
+      for token <- [ctx.token, reader], do: fail_piece(%{ctx | reader: token}, report, 404)
+      assert failures(ctx) == 0
+    end
   end
 end

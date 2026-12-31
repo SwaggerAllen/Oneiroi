@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.NeedsYou.Documents do
   list here: a kind marked for review waits for his decision
   (`piece_to_review`, in the kind's own words); a kind whose flow goes
   on to the reader's Substack draft waits on him again to publish it
-  (`piece_to_publish`). A kind added to the registry appears here with
+  (`piece_to_publish`) or reconsider it after three failed tries (`piece_not_drafted`). A kind added to the registry appears here with
   no change to this module.
   """
   @behaviour Oneiroi.Brain.NeedsYou.Source
@@ -25,13 +25,16 @@ defmodule Oneiroi.Brain.NeedsYou.Documents do
   # Publishing waits on him only where a flow goes on to a draft outside.
   defp publish_stage(flows) do
     if Enum.any?(flows, &(&1["then"] == "substack_draft")),
-      do: [%{kind: "piece_to_publish", screen: "inbox"}],
+      do: [
+        %{kind: "piece_to_publish", screen: "inbox"},
+        %{kind: "piece_not_drafted", screen: "inbox"}
+      ],
       else: []
   end
 
   @impl true
   def entries(resident_id) do
-    %{for_review: review, drafted: drafted} = Seshat.pieces(resident_id)
+    %{for_review: review, drafted: drafted, not_drafted: failed} = Seshat.pieces(resident_id)
 
     for(
       p <- review,
@@ -44,6 +47,16 @@ defmodule Oneiroi.Brain.NeedsYou.Documents do
         about: %{title: p.title, kind: p.kind, ask: p.ask}
       }
     ) ++
+      for(
+        p <- failed,
+        do: %Entry{
+          kind: "piece_not_drafted",
+          ref: p.path,
+          since: p.failed_at,
+          screen: "inbox",
+          about: %{title: p.title}
+        }
+      ) ++
       for p <- drafted do
         %Entry{
           kind: "piece_to_publish",

@@ -321,7 +321,7 @@ defmodule OneiroiWeb.LibraryJSON do
       )
 
     object(
-      [:for_review, :approved, :drafted],
+      [:for_review, :approved, :drafted, :not_drafted],
       %{
         for_review: %Schema{
           type: :array,
@@ -348,11 +348,19 @@ defmodule OneiroiWeb.LibraryJSON do
             )
         },
         approved: %Schema{type: :array, items: out},
-        drafted: %Schema{type: :array, items: out}
+        drafted: %Schema{type: :array, items: out},
+        not_drafted: %Schema{
+          type: :array,
+          items:
+            object(
+              out.required ++ [:failed_at, :failed_reason],
+              Map.merge(out.properties, %{failed_at: instant(), failed_reason: string()})
+            )
+        }
       },
       title: "Pieces",
       description:
-        "The writing gate (seshat#42): pieces marked for review, approved (the reader drafts) and drafted (publish on Substack)."
+        "The writing gate (seshat#42): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline)."
     )
   end
 end

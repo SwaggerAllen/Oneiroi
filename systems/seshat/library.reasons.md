@@ -198,6 +198,7 @@ be unpublished in the reader's own words if something goes wrong: the
 last step is a person's. The decision binds a version, by hash, because
 approving a piece and then publishing whatever it later became would
 make the approval mean nothing.
+Counting before each run bounds the cost even across restarts. A path can be approved again after a correction, so the limit belongs to the approval. A separate run gives each piece its own turn budget.
 
 ## seshat#43
 The reader and the writer have to agree about what a file is, or the
@@ -429,3 +430,4 @@ A run follows every write, so a run that raised failed the write that asked it a
 ## #10
 
 A draft made twice is a second post waiting on her publication, and a path alone is used again when a piece is rewritten and approved anew, so the approval's time is what tells one draft from the next. Reporting only while the same approval is listed keeps an old address off a new approval.
+The public list supplies the post number and address without a browser or model. Checking it hourly avoids paying for every five-minute wait. Rediscovery keeps one source of truth at the cost of up to an hour before retry and a missed report if the post has left the newest twenty.
