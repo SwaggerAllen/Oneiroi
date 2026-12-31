@@ -19,7 +19,7 @@ defmodule OneiroiWeb.ReaderController do
 
   tags(["reader"])
 
-  @reader_actions ~w(sites research answer failed digests answer_digest fail_digest pieces piece_drafted piece_published externals external_fetched external_failed)a
+  @reader_actions ~w(sites research answer failed digests answer_digest fail_digest pieces piece_failed piece_drafted piece_published externals external_fetched external_failed)a
 
   plug(:allowed)
   # The contract's switches (agathos-daimon#34), after the party check.
@@ -290,6 +290,36 @@ defmodule OneiroiWeb.ReaderController do
 
   def pieces(conn, %{"id" => id}), do: json(conn, Seshat.pieces_for_reader(id))
 
+  operation(:piece_failed,
+    summary: "The reader could not draft this approval after three tries",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the last failure", "application/json",
+       %Schema{
+         type: :object,
+         required: [:path, :decided_at, :reason],
+         properties: %{
+           path: %Schema{type: :string},
+           decided_at: %Schema{type: :string, format: :"date-time"},
+           reason: %Schema{type: :string, minLength: 1, maxLength: 300}
+         }
+       }},
+    responses: [no_content: "recorded", unprocessable_entity: "invalid failure or approval"]
+  )
+
+  def piece_failed(conn, %{"id" => id} = params) do
+    case Seshat.piece_draft_failed(
+           id,
+           params["path"],
+           params["decided_at"],
+           params["reason"],
+           actor_of(conn)
+         ) do
+      :ok -> send_resp(conn, 204, "")
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:piece_drafted,
     summary: "The reader made a Substack draft of an approved piece, at this URL",
     parameters: [id: [in: :path, type: :string]],
@@ -298,7 +328,15 @@ defmodule OneiroiWeb.ReaderController do
        %Schema{
          type: :object,
          required: [:path, :url],
-         properties: %{path: %Schema{type: :string}, url: %Schema{type: :string}}
+         properties: %{
+           path: %Schema{type: :string},
+           url: %Schema{type: :string},
+           decided_at: %Schema{
+             type: :string,
+             description:
+               "the approval the draft was made for, as `to_draft` listed it (seshat/library#11); accepted and not yet acted on"
+           }
+         }
        }},
     responses: [no_content: "recorded"]
   )
@@ -372,14 +410,23 @@ defmodule OneiroiWeb.ReaderController do
          type: :object,
          properties: %{
            summary: %Schema{type: :string},
-           items: %Schema{type: :array, items: %Schema{type: :object}}
+           items: %Schema{type: :array, items: %Schema{type: :object}},
+           compiled_at: %Schema{
+             type: :string,
+             description:
+               "when the reader saved this answer (UTC): the instant the file covers to and the day in its name, so the same answer sent again writes the same file (seshat/sources#2)"
+           }
          }
        }},
     responses: [ok: {"the file", "application/json", %Schema{type: :object}}]
   )
 
   def answer_digest(conn, %{"id" => id, "number" => n} = params) do
-    found = %{summary: params["summary"], items: List.wrap(params["items"])}
+    found = %{
+      summary: params["summary"],
+      items: List.wrap(params["items"]),
+      compiled_at: params["compiled_at"]
+    }
 
     case Seshat.answer_digest(id, integer(n), found, actor_of(conn)) do
       {:ok, path} -> json(conn, %{path: path})
@@ -469,6 +516,7 @@ defmodule OneiroiWeb.ReaderController do
               :failed,
               :answer_digest,
               :fail_digest,
+              :piece_failed,
               :external_fetched,
               :external_failed
             ]

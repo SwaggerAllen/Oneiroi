@@ -41,6 +41,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Brain.Tools.Verbs
   alias Oneiroi.Brain.Tools.Verbs.Rules
+  alias Oneiroi.Brain.Tools.WritingRoom
   alias Oneiroi.Subsystem.Registry
 
   alias Oneiroi.Kumbukumbu
@@ -324,7 +325,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp action_status(action, spec, turn, availability) do
     # A session's run lists its toolset alone (brain#224).
-    if coder_refused?(action, spec, turn) or
+    if coder_refused?(action, spec, turn) or room_refused?(action, spec, turn) or
          Sessions.hidden?(Map.get(availability, :session), action.key) or
          decision_off_surface?(action, turn, Map.get(availability, :session)) do
       :hidden
@@ -670,8 +671,17 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
       {:refused, words, entry} ->
         action = Toolkit.action_handler(entry.key)
-        identify(action, spec(entry.key))
-        verb_repeated(name, turn, words, args)
+        spec = spec(entry.key)
+        identify(action, spec)
+
+        # A room's refusal comes before her arguments' (dioscuri#23): a
+        # call it refuses is never sent back to be mended.
+        if room_refused?(action, spec, turn) do
+          mark(:refused)
+          {:refused, Toolkit.not_done() <> WritingRoom.refusal(action)}
+        else
+          verb_repeated(name, turn, words, args)
+        end
 
       {:refused, words} ->
         verb_repeated(name, turn, words, args)
@@ -948,6 +958,9 @@ defmodule Oneiroi.Brain.Tools.Runtime do
       runner_write_refused?(action, spec, turn) ->
         Toolkit.not_done() <> "the runner rule reserves this write for the resident's own turn."
 
+      room_refused?(action, spec, turn) ->
+        Toolkit.not_done() <> WritingRoom.refusal(action)
+
       true ->
         nil
     end
@@ -960,6 +973,10 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     do: action.runner != :allow and SurfaceKind.kind_of(turn) == :runner
 
   defp runner_write_refused?(_action, _spec, _turn), do: false
+
+  # Her writing room (dioscuri#23): the token's adapter, never the request.
+  defp room_refused?(action, spec, turn),
+    do: Map.get(turn, :room, false) and WritingRoom.refused?(action, spec.kind)
 
   defp role_refusal(%Spec{triage: nil}, _id), do: nil
 
@@ -983,9 +1000,52 @@ defmodule Oneiroi.Brain.Tools.Runtime do
         {words, updated}
 
       {:run, _, _, _} ->
-        ran(action.key, arguments, turn, uses)
+        case stale_turn(action, args, turn) do
+          nil ->
+            ran(action.key, arguments, turn, uses)
+
+          words ->
+            mark(:refused)
+            {words, turn}
+        end
     end
   end
+
+  # A queue write from a work run's turn (sunna/work#13, brain/queue#11): checked
+  # against the run it carries first, the step's lease renewed and the run
+  # read from her work stream, and refused naming the run when the turn
+  # is stale; a promotion that names its step is that step's write too.
+  # Reads, and turns with no run, are never checked.
+  #
+  # A passed deadline holds the value below any monotonic reading that
+  # `Oneiroi.Brain.Turn.Lease.passed/0` names (that subsystem is not one
+  # this one may call, so the value is written here too); 0 would put it
+  # far in the future, the monotonic clock being negative.
+  @lease_passed -9_223_372_036_854_775_808
+  defp stale_turn(action, args, turn) do
+    refs = Map.get(turn, :wake_refs) || %{}
+
+    with run when is_binary(run) <- refs[:work_run] || refs["work_run"],
+         true <- run_write?(action, args),
+         {:error, e} <- Oneiroi.Sunna.work_turn_check(turn.resident_id, refs, turn.turn_ref) do
+      # The lease gone or marked: the turn's deadline passed at once, for
+      # good, so it starts no further call before its session stops it.
+      with deadline when is_reference(deadline) <- Map.get(turn, :lease),
+           true <- e.kind in [:sunna_work_turn_lease_lost, :sunna_work_turn_stop_asked],
+           do: :atomics.put(deadline, 1, @lease_passed)
+
+      Toolkit.not_done() <> ((e.details || [])[:named] || e.meaning || to_string(e.kind))
+    else
+      _through -> nil
+    end
+  end
+
+  defp run_write?(%{family: "queue"} = action, _args), do: spec(action.key).kind == :write
+
+  defp run_write?(%{family: "household", action: "promote"}, args),
+    do: is_binary(args["act"]) and args["act"] != ""
+
+  defp run_write?(_action, _args), do: false
 
   @doc "The canonical identity to name when a stop drops a call."
   def call_label(family, raw) do
@@ -1087,20 +1147,38 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp record_reach(_turn, nil), do: :ok
 
+  # The reach's record comes after the call's work, its answer already
+  # given (brain/tools#20): recorded with the read copy late is recorded, and a
+  # record that failed is logged, never the call's failure.
   defp record_reach(turn, action) do
     ref = Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
 
-    Kumbukumbu.record_context(
-      turn.resident_id,
-      turn.session_key,
-      turn.turn_ref,
-      [],
-      turn.resident,
-      reach_evidence: %{
-        append: Map.put(action, :capture_id, ref),
-        fallback: Toolkit.reach_context_incomplete(turn.slug)
-      }
-    )
+    case Kumbukumbu.record_context(
+           turn.resident_id,
+           turn.session_key,
+           turn.turn_ref,
+           [],
+           turn.resident,
+           reach_evidence: %{
+             append: Map.put(action, :capture_id, ref),
+             fallback: Toolkit.reach_context_incomplete(turn.slug)
+           }
+         ) do
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning(
+          "brain: a tool call's reach was not recorded",
+          [component: "brain"] ++
+            if(match?(%{kind: _, site: _}, reason), do: Oneiroi.Error.metadata(reason), else: [])
+        )
+
+        :ok
+
+      _recorded ->
+        :ok
+    end
   end
 
   defp apply_turn_update({:turn_update, words, turn}, _original), do: {words, turn}
@@ -1886,13 +1964,30 @@ defmodule Oneiroi.Brain.Tools.Runtime do
       mark(:failed)
       failure = Error.caught(:brain_tool_raised, :brain_tools_tool_raised, exception, tool: name)
 
+      # The exception's class and its stack (brain/tools#20), never its message
+      # or the call's arguments, which can hold private words.
       Logger.error(
         "brain: a tool raised in its handler",
         error_kind: failure.kind,
-        error_site: failure.site
+        error_site: failure.site,
+        error_class: inspect(exception.__struct__),
+        error_stack: Exception.format_stacktrace(__STACKTRACE__)
       )
 
+      raised_answer(name, match?(%Spec{kind: :write}, spec(name)))
+  end
+
+  # A tool that writes may have written before it raised, so its answer
+  # never opens "Not done:", which means nothing was done (brain#10): it
+  # says whether anything changed isn't known. One that only reads did
+  # nothing, and says so.
+  @doc false
+  def raised_answer(name, true),
+    do:
+      "It isn't known whether #{name} changed anything: it failed inside the platform after it started, not by anything you did, and it is logged for the platform's team. Read what it was writing before trying again."
+
+  def raised_answer(name, false),
+    do:
       Toolkit.not_done() <>
         "the tool #{name} failed inside the platform, not by anything you did; it is logged for the platform's team. Carry on without it."
-  end
 end

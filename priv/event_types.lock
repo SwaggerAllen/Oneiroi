@@ -469,6 +469,7 @@ Elixir.Oneiroi.Seshat.Events.NounHistoryWritten Oneiroi.Seshat.Events.NounHistor
 Elixir.Oneiroi.Seshat.Events.OracleAnswered Oneiroi.Seshat.Events.OracleAnswered
 Elixir.Oneiroi.Seshat.Events.OracleDispatched Oneiroi.Seshat.Events.OracleDispatched
 Elixir.Oneiroi.Seshat.Events.OracleFailed Oneiroi.Seshat.Events.OracleFailed
+Elixir.Oneiroi.Seshat.Events.PieceDraftFailed Oneiroi.Seshat.Events.PieceDraftFailed
 Elixir.Oneiroi.Seshat.Events.PieceDrafted Oneiroi.Seshat.Events.PieceDrafted
 Elixir.Oneiroi.Seshat.Events.PiecePublished Oneiroi.Seshat.Events.PiecePublished
 Elixir.Oneiroi.Seshat.Events.PieceReviewed Oneiroi.Seshat.Events.PieceReviewed
@@ -506,6 +507,7 @@ Elixir.Oneiroi.Sunna.Events.DateRemoved Oneiroi.Sunna.Events.DateRemoved
 Elixir.Oneiroi.Sunna.Events.DateSet Oneiroi.Sunna.Events.DateSet
 Elixir.Oneiroi.Sunna.Events.DayOpened Oneiroi.Sunna.Events.DayOpened
 Elixir.Oneiroi.Sunna.Events.FreeTimeFailed Oneiroi.Sunna.Events.FreeTimeFailed
+Elixir.Oneiroi.Sunna.Events.FreeTimeMissed Oneiroi.Sunna.Events.FreeTimeMissed
 Elixir.Oneiroi.Sunna.Events.FreeTimeOnceAdded Oneiroi.Sunna.Events.FreeTimeOnceAdded
 Elixir.Oneiroi.Sunna.Events.FreeTimePlanned Oneiroi.Sunna.Events.FreeTimePlanned
 Elixir.Oneiroi.Sunna.Events.FreeTimeRan Oneiroi.Sunna.Events.FreeTimeRan

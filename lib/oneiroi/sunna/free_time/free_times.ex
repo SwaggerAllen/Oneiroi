@@ -58,7 +58,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
         cost_nanos: cost
       }
 
-      with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+      with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
     end
   end
 
@@ -114,7 +114,7 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: reason
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command), do: :ok
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)), do: :ok
   end
 
   @doc """
@@ -277,19 +277,31 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
              # which is nothing to hide until hands exist (P26).
              private: true
            ),
-         _ <- Wake.log_run(resident_id, "free_time", [%{kind: "run", day: day, label: slot}]),
+         # The slot's wake (sunna/free_time#3) keeps its id, and the first
+         # turn's result passes through it, so a turn that fails marks it
+         # failed, as a letter's wake does; one that outlasts its wait is
+         # no failure. A log that fails gives no id, and her slot still
+         # opens.
+         wake_id =
+           wake_id(
+             Wake.log_run(resident_id, "free_time", [%{kind: "run", day: day, label: slot}])
+           ),
          {:ok, result} <-
            ran_on(
-             Wake.wake(
+             Wake.log_fail(
                resident_id,
-               key,
-               Nisaba.render_prompt!("free_time", %{
-                 name: row.name,
-                 budget: budget_words(resident_id)
-               }),
-               :free_time,
-               surface_kind: :free_time,
-               surface_additions: additions
+               wake_id,
+               Wake.wake(
+                 resident_id,
+                 key,
+                 Nisaba.render_prompt!("free_time", %{
+                   name: row.name,
+                   budget: budget_words(resident_id)
+                 }),
+                 :free_time,
+                 surface_kind: :free_time,
+                 surface_additions: additions
+               )
              )
            ) do
       recorded = record_free_time(resident_id, {day, slot}, key, nil, actor)
@@ -304,6 +316,9 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
         record_free_time(resident_id, {day, slot}, nil, failure, actor)
     end
   end
+
+  defp wake_id({:ok, wake_id}), do: wake_id
+  defp wake_id(_failed), do: nil
 
   @doc """
   Turn `n` of a free-time pass (sunna#26): woken again in its own
@@ -412,9 +427,14 @@ defmodule Oneiroi.Sunna.FreeTime.FreeTimes do
       reason: failure && Atom.to_string(failure.kind)
     }
 
-    with {:ok, _} <- Commands.schedule_dispatch_sited(command),
+    with {:ok, _} <- recorded(Commands.schedule_dispatch_sited(command)),
          do: if(key, do: :ok, else: {:error, failure})
   end
+
+  # A record recorded late is recorded (sunna/free_time#5): its read copy
+  # catches up, and reading it as failed would run the slot again.
+  defp recorded({:error, %{cause: :consistency_timeout}}), do: {:ok, []}
+  defp recorded(other), do: other
 
   @doc "Whether the free-time line is set and spent: nothing left this period."
   def spent?(resident_id) do

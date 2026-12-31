@@ -262,6 +262,7 @@ defmodule OneiroiWeb.ContractTest do
     {"GET", "/v1/residents/:id/reader/pieces"},
     {"POST", "/v1/residents/:id/reader/pieces/drafted"},
     {"POST", "/v1/residents/:id/reader/pieces/published"},
+    {"POST", "/v1/residents/:id/reader/pieces/failed"},
     {"GET", "/v1/residents/:id/reader/presence"},
     {"POST", "/v1/residents/:id/reader/presence/:number/claim"},
     {"POST", "/v1/residents/:id/reader/presence/:number/sent"},
@@ -941,7 +942,7 @@ defmodule OneiroiWeb.ContractTest do
              json_response(conn, 401)
   end
 
-  test "a session the store cannot open answers 503 with a retry, not 401", ctx do
+  test "a session recorded with its read copy late answers 503 with a retry, not 401", ctx do
     restore = fn -> Application.delete_env(:commanded, :dispatch_consistency_timeout) end
     on_exit(restore)
     Application.put_env(:commanded, :dispatch_consistency_timeout, 0)
@@ -951,7 +952,7 @@ defmodule OneiroiWeb.ContractTest do
       |> put_req_header("origin", origin())
       |> post("/v1/session", %{email: ctx.account.email, password: Fixtures.password()})
 
-    assert %{"error" => %{"kind" => "gaia_session_unavailable"}} = json_response(conn, 503)
+    assert %{"error" => %{"kind" => "gaia_session_not_ready"}} = json_response(conn, 503)
     assert get_resp_header(conn, "retry-after") == ["5"]
 
     # The retry the header asks for opens one, and waits on the projector

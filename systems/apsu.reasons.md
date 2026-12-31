@@ -398,6 +398,8 @@ design: it is the record that outlives the retention. Its rows are
 small and fixed in shape, so it grows by the job rate alone; when its
 size matters, its own retention is a new decision.
 
+Text until PR #562.
+
 What readers see after the retention is stated in the decision
 because each reader was written when nothing was ever removed. The
 regression sweep, the work loop's liveness check, the backfill, the
@@ -752,6 +754,9 @@ The pool drops a connection held past fifteen seconds, and what it counts is the
 
 A notice that said only "the queue changed" made every page read every queue read again, so one backlog move read the overview, the triage counts, the plugins, every task page and the backlog itself, and the page that made the move read them twice, once for its own answer and once for its own notice. Naming the part changed lets a page read only the reads that carry it, and the revision lets it skip a notice of its own write, whose answer it already holds. The list is closed and unknown names read everything because reading too much costs time, while reading too little shows a stale page.
 
+## #99
+
+Commanded appends a command's events before it waits for the read copies, so a consistency timeout means the command was recorded. Every router answered it as a failure, in words that said the command had not been recorded and invited a retry: a resident sent the same write again and got a duplicate, and learned to distrust answers that were true. Making late a kind of its own in the shared router, rather than in each caller, fixes the class at once, and making `late/1` required means a router added later cannot forget it. Keeping it an error means a caller nobody updated still stops, and stops saying the truth, where a success with no events would let it read a copy that lacks what it just wrote. The catch-all's old words were false for its other half too: an execution timeout stops the caller's wait, not the aggregate's process, which goes on and may record the command, so the only true thing to say is that it may have been recorded. Plain dispatch outside the router is where the timeout went unhandled, so the places allowed it are named, and a test holds them. Reading the events back by the command's own id, rather than guessing them from the aggregate's state or the read copy, gives a caller that needs a number the same events an on-time dispatch would, even when another command on the stream landed in between; the read copy is the thing that is late, so a row read straight after is waited for, and the wait is bounded so a copy that never catches up still ends in the truthful late answer.
 ## #100
 
 The witness could not tell from the release pull request what a release would carry (the witness, 2026-12-30, asking for task numbers and names): its body said only that the platform opened it, and the merge commits name branches, not tasks. The queue already records which task holds each pull request, on the PR slot, on the merge review it was attached to and on the release step, so the changelog reads that record instead of guessing from branch names, which name no task reliably. The read is an ops read because the workflow runs outside the platform with no member's session, and the ops token is the one credential that reads the platform without reaching any member's content (apsu#30); it returns titles and numbers alone so a list meant for a public pull request carries nothing else. A step's artifact is matched in any spelling because the old rows were never respelled (sunna#212) and a review attached by its address stores the address. A changelog that fails must never hold a release, so its workflow gates nothing and degrades to an ungrouped list rather than writing nothing.
@@ -759,3 +764,29 @@ The witness could not tell from the release pull request what a release would ca
 ## #101
 
 Every reader split a stored citation at its first `@`. An address with an `@` in its path (`https://example.com/notes/@lily/today@fed4321`) was read at the revision `lily/today@fed4321`, and a server-qualified house citation (`house/strut@<server>:doc/a.md`) at `<server>:doc/a.md`, while the client's reader, through the grammar, read no pin from the address: the screen showed a revision nobody wrote. A pin is only ever written last (`Oneiroi.Ref.pinned/2`), so the last `@` is the only one that can start it, and asking that what follows be a commit keeps every other `@` in the value. One function per side, held to one table, keeps the two readings from drifting again.
+
+## #102
+
+Four subscriptions whose handlers had been renamed or removed kept their rows, each read as the whole log behind, so the lag read showed four subscriptions far behind during an incident that had its own cause, and an operator had to establish by hand that no code ran under those names. Only the change that removes a name knows the name is gone; a later sweep would have to tell a row of a removed handler from one of a handler that is merely off, such as a rebuild not yet started (kumbukumbu#129).
+
+## #103
+
+Ninety days was too long. The job table had grown to 520,851 completed
+rows and 374 MB, and the metrics poll reads it in full on every pass,
+so its cost grew with every day of retention. Thirty days in Oban's
+table, then sixty in the archive, is the witness's choice of
+2026-12-31: a finished job stays fully readable for a month, and the
+record of what ran and how it ended, with nothing of what it ran on,
+outlives it by two more months rather than for ever. apsu#74's
+reasons for the archive, its shape and its bounded batches hold
+unchanged.
+
+The archive's days are counted from the job's finishing instant, not
+from when the pass archived it, so a job leaves the archive at the same
+age whether the pass ran on time or caught up late, and the whole span
+a job is kept is one sum of the two settings. The archive's deletion
+reads its rows by that instant alone, so it has an index of its own;
+the worker-and-instant index leads with the worker and cannot serve a
+pass that finds nothing to delete without reading the whole archive.
+The deletion is bounded apart from the move so a backlog of either
+never starves the other.

@@ -233,7 +233,7 @@ defmodule Oneiroi.SimaQian.GiteaTest do
     GiteaQueue.moving(true)
     on_exit(fn -> GiteaQueue.moving(false) end)
 
-    assert {:error, %{kind: :sima_qian_gitea_unavailable}} =
+    assert {:error, %{kind: :sima_qian_repos_moving}} =
              Repos.Gitea.write(
                {:resident, ctx.wren},
                [{:create, "a.md", "a"}],

@@ -100,7 +100,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
          :ok <- noted(note),
          :ok <- readable(seeds),
          {:ok, [%{number: n}]} <-
-           ThemeRouter.dispatch_sited(%Commands.ProposeTheme{
+           ThemeRouter.dispatch_recorded(%Commands.ProposeTheme{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -118,7 +118,7 @@ defmodule Oneiroi.Seshat.Library.Theme do
     with :ok <- noted(note),
          {:ok, p} <- proposal(resident_id, number),
          {:ok, _} <-
-           ThemeRouter.dispatch_sited(%Commands.AnswerTheme{
+           ThemeRouter.dispatch_recorded(%Commands.AnswerTheme{
              actor: actor,
              at: Clock.now(),
              id: resident_id,

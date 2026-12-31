@@ -554,6 +554,25 @@ defmodule Oneiroi.Sunna do
     do: Work.step_run_end(id, run_id, turn, result)
   )
 
+  @doc "Starts a work run's turn as it begins (sunna/work#13): the holder, the step's lease, the start; `{:ok, lease_seconds}` or the refusal, named."
+  defexport(work_turn_start(id, refs, turn_ref), do: Work.work_turn_start(id, refs, turn_ref))
+
+  @doc "The session's own work for a refused work turn's start (sunna/work#13)."
+  defexport(work_turn_refused(id, refs, error), do: Work.work_turn_refused(id, refs, error))
+
+  @doc "Releases a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_release(resident_id, turn_ref),
+    do: Work.work_turn_release(resident_id, turn_ref)
+  )
+
+  @doc "Renews a work turn's lease by its ref (sunna/work#13)."
+  defexport(work_turn_renew(resident_id, turn_ref),
+    do: Work.work_turn_renew(resident_id, turn_ref)
+  )
+
+  @doc "Whether a queue write from a work run's turn goes through (sunna/work#13)."
+  defexport(work_turn_check(id, refs, turn_ref), do: Work.work_turn_check(id, refs, turn_ref))
+
   @doc "The live plugin run a conversation of hers holds (sunna/queue#39), or nil."
   defexport(step_run_for_session(resident_id, session_key),
     do: Work.step_run_for_session(resident_id, session_key)
@@ -1656,11 +1675,30 @@ defmodule Oneiroi.Sunna do
     do: Schedules.remove_date(resident_id, number, actor)
   )
 
-  @doc "The latest free-time runs, newest first, each with its day, slot, outcome and the conversation it opened (sunna#25)."
+  @doc "The latest free-time runs, newest first, each with its day, slot, outcome and the conversation it opened (sunna/free_time#4), misses included."
   @spec free_time_history(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.FreeTimeRun.t()]
   defexport(free_time_history(resident_id, limit),
     do: Scope.resident(resident_id, fn -> Store.free_time_history(limit) end)
   )
+
+  @doc "The last free-time run that ran, misses aside, or nil (sunna/free_time#3): what the free-time heartbeat reads."
+  @spec free_time_last_ran(String.t()) :: Oneiroi.Sunna.Store.FreeTimeRun.t() | nil
+  defexport(free_time_last_ran(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.free_time_last_ran() end)
+  )
+
+  @doc "The missed free-time slots whose day is one of the last `days` local days, today included, latest due first (sunna/free_time#3)."
+  @spec free_time_missed(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.FreeTimeRun.t()]
+  defexport free_time_missed(resident_id, days) do
+    from =
+      resident_id
+      |> Schedules.local_now()
+      |> DateTime.to_date()
+      |> Date.add(-(days - 1))
+      |> Date.to_iso8601()
+
+    Scope.resident(resident_id, fn -> Store.free_time_missed_from(from) end)
+  end
 
   @doc "The latest rounds, newest first, each with its day, slot, outcome and the conversation it ran in (sunna#39)."
   @spec rounds(String.t(), pos_integer()) :: [Oneiroi.Sunna.Store.Round.t()]

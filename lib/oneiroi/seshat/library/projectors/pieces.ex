@@ -24,8 +24,19 @@ defmodule Oneiroi.Seshat.Library.Projectors.Pieces do
         draft_url: nil,
         drafted_at: nil
       },
-      on_conflict: {:replace, [:state, :note, :hash, :decided_at, :draft_url, :drafted_at]},
+      on_conflict:
+        {:replace,
+         [:state, :note, :hash, :decided_at, :draft_url, :drafted_at, :failed_reason, :failed_at]},
       conflict_target: [:resident_id, :path]
+    )
+  end)
+
+  fold(%Events.PieceDraftFailed{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :failed,
+      from(p in PieceReview, where: p.resident_id == ^e.id and p.path == ^e.path),
+      set: [state: "not_drafted", failed_reason: e.reason, failed_at: e.at]
     )
   end)
 

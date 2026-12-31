@@ -24,8 +24,20 @@ export const PAGES = [
 ] as const;
 export type Page = (typeof PAGES)[number];
 
-/** The stack's top as a page: the root, a named page, an edit of one identity file, or one bookmark (`memory/<n>`). */
-export function soulPage(path: string): { page: 'root' } | { page: Page } | { page: 'edit'; file: string } | { page: 'bookmark'; number: number } {
+/**
+ * The stack's top as a page: the root, a named page, an edit of one
+ * identity file, one bookmark (`memory/<n>`), a turn's learning record
+ * (`memory/turn/<turn_ref>`, client#54) or the cutover record
+ * (`memory/cutover`, client#56).
+ */
+export function soulPage(
+  path: string,
+): { page: 'root' } | { page: Page } | { page: 'edit'; file: string } | { page: 'bookmark'; number: number } | { page: 'turn'; turnRef: string } | { page: 'cutover' } {
+  if (path === 'memory/cutover') return { page: 'cutover' };
+  if (path.startsWith('memory/turn/')) {
+    const turnRef = path.slice(12);
+    return turnRef ? { page: 'turn', turnRef } : { page: 'root' };
+  }
   if (path.startsWith('memory/')) {
     const n = Number(path.slice(7));
     return Number.isInteger(n) && n > 0 ? { page: 'bookmark', number: n } : { page: 'root' };

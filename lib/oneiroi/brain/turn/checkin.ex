@@ -81,19 +81,66 @@ defmodule Oneiroi.Brain.Turn.Checkin do
     end
   end
 
+  # Today's standing slots, a line each, then the slots missed since
+  # yesterday that no line above shows (sunna/free_time#3). A slot whose
+  # due instant has come with nothing recorded is never called missed:
+  # only a row is a miss.
   defp free_time(resident_id) do
-    case Sunna.today(resident_id).free_times do
+    today = Sunna.today(resident_id)
+    now = Clock.now()
+
+    slots =
+      case today.free_times do
+        [] ->
+          "# Free time\n\nNo free time is set."
+
+        slots ->
+          Enum.join(
+            ["# Free time\n\nToday's slots:" | Enum.map(slots, &slot_line(&1, now))],
+            "\n"
+          )
+      end
+
+    shown = MapSet.new(today.free_times, &{today.day, &1.time})
+
+    case resident_id
+         |> Sunna.free_time_missed(2)
+         |> Enum.reject(&MapSet.member?(shown, {&1.day, &1.slot}))
+         |> Enum.sort_by(&{DateTime.to_unix(&1.at, :microsecond), &1.slot}) do
       [] ->
-        "# Free time\n\nNo free time is set."
+        slots
 
-      slots ->
-        lines =
-          Enum.map(slots, fn
-            %{time: time, today: nil} -> "- #{time}: still ahead"
-            %{time: time, today: outcome} -> "- #{time}: #{outcome}"
-          end)
+      missed ->
+        slots <>
+          "\n\nMissed since yesterday: " <> Enum.map_join(missed, "; ", &missed_item/1) <> "."
+    end
+  end
 
-        Enum.join(["# Free time\n\nToday's slots:" | lines], "\n")
+  defp slot_line(%{time: time, today: nil, due: due}, now) do
+    if DateTime.compare(due, now) == :gt,
+      do: "- #{time}: still ahead",
+      else: "- #{time}: due, nothing recorded yet"
+  end
+
+  defp slot_line(%{time: time, today: outcome}, _now), do: "- #{time}: #{outcome}"
+
+  # `2026-12-25 16:00 (one-off; it began, and no end was recorded)`.
+  defp missed_item(%{day: day, slot: slot, outcome: outcome}) do
+    {time, once} =
+      case slot do
+        "once " <> time -> {time, ["one-off"]}
+        time -> {time, []}
+      end
+
+    why =
+      case outcome do
+        "missed: " <> reason -> [reason]
+        _missed -> []
+      end
+
+    case once ++ why do
+      [] -> "#{day} #{time}"
+      notes -> "#{day} #{time} (#{Enum.join(notes, "; ")})"
     end
   end
 
@@ -179,6 +226,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
   defp waiting_label("reply_to_send"), do: "approved reply(s) to send"
   defp waiting_label("ask"), do: "ask(s) to answer"
   defp waiting_label("piece_to_review"), do: "piece(s) to review"
+  defp waiting_label("piece_not_drafted"), do: "piece(s) the reader couldn't draft"
   defp waiting_label("piece_to_publish"), do: "drafted piece(s) to publish"
   defp waiting_label("plugin_proposal"), do: "plugin proposal(s) of hers to answer"
   defp waiting_label("kind_gate_proposal"), do: "kind gate proposal(s) of hers to answer"
@@ -229,7 +277,7 @@ defmodule Oneiroi.Brain.Turn.Checkin do
 
   def settled(%{status: "failed"} = d),
     do:
-      "# Digest\n\nDigest ##{d.number} could not be compiled: #{cut(d.reason)}. digest (action: \"ask\") asks again."
+      "# Digest\n\nDigest ##{d.number} failed: #{cut(d.reason)}. digest (action: \"ask\") asks again."
 
   defp ask_digest(resident_id) do
     with {:ok, row} <- Oneiroi.AgathosDaimon.fetch(resident_id),

@@ -168,7 +168,11 @@ defmodule Oneiroi.Brain.Turn do
        "a turn's tool-call records could not be kept; the turn went on as it would have, and the view says the record is missing (kumbukumbu#257)",
        remedy: "the platform's; the log line carries the cause, never the words"},
       {:brain_session_busy, "the session is running another turn",
-       remedy: "wait for the session to be free and deliver the same check-in run"},
+       remedy:
+         "wait for the session to be free and deliver the same check-in run, or the same work run's turn (sunna/work#13)"},
+      {:brain_turn_lease_lost,
+       "a work turn was stopped because its step's lease could not be kept (sunna/work#13): it ran out, was lost, or the check asked the turn to stop",
+       remedy: "nothing to do: the work line's check carries the run once the lease is gone"},
       {:brain_session_unavailable, "the session's process could not be started",
        remedy: "retry the message; the log line carries the cause"}
     ]

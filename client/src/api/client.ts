@@ -90,6 +90,7 @@ import type {
   TrussRetried,
   RetrievalCount,
   TurnLearning,
+  CutoverRecord,
   ScheduleToday,
   Session,
   Tag,
@@ -122,12 +123,25 @@ import type {
 export class RequestFailed extends Error {
   readonly status: number;
   readonly error: ApiError | null;
+  /**
+   * The command was recorded and the server's read copy had not caught up
+   * (a `*_recorded_late` kind, conventions §8): not a failure, so it is
+   * said as recorded, and sending it again would repeat it.
+   */
+  readonly recorded: boolean;
 
   constructor(status: number, error: ApiError | null) {
-    super(error?.meaning ?? `request failed with ${status}`);
+    const recorded = isRecordedLate(error);
+    super(recorded ? `Recorded: ${error?.meaning ?? 'it was recorded'}. ${error?.remedy ?? ''}`.trim() : (error?.meaning ?? `request failed with ${status}`));
     this.status = status;
     this.error = error;
+    this.recorded = recorded;
   }
+}
+
+/** Whether an error answer means recorded, its read copy late (a kind ending `_recorded_late`). */
+export function isRecordedLate(error: Pick<ApiError, 'kind'> | null | undefined): boolean {
+  return typeof error?.kind === 'string' && error.kind.endsWith('_recorded_late');
 }
 
 /**
@@ -152,6 +166,7 @@ export class RequestTimedOut extends Error {
 export function whyFailed(error: unknown): string {
   if (error instanceof RequestTimedOut) return `the server did not answer within ${Math.round(error.ms / 1000)} seconds`;
   if (error instanceof RequestFailed) {
+    if (error.recorded) return error.message;
     if (error.status >= 500) return `the server answered with an error (${error.status})`;
     return error.error?.meaning ?? `the server refused it (${error.status})`;
   }
@@ -509,6 +524,8 @@ export interface HouseMember {
   kind: 'witness' | 'resident';
   id: string;
   name: string;
+  /** The words a mention of this member may use, in order of preference (gaia#89): a resident's slug then her name; a witness's name then his name-folder. */
+  handles?: string[];
   joined_at: string;
   signed_version: number | null;
 }
@@ -887,7 +904,7 @@ export interface WorkUnread {
   seen: Record<string, string>;
 }
 
-/** The reply's answer: in a task's thread, a note that a mention there wakes nobody (seshat#133). */
+/** The reply's answer: its number, and the server's note when a mention in it woke nobody, and why (seshat/turns#3). */
 export interface ReplyAnswer {
   number: number;
   note?: string;
@@ -1428,8 +1445,8 @@ export const api = {
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),
   residentThreadReply: (residentId: string, thread: string, content: string) => call<unknown>('POST', `/v1/residents/${residentId}/threads/replies`, { thread, content }),
   householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; task?: number; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
-    call<{ path: string }>('POST', '/v1/household/posts', post),
-  householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number }>('POST', '/v1/household/votes', { thread, vote, content }),
+    call<{ path: string; note?: string }>('POST', '/v1/household/posts', post),
+  householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number; note?: string }>('POST', '/v1/household/votes', { thread, vote, content }),
   /** A react on a house thread's post (seshat#160): it moves no unread count and adds no reply. */
   householdReact: (thread: string, post: 'trunk' | number, glyph: string) => call<HouseReactAnswer>('POST', '/v1/household/reacts', { thread, post, glyph }),
   /** Your own recent distinct glyphs in the house, newest first, at most 8 (seshat#161). */
@@ -1530,6 +1547,8 @@ export const api = {
   indexNow: (residentId: string) => call<IndexNow>('GET', `/v1/residents/${residentId}/index`),
   turnLearning: (residentId: string, turnRef: string) =>
     call<TurnLearning>('GET', `/v1/residents/${residentId}/retrieval/turns/${encodeURIComponent(turnRef)}`),
+  /** The cutover refold's record (kumbukumbu#162), its counts read now. */
+  cutoverRecord: (residentId: string) => call<CutoverRecord>('GET', `/v1/residents/${residentId}/retrieval/cutover`),
   retrieval: (residentId: string) => call<RetrievalCount[]>('GET', `/v1/residents/${residentId}/retrieval`),
   bookmarks: (residentId: string) => call<Bookmark[]>('GET', `/v1/residents/${residentId}/bookmarks`),
   // The navigator (S2: kumbukumbu#57, #58, seshat#52): bookmarks by page or
@@ -1747,6 +1766,8 @@ export const api = {
   schedule: (residentId: string) => call<ScheduleToday>('GET', `/v1/residents/${residentId}/schedule`),
   freeTimeRuns: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time${limit ? `?limit=${limit}` : ''}`),
+  // The slots missed in her last seven days, latest due first (sunna/free_time#4).
+  freeTimeMissed: (residentId: string) => call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/free-time?missed=true`),
   rounds: (residentId: string, limit?: number) =>
     call<FreeTimeRun[]>('GET', `/v1/residents/${residentId}/schedule/rounds${limit ? `?limit=${limit}` : ''}`),
   addFreeTimeOnce: (residentId: string, time: string, day: string | null, surface_additions?: string[]) =>

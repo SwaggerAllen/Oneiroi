@@ -43,8 +43,10 @@ defmodule Oneiroi.Brain.Tools.Verbs do
     "traverse" => "Walk your memory's graph by an expression, or go on with a run.",
     "help" =>
       "Background on a tool or a kind; with neither, one line for each tool. Never needed to form a valid call.",
-    "write" => "Write a document whole, a state line or the free-time plan.",
-    "edit" => "Change parts of a document in your library by exact replacement.",
+    "write" =>
+      "Write a document whole, a state line or the free-time plan. For a document or a scene: If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
+    "edit" =>
+      "Change parts of a document in your library by exact replacement. If this call times out or its answer says the result isn't known, it may still have landed. Sending exactly the same call again is safe. That holds while nothing else has changed the file. If something may have, or you mean to send something different, read it first.",
     "create" => "Make a new thing of one kind.",
     "post" => "Post to the house: a new thread, a document, or a document's thread.",
     "reply" => "Reply to a thread, a letter, a message from outside or a mark.",

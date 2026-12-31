@@ -16,7 +16,8 @@ defmodule Oneiroi.Seshat.Commands do
         :turn_ref,
         :ledger,
         :composed_for,
-        :source
+        :source,
+        :edit
       ]
   end
 
@@ -164,6 +165,10 @@ defmodule Oneiroi.Seshat.Commands do
   # A writing piece's review (seshat#42), on `pieces-<resident_id>`.
   defmodule ReviewPiece do
     use Oneiroi.Command, fields: [:id, :path, :decision, :note, :hash]
+  end
+
+  defmodule FailPieceDraft do
+    use Oneiroi.Command, fields: [:id, :path, :decided_at, :reason]
   end
 
   defmodule DraftPiece do

@@ -210,9 +210,15 @@ defmodule Oneiroi.Gaia do
     do: Accounts.enroll_second_factor(account_id, actor)
   )
 
-  @doc "Issues an API token for scripts; the raw token is returned once."
+  @doc """
+  Issues an API token for scripts; the raw token is returned once. Recorded
+  with the read copy late, it is returned all the same, marked
+  `:not_ready_yet`: it works once the copy catches up (conventions §8).
+  """
   @spec issue_token(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
-          {:ok, String.t(), String.t()} | {:error, term()}
+          {:ok, String.t(), String.t()}
+          | {:ok, String.t(), String.t(), :not_ready_yet}
+          | {:error, term()}
   defexport(issue_token(account_id, label, actor, opts \\ []),
     do: Accounts.issue_token(account_id, label, actor, opts)
   )
@@ -485,6 +491,16 @@ defmodule Oneiroi.Gaia do
   @doc "The household's members by the names the house uses, each with what it signed (gaia#28)."
   @spec household_members(String.t()) :: [map()]
   defexport(household_members(household_id), do: Households.members(household_id))
+
+  @doc """
+  Each member's handles (gaia#89), `%{id => [handle]}`: the words a
+  mention of them may use, in order of preference, a resident's slug then
+  her name, a witness's name as the house calls him then his name-folder
+  once he has given a name. The one source for the contract read and both
+  mention readers (seshat/turns#4).
+  """
+  @spec household_member_handles([map()]) :: %{String.t() => [String.t()]}
+  defexport(household_member_handles(members), do: Households.handles(members))
 
   @doc "The household's members (`household_members/1`) and its name (`household_slug/1`), read together: `{members, slug}`."
   @spec household_roster(String.t()) :: {[map()], String.t() | nil}

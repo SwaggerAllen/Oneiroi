@@ -317,6 +317,40 @@ defmodule Oneiroi.Gaia.Households do
     end)
   end
 
+  @doc """
+  Each member's handles (gaia#89), `%{id => [handle]}`, in order of
+  preference: a resident's slug, then her name; a witness's name as the
+  house calls him, then his name-folder (gaia#45) once he has given a
+  name. Never an email. Read for all of them together: the slugs in one
+  read, the witnesses' given names in another (gaia#77).
+  """
+  @spec handles([map()]) :: %{String.t() => [String.t()]}
+  def handles(members) do
+    kind = &to_string(&1.kind)
+    slugs = AgathosDaimon.slugs(for m <- members, kind.(m) == "resident", do: m.id)
+    folders = witness_folders(for m <- members, kind.(m) == "witness", do: m.id)
+
+    Map.new(members, fn m ->
+      own =
+        case kind.(m) do
+          "resident" -> [slugs[m.id], m.name]
+          "witness" -> [m.name, folders[m.id]]
+          _other -> [m.name]
+        end
+
+      {m.id, own |> Enum.reject(&(&1 in [nil, ""])) |> Enum.uniq()}
+    end)
+  end
+
+  defp witness_folders([]), do: %{}
+
+  defp witness_folders(ids) do
+    Scope.platform(fn ->
+      Repo.all(from(a in Store.Account, where: a.id in ^ids, select: {a.id, a.name}))
+    end)
+    |> Map.new(fn {id, name} -> {id, Accounts.folder_of(name)} end)
+  end
+
   defp member(kind, id, name, row),
     do: %{
       kind: kind,
@@ -414,8 +448,11 @@ defmodule Oneiroi.Gaia.Households do
          )}
       end)
 
-    # The members the caller read already, as `members/1` reads them.
+    # The members the caller read already, as `members/1` reads them,
+    # each with its handles (gaia#89).
     members = members || members(household_id)
+    handles = handles(members)
+    members = Enum.map(members, &Map.put(&1, :handles, Map.get(handles, &1.id, [])))
     names = names(members)
     by_ballot = Enum.group_by(votes, & &1.ballot)
 
@@ -572,7 +609,7 @@ defmodule Oneiroi.Gaia.Households do
       note: note
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, [%Events.HouseholdBallotOpened{} = e]} ->
         {:ok, %{ballot: e.ballot, closes_at: e.closes_at, bundle: e.bundle}}
 
@@ -630,7 +667,7 @@ defmodule Oneiroi.Gaia.Households do
       ballot: ballot
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, []} ->
         {:ok, :closed}
 
@@ -665,7 +702,7 @@ defmodule Oneiroi.Gaia.Households do
       on: on
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, _} -> :ok
       other -> refused(other)
     end
@@ -699,7 +736,7 @@ defmodule Oneiroi.Gaia.Households do
       muted: muted
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, _} -> :ok
       other -> refused(other)
     end
@@ -744,7 +781,7 @@ defmodule Oneiroi.Gaia.Households do
       hours: hours
     }
 
-    case HouseholdRouter.dispatch(command) do
+    case HouseholdRouter.dispatch_sited(command) do
       {:ok, [%Events.HouseholdThreadWatched{until: until}]} -> {:ok, until}
       other -> refused(other)
     end
@@ -1024,10 +1061,7 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
+  # The router's sited answer (`Oneiroi.Router`): the aggregate's refusal,
+  # recorded late, or the command bus's own failure, each built once.
   defp refused({:error, %Error{}} = refused), do: refused
-
-  defp refused({:error, reason}),
-    do:
-      {:error,
-       Error.caught(:gaia_dispatch_failed, :gaia_household_contract_dispatch_failed, reason)}
 end

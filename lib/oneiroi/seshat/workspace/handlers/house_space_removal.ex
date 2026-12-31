@@ -44,6 +44,11 @@ defmodule Oneiroi.Seshat.Workspace.Handlers.HouseSpaceRemoval do
       {:ok, _events} ->
         :ok
 
+      # Recorded, its read copy late: the rows are dropped as it catches
+      # up (seshat/workspace#2).
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
       # Never stops the subscription: the rows left are a removed
       # workspace's, which no read reaches (seshat#114's removed refusal).
       {:error, e} ->

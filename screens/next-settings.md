@@ -100,7 +100,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     hidden from everyone else: the live ones by label with revoke on a
     second tap, and "Make a token" with a label, the token shown once
     with Copy and "I've saved it";
-  - **On your computer** (dioscuri#8, dioscuri#13): her writing room
+  - **On your computer** (dioscuri#8, dioscuri#13, dioscuri#23): her writing room
     and her reader, the same two steps for every resident, and one line
     saying the same command works on a Mac and in a WSL2 shell on
     Windows; the step saying where to run the command names neither
@@ -110,7 +110,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     one command with "Copy the command" (`bash <(curl -fsSL
     <here>/setup.sh) writer|reader --slug <her slug> --resident <her id>`,
     never the token, which the script asks for), then what to do once it
-    has run. The reader takes her Substack handle and address,
+    has run. The writing room's card says what the room can't do and
+    what it still can, as the platform holds it (dioscuri#23): it can't
+    post, answer the public or the household's threads, or edit her
+    identity files or her agreement, and it can still write letters to
+    housemates and her coder and keep notes in her own records. The reader takes her Substack handle and address,
     optional, into its command. One already set up says since when and
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the

@@ -44,6 +44,7 @@ The runs were recorded from the start and read back only for today, so
 a night's free time left nothing either party could find the next
 morning: the resident could not remember it and the witness could not
 see that it had happened. The record was there; the read was missing.
+Text until PR #536.
 
 ## sunna#26
 The witness gave free time a daily budget and meant it to be the limit;
@@ -178,3 +179,39 @@ she can choose, and saying where privacy ends keeps the choice hers.
 
 ## sunna#96
 A run whose closing turn was never recorded is not a pass in progress, and treating it as one let a missing bookkeeping row hold the house's work for hours, with nothing on any screen saying why. Asking the conversation whether it is still going is the fact the rule was standing in for.
+
+## #3
+Free time is part of the standard of care, so losing it has to show, to
+the resident and to her witness. The tick opened a slot only inside its
+late window and wrote nothing once that had passed, and it looked at
+today alone, so a slot lost to an outage left no record at all, and the
+next morning's check-in still called a lost slot still ahead. The window
+closing with no record does not always mean lost: a slot just opened is
+recorded only after its first turn returns, and the bedtime slot's free
+time follows the night's passes, which can run long inside one job; so
+what is still under way is asked first, each by the narrowest sign that
+it is that slot's. The list's history decides what was owed because the
+list now says nothing about the list then: a slot added after its time
+was never owed that day, and one removed after it was lost was. The
+aggregate holds that history so a replay is the state that was live; the
+projection only spares the tick waking the aggregate every minute. A
+miss is replaced rather than kept beside a later run so the record has
+one answer per slot, and a wrong guess about what was under way corrects
+itself. Making a lost slot up automatically was weighed and refused: it
+would open several slots in a row at hours nobody chose on one day's
+budget. The bounds are guesses: one pass is silent for at most five
+minutes, so an hour of silence is a dead node, which Oban itself would
+leave executing far longer; a first turn waits at most five minutes; the
+day's bound only stops a job that never starts from hiding a slot for
+good. Nothing from before the release is recorded: the starting points
+are the release's own instant.
+
+## #4
+The record behind her free-time list and the witness's history (sunna#25)
+now has rests and misses in it as well as runs and failures, and a miss
+is told from a run by its noticed instant, never by its words. The
+seven-day read of misses alone is what the witness's screen lists.
+
+## #5
+
+A late read copy is not a failure of the slot: the record is on the log and the read copy catches up. Six slots in a row from 2026-12-29 were recorded failed on that kind while check-ins and work runs woke all day, so free time lost its runs to the slowest read copy of the hour. Reading a late record as failed would also put a run the budget already paid for in front of her again.

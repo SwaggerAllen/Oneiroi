@@ -16,7 +16,12 @@ defmodule Oneiroi.SDK.ReaderHarness do
       wrote, nothing once `procs-empty` exists, and fails once
       `procs-fail` exists;
     * `curl` answers Oneiroi's reads from files under `api/` and records
-      every write in `posts`, and each write's body in `bodies`;
+      every write in `posts`, and each write's body in `bodies`; a write
+      is answered 200 unless `respond/3` queued answers for its path (a
+      status, or a status and curl's exit, the last one standing);
+    * the model shim writes a run's answer from `model_writes/3` (a
+      digest, research, a route's reading, drafts and reasons); a run given nothing to write writes nothing, but a send,
+      which reports every reply it was given sent unless told otherwise;
     * `ONEIROI_CLAUDE` and `node` record the model and the presence
       sender in `models`, naming the profile the run gave the browser;
       `node` prints `node-answer` as the sender's results when there is
@@ -45,6 +50,13 @@ defmodule Oneiroi.SDK.ReaderHarness do
 
     write_exec(Path.join(bin, "google-chrome"), chrome_shim(root))
     write_exec(Path.join(bin, "open"), "#!/bin/sh\necho \"open $*\" >> \"#{root}/opened\"\n")
+
+    File.cp!(
+      Path.expand("../fixtures/substack_archive.json", __DIR__),
+      Path.join(root, "archive")
+    )
+
+    File.touch!(Path.join(root, "looks"))
     write_exec(Path.join(bin, "curl"), curl_shim(root))
 
     write_exec(Path.join(bin, "node"), node_shim(root))
@@ -114,6 +126,30 @@ defmodule Oneiroi.SDK.ReaderHarness do
     File.mkdir_p!(Path.dirname(file))
     File.write!(file, JSON.encode!(body))
   end
+
+  @doc """
+  Queues Oneiroi's answers to writes of `/v1/residents/r1/<path>`, one a
+  write, the last answering every write after it: `"500"`, `"204"`, or
+  `"000:7"` for no answer and curl's exit 7.
+  """
+  def respond(ctx, path, answers) do
+    file = Path.join([ctx.root, "respond", String.replace(path, "/", "_")])
+    File.mkdir_p!(Path.dirname(file))
+    File.write!(file, Enum.join(answers, "\n") <> "\n")
+  end
+
+  @doc """
+  What the model run of `kind` (`digest`, `research`, `route`, `send`,
+  `drafted`, `undrafted`) writes as its answer, as JSON; `nil` for a run
+  that writes nothing.
+  """
+  def model_writes(ctx, kind, nil), do: File.rm(Path.join(ctx.root, "writes-#{kind}.json"))
+
+  def model_writes(ctx, kind, value),
+    do: File.write!(Path.join(ctx.root, "writes-#{kind}.json"), JSON.encode!(value))
+
+  @doc "The model runs started, each line `model <profile>`, as a count."
+  def model_count(ctx), do: ctx |> models() |> String.split("\n", trim: true) |> length()
 
   @doc "One approved reply waiting, for a send."
   def reply_waiting(ctx) do
@@ -378,7 +414,11 @@ defmodule Oneiroi.SDK.ReaderHarness do
         do: System.cmd("kill", ["-9", pid], stderr_to_stdout: true)
 
     File.chmod(ctx.state, 0o700)
-    for f <- File.ls!(ctx.state) |> Enum.map(&Path.join(ctx.state, &1)), do: File.chmod(f, 0o600)
+    # A folder keeps its search bit, or nothing under it is removed and
+    # a later reader of the same name finds it.
+    for f <- File.ls!(ctx.state) |> Enum.map(&Path.join(ctx.state, &1)),
+        do: File.chmod(f, if(File.dir?(f), do: 0o700, else: 0o600))
+
     File.rm_rf!(ctx.root)
   rescue
     _ -> File.rm_rf(ctx.root)
@@ -462,7 +502,8 @@ defmodule Oneiroi.SDK.ReaderHarness do
     ~S"""
     #!/bin/sh
     root="ROOT"
-    cat > /dev/null
+    input="$(cat)"
+    args="$*"
     method=GET
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -474,11 +515,32 @@ defmodule Oneiroi.SDK.ReaderHarness do
       esac
       shift
     done
+    if [ "$url" = "https://strutco.substack.com/api/v1/archive?sort=new&limit=20" ]; then
+      printf x >> "$root/looks"
+      [ -z "$input" ] || exit 1
+      echo "$args" >> "$root/archive-args"
+      cp "$root/archive" "$out"
+      if [ -f "$root/archive-status" ]; then
+        status="$(cat "$root/archive-status")"
+        [ "$status" = 000 ] && exit 7
+        printf '%s' "$status"
+      else printf 200; fi
+      exit 0
+    fi
     path="${url#http://oneiroi.test}"
     if [ "$method" != GET ]; then
       echo "$method $path" >> "$root/posts"
       [ -n "$body" ] && { printf '%s %s ' "$method" "$path"; jq -c . "$body" 2> /dev/null || tr '\n' ' ' < "$body"; echo; } >> "$root/bodies"
-      echo '{}' > "$out"; printf 200; exit 0
+      [ -n "$body" ] && { printf '%s ' "$path"; base64 < "$body" | tr -d '\n'; echo; } >> "$root/raw-bodies"
+      queue="$root/respond/$(echo "${path#/v1/residents/r1/}" | tr / _)"
+      answer=200
+      if [ -s "$queue" ]; then
+        answer="$(head -n 1 "$queue")"
+        [ "$(wc -l < "$queue")" -gt 1 ] && { sed 1d "$queue" > "$queue.next"; mv "$queue.next" "$queue"; }
+      fi
+      status="${answer%%:*}"; code=0
+      case "$answer" in *:*) code="${answer#*:}" ;; esac
+      echo '{}' > "$out"; printf '%s' "$status"; exit "$code"
     fi
     if [ -f "$root/api$path.json" ]; then cp "$root/api$path.json" "$out"; printf 200
     else echo '{}' > "$out"; printf 404; fi
@@ -493,8 +555,20 @@ defmodule Oneiroi.SDK.ReaderHarness do
     echo "model $(basename "$dir")" >> "ROOT/models"
     flag=""; prev=""; for a in "$@"; do [ "$prev" = "--model" ] && flag="$a"; prev="$a"; done
     echo "${flag:-none}" >> "ROOT/model-flags"
+    writes() { [ -f "ROOT/writes-$1.json" ] && cp "ROOT/writes-$1.json" "$2"; }
     case "$2" in
-      *"send replies"*) jq '[.[] | {number, url: "https://substack.com/chat/sent"}]' work/outbox.json > work/sent.json ;;
+      *"send replies"*)
+        writes send work/sent.json ||
+          jq '[.[] | {number, url: "https://substack.com/chat/sent"}]' work/outbox.json > work/sent.json ;;
+      *"compiling a digest"*) cp work/digest.json "ROOT/model-input-digest.json"; writes digest work/digested.json ;;
+      *"doing a research pass"*) cp work/research.json "ROOT/model-input-research.json"; writes research work/found.json ;;
+      *"along a route"*) cp work/route.json "ROOT/model-input-route.json"; writes route work/landed.json ;;
+      *"carry the resident's writing"*)
+        jq -c . work/pieces.json >> "ROOT/piece-runs"
+        cp work/pieces.json "ROOT/model-input-pieces.json"
+        writes drafted work/drafted.json
+        writes undrafted work/undrafted.json
+        [ ! -f "ROOT/kill-model" ] || kill -9 $$ ;;
     esac
     exit 0
     """

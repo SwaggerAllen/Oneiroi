@@ -97,6 +97,11 @@ defmodule Oneiroi.AgathosDaimon.Residents do
 
   def names(ids) when is_list(ids), do: Scope.platform(fn -> Store.names(ids) end)
 
+  @doc "Residents' slugs by id, those that exist: a house's mention handles (gaia#89), under the platform scope by name."
+  def slugs([]), do: %{}
+
+  def slugs(ids) when is_list(ids), do: Scope.platform(fn -> Store.slugs(ids) end)
+
   @doc "The resident a slug names, or nil: slugs are platform-wide, so read under the platform scope by name."
   def id_by_slug(slug) when is_binary(slug), do: Scope.platform(fn -> Store.id_by_slug(slug) end)
 
@@ -375,7 +380,14 @@ defmodule Oneiroi.AgathosDaimon.Residents do
       token_hash: hash(raw)
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, raw}
+    # A token shown once (conventions §8): recorded with the read copy late
+    # counts as recorded, and the token is handed over, since it can never
+    # be read again; it works once the copy catches up.
+    case Router.dispatch_sited(command) do
+      {:ok, _} -> {:ok, raw}
+      {:error, %{cause: :consistency_timeout}} -> {:ok, raw, :not_ready_yet}
+      {:error, _} = failed -> failed
+    end
   end
 
   def revoke_adapter(id, adapter, %Actor{} = actor) do

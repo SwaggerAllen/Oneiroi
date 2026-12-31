@@ -25,4 +25,11 @@ defmodule Oneiroi.Gaia.WorkspaceRouter do
       Error.caught(:gaia_dispatch_failed, :gaia_workspace_router_dispatch, reason,
         command: command.__struct__
       )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:gaia_recorded_late, :gaia_workspace_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 end

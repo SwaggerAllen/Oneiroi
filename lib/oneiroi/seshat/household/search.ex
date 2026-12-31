@@ -30,7 +30,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   # The succession workspace retains its own deliberate phrase search.
   # In the house the same canonical units supply both kinds of hit.
   def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
-    terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
+    terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/u, trim: true)
 
     case Keyword.get(opts, :space, :house) do
       :house -> house(actor, q, scope, terms)
@@ -362,16 +362,16 @@ defmodule Oneiroi.Seshat.Household.Search do
 
   # About 160 characters around the first match, on one line.
   defp snippet(text, term) do
-    flat = String.replace(text, ~r/\s+/, " ")
+    flat = String.replace(text, ~r/\s+/u, " ")
 
-    case :binary.match(String.downcase(flat), term) do
-      {at, _} ->
-        from = max(at - 60, 0)
-        piece = flat |> binary_slice(from, 160) |> String.trim()
+    case Regex.run(~r/#{Regex.escape(term)}/iu, flat, return: :index) do
+      [{at, _}] ->
+        from = max(String.length(binary_part(flat, 0, at)) - 60, 0)
+        piece = flat |> String.slice(from, 160) |> String.trim()
         if from > 0, do: "…" <> piece <> "…", else: piece <> "…"
 
-      :nomatch ->
-        flat |> binary_slice(0, 160) |> String.trim()
+      nil ->
+        flat |> String.slice(0, 160) |> String.trim()
     end
   end
 end

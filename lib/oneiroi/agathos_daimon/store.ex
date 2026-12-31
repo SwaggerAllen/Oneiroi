@@ -63,6 +63,10 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:custody_proposed_to, :binary_id)
       field(:custody_proposed_at, :utc_datetime_usec)
       field(:created_at, :utc_datetime_usec)
+      # Since when her free time is owed (agathos-daimon#82): the instant
+      # she last became schedulable, so time paused or not yet formed is
+      # never counted missed.
+      field(:schedulable_since, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -411,6 +415,11 @@ defmodule Oneiroi.AgathosDaimon.Store do
   @spec names([String.t()]) :: %{String.t() => String.t()}
   def names(ids),
     do: Map.new(Repo.all(from(r in Resident, where: r.id in ^ids, select: {r.id, r.name})))
+
+  @doc "The slugs of the residents `ids` names that the caller's scope sees, `%{id => slug}`."
+  @spec slugs([String.t()]) :: %{String.t() => String.t()}
+  def slugs(ids),
+    do: Map.new(Repo.all(from(r in Resident, where: r.id in ^ids, select: {r.id, r.slug})))
 
   @doc "A resident already imported from `source` at `root`, if any."
   @spec imported(String.t(), String.t()) :: Resident.t() | nil

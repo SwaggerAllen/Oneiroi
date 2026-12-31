@@ -125,8 +125,22 @@ The witness talks to a resident's task session where he already reads the task's
 The router folds `//` to `/`, resolves `.` and `..` segments and drops a trailing `/` on every navigation, and a path's first `?` starts its query, so a review of a pull request stored as its address opened the document screen at another citation, where no review was open for her and nothing could be approved: the approval for a pull request was a page with no controls (found running PR #503 by hand). The values are escaped only where the address cannot carry them, rather than each as one encoded segment, because a place's path is itself encoded segment by segment, so encoding the whole value would double every escape and make every document's address unreadable for a fault only addresses and odd strings have. A thread's leading `session` is escaped because Chat's own session route would otherwise read that thread as a task's session.
 ## #182
 A review's activity page opened the document screen bound to no activity, so the screen answered the first review of hers open on the artifact: with two reviews of one document or pull request, the second one's Review it opened the first one's controls, and a decision made there decided the first (found running PR #549 by hand). The unbound screen was kept for a pull request or an external page only because the bound screen refused to approve what it could not display; binding Review it, and letting the bound screen submit a review read only on its own page at its revision, keeps that approval while making each Review it decide its own review, which is the point of binding (sunna/queue#3). The server says which reviews are read only on their own page, as it says whether one is submittable, so the screen and the card cannot disagree with it; a house or member document that cannot be displayed is not one, since its words are what is approved.
+## #183
+The key was held under the chat's keys, so every notice that read the chat again sent the open again: on 2026-12-31, while her coder's conversations were opening in a loop and each moved her letters, the chat asked for the main session about once a second for thirteen minutes, each a request the server answers by reading, and on its first ask writing, the session. The key cannot change while the account is signed in, so reading it again can only cost.
 ## #44
 Triage is the witness's daily decision, so it gets a place of its own beside the backlog it feeds, and the count in Work's header keeps a held step from going unnoticed. The card shows what each decision will do before it is made, because a fold moves waits and an accept can schedule work at once. Triage may ship before the backlog's tabs, and only the way in should differ between the two orders: one address for both keeps links and Back working, and having whichever ships second do the joining means no follow-up task is owed for it. A task in triage is not in the backlog, so its cards stay out of the backlog's rows.
+
+## #54
+
+Use shows one target's part of a turn, so before this Memory had nowhere that showed a whole one; the page is a heading around the view that already exists, so a turn's record reads the same wherever it appears. Every not-found answer is one sentence because telling no record, a private session and a withheld route apart would say what the route withholds. An answer with no fact and no learning record gets the same sentence, run or not, because the route sends that answer both for a record withheld whole and for a turn with none, so reading it any other way, or naming the run, would tell the two apart. Any other failure is told apart because calling a lost connection "no record" says something false about her memory. Nothing from an earlier read survives a refusal because a record withheld now must not be read off a screen that kept it. Neither this page nor #56's subscribes to a stream: none announces a change to a turn's record or to the cutover, adding one would be a server change these rules do not make, and a page read on open polls nothing.
+
+## #55
+
+The route sends the refused names, the duplicates, the record's time and a settlement failure, and the view dropped them, so a reader could not check what the turn's feedback did. A raw word like `no_call` reads as nothing to a person, and an empty list and no call are different outcomes (kumbukumbu#156) that must never read alike. A record holding only a settlement failure had feedback given that never settled, so saying "No feedback call" of it would be false. Only bookmarks link because only they have a page in Memory; every other record is shown whole as its citation so nothing the server sent is lost.
+
+## #56
+
+The cutover is a migration's record, not something read daily, so it is reached from the foot of Use rather than as a sixth view. Its counts are read live off the refold, which keeps learning from each new turn, so a page that let them look like the cutover day's would mislead. With no turns folded the list of weights not reconstructed is hidden, because the cutover record then lists every set-aside weight as not reconstructed: with nothing rebuilt it would name every weight as lost. The page writes nothing because starting, swapping and pausing the refold is the operator's (kumbukumbu#162).
 
 ## #58
 A menu of every review of his, held ones included, put a choice and a list of things he could not act on between the witness and the one review waiting for him. One button, there only while a review is his to submit now, says by its presence that something waits, and takes him straight to the document screen bound to that review, where the decision is made. The first in layer order is taken when several are open at once because the earlier layer is the one the task is waiting on; that is rare, and the others are still reached from the task. Whether a review can be submitted is read from the server's flag, never decided on the card, so the button and the decide route cannot disagree. A pull request's or external page's review goes where its activity page's Review it goes because that is the only page where such a review is submitted today; landing anywhere else (the bound screen, which cannot display it, or the pull request on GitHub, where no queue review is submitted) would be the dead end the button exists to remove, and sharing the one function keeps the two from drifting apart.
@@ -155,6 +169,30 @@ A citation of a private but promotable document is closed to the others until th
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
+
+## #62
+Mentions are typed from memory today, and a misspelt one wakes nobody without the writer noticing; a list completes them. It only types because what a sent mention means is fixed by seshat/turns#3, and a stored id or a pill would make a completed mention different from a typed one. The inputs follow a rule rather than a list because a list of composers goes stale as composers are added; every thread composer is in because a mention means the same in every thread.
+
+## #63
+A completed name in a task's thread changes who hears the post (naming one session narrows a round to her), so offering only what would reach someone keeps the list from suggesting a mention the server would answer with "nobody was woken". `@all` is left out of a task's threads because there it reaches only witnesses and `@T<n>` is what people mean. `@T` with no number in a house thread offers a line rather than the newest tasks, since the newest are noise when the task wanted is not new.
+
+## #64
+In a task's thread a name is a choice about who hears the post, so each row says what it will do there, not only who it is. Combinations are left to the server's rule, because describing every combination would make rows harder to read than the rule they describe.
+
+## #65
+The list must never get in the way of writing: it opens only where the server could read a mention, Enter keeps its usual meaning unless a row is active, and closing leaves the text as typed. Pasted and tool-inserted text opens nothing because the writer did not type it, and a mention there still counts as typed. Phone keyboards can compose even ordinary Latin letters. Hiding matches until composition ends would leave the writer without a row to tap, while taking the keys could interrupt the input method’s own choices.
+
+## #66
+A handle that names someone else as well would reach both, which the writer did not choose, so the client checks each candidate by the same grammar the server reads. The slug comes first because it survives a rename. A shared plain name is offered with the other named, because hiding it would hide a real way to reach them; an `@T` form is left out because it reaches only the first match.
+
+## #67
+An empty list has to mean no match, or the writer cannot tell a missing member from a failed read. Staleness only costs suggestions because the server reads the sent words, never the list.
+
+## #68
+Without the note, a mention in a house thread that reached nobody looks exactly like one that worked; the server already says why, and only Work's Chat showed it.
+
+## #69
+The list belongs to the box, so focus stays there as in a native completion and the screen reader hears each row. Above the caret on a phone, because a list under the keyboard cannot be seen. The citation picker inserts a different thing by an explicit act, so the two stay apart and neither changes the other's keys.
 
 ## #190
 

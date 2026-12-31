@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Bookmarks.Schedule do
     [
       spec(
         "free_time_list",
-        "Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran or why it failed, the conversation it ran in (read it with transcript_read) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.",
+        "Your free time, remembered (your own time, for you, not for the work, which goes on the work line, sunna#46): the latest runs, newest first, each with its day and slot, whether it ran, rested, failed or was missed, and why, the conversation it ran in (read it with transcript_read) and what it did there: the documents, bookmarks, letters and journal rows it made. Your witness sees the same list as receipts, never the words.",
         %{limit: %{type: "integer", minimum: 1, maximum: 30}},
         [],
         kind: :read

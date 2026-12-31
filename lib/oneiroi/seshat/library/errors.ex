@@ -151,6 +151,10 @@ defmodule Oneiroi.Seshat.Library.Errors do
          "read a housemate's published draft with household (action: \"read\") and the same citation (<slug>:<path>, seshat#85); library (action: \"read\") takes your own paths and citations"},
       {:seshat_review_invalid, "a review approves or declines a piece, with a note",
        remedy: "choose approve or decline and say why"},
+      {:seshat_draft_failure_invalid, "a draft failure needs a reason of 1 to 300 characters",
+       remedy: "give the last run's reason"},
+      {:seshat_draft_approval_mismatch, "the failure does not match the pending approval",
+       remedy: "check the path and approval time in the current list of pieces to draft"},
       {:seshat_not_approved,
        "the reader drafts only a piece the witness approved, and reports published only one it drafted",
        remedy: "approve the piece first; the reader takes it from there"},
@@ -165,6 +169,10 @@ defmodule Oneiroi.Seshat.Library.Errors do
        "the store refused a file's index rows; that file is left unindexed and the rest of the run is written (seshat/library#4)",
        remedy:
          "read the run's code in the log; the file stays changed and the next run tries it again"},
+      {:seshat_write_landed,
+       "a write failed after its file landed in her repository with exactly the words sent, so what it answers was recorded (seshat/sources#2, xenia#32); only the failure's class and stack are logged",
+       remedy:
+         "read the log line's class and stack for the late failure; the answer stands and nothing need be sent again"},
       {:seshat_search_timed_out,
        "the library's search by meaning ran past SESHAT_SEARCH_TIMEOUT_MS through the chunk index too: exactly and then approximately, or approximately as asked (seshat#198)",
        remedy:
@@ -230,10 +238,28 @@ defmodule Oneiroi.Seshat.Library.Errors do
          "share what she thinks of it instead: a note of her own, with the quoted words and their locator"},
       {:seshat_noun_invalid, "the noun change was refused",
        remedy: "check the named part, source and recorder, then try again"},
-      {:seshat_dispatch_failed,
-       "the command did not reach the library, the journal or the scenes aggregate: the command middleware or the event store refused it",
+      {:seshat_index_rows_late,
+       "an index run a write asked for waits for the rows of the files it names: the write was recorded and the library's read copy had not caught up (seshat/library#5)",
+       remedy: "nothing is needed: the run is tried again until they are there"},
+      {:seshat_write_may_land,
+       "the file had not changed when it was read again, but the repository gave no answer to the write, so it may still land (seshat/library#6)",
        remedy:
-         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
+         "for a write or an edit, sending exactly the same call again is safe; otherwise read the file before trying again"},
+      {:seshat_after_commit_raised,
+       "a step of the library's own raised inside the platform (a write's own row, its index run's request, a re-read): it is logged by its class and stack, and what the file holds is still the answer (seshat/library#5, #6)",
+       remedy:
+         "nothing is needed of her; an operator reads the log line carrying this error's site"},
+      {:seshat_index_busy, "the resident's index run is under way elsewhere (seshat/library#5)",
+       remedy: "nothing is needed: the run is tried again shortly"},
+      {:seshat_write_unknown,
+       "it isn't known whether the file changed: the repository's answer was lost and the file, read again, is neither as it was nor as it was sent, or could not be read (seshat/library#6)",
+       remedy: "read it before trying again"},
+      {:seshat_dispatch_failed,
+       "the command bus failed on a library, journal or scenes command; unless the cause is a refusal, it may have been recorded",
+       remedy:
+         "read before sending it again; if it repeats, an operator reads the log line carrying this error's site and cause"},
+      {:seshat_recorded_late, "the command was recorded; the read copy had not caught up in time",
+       remedy: "don't send it again; read it in a moment"}
     ]
   end
 end

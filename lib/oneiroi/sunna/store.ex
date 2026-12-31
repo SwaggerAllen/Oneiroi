@@ -150,6 +150,22 @@ defmodule Oneiroi.Sunna.Store do
       field(:session_key, :string)
       field(:at, :utc_datetime_usec)
       field(:planning_nanos, :integer)
+      # Set on a missed row and on no other (sunna/free_time#3): when the
+      # loss was noticed; its `at` is the instant the slot was due.
+      field(:noticed_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule FreeTimeList do
+    @moduledoc "One standing free-time list and the instant it came into force (sunna/free_time#3), folded from FreeTimeScheduled: which slots the tick offers as owed."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_free_time_list" do
+      field(:resident_id, :binary_id)
+      field(:from_at, :utc_datetime_usec)
+      field(:times, {:array, :string})
     end
 
     @type t :: %__MODULE__{}
@@ -464,10 +480,89 @@ defmodule Oneiroi.Sunna.Store do
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), where: r.day == ^day, order_by: r.at))
   )
 
-  @doc "The latest free-time runs, any day, newest first (sunna#25)."
+  @doc "The latest free-time runs, any day, newest first (sunna/free_time#4), misses included."
   @spec free_time_history(pos_integer()) :: [FreeTimeRun.t()]
   defexport(free_time_history(limit),
     do: Repo.all(from(r in FreeTimeRun, where: ^tenant(), order_by: [desc: r.at], limit: ^limit))
+  )
+
+  @doc "The latest free-time runs that are not misses, newest first: what the tick asks of what ran (sunna/free_time#3)."
+  @spec free_time_ran_history(pos_integer()) :: [FreeTimeRun.t()]
+  defexport(free_time_ran_history(limit),
+    do:
+      Repo.all(
+        from(r in FreeTimeRun,
+          where: ^tenant(),
+          where: is_nil(r.noticed_at),
+          order_by: [desc: r.at],
+          limit: ^limit
+        )
+      )
+  )
+
+  @doc "The last free-time run that ran, or nil: the heartbeat's read (sunna/free_time#3)."
+  @spec free_time_last_ran() :: FreeTimeRun.t() | nil
+  defexport(free_time_last_ran,
+    do:
+      Repo.one(
+        from(r in FreeTimeRun,
+          where: ^tenant(),
+          where: is_nil(r.noticed_at) and r.outcome == "ran",
+          order_by: [desc: r.at],
+          limit: 1
+        )
+      )
+  )
+
+  @doc "Every free-time row, misses included, on the days from `from` to `to` (sunna/free_time#3)."
+  @spec free_time_runs_between(String.t(), String.t()) :: [FreeTimeRun.t()]
+  defexport(free_time_runs_between(from, to),
+    do:
+      Repo.all(
+        from(r in FreeTimeRun,
+          where: ^tenant(),
+          where: r.day >= ^from and r.day <= ^to,
+          order_by: r.at
+        )
+      )
+  )
+
+  @doc "The missed free-time rows on the days from `from` on, latest due first (sunna/free_time#3)."
+  @spec free_time_missed_from(String.t()) :: [FreeTimeRun.t()]
+  defexport(free_time_missed_from(from),
+    do:
+      Repo.all(
+        from(r in FreeTimeRun,
+          where: ^tenant(),
+          where: not is_nil(r.noticed_at) and r.day >= ^from,
+          order_by: [desc: r.at, asc: r.slot]
+        )
+      )
+  )
+
+  @doc "Every standing free-time list with the instant it came into force, oldest first (sunna/free_time#3)."
+  @spec free_time_lists() :: [FreeTimeList.t()]
+  defexport(free_time_lists,
+    do: Repo.all(from(l in FreeTimeList, where: ^tenant(), order_by: l.from_at))
+  )
+
+  @doc """
+  The newest read wake of a channel whose causes contain `cause`
+  (sunna/free_time#3), delivered, or nil: `%{read_at, failed_at}`.
+  """
+  @spec wake_read_matching(String.t(), map()) :: map() | nil
+  defexport(wake_read_matching(channel, cause),
+    do:
+      Repo.one(
+        from(w in Wake,
+          where: ^tenant(),
+          where: w.channel == ^channel and w.delivered and not is_nil(w.read_at),
+          where: fragment("? @> ?", w.causes, ^%{"list" => [cause]}),
+          order_by: [desc: w.read_at],
+          limit: 1,
+          select: %{read_at: w.read_at, failed_at: w.failed_at}
+        )
+      )
   )
 
   @doc "The one-off free-time slots from `day` on, in order (sunna#45)."
