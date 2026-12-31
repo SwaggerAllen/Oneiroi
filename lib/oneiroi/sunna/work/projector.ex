@@ -29,11 +29,8 @@ defmodule Oneiroi.Sunna.Work.Projector do
     if Oneiroi.Gaia.household_members(h) == [],
       do: raise(ArgumentError, "a house queue is required")
 
-    HistoryReplay.run(h, :work, &source?/1, &handle/2)
+    HistoryReplay.run(h, :work, &(not match?(%Events.Restream.Copied{}, &1.data)), &handle/2)
   end
-
-  defp source?(%{stream_uuid: "work-" <> _}), do: true
-  defp source?(_), do: false
 
   # A house queue activity's run on her line (sunna#86, #163): counted in
   # the day's runs at its claim, its own row among her live runs.

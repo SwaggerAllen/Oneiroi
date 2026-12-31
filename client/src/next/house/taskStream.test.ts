@@ -56,6 +56,14 @@ describe("The task's thread with its history (client#80 to #82)", () => {
     expect(ids(streamWindow(all, null, true).drawn)).toEqual(['h:9100:1', 'h:9100:0']);
   });
 
+  it('5 shows the board move in ordinal order oldest first and in reverse newest first', () => {
+    const rows = [{ ...row(9300, at(5), 1), what: 'joined batch 4' }, { ...row(9300), what: 'left batch 3' }];
+    const all = taskStream(doc(), rows, 'all');
+    const moves = (newest: boolean) => streamWindow(all, null, newest).drawn.map((entry) => entry.kind === 'history' && entry.row.what);
+    expect(moves(false)).toEqual(['left batch 3', 'joined batch 4']);
+    expect(moves(true)).toEqual(['joined batch 4', 'left batch 3']);
+  });
+
   it('6 unproved lines stay with events, links and the trunk with posts', () => {
     const replies = ['draft:a@commit', '', 'event:99', 'event:99a', 'other:99'].map((key, i) => post(i + 1, at(5), 'platform', key));
     const thread = doc(...replies, post(6, at(5), 'link', 'link:work#1'));

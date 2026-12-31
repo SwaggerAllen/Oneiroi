@@ -28,16 +28,13 @@ defmodule Oneiroi.Sunna.Queue.Projector do
     if Oneiroi.Gaia.household_members(h) == [],
       do: raise(ArgumentError, "a house queue is required")
 
-    HistoryReplay.run(h, :queue, &source?(&1, h), &handle/2)
+    HistoryReplay.run(h, :queue, &source?(&1.data, h), &handle/2)
   end
 
-  defp source?(%{data: %Events.Restream.Copied{}}, _), do: false
-
-  defp source?(%{data: %Events.CheckinRunChanged{household: h}, stream_uuid: "work-" <> _}, h),
-    do: true
-
-  defp source?(%{stream_uuid: stream}, h),
-    do: stream == "queue-" <> h or String.starts_with?(stream, "task-#{h}-")
+  defp source?(%Events.Restream.Copied{}, _), do: false
+  defp source?(%Events.CheckinRunChanged{household: household}, h), do: household == h
+  defp source?(%{id: h}, h), do: true
+  defp source?(_, _), do: false
 
   # A handoff cleared clears its binding with it (sunna#219).
   @unbound [

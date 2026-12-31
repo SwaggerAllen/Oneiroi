@@ -20,9 +20,11 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   alias Commanded.Serialization.JsonSerializer
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Fixtures
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Queue.Household
@@ -340,7 +342,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     alias Oneiroi.Sunna.Commands
     alias Oneiroi.Sunna.Work.Projector, as: WorkProjector
 
-    replay_old(ctx)
+    replay_before_rebuild(ctx)
     :ok = Service.attach_document(ctx.h, 3, "lily:design/later", nil, ctx.l)
 
     assert {:ok, _} =
@@ -370,6 +372,33 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
                struct!(Commands.ReleaseWorkSession, Map.put(session, :reason, "complete"))
              )
 
+    assert {:ok, _} =
+             Commands.work_dispatch(%Commands.ChangeCheckinRun{
+               id: ctx.l.id,
+               household: ctx.h,
+               actor: session.actor,
+               at: session.at,
+               task: 3,
+               act: "3.1",
+               action: "claim"
+             })
+
+    log = Oneiroi.EventStore.stream_all_forward() |> Enum.to_list()
+    opened = log_number(log, "queue-" <> ctx.h, E.TaskOpened, &(&1.number == 3))
+
+    attached =
+      log_number(
+        log,
+        "task-#{ctx.h}-3",
+        E.DocumentAttached,
+        &(&1.citation == "lily:design/later")
+      )
+
+    claim =
+      log_number(log, "work-" <> ctx.l.id, Events.CheckinRunChanged, &(&1.action == "claim"))
+
+    receipt = log_number(log, "work-" <> ctx.l.id, Events.WorkSessionOpened, &(&1.task == 3))
+
     history = from(r in S.History, where: r.household_id == ^ctx.h)
 
     snapshot = fn ->
@@ -395,28 +424,21 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
       )
     end)
 
-    # A fresh, numbered queue row from the work stream must survive too.
-    assert {:ok, _} =
-             Commands.work_dispatch(%Commands.ChangeCheckinRun{
-               id: ctx.l.id,
-               household: ctx.h,
-               actor: session.actor,
-               at: session.at,
-               task: 3,
-               act: "3.1",
-               action: "claim"
-             })
-
-    [claim] = Enum.filter(snapshot.(), &(&1.what == "run claim"))
-    assert is_integer(claim.event_number) and claim.ordinal == 0
-    expected = Enum.sort([claim | expected])
     assert %{unnumbered: 2, rows: queue} = Projector.replay_history(ctx.h)
     assert queue == length(expected) - 2
+    rebuilt = snapshot.()
+    assert_row(rebuilt, "opened", opened)
+    assert_row(rebuilt, "document attached", attached)
+    assert_row(rebuilt, "run claim", claim)
+    copies = for %{data: %Restream.Copied{id: h}, event_number: n} <- log, h == ctx.h, do: n
+    assert copies != []
+    refute Enum.any?(rebuilt, &(&1.event_number in copies))
 
     assert Enum.sort(for r <- snapshot.(), is_nil(r.event_number), do: r.what) ==
              ["session claimed", "session released"]
 
     assert %{unnumbered: 0, rows: 2} = WorkProjector.replay_history(ctx.h)
+    assert_row(snapshot.(), "session claimed", receipt)
     assert snapshot.() == expected
     assert %{unnumbered: 0} = Projector.replay_history(ctx.h)
     assert %{unnumbered: 0} = WorkProjector.replay_history(ctx.h)
@@ -424,7 +446,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   end
 
   test "replay refuses to replace a history with an extra indistinguishable row", ctx do
-    replay_old(ctx)
+    replay_before_rebuild(ctx)
     history = from(r in S.History, where: r.household_id == ^ctx.h, order_by: r.id)
 
     before =
@@ -444,6 +466,32 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     end
 
     assert Scope.platform(fn -> Repo.all(history, prefix: "public") end) == before
+  end
+
+  # The rebuild holds the shared sandbox connection for the whole fold.
+  # Let the eventual indexer finish its writes from the old log first.
+  defp replay_before_rebuild(ctx) do
+    :ok = PubSub.subscribe(:apsu, :handled)
+    stream = "queue-" <> ctx.h
+    version = replay_old(ctx)
+    assert_receive {:oneiroi, _, {"seshat_queue_index", ^stream, ^version}, _}, 10_000
+  end
+
+  defp log_number(log, stream, type, matches?) do
+    [entry] =
+      for %{stream_uuid: ^stream, data: %^type{} = data} = entry <- log,
+          matches?.(data),
+          do: entry
+
+    refute entry.event_number == entry.stream_version
+    entry.event_number
+  end
+
+  defp assert_row(rows, what, number) do
+    assert Enum.any?(
+             rows,
+             &(&1.task == 3 and &1.what == what and &1.event_number == number and &1.ordinal == 0)
+           )
   end
 
   defp act(ctx, n, id),

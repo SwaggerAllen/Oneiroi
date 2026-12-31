@@ -72,6 +72,8 @@ defmodule Oneiroi.Sunna.Store.HistoryReplay do
 
     Oneiroi.EventStore.stream_all_forward(0, read_batch_size: batch)
     |> Stream.take_while(&(&1.event_number <= through))
+    # Narrow the scope here. The subscription's handle/2 clauses select
+    # the events this writer folds, regardless of their stream.
     |> Stream.filter(accepts?)
     |> Enum.each(fn entry ->
       # No stream_id: a private fold has no client to notify.
