@@ -29,7 +29,7 @@ export function localInstant(iso: string): string {
 /** The server embeds UTC instants in status lines and at the start of effect moves.
  * Never format a preview, a private body or the report itself. */
 export function localReportTimes(text: string): string {
-  return text.replace(/(?<=\b(?:[Ss]ince|on|from|to) |^)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z(?=\.(?:\s|$)|$| to | resident | witness )/gm, localInstant);
+  return text.replace(/(?<=\b(?:[Ss]ince|on|from|to|until) |^)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z(?=\.(?:\s|$)|$| to | resident | witness )/gm, localInstant);
 }
 
 /** A filing's kind in words. */

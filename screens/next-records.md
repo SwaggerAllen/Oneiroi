@@ -197,7 +197,12 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   filing's consent state. On `reports/<n>`, **Consent** has its own
   block beside **Effect**. It names each owner, whether they consented
   or revoked consent and when, whose consent is outstanding, the
-  periods the part was shown and any no to an ask. Dates and times
+  periods the part was shown and any no to an ask. Beside the periods,
+  one sentence explains that dates follow consent decisions and that
+  changes of classification, domain or owner can start or stop showing
+  between decisions without their dates being kept. A showing first
+  recorded as it ends gives the end date and says the start date was
+  not kept. Dates and times
   use the same local format as document history.
   **Preview private part** shows an owner exactly what the operator
   would see, warns that revoking consent cannot undo a reading, and says

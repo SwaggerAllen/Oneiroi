@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   alias Oneiroi.Seshat.MemoryReports.MemoryReportsRouter
   alias Oneiroi.Seshat.Store.MemoryFiling
 
+  @dates "Dates follow consent decisions, but changes in classification, domain or owner can start or stop showing in between without a recorded date."
   @warning "The operator will see this whole private part once all owners consent. Revoking consent stops future showing but cannot unread what was read. Once one owner consents, the operator sees every owner’s name and state, even before the others agree."
 
   def decide(id, attrs, actor, turn) do
@@ -167,6 +168,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
       request: key,
       expected: length(f.consents),
       body: body,
+      showing_before: released(c) != nil,
       showing: released(%{c | f: updated}) != nil
     }
 
@@ -214,10 +216,16 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
   end
 
   def history(id, number) do
-    case filing(id, number) do
-      nil -> []
-      f -> Enum.map(f.consents, &Map.take(&1, ~w(at decision owner revision)))
-    end
+    entries =
+      case filing(id, number) do
+        nil -> []
+        f -> f.consents
+      end
+
+    %{
+      decisions: Enum.map(entries, &Map.take(&1, ~w(at decision owner revision))),
+      periods: periods(entries, :record)
+    }
   end
 
   defp context(f, viewer), do: version(f, get_in(f.effect, ["citation"]), viewer)
@@ -407,28 +415,33 @@ defmodule Oneiroi.Seshat.MemoryReports.Consent do
         "#{c.names[e["owner"]]} #{verb} on #{e["at"]}."
       end
 
-    lines([statuses(c), addition] ++ c.blockers ++ answers ++ periods(c))
+    lines(
+      [statuses(c), addition] ++
+        c.blockers ++ answers ++ periods(c.f.consents, released(c) != nil)
+    )
   end
 
-  defp periods(%{f: %{consents: entries}} = c) do
+  defp periods(entries, showing) do
     {past, start} = Enum.reduce(entries, {[], nil}, &period/2)
 
-    current =
-      case {start, released(c)} do
-        {nil, nil} ->
-          []
+    case Enum.reverse(past, current_period(start, showing)) do
+      [] -> []
+      periods -> periods ++ [@dates]
+    end
+  end
 
-        {nil, _} ->
-          ["Shown under the current classifications."]
+  defp current_period(nil, true), do: ["Shown under the current classifications."]
+  defp current_period(nil, _), do: []
+  # The reading copy changes on decisions alone and cannot speak for the live count.
+  defp current_period(at, :record), do: ["Shown at #{at}."]
+  defp current_period(at, true), do: ["Shown since #{at}."]
 
-        {at, nil} ->
-          ["Shown from #{at}. Currently withheld because the owners or classifications changed."]
+  defp current_period(at, false),
+    do: ["Shown from #{at}. Currently withheld because the owners or classifications changed."]
 
-        {at, _} ->
-          ["Shown since #{at}."]
-      end
-
-    Enum.reverse(past, current)
+  defp period(%{"showing_before" => true, "at" => at} = entry, {past, nil}) do
+    period = "Shown until #{at}. The start date was not kept."
+    {[period | past], if(entry["showing"], do: at)}
   end
 
   defp period(%{"showing" => true, "at" => at}, {past, start}), do: {past, start || at}

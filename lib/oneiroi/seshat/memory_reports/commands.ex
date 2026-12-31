@@ -61,7 +61,18 @@ defmodule Oneiroi.Seshat.MemoryReports.Commands do
   defmodule ChangeMemoryConsent do
     use Oneiroi.Command,
       decision: true,
-      fields: [:id, :number, :decision, :owner, :revision, :body, :request, :showing, :expected]
+      fields: [
+        :id,
+        :number,
+        :decision,
+        :owner,
+        :revision,
+        :body,
+        :request,
+        :showing_before,
+        :showing,
+        :expected
+      ]
   end
 
   defmodule OpenMemoryNotice do

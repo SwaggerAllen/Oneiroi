@@ -252,12 +252,15 @@ defmodule Oneiroi.SimaQian.RecordFiles do
 
   defp rendered(id, "memory_consent", %{"number" => n}) do
     case Config.fetch!(:sima_qian, :library).memory_consent_history(id, n) do
-      [] ->
+      %{decisions: []} ->
         []
 
-      entries ->
+      %{decisions: entries, periods: periods} ->
         header = front(record: "memory_consent", number: n, private: true)
-        text = Enum.map_join(entries, "", &consent_line/1)
+
+        text =
+          Enum.map_join(entries, "", &consent_line/1) <> Enum.map_join(periods, "", &"\n#{&1}\n")
+
         [{path(:memory_consent, n), header <> "# Consent for memory filing #{n}\n\n" <> text}]
     end
   end

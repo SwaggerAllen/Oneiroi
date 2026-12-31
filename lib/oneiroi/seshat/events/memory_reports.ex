@@ -111,7 +111,18 @@ end
 defmodule Oneiroi.Seshat.Events.MemoryConsentChanged do
   @moduledoc "A filing's consent, withdrawal, ask or no (seshat/memory_reports#8 to #10). Only a grant holds the previewed words."
   use Oneiroi.Event,
-    version: 1,
+    version: 2,
+    added: [:showing_before],
     decision: true,
-    fields: [:id, :number, :decision, :owner, :revision, :body, :request, :showing]
+    fields: [
+      :id,
+      :number,
+      :decision,
+      :owner,
+      :revision,
+      :body,
+      :request,
+      :showing_before,
+      :showing
+    ]
 end

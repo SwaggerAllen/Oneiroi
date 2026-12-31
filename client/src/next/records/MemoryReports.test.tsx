@@ -126,7 +126,8 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     const end = '2026-12-12T09:03:04Z';
     const from = new Date(start).toLocaleString();
     const to = new Date(end).toLocaleString();
-    const consent = { text: `Shown from ${start} to ${end}.\nnotes/${start}.md unclassified.`, can_give: false, can_revoke: false, can_ask: true, can_decline: false };
+    const dates = 'Dates follow consent decisions, but changes in classification, domain or owner can start or stop showing in between without a recorded date.';
+    const consent = { text: `Shown until ${end}. The start date was not kept.\nShown from ${start} to ${end}.\n${dates}\nnotes/${start}.md unclassified.`, can_give: false, can_revoke: false, can_ask: true, can_decline: false };
     vi.spyOn(api, 'memoryReport').mockResolvedValue({
       ...readback(filing({ number: 3, filed_by: 'witness', consent })),
       effect: { state: 'active', text: `Active. Since ${start}.\n${end} witness restore → active` },
@@ -134,7 +135,7 @@ describe('memory reports (screen:next-records, seshat#134 to #141)', () => {
     vi.spyOn(api, 'memoryConsent').mockResolvedValue({ text: `First asked on ${end}.` });
     render(wrap(<Readback residentId="r1" n={3} onOpen={() => undefined} onBack={() => undefined} />));
     const block = await screen.findByRole('region', { name: 'Consent' });
-    expect(block.textContent).toContain(`Shown from ${from} to ${to}.\nnotes/${start}.md unclassified.`);
+    expect(block.textContent).toContain(`Shown until ${to}. The start date was not kept.\nShown from ${from} to ${to}.\n${dates}\nnotes/${start}.md unclassified.`);
     expect(screen.getByRole('region', { name: 'Effect' }).textContent).toContain(`Since ${from}.\n${to} witness restore → active`);
     fireEvent.click(within(block).getByRole('button', { name: 'Ask Mira for consent' }));
     expect((await screen.findByRole('status')).textContent).toBe(`First asked on ${to}.`);

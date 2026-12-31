@@ -70,6 +70,7 @@ defmodule Oneiroi.Seshat.MemoryReports.Projectors.MemoryReports do
       "at" => DateTime.to_iso8601(e.at),
       "request" => e.request,
       "body" => e.body,
+      "showing_before" => e.showing_before,
       "showing" => e.showing
     }
 

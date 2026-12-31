@@ -12,6 +12,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian.Repos
 
   setup do
     Process.put(Gaia.Door, "consent-door-#{System.unique_integer([:positive])}")
@@ -30,6 +31,7 @@ defmodule OneiroiWeb.MemoryConsentTest do
 
     {:ok,
      id: id,
+     slug: resident.slug,
      him: him,
      her: Actor.new(:resident, id, "fake/model"),
      key: key,
@@ -451,6 +453,74 @@ defmodule OneiroiWeb.MemoryConsentTest do
     assert hidden(c)["consent"]["text"] =~ "revoked on"
     assert page(c)["text"] =~ "Shown from #{from} to #{DateTime.to_iso8601(Clock.now())}"
     assert length(hd(Seshat.memory_filings(c.id)).consents) == 2
+  end
+
+  @dates "Dates follow consent decisions, but changes in classification, domain or owner can start or stop showing in between without a recorded date."
+
+  defp histories(c) do
+    reader =
+      Map.merge(turn(c), %{resident_id: c.id, resident: c.her, slug: c.slug, audience: nil})
+
+    hers = Tools.run("memory_report_list", ~s({"number":1}), reader)
+    assert hers =~ "Consent:"
+    Oban.drain_queue(queue: :sima_qian_records)
+    copy = Repos.text({:resident, c.id}, "records/memory-consents/1.md")
+    assert copy =~ "witness consented"
+    refute copy =~ "marigold"
+    [hers, page(c)["text"], copy]
+  end
+
+  defp shown_after_reclassification(c) do
+    file(c, [cite(c, "place", "duet")], "recovery")
+    give(c)
+    hidden(c)
+    Clock.Fake.advance(86_400)
+    tag(c, "place", "recovery")
+    assert operator(c)["consent"]["body"] =~ "marigold"
+    assert page(c)["text"] =~ "Shown under the current classifications"
+    Clock.Fake.advance(86_400)
+  end
+
+  @tag :periods
+  test "revoking after reclassification keeps the showing with an unknown start", c do
+    shown_after_reclassification(c)
+    decide(c, %{decision: "revoke"})
+    hidden(c)
+
+    for text <- histories(c) do
+      assert text =~
+               "Shown until #{DateTime.to_iso8601(Clock.now())}. The start date was not kept."
+
+      assert text =~ @dates
+    end
+  end
+
+  @tag :periods
+  test "restoring an undeclared domain qualifies the consent dates", c do
+    recovery(c)
+    give(c)
+    assert operator(c)["consent"]["body"]
+    Fixtures.declare_domains!(c.id, c.him.id, ~w(duet))
+    assert hidden(c)["consent"]["text"] =~ "Withheld:"
+    Fixtures.declare_domains!(c.id, c.him.id, ~w(recovery duet))
+    assert operator(c)["consent"]["body"]
+
+    for text <- histories(c) do
+      assert text =~ @dates
+      assert text =~ "Shown"
+      refute text =~ "Currently withheld"
+    end
+  end
+
+  @tag :periods
+  test "reclassifying back between decisions makes no claim the part was never shown", c do
+    shown_after_reclassification(c)
+    tag(c, "place", "duet")
+    hidden(c)
+
+    for text <- histories(c) do
+      refute text =~ ~r/never shown|never been shown|was not shown|has not been shown/i
+    end
   end
 
   test "a late projection cannot return a revoked snapshot on either operator route", c do

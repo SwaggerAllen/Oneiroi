@@ -878,7 +878,10 @@ defmodule Oneiroi.Seshat do
   defexport(memory_notices(resident_id, to), do: MemoryReports.notices(resident_id, to))
 
   @impl Oneiroi.SimaQian.Library
-  @spec memory_consent_history(String.t(), pos_integer()) :: [map()]
+  @spec memory_consent_history(String.t(), pos_integer()) :: %{
+          decisions: [map()],
+          periods: [String.t()]
+        }
   defexport(memory_consent_history(id, number), do: MemoryReports.consent_history(id, number))
 
   @doc "Her filings, newest first (seshat#141)."

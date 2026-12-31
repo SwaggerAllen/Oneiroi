@@ -35,7 +35,7 @@ export const Consented: Story = {
   render: ReadWhole.render,
   parameters: env({ subject, api: { memoryReport: readback(filing({
     number: 3,
-    consent: { text: 'Andrew and Mira consented since 2026-12-11T08:02:03Z. Shown since 2026-12-11T08:02:03Z.', can_give: false, can_decline: false, can_revoke: true, can_ask: false },
+    consent: { text: 'Andrew and Mira consented since 2026-12-11T08:02:03Z. Shown since 2026-12-11T08:02:03Z.\nDates follow consent decisions, but changes in classification, domain or owner can start or stop showing in between without a recorded date.', can_give: false, can_decline: false, can_revoke: true, can_ask: false },
   })), memoryConsent: { text: 'You revoked consent.' } } }),
 };
 
