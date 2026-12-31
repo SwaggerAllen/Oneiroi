@@ -1,9 +1,13 @@
 import type { WorkThreads } from '../../api/client';
 import { canonical, exactRef, parse, ROOT_KINDS, STORED, withExtension } from '../shell/citation';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueInput, QueueMergeFact, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueReset, QueueResetSeen, QueueTask, ReviewEntry, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
+
+/** A priority's level, by its number and name (sunna/queue#16, client#59): the Backlog's card, Triage's card and the task's page say it alike. */
+const LEVELS: Record<number, string> = { 1: 'Now', 2: 'Next', 3: 'Soon', 4: 'Later', 5: 'Maybe never' };
+export const priorityWords = (p?: number | null): string | null => (p ? `${p} ${LEVELS[p]}` : null);
 
 export const pin = (p: string | null) => (p ? `@${p.slice(0, 7)}` : '');
 
@@ -430,8 +434,56 @@ export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask
   });
 }
 
-/** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, and the task's open mark. */
-export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable'] as const;
+/**
+ * The open tasks waiting on input that the Backlog's entries do not hold:
+ * one in triage, until it is accepted (sunna/queue#6), and one a schedule
+ * opened, with no backlog place (sunna/checkins#3). The header's count is
+ * the server's and counts them (sunna/queue#48), so the filter the count
+ * opens lists them apart, after Whose, Project and Label; only under
+ * Status waiting on input, the one view the count opens (client#61).
+ */
+export function outsideBacklog(entries: BacklogEntry[], tasks: Map<number, QueueTask>, whose: string, project: string, filter: StepFilter): QueueTask[] {
+  if (filter.status !== 'input') return [];
+  const held = new Set(entries.flatMap((e) => (e.kind === 'batch' ? e.tasks : [e.number])));
+  const holders = whose === 'all' ? null : holdersOf(whose);
+  return [...tasks.values()].filter(
+    (t) =>
+      t.status === 'open' &&
+      !held.has(t.number) &&
+      (!project || t.project === project) &&
+      (holders === null || holders.includes(t.owner)) &&
+      hasLabels(t, filter.labels, filter.known) &&
+      matchesStatus(t, [], 'input', holders),
+  );
+}
+
+/** Why a task waiting on input is not in the Backlog, in words. */
+export const outsideWords = (t: QueueTask) => (t.triage === 'open' ? 'in triage, not yet in the backlog' : t.schedule ? 'opened by a schedule, which has no backlog place' : 'in no backlog entry');
+
+/** The Backlog's Status choices (screen:next-house, *Label and Status filters*): the step views, the task's open mark, and waiting on input (client#61). */
+export const STATUSES = ['ready', 'active', 'listening', 'waiting', 'blocked', 'failed', 'questionable', 'input'] as const;
+
+/** A Status choice as the control says it: `input` is waiting on input (client#61), every other its own word. */
+export const statusWords = (status: string) => (status === 'input' ? 'waiting on input' : status);
+
+/**
+ * One thing a task waits on from a person (sunna/queue#48, client#61), in
+ * the house's words: who answers, then what (`Andrew: 198.8/q3`), or
+ * triage's (`triage: #212 holds 198.8's finish`). The server says what
+ * waits and on whom; this only names them.
+ */
+export function inputWords(e: QueueInput, names: Names): string {
+  switch (e.kind) {
+    case 'question':
+      return `${e.who ? nameOf(names, e.who) : 'its answerer'}: ${e.question ?? e.act ?? ''}`;
+    case 'triage':
+      return `triage: #${e.task} holds ${e.act}'s finish`;
+    case 'mark':
+      return `${e.who ? nameOf(names, e.who) : 'a witness'}: its questionable mark`;
+    case 'spin_off':
+      return `triage: its spin-off #${e.task}`;
+  }
+}
 
 /** Label and Status as the Backlog applies them after Whose and Project: every chosen label, and one status or none. `known` is the house's label set; a label outside it matches nothing. */
 export type StepFilter = { labels: string[]; status: string | null; known: Set<string> | null };
@@ -453,6 +505,8 @@ export function hasLabels(task: QueueTask | undefined, labels: string[], known: 
 export function matchesStatus(task: QueueTask | undefined, cards: QueueCard[], status: string, holders: string[] | null): boolean {
   if (!task || !(STATUSES as readonly string[]).includes(status)) return false;
   if (status === 'questionable') return !!task.mark;
+  // Waiting on input is the server's read on the task (sunna/queue#48), never derived from the steps here.
+  if (status === 'input') return (task.input ?? []).length > 0;
   if (task.open_layer === null) return false;
   return cards.some((c) => c.task === task.number && c.layer === task.open_layer && c.type !== 'question' && c.view === status && (holders === null || holders.includes(c.assignee)));
 }
@@ -1090,6 +1144,10 @@ export const BACKLOG_NOTE = 'backlog-note';
 /** The one reason line every disabled arranging control points to. */
 export const REORDER_REASON = 'backlog-reorder-reason';
 export const REORDER_WORDS = 'Clear filters to reorder: the order is stored for the whole backlog.';
+/** The backlog's saving line, which every arranging control points to while it is off. */
+export const SAVING = 'backlog-saving';
+/** A move that came while an arrangement was still saving: refused out loud, never dropped. */
+export const UNSENT_WORDS = 'That change was not sent: the backlog was still saving. Make it again.';
 
 
 /**
@@ -1098,12 +1156,14 @@ export const REORDER_WORDS = 'Clear filters to reorder: the order is stored for 
  * sentence naming the filters; under Whose or Project alone the narrowed
  * order; otherwise the whole backlog's words.
  */
-export function noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n, m }: { narrowed: boolean; stepFiltered: boolean; arranger: boolean; person: string | null; project: string; labels: string[]; status: string | null; n: number; m: number }): string {
+export function noteWords({ narrowed, stepFiltered, arranger, person, project, labels, status, n, m, outside = 0 }: { narrowed: boolean; stepFiltered: boolean; arranger: boolean; person: string | null; project: string; labels: string[]; status: string | null; n: number; m: number; outside?: number }): string {
   if (stepFiltered) {
-    if (n > 0) return `${n} of ${m} open tasks shown`;
+    // Waiting on input also lists what the backlog does not hold, apart below (outsideBacklog).
+    const apart = outside > 0 ? `${outside} outside the backlog listed below` : '';
+    if (n > 0) return `${n} of ${m} open tasks shown${apart ? `; ${apart}` : ''}`;
     const whose = person === null ? '' : person === 'you' ? ' of yours' : ` of ${person}'s`;
-    const what = [...(labels.length ? [`labelled ${labels.join(' and ')}`] : []), ...(status !== null ? [status] : [])];
-    return `No open task${whose}${project ? ` in ${project}` : ''} is ${what.join(' and ')}.`;
+    const what = [...(labels.length ? [`labelled ${labels.join(' and ')}`] : []), ...(status !== null ? [statusWords(status)] : [])];
+    return `No open task${outside > 0 ? ' in the backlog' : ''}${whose}${project ? ` in ${project}` : ''} is ${what.join(' and ')}${apart ? `; ${apart}` : ''}.`;
   }
   if (narrowed) return `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's.`;
   return `The house's work in priority order. Lines work only what is open; the first entry with live work is always open.${arranger ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`;

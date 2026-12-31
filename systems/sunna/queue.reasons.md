@@ -305,6 +305,9 @@ Task, activity and question ids are written into notes, results and letters cons
 ## #16
 About a hundred tasks needed ordering, and placing each one by hand is the work this removes: five buckets that rule batches read put each task in its place by one value. Its own field, rather than a label, makes it exactly one value per task and lets "none" mean nobody has looked, which labels cannot say. The levels are defined by the cost of leaving a task alone so that two people placing the same task land on the same level. It moves nothing by itself so that classifying and scheduling stay separate acts, joined only by a rule someone saved.
 
+## #46
+The witness asked, on 2026-12-29, for priority in triage as well. The screen must offer the control exactly to those the set accepts it from; asking the set's own check, rather than writing the rule again for the read, keeps the two from drifting apart, as the restore's offer does (sunna/queue#19). The triage read carries the priority because it is what the card and the accept start from.
+
 ## #17
 Triage means labelling tasks one does not own or hold, and keeping that to owners and holders left the witness as the only one who could classify the rest. A label still grants nothing, so widening who adds one widens no authority; a resident's change that would close open work through a rule batch is refused as any of her unscheduling is. The rest stands for sunna#229's reasons.
 
@@ -451,3 +454,6 @@ Residents now place tasks in hand batches and arrange the backlog by their own m
 
 ## #44
 The witness found the card's review menu wrong: a held review, a future one and one waiting on its merge all showed as something to review, and the menu made him choose among them. What he wants on the card is a single button that is there only while something is his to submit, and that lands on the screen where it is submitted. Whether a review can be submitted is the decide route's question, so the server answers it from the same holds the document screen reads for that activity, rather than the client guessing from states; and it answers it only for a screen that can display the revision, because a button that lands where the approval cannot be made is the same fault in another place. The entries themselves stay as they were, held ones included, so the document screen's holds and the card can still be compared one to one.
+
+## #48
+The witness asked, on 2026-12-29, for a status on tasks waiting for questions or triage, so that it is obvious they need attention, and approved this rule on 2026-12-30. Every cause is already recorded (a rest, a held close, a mark, a spin-off wait and its triage), so a stored status would be a second record to keep in step with four others and would drift from them; one read deriving it each time keeps one account, and every surface reading that read keeps the card, the page and the count from disagreeing. A ready review and a working step with an open question are left out because they are work someone can do now, and calling them waiting would bury the tasks that truly cannot move. It adds nothing to the bell because the bell already reaches each answerer by name; what was missing was the task's own view of what holds it.

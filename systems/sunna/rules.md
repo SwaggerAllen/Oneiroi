@@ -2,6 +2,7 @@
 paths:
   - lib/oneiroi/sunna/rules.ex
   - lib/oneiroi/sunna/rules/**
+  - test/oneiroi/sunna/refusal_length_test.exs
 scope: Pure decisions on the queue's and the work line's shapes: task shapes, the layer graph, assignees, slots and the work line's next step.
 ---
 
@@ -11,7 +12,7 @@ Pure decisions that both the queue and the work line take: a task's and a templa
 
 ## #1 Owns
 
-The shape rules, the layer graph, assignees, slot allocation and the work decision.
+The shape rules, the layer graph, assignees, slot allocation, what a step or a task waits on from a person (sunna/queue#48, sunna/coder#5) and the work decision.
 
 ## Decisions
 

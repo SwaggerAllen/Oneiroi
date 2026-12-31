@@ -184,10 +184,10 @@ export interface CitationNotice {
 /** Her Claude Code's code and docs caps and what it holds against each (sunna#215): a step past its class's cap waits for a slot. */
 export interface ClaudeCodeCaps {
   /** implement, resolve-conflicts and any other type */
-  code: { cap: number; count: number; counted: string[]; waiting: string[]; };
+  code: { cap: number; count: number; counted: string[]; input: string[]; waiting: string[]; };
   /** decision-transfer */
-  docs: { cap: number; count: number; counted: string[]; waiting: string[]; };
-  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
+  docs: { cap: number; count: number; counted: string[]; input: string[]; waiting: string[]; };
+  /** The same in one line: `code: 3 of 4 (120.8, 123.8, 124.8), not counting 127.8 (waiting on input); docs: 1 of 4 (126.5); waiting for code: 125.8`. */
   words: string;
 }
 
@@ -556,6 +556,20 @@ export interface HouseLetter {
   text: string | null;
   to: string;
   use_citations?: string[];
+}
+
+/** Whether a resident's documents could reach her house (seshat/household#8): each path asked, in the order asked. Advice, never permission: her promotion is checked again when she makes it. */
+export interface HouseholdReach {
+  documents: HouseholdReachDocument[];
+}
+
+/** One path's reach: `open`, that commit already published to the house; `promotable`, her promotion of it at that commit would pass every check a promotion makes; `held`, it would be refused, or the path has no committed version. `held` never says why. */
+export interface HouseholdReachDocument {
+  /** the path's current committed version, in full; null when it has none, or when it is held */
+  commit: string | null;
+  /** the path as asked */
+  path: string;
+  reach: 'open' | 'promotable' | 'held';
 }
 
 /** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
@@ -1293,6 +1307,12 @@ export interface QueueActivity {
   waived_from: string | null;
 }
 
+/** An arrangement or a sort's Apply, answered with the backlog it wrote (sunna/backlog#14): its entries in the order and its revision, the one the next arrangement names. What finished is not in it: no arrangement changes it. */
+export interface QueueArranged {
+  backlog: { entries: BacklogEntry[]; revision: string; };
+  ok: true;
+}
+
 /** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
 export interface QueueBacklog {
   entries: BacklogEntry[];
@@ -1357,7 +1377,7 @@ export interface QueueCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { questions: string[]; since: string; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -1394,6 +1414,19 @@ export interface QueueDocument {
   citation: string | null;
   key: string;
   role: string;
+}
+
+/** One thing a task waits on from a person (sunna/queue#48): a step resting on its open question, a step's finish held by a filing in triage, the task's questionable mark, or its own spin-off in triage. */
+export interface QueueInput {
+  /** The step waiting (question, triage); null for the task's own. */
+  act: string | null;
+  kind: 'question' | 'triage' | 'mark' | 'spin_off';
+  /** The open question's citation (question). */
+  question: string | null;
+  /** The filing holding the finish (triage) or the spin-off (spin_off). */
+  task: number | null;
+  /** Who answers: the question's or the mark's answerer; null where triage decides (a witness, or a resident, sunna/queue#12). */
+  who: string | null;
 }
 
 /** A card that will come to the member later (sunna#191's second group), never counted, with what opens it. */
@@ -1453,7 +1486,7 @@ export interface QueueLaterCard {
   ready_at: string | null;
   reason: string | null;
   /** A ready or active step resting on its own open questions (sunna#225): its run ended with them open, so no line offers or wakes it until they are answered or withdrawn, or something else arrives for it. Since when, and the open questions by citation. Null for every other step. */
-  rest: { questions: string[]; since: string; } | null;
+  rest: { asked?: ({ answerer: string; citation: string; })[]; questions: string[]; since: string; spin_off?: number[]; } | null;
   retired_labels?: string[];
   /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
   routed: { at: string; from: string; note: string | null; } | null;
@@ -1533,6 +1566,7 @@ export interface QueueMergeFact {
   new_base: string | null;
   new_head: string | null;
   pr: string | null;
+  /** Why it came back or was held; `behind_staging` only on a return written before sunna/merge_pass#5, which makes none for it. */
   reason: 'conflict' | 'failing_checks' | 'behind_staging' | 'head_mismatch' | 'checks_not_green' | 'blocked' | 'mergeability_pending' | 'mergeability_unresolved' | 'rerun';
   runs: number[];
   words: string | null;
@@ -1553,6 +1587,8 @@ export interface QueueOverview {
   starters: ({ layers: QueueSpec[][]; name: string; title: string; })[];
   tasks: QueueTask[];
   templates: ({ defined_at: string; layers: QueueSpec[][]; name: string; title: string; })[];
+  /** The open tasks waiting on someone's input (sunna/queue#48): how many, and their numbers in the tasks' order. */
+  waiting_on_input?: { count: number; tasks: number[]; };
 }
 
 /** A question (sunna#197): its own object attached to one step of its task, never an activity. */
@@ -1737,6 +1773,8 @@ export interface QueueTask {
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
+  /** What it waits on from a person (sunna/queue#48), derived and never stored: empty when nothing. */
+  input?: QueueInput[];
   labels?: string[];
   links: string[];
   mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null;
@@ -1788,11 +1826,13 @@ export interface QueueTaskPage {
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  /** Whether the task's page offers the viewer its priority control (client#59, sunna/queue#46), by the check task_priority itself runs, and why not; null on a succession's queue. */
+  priority?: { offered: boolean; reason: string | null; } | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
   questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
-  /** Whether a dropped task's page offers Restore to the viewer (client#45, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
+  /** Whether a dropped task's page offers Restore to the viewer (client#59, sunna/queue#19), and why not; null for a task not dropped and on a succession's queue. */
   restore?: { offered: boolean; reason: string | null; } | null;
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;

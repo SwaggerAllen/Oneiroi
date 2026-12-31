@@ -19,7 +19,7 @@ import { ToolCallList, ToolLine } from './ToolCall';
 import { callNumbers } from './toolCalls';
 import { Reacts } from './Reacts';
 import { useReacts } from './useReacts';
-import { useChat } from './useChat';
+import { useChat, type ChatSession } from './useChat';
 import { DomainChip } from './DomainChip';
 import { declaredDomains, domainBreaks } from './domains';
 import { mailKey } from '../inbox/keys';
@@ -27,6 +27,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { soulKey } from '../soul/keys';
 import { composerRefusal, useRuntime } from '../shell/runner';
 import { draftKey, useDraft } from '../state/drafts';
+import { CitePlus } from '../shell/picker/CitePlus';
 
 const READ_KEY = 'oneiroi.next.read.';
 
@@ -51,19 +52,45 @@ function hhmm(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/**
+ * A session of hers other than her main chat drawn by this chat (a task
+ * session, client#43): the session itself, and the few things its screen
+ * has that her main chat does not, or lacks that it has (her first day,
+ * the navigator, the domain chip and the server's read mark are her main
+ * chat's).
+ */
+export interface SessionChat extends ChatSession {
+  /** Its unsent message's key. */
+  draft: string;
+  /** Whether it takes a message from the viewer: without, no box. */
+  writable: boolean;
+  /** Above the conversation, scrolling with it. */
+  head?: ReactNode;
+  /** Under the conversation. */
+  foot?: ReactNode;
+  /** Beside the box: what it is, or is not. */
+  aside?: ReactNode;
+  /** Said when nothing has been said in it yet. */
+  empty?: string;
+  placeholder?: string;
+}
+
 export function Chat({
   residentId,
   residentName,
   onCite,
   jump: searchJump,
+  session,
 }: {
   residentId: string;
   residentName: string;
   onCite: (c: Citation) => void;
   /** A turn to open at, from search: taken when it is this conversation's. */
   jump?: { session: string; turn: string } | null;
+  /** Another of her sessions, drawn here; without, her main chat. */
+  session?: SessionChat;
 }) {
-  const chat = useChat(residentId);
+  const chat = useChat(residentId, session);
   const reacts = useReacts(residentId, chat.key);
   const presence = usePresence();
   const scroller = useRef<HTMLDivElement>(null);
@@ -72,7 +99,7 @@ export function Chat({
   const [readMarkAt, setReadMarkAt] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
   // The unsent message outlives the tab and the subject (client#31): kept by her id.
-  const [draft, setDraft] = useDraft(draftKey(residentId, 'chat'));
+  const [draft, setDraft] = useDraft(session ? session.draft : draftKey(residentId, 'chat'));
   const heightBefore = useRef<number | null>(null);
   const [placeAt, setPlaceAt] = useState<string | null>(null);
   const jumpTarget = useRef<string | null>(null);
@@ -110,13 +137,13 @@ export function Chat({
       setSeenAt((seen) => {
         if (seen !== null && chat.compareCursor(cursor, seen) <= 0) return seen;
         saveReadMark(chat.key as string, cursor);
-        // The server's mark too (gaia#58): the workspace counts agree on every device.
+        // The server's mark too (gaia#58): the workspace counts agree on every device. Those count her main chat.
         const m = chat.messages.find((x) => x.cursor === cursor);
-        if (m?.sent_at) void api.markRead(residentId, m.sent_at).catch(() => undefined);
+        if (m?.sent_at && !session) void api.markRead(residentId, m.sent_at).catch(() => undefined);
         return cursor;
       });
     },
-    [chat, residentId],
+    [chat, residentId, session],
   );
 
   // Opening: land on the first unread message, or at the bottom.
@@ -285,14 +312,15 @@ export function Chat({
   }, [draft]);
 
   const now = useNow(chat.stream !== null);
-  const stepLabel =
-    presence.state === 'tool' ? `TOOL · ${presence.detail ?? ''}` : presence.state === 'thinking' ? 'THINKING' : 'WRITING';
+  // Her presence is her main chat's; another session's step is its own.
+  const at: { state: string; detail?: string; since?: number } = session ? (chat.step ?? { state: 'idle' }) : presence;
+  const stepLabel = at.state === 'tool' ? `TOOL · ${at.detail ?? ''}` : at.state === 'thinking' ? 'THINKING' : 'WRITING';
   const answering = chat.stream !== null && chat.pending.some((p) => p.ref === chat.stream?.turnRef);
   const streamView = chat.stream && (
     <div className={css.hers} data-live="true" aria-live="polite">
       <div className={css.step}>
         <span>{stepLabel}</span>
-        <span>{presence.since !== undefined ? elapsed(now - presence.since) : ''}</span>
+        <span>{at.since !== undefined ? elapsed(now - at.since) : ''}</span>
       </div>
     </div>
   );
@@ -302,8 +330,12 @@ export function Chat({
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: 'flex' }}>
       <ScrollArea scrollRef={scroller} onEdges={onEdges} label={`Conversation with ${residentName}`}>
         <div className={css.list}>
+          {session?.head}
           {chat.more && <div className={css.older}>{chat.loadingOlder ? 'Reading back…' : '·'}</div>}
-          {!chat.more && <FirstDay residentId={residentId} residentName={residentName} />}
+          {!chat.more && !session && <FirstDay residentId={residentId} residentName={residentName} />}
+          {/* A refusal shows no words: the server's answer is all there is to say. */}
+          {session && chat.readFailed && <p className={css.system}>Its words could not be read here.</p>}
+          {session?.empty && chat.ready && chat.messages.length === 0 && chat.pending.length === 0 && <p className={css.system}>{session.empty}</p>}
           {chat.messages.map((m, i) => (
             <MessageView
               key={m.cursor ?? `${m.turn_ref}-${i}`}
@@ -421,9 +453,10 @@ export function Chat({
             {chat.stream?.turnRef === p.ref && streamView}
             </Fragment>
           ))}
+          {session?.foot}
         </div>
       </ScrollArea>
-      <Navigator residentId={residentId} placeAt={placeAt} onJump={jumpTo} />
+      {!session && <Navigator residentId={residentId} placeAt={placeAt} onJump={jumpTo} />}
       </div>
 
       {(!atBottom || chat.windowed) && (
@@ -432,12 +465,13 @@ export function Chat({
         </button>
       )}
 
-      {chat.key && <DomainChip now={chat.domainNow} known={known} picked={picked} onPick={setPicked} />}
-      {refusal && (
+      {chat.key && !session && <DomainChip now={chat.domainNow} known={known} picked={picked} onPick={setPicked} />}
+      {(!session || session.writable) && refusal && (
         <p className={css.runnerAway} role="status">
           {refusal}
         </p>
       )}
+      {(!session || session.writable) && (
       <form
         className={css.composer}
         onSubmit={(e) => {
@@ -445,6 +479,7 @@ export function Chat({
           submit();
         }}
       >
+        <CitePlus target={box} value={draft} onChange={setDraft} />
         <textarea
           ref={box}
           className={css.input}
@@ -452,7 +487,7 @@ export function Chat({
           enterKeyHint={touch ? 'enter' : 'send'}
           value={draft}
           aria-label={`Message ${residentName}`}
-          placeholder={chat.working ? `Queue a message for ${residentName}` : `Say something to ${residentName}`}
+          placeholder={chat.working ? `Queue a message for ${residentName}` : (session?.placeholder ?? `Say something to ${residentName}`)}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}
         />
@@ -468,6 +503,8 @@ export function Chat({
           </button>
         )}
       </form>
+      )}
+      {session?.writable && session.aside && <div className={css.system}>{session.aside}</div>}
     </div>
   );
 }

@@ -716,7 +716,8 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   a new head (sunna#202).
   """
   def merge(%S.Task{resolve_conflicts: true} = task, facts, questions) do
-    pass = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: fact(f)
+    rows = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: f
+    pass = Enum.map(rows, &fact/1)
 
     %{
       latest: List.last(pass),
@@ -729,7 +730,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             Enum.any?(questions, &(&1.citation == task.escalation_act and &1.status == "open")),
           do: task.escalation_act
         ),
-      range_diff: range_diff(pass)
+      range_diff: range_diff(Enum.zip(pass, Enum.map(rows, &(&1.data["carried"] == true))))
     }
   end
 
@@ -758,18 +759,25 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   # The latest return whose approvals did not carry, once its new head is
-  # named: old base and approved head against new base and head. A
-  # behind-staging return's approvals carry unless the head moved by more
-  # than a clean merge of staging, a lapse after it (sunna#200, #202).
+  # named: old base and approved head against new base and head. Each
+  # fact comes with whether its return left the approvals standing, as
+  # the returns written before sunna/merge_pass#5 for a head behind
+  # staging did; those carry unless a lapse follows (sunna#200, #202).
   defp range_diff(pass) do
-    case Enum.find_index(Enum.reverse(pass), &(&1.kind == "return" and not &1.escalated)) do
-      nil -> nil
-      i -> endpoints(Enum.at(pass, length(pass) - 1 - i), Enum.take(pass, -i))
+    case Enum.find_index(Enum.reverse(pass), fn {f, _} ->
+           f.kind == "return" and not f.escalated
+         end) do
+      nil ->
+        nil
+
+      i ->
+        {r, carried?} = Enum.at(pass, length(pass) - 1 - i)
+        endpoints(r, carried?, pass |> Enum.take(-i) |> Enum.map(&elem(&1, 0)))
     end
   end
 
-  defp endpoints(%{new_head: h2} = r, after_it) when is_binary(h2) do
-    if r.reason != "behind_staging" or Enum.any?(after_it, &(&1.kind == "lapsed")) do
+  defp endpoints(%{new_head: h2} = r, carried?, after_it) when is_binary(h2) do
+    if not carried? or Enum.any?(after_it, &(&1.kind == "lapsed")) do
       b0 = r.approved_base
       b1 = r.new_base
 
@@ -784,7 +792,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     end
   end
 
-  defp endpoints(_no_new_head, _after_it), do: nil
+  defp endpoints(_no_new_head, _carried?, _after_it), do: nil
 
   @doc """
   The range-diff of a task's latest return (sunna#202), for a review of
@@ -1211,6 +1219,90 @@ defmodule Oneiroi.Sunna.Queue.Reads do
     )
   end
 
+  @doc """
+  Waiting on input (sunna/queue#48): for each open task of these numbers
+  (every open task when nil) that waits on someone's input, its entries
+  (`Oneiroi.Sunna.Rules.Input`): its steps resting on their own open
+  questions, each question with its answerer; its steps whose finish is
+  recorded and held by a filing in triage; its questionable mark, with its
+  answerer; and its own spin-offs it waits on while they are in triage.
+  A task waiting on none is left out. The one read every surface takes:
+  the overview's tasks (the Backlog's cards and Work's count), the task
+  page, and through the same `Input.step/1` her coder's slot count.
+  """
+  def waiting_on_input(household_id, numbers \\ nil) do
+    Scope.platform(fn ->
+      tasks =
+        Repo.all(
+          from(t in S.Task,
+            where: t.household_id == ^household_id and t.status == "open",
+            select: {t.number, t.mark}
+          )
+          |> input_numbers(numbers)
+        )
+
+      open = Enum.map(tasks, &elem(&1, 0))
+
+      rows =
+        if open == [],
+          do: [],
+          else:
+            Repo.all(
+              from(a in S.Activity,
+                where:
+                  a.household_id == ^household_id and a.task in ^open and
+                    a.view in ["ready", "active"] and
+                    (not is_nil(a.rested_at) or not is_nil(a.held_close)),
+                order_by: [a.task, a.layer, a.position]
+              )
+            )
+
+      rests = rests(household_id, Enum.map(rows, &{&1, nil}))
+
+      steps =
+        Enum.group_by(
+          rows,
+          & &1.task,
+          &%{
+            act: &1.act_id,
+            view: &1.view,
+            rest: rests[&1.act_id],
+            held_close: &1.held_close,
+            held_by: &1.held_by
+          }
+        )
+
+      spun = spin_offs_in_triage(household_id, open)
+
+      for {n, mark} <- tasks,
+          entries = Rules.input_task(Map.get(steps, n, []), mark, Map.get(spun, n, [])),
+          entries != [],
+          into: %{},
+          do: {n, entries}
+    end)
+  end
+
+  defp input_numbers(query, nil), do: query
+  defp input_numbers(query, numbers), do: from(t in query, where: t.number in ^numbers)
+
+  # Each task's own spin-offs it waits on (sunna/queue#11) that are still
+  # in triage (sunna/queue#6).
+  defp spin_offs_in_triage(_household_id, []), do: %{}
+
+  defp spin_offs_in_triage(household_id, tasks) do
+    Repo.all(
+      from(w in S.TaskWait,
+        join: t in S.Task,
+        on: t.household_id == w.household_id and t.number == w.waits_on,
+        where:
+          w.household_id == ^household_id and w.task in ^tasks and w.spin_off == true and
+            t.triage == "open",
+        select: {w.task, w.waits_on}
+      )
+    )
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+  end
+
   # When each answered question was answered (client#34): its latest
   # finish, the answer (sunna#157). Nil for any other card.
   defp answered_at(household_id, rows) do
@@ -1231,8 +1323,9 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   end
 
   # Each resting step's rest (sunna#225): since when, and the open
-  # questions it waits on, by citation in asking order. A step whose
-  # questions have all closed does not rest, whatever its row says.
+  # questions it waits on, by citation in asking order, and with each its
+  # answerer (`asked`, sunna/queue#48). A step whose questions have all
+  # closed does not rest, whatever its row says.
   defp rests(household_id, rows) do
     resting = for {%{rested_at: %DateTime{} = at} = a, _t} <- rows, into: %{}, do: {a.act_id, at}
 
@@ -1246,11 +1339,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
           from(q in S.Question,
             where: q.household_id == ^household_id and q.asks in ^acts and q.status == "open",
             order_by: [q.asks, q.n],
-            select: {q.asks, q.citation}
+            select: {q.asks, %{citation: q.citation, answerer: q.answerer}}
           )
         )
         |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
-        |> Map.new(fn {act, open} -> {act, %{since: resting[act], questions: open}} end)
+        |> Map.new(fn {act, open} ->
+          {act, %{since: resting[act], questions: Enum.map(open, & &1.citation), asked: open}}
+        end)
 
       Map.merge(spun_rests(household_id, rows, resting), asked)
     end
@@ -1428,6 +1523,63 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       [{t, ""}, {k, ""}] -> {t, k}
       _other -> {0, act}
     end
+  end
+
+  @doc """
+  The residents whose line a backlog change could move (sunna/backlog#14),
+  by id: each holding, herself or through her coder, a ready or active
+  step on a task whose order among her own such tasks, or whose entry's
+  open state, differs between the two backlogs' entries. Her next step
+  is the first of those in the one order (sunna#265), so a resident
+  outside this list has the same next step after the change as before.
+  """
+  def lines_moved(household_id, before, later) do
+    if before == later do
+      []
+    else
+      holders =
+        Scope.platform(fn ->
+          Repo.all(
+            from(a in S.Activity,
+              where: a.household_id == ^household_id and a.view in ["ready", "active"],
+              select: {a.task, a.assignee}
+            )
+          )
+        end)
+
+      moved_holders(holders, before, later)
+    end
+  end
+
+  @doc false
+  # Pure: `holders` the `{task, assignee}` of every ready or active step.
+  def moved_holders(holders, before, later) do
+    was = sequence(before)
+    now = sequence(later)
+
+    holders
+    |> Enum.flat_map(fn {task, assignee} ->
+      case Rules.assignee_parse(assignee) do
+        {:ok, %{kind: kind, id: id}} when kind in [:resident, :coder] -> [{id, task}]
+        _other -> []
+      end
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.filter(fn {_id, tasks} ->
+      mine = MapSet.new(tasks)
+
+      Enum.filter(was, &MapSet.member?(mine, elem(&1, 0))) !=
+        Enum.filter(now, &MapSet.member?(mine, elem(&1, 0)))
+    end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+  end
+
+  # The backlog's tasks in order, each with whether its entry is open.
+  defp sequence(entries) do
+    for e <- entries,
+        t <- if(e.kind == "batch", do: e.tasks, else: [e.number]),
+        do: {t, e.open == true}
   end
 
   # Every task's place in the backlog (sunna#264): its entry's index over
@@ -1765,6 +1917,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       # Its close held for triage or a spin-off (sunna/queue#7, #11), and
       # its task's triage (sunna/queue#6): both hold it from every line.
       held_close: a.held_close,
+      held_by: a.held_by,
       triage: t.triage,
       asks: a.asks,
       decision: a.decision,

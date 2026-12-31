@@ -57,8 +57,15 @@ defmodule Oneiroi.Sunna.Queue.Service do
       else: {:error, Error.new(:sunna_queue_not_a_member, :sunna_queue_not_a_member)}
   end
 
+  # A board change asks only the lines whose order it moved, read off
+  # the backlog before and after it (sunna/backlog#14); the rest change
+  # what may be offered without moving the order, and ask every line.
+  @board_changes ~w(batch_make batch_edit batch_delete batch_open batch_close task_labels task_priority batch_place batch_unplace backlog_move)
+  @every_line ~w(mark_answer mark_withdraw bulk restore task_reset)
+
   def action(h, action, args, actor, opts) do
     acts = acts(h, actor)
+    before = if action in @board_changes, do: QueueActions.arrangement_read(h)
 
     result =
       QueueActions.run(
@@ -70,10 +77,19 @@ defmodule Oneiroi.Sunna.Queue.Service do
         Keyword.put(opts, :acts, acts)
       )
 
-    if match?({:ok, %{ok: true}}, result) and
-         action in ~w(batch_make batch_edit batch_delete batch_open batch_close task_labels mark_answer mark_withdraw task_priority batch_place batch_unplace backlog_move bulk restore task_reset) do
-      for %{kind: "resident", id: id} <- Reads.members(h),
-          do: Ports.impl!(:work_check).enqueue_check(id)
+    cond do
+      not match?({:ok, %{ok: true}}, result) ->
+        :ok
+
+      action in @board_changes ->
+        check_moved(h, before, QueueActions.arrangement_read(h))
+
+      action in @every_line ->
+        for %{kind: "resident", id: id} <- Reads.members(h),
+            do: Ports.impl!(:work_check).enqueue_check(id)
+
+      true ->
+        :ok
     end
 
     result
@@ -106,6 +122,9 @@ defmodule Oneiroi.Sunna.Queue.Service do
       end
     }
   end
+
+  @doc "See `Triage.priority_offer/4`."
+  def priority_offer(h, n, actor, opts), do: Triage.priority_offer(h, n, actor, opts)
 
   @doc "See `Triage.restore_offer/3`."
   def restore_offer(h, n, actor), do: Triage.restore_offer(h, n, actor)
@@ -1079,7 +1098,7 @@ defmodule Oneiroi.Sunna.Queue.Service do
 
   @doc """
   Returns a task's pull request to its resolve-conflicts step (sunna#202):
-  `attrs` its `reason` (conflict, failing_checks, behind_staging), `head`,
+  `attrs` its `reason` (conflict or failing_checks, sunna/merge_pass#5), `head`,
   `failed_base` and `ahead`; the third counted return escalates to the
   household's first witness instead (sunna#203).
   """
@@ -1736,49 +1755,90 @@ defmodule Oneiroi.Sunna.Queue.Service do
   @doc """
   Arranges the backlog (sunna#264), a witness's: the entries in order,
   each `%{"batch" => n, "tasks" => [n], "open" => bool}` or `%{"task" =>
-  n, "open" => bool}`. Each resident's line checks at once, since what is
-  open may have changed.
+  n, "open" => bool}`. The lines whose order it changed check at once
+  (sunna/backlog#14).
   """
   def arrange(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
+    with {:ok, _backlog} <- arrange_answered(household_id, entries, actor, expected_revision),
+         do: :ok
+  end
+
+  @doc """
+  `arrange/4`, answering the backlog it wrote (sunna/backlog#14): its
+  entries and revision, as `Reads.backlog/1` gives them, read under the
+  lock the arrangement held.
+  """
+  def arrange_answered(household_id, entries, %Actor{} = actor, expected_revision \\ nil) do
     with :ok <- member(household_id, actor),
-         :ok <-
+         {:ok, before, later} <-
            TaskMoves.locked(household_id, fn ->
              arrange_locked(household_id, entries, actor, expected_revision)
            end) do
-      check_lines(household_id)
+      check_moved(household_id, before, later)
+      {:ok, answer(later)}
     end
   end
 
+  # The stored members, read once under the lock (sunna/backlog#14):
+  # an arrangement re-derives nothing, it only checks the entries keep
+  # each rule batch's members as they stand.
   defp arrange_locked(household_id, entries, actor, expected_revision) do
-    {current, members} = QueueActions.arrangement(household_id)
+    before = QueueActions.arrangement_read(household_id)
 
-    dispatch(household_id, actor, %C.ArrangeBacklog{
+    command = %C.ArrangeBacklog{
       actor: actor,
       at: Clock.now(),
       id: household_id,
       entries: entries,
-      rule_members: members,
-      expected_revision: expected_revision || current,
+      rule_members: before.members,
+      expected_revision: expected_revision || before.revision,
       revision: Ecto.UUID.generate()
-    })
+    }
+
+    with :ok <- dispatch(household_id, actor, command),
+         do: {:ok, before, QueueActions.arrangement_read(household_id)}
   end
 
-  defp check_lines(household_id) do
-    for %{kind: "resident", id: id} <- Reads.members(household_id),
-        do: Ports.impl!(:work_check).enqueue_check(id)
+  defp answer(read), do: %{entries: read.entries, revision: read.revision}
 
-    :ok
+  # Only the lines whose order the change moved check (sunna/backlog#14).
+  defp check_moved(household_id, before, later) do
+    case Reads.lines_moved(household_id, before.entries, later.entries) do
+      [] ->
+        :ok
+
+      moved ->
+        for %{kind: "resident", id: id} <- Reads.members(household_id),
+            id in moved,
+            do: Ports.impl!(:work_check).enqueue_check(id)
+
+        :ok
+    end
   end
 
   def sort_preview(id, batch), do: BatchSort.preview(id, batch)
 
   def apply_sort(id, batch, inputs, actor) do
+    with {:ok, _backlog} <- apply_sort_answered(id, batch, inputs, actor), do: :ok
+  end
+
+  @doc "`apply_sort/4`, answering the backlog it wrote, as `arrange_answered/4` does."
+  def apply_sort_answered(id, batch, inputs, actor) do
     with :ok <- member(id, actor),
          :ok <- Household.may_sort(actor),
          {:ok, read} <- BatchSort.prepare(id, batch, inputs),
-         {:ok, events} <- TaskMoves.locked(id, fn -> BatchSort.commit(read, actor) end) do
-      if events == [], do: :ok, else: check_lines(id)
+         {:ok, events, before, later} <-
+           TaskMoves.locked(id, fn -> sort_locked(id, read, actor) end) do
+      if events != [], do: check_moved(id, before, later)
+      {:ok, answer(later)}
     end
+  end
+
+  defp sort_locked(id, read, actor) do
+    before = QueueActions.arrangement_read(id)
+
+    with {:ok, events} <- BatchSort.commit(read, actor),
+         do: {:ok, events, before, QueueActions.arrangement_read(id)}
   end
 
   @doc "Pauses the house queue for every resident (sunna#94): a witness's, with a note."

@@ -355,7 +355,7 @@ export const overviewPath = (s: Succession | null | undefined): string => {
  * why not. A citation is `<slug>:<kind>/<ref>`, or `<slug>:<path>` for
  * a document at the root of her records (`lily:SOUL.md`).
  */
-export function placeOf(citation: string, slug: string): { to: Location; house?: true } | { reason: string } {
+export function placeOf(citation: string, slug: string, server: string | null = null): { to: Location; house?: true } | { reason: string } {
   // Read through the grammar (apsu#63, client#38): a C0 item's citation is
   // the server's, so any kind word that is no record kind is a document's.
   const o = parse(citation, STORED);
@@ -368,8 +368,9 @@ export function placeOf(citation: string, slug: string): { to: Location; house?:
     return { reason: citation.trim().startsWith('house/') ? 'Not a house citation the app can follow.' : 'Not a citation the app can follow.' };
   }
   if (o.malformed) return { reason: `Not a citation the app can follow: ${o.malformed}.` };
-  // Following never crosses servers (apsu#64), and the app doesn't know this one's name.
-  if (o.server) return { reason: `It names its server, ${o.server}, and the app can't tell whether that is this one.` };
+  // Following never crosses servers (apsu#64); one naming this server (gaia#88, client#46) opens as its short form.
+  if (o.server && !server) return { reason: `It names its server, ${o.server}, and the app can't tell whether that is this one.` };
+  if (o.server && o.server !== server) return { reason: `It names another server, ${o.server}: following never crosses servers.` };
   // A shared memory of the house (janus#43) opens in the house's records:
   // every judge is a member of it (the witness, 2026-11-27).
   if (o.form === 'house') return { to: { tab: 'records', path: `doc/${o.kind === 'thread' ? 'threads/' : ''}${o.ref}` }, house: true };

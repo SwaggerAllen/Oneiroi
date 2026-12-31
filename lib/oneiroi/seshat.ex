@@ -355,6 +355,24 @@ defmodule Oneiroi.Seshat do
       )
   )
 
+  @doc "Whether her documents could reach her house (seshat/household#8): for up to 50 of her paths, each one's current committed version and its reach, `open`, `promotable` or `held`, by her promotion's own checks; nothing is written, and `held` never says why."
+  @spec household_reach(String.t(), term()) :: {:ok, [map()]} | {:error, term()}
+  defexport(household_reach(resident_id, paths), do: Household.reach(resident_id, paths))
+
+  @doc "Whether her file at a commit may reach an audience, the check her promotion makes before it acts (kumbukumbu#83, seshat/household#8): `:ok`, `{:withheld, error}`, or `:no_file` when there is no such file to decide."
+  @spec promotion_file_check(String.t(), String.t(), String.t() | nil, map()) ::
+          :ok | :no_file | {:withheld, term()}
+  defexport(promotion_file_check(resident_id, path, commit, audience),
+    do: Household.promotion_file_check(resident_id, path, commit, audience)
+  )
+
+  @doc "Whether a record- or code-sourced copy widens to an audience within its sources (kumbukumbu#215, seshat/household#8): `:ok` or `{:refused, refusal}`, the refusal as data for the caller to say."
+  @spec promotion_widening(String.t(), String.t(), String.t() | nil, map()) ::
+          :ok | {:refused, term()}
+  defexport(promotion_widening(resident_id, path, commit, audience),
+    do: Household.promotion_widening(resident_id, path, commit, audience)
+  )
+
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
   @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
@@ -2153,6 +2171,9 @@ defmodule Oneiroi.Seshat do
   @doc "Delegates to `Library.noun_view_matches/2`."
   defexport(noun_matches(docs, query), span: false, do: Library.noun_view_matches(docs, query))
 
+  @doc "Her events' come-round notice for a reader of her book (kumbukumbu/memory#20): lines, empty when nothing falls."
+  defexport(event_notice(id, reader, room), do: Library.events_notice(id, reader, room))
+
   @doc "GOALS.md rendered from his statements for `reader`: `:dyad` for her and him, or an audience (agathos-daimon#78)."
   defexport(goals_render(id, reader), do: Library.goals_render(id, reader))
 
@@ -2168,11 +2189,62 @@ defmodule Oneiroi.Seshat do
   @doc "The rows a reader may see: a GOALS.md migration's only once cut over to it (kumbukumbu/memory#11)."
   defexport(noun_book_live(id, rows), do: Library.noun_book_live(id, rows))
 
-  @doc "Delegates to `Library.nouns_write/3`."
-  defexport(noun_write(id, attrs, actor), do: Library.nouns_write(id, attrs, actor))
+  @doc "An event's page as the reader's view reaches it, each occurrence read directly (screen:next-records); any other document as it was."
+  defexport(event_page(doc, home), span: false, do: Library.events_page(doc, home))
 
-  @doc "Delegates to `Library.nouns_write/4`."
-  defexport(noun_write(id, attrs, actor, pass), do: Library.nouns_write(id, attrs, actor, pass))
+  @doc "A local day's span in a zone, as instants (kumbukumbu/memory#17)."
+  defexport(event_day_span(day, zone), span: false, do: Library.events_day_span(day, zone))
+
+  @doc "Her zone, the one her events' days count from (kumbukumbu/memory#17)."
+  defexport(event_home(id), do: Library.events_home(id))
+
+  @doc "Occurrences meeting a span in the docs a reader reached, each once (kumbukumbu/memory#17)."
+  defexport(event_by_time(docs, home, a, b, opts),
+    span: false,
+    do: Library.events_by_time(docs, home, a, b, opts)
+  )
+
+  @doc "The events citing a noun, retired ones only when asked (kumbukumbu/memory#17, #18)."
+  defexport(event_by_linked(docs, noun, retired),
+    span: false,
+    do: Library.events_by_linked(docs, noun, retired)
+  )
+
+  @doc "One occurrence of an event doc read directly, or nil where the doc does not reach it (kumbukumbu/memory#14)."
+  defexport(event_occurrence(doc, occurrence, home),
+    span: false,
+    do: Library.events_occurrence(doc, occurrence, home)
+  )
+
+  @doc "What a recall shows of an event, with his dates it cites (kumbukumbu/memory#17, #21)."
+  defexport(event_summary(doc, home, now, dates),
+    span: false,
+    do: Library.events_summary(doc, home, now, dates)
+  )
+
+  @doc "Delegates to `Library.nouns_write/3`, then ends any event effect what was written overtakes (seshat/memory_reports#6)."
+  defexport(noun_write(id, attrs, actor),
+    do: overtaking(id, Library.nouns_write(id, attrs, actor))
+  )
+
+  @doc "Delegates to `Library.nouns_write/4`, then ends any event effect what was written overtakes (seshat/memory_reports#6)."
+  defexport(noun_write(id, attrs, actor, pass),
+    do: overtaking(id, Library.nouns_write(id, attrs, actor, pass))
+  )
+
+  @doc "Ends resolved each occurrence-miscomputed effect whose report the platform resolved (seshat/memory_reports#6); the numbers ended."
+  defexport(memory_resolve_handled(), do: MemoryReports.resolve_handled())
+
+  # Her acts that may overtake an event effect (seshat/memory_reports#6).
+  @overtaking ~w(status remap pattern time accept attach confirm_placement)
+
+  defp overtaking(id, {:ok, rows} = written) do
+    if Enum.any?(rows, &(&1["op"] in @overtaking)), do: MemoryReports.overtaken(id)
+
+    written
+  end
+
+  defp overtaking(_id, refused), do: refused
 
   @doc "The checks in words, as she reads them: `text on ground 13.2:1 (needs ≥ 7:1)`."
   defexport(palette_report(checks), span: false, do: Library.palette_report(checks))

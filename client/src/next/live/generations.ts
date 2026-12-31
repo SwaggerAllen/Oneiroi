@@ -20,16 +20,26 @@ const working = (residentId: string) => {
   return p !== undefined && p.state !== 'idle';
 };
 
-/** The session events of one resident's main chat, written to the store. */
-export function eventsFor(residentId: string, key: string, queries: QueryClient): SessionEvents {
-  const { patch } = useGenerations.getState();
-  const { setPresence } = useShell.getState();
+/**
+ * The session events of one of her sessions, written to the store: her
+ * main chat's under her id, setting her presence too; another session's
+ * (a task session the chat draws) under its own slot, its working line
+ * from the step it records, her presence left to her main chat.
+ */
+export function eventsFor(residentId: string, key: string, queries: QueryClient, { slot = residentId, presence = true }: { slot?: string; presence?: boolean } = {}): SessionEvents {
+  const { patch: patchStore } = useGenerations.getState();
+  const patch = (change: Parameters<typeof patchStore>[1]) => patchStore(slot, change);
+  const { setPresence: setShellPresence } = useShell.getState();
+  const setPresence: typeof setShellPresence = (p) => {
+    if (presence) setShellPresence(p);
+  };
   const newest = () => queries.invalidateQueries({ queryKey: chatKey(residentId, key, 'newest') });
 
   return {
     joined: ({ running, queued }) => {
-      patch(residentId, (g) => ({
+      patch((g) => ({
         stream: running ? { turnRef: running } : null,
+        ...(running ? {} : { step: null }),
         outbox: g.outbox.map((i) => (i.ref === running ? { ...i, state: 'running' } : queued.includes(i.ref) ? { ...i, state: 'queued' } : i)),
       }));
       if (running && !working(residentId)) setPresence({ residentId, state: 'thinking', since: Date.now() });
@@ -41,21 +51,25 @@ export function eventsFor(residentId: string, key: string, queries: QueryClient)
     started: (ref) => {
       // Her reply is not streamed (the witness, 2026-11-21): the turn shows
       // as working, its step and time, and lands whole.
-      patch(residentId, (g) => ({ stream: { turnRef: ref }, outbox: update(g.outbox, ref, { state: 'running' }) }));
+      patch((g) => ({ stream: { turnRef: ref }, step: { state: 'thinking', since: Date.now() }, outbox: update(g.outbox, ref, { state: 'running' }) }));
       setPresence({ residentId, state: 'thinking', since: Date.now() });
     },
     status: (ref, state, detail) => {
-      if (state === 'queued') patch(residentId, (g) => ({ outbox: update(g.outbox, ref, { state: 'queued' }) }));
-      if (detail?.into) patch(residentId, (g) => ({ outbox: batched(g.outbox, ref, detail.into as string) }));
+      if (state === 'queued') patch((g) => ({ outbox: update(g.outbox, ref, { state: 'queued' }) }));
+      if (detail?.into) patch((g) => ({ outbox: batched(g.outbox, ref, detail.into as string) }));
       if (state === 'thinking' || state === 'tool') {
-        patch(residentId, (g) => ({ outbox: update(g.outbox, ref, { state, detail: detail?.name }) }));
+        const name = detail?.name;
+        patch((g) => {
+          const same = g.step?.state === state && g.step?.detail === name;
+          return { outbox: update(g.outbox, ref, { state, detail: name }), step: { state, detail: name, since: same && g.step ? g.step.since : Date.now() } };
+        });
         const current = useShell.getState().presences[residentId];
-        const sameStep = current?.state === state && current?.detail === detail?.name;
-        setPresence({ residentId, state, detail: detail?.name, since: sameStep ? current?.since : Date.now() });
+        const sameStep = current?.state === state && current?.detail === name;
+        setPresence({ residentId, state, detail: name, since: sameStep ? current?.since : Date.now() });
       }
     },
     turn: () => {
-      void newest().then(() => patch(residentId, () => ({ stream: null })));
+      void newest().then(() => patch(() => ({ stream: null, step: null })));
       setPresence({ residentId, state: 'idle', lastReply: new Date().toISOString() });
     },
     settled: () => {
@@ -63,7 +77,7 @@ export function eventsFor(residentId: string, key: string, queries: QueryClient)
     },
     failed: (ref, reason) => {
       void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
-      patch(residentId, (g) => ({ stream: null, outbox: update(g.outbox, ref, { state: 'failed', error: reason }) }));
+      patch((g) => ({ stream: null, step: null, outbox: update(g.outbox, ref, { state: 'failed', error: reason }) }));
       setPresence({ residentId, state: 'idle' });
     },
   };

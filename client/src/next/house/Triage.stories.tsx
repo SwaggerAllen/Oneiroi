@@ -14,6 +14,8 @@ const at = (pagePath: string, api = triageApi, width?: 'narrow') => env({ subjec
 
 export const Triage: Story = { parameters: at('triage') };
 export const BacklogLinkAndHeaderCount: Story = { parameters: at('') };
+/** A filing with a priority given in triage (sunna/queue#46): its card says it, and Accept's Priority starts from it. */
+export const WithPriority: Story = { parameters: at('triage', { ...triageApi, queueTriage: { ...triageList, open: [{ ...filing207, priority: 2 }, ...triageList.open.slice(1)] } }) };
 export const SourceWaitsOnIt: Story = { parameters: at('triage', { ...triageApi, queueTriage: { ...triageList, open: [{ ...filing207, source_waits: true }, ...triageList.open.slice(1)] } }) };
 export const Empty: Story = { parameters: at('triage', { ...triageApi, queueTriage: { open: [], decided: [], count: 0, holding: 0 } }) };
 export const Loading: Story = { parameters: at('triage', { ...triageApi, queueTriage: PENDING }) };

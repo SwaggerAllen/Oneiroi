@@ -27,6 +27,9 @@ defmodule OneiroiWeb.LibraryController do
 
   def nouns(conn, %{"id" => id}) do
     {docs, _} = Seshat.noun_book(id, {:witness, actor(conn).id}, :outside)
+    # An event's page reads its occurrences as his view reaches them (screen:next-records).
+    home = Seshat.event_home(id)
+    docs = Enum.map(docs, &Seshat.event_page(&1, home))
     {rows, _} = Seshat.noun_book_load(id)
     proposals = for e <- rows, e["op"] == "propose_kind", do: e["kind"]
     decided = for e <- rows, e["op"] in ~w(approve_kind refuse_kind), do: e["kind"]

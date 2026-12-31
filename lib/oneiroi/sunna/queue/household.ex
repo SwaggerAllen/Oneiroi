@@ -793,7 +793,7 @@ defmodule Oneiroi.Sunna.Queue.Household do
         {:error, Error.new(:sunna_queue_no_such_project, :sunna_queue_task_project)}
 
       not Rules.task_head_valid?(c) ->
-        Rules.task_head_invalid()
+        Rules.task_head_invalid(c)
 
       Enum.any?(s.tasks, fn {_n, t} -> t.project == c.project and t.slug == c.slug end) ->
         {:error, Error.new(:sunna_queue_task_exists, :sunna_queue_task_exists)}

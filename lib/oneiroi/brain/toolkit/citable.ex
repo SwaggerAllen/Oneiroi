@@ -259,7 +259,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"queue", "triage_accept"} => [
       decision: ~w(note),
       name: ~w(resident template),
-      choice: ~w(space)
+      choice: ~w(space priority)
     ],
     {"queue", "triage_drop"} => [decision: ~w(note), name: ~w(resident), choice: ~w(space)],
     {"queue", "triage_fold"} => [
@@ -288,10 +288,11 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"schedule", "work_consent"} => [name: ~w(citation)],
     {"schedule", "work_session_share"} => [name: ~w(session_key), note: ~w(note)],
     {"noun", "record"} => [
-      statement: ~w(text),
+      statement: ~w(text refers),
       quoted: ~w(quote),
-      choice: ~w(op kind),
-      name: ~w(noun source observed other supersedes disagrees domain person part side)
+      choice: ~w(op kind status),
+      name:
+        ~w(noun source observed other supersedes disagrees domain person part side from until changes at occurrence with zone proposal)
     ],
     {"seed", "cite"} => [statement: ~w(intention journal resume stance), name: ~w(turn)],
     {"seed", "graduate"} => [choice: ~w(door to_kind), name: ~w(door_turn to_id), note: ~w(note)],

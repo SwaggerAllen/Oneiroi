@@ -1343,7 +1343,14 @@ defmodule Oneiroi.Sunna do
     do: Queue.apply_sort(household_id, batch, inputs, actor)
   )
 
-  @doc "Whether a dropped task's page offers Restore, and why not (client#45, sunna/queue#19)."
+  @doc "Whether a task's page offers its priority control, and why not (client#59, sunna/queue#46)."
+  @spec queue_priority_offer(String.t(), pos_integer(), Oneiroi.Actor.t(), keyword()) ::
+          %{offered: boolean(), reason: String.t() | nil} | nil
+  defexport(queue_priority_offer(h, n, actor, opts \\ []),
+    do: Queue.priority_offer(h, n, actor, opts)
+  )
+
+  @doc "Whether a dropped task's page offers Restore, and why not (client#59, sunna/queue#19)."
   @spec queue_restore_offer(String.t(), pos_integer(), Oneiroi.Actor.t()) ::
           %{offered: boolean(), reason: String.t() | nil} | nil
   defexport(queue_restore_offer(h, n, actor), do: Queue.restore_offer(h, n, actor))
@@ -1366,6 +1373,20 @@ defmodule Oneiroi.Sunna do
   @spec queue_arrange(String.t(), [map()], Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(queue_arrange(household_id, entries, actor, revision \\ nil),
     do: Queue.arrange(household_id, entries, actor, revision)
+  )
+
+  @doc "`queue_arrange/4`, answering the backlog it wrote: its entries and revision (sunna/backlog#14)."
+  @spec queue_arrange_answered(String.t(), [map()], Oneiroi.Actor.t(), String.t() | nil) ::
+          {:ok, %{entries: [map()], revision: String.t() | nil}} | {:error, term()}
+  defexport(queue_arrange_answered(household_id, entries, actor, revision),
+    do: Queue.arrange_answered(household_id, entries, actor, revision)
+  )
+
+  @doc "`queue_apply_sort/4`, answering the backlog it wrote, as `queue_arrange_answered/4` does."
+  @spec queue_apply_sort_answered(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          {:ok, %{entries: [map()], revision: String.t() | nil}} | {:error, term()}
+  defexport(queue_apply_sort_answered(household_id, batch, inputs, actor),
+    do: Queue.apply_sort_answered(household_id, batch, inputs, actor)
   )
 
   @doc "Pauses the house queue for every resident (sunna#94)."
@@ -1566,6 +1587,12 @@ defmodule Oneiroi.Sunna do
   @spec queue_closed_lines(String.t(), [map()]) :: map()
   defexport(queue_closed_lines(household_id, tasks),
     do: Queue.closed_lines(household_id, tasks)
+  )
+
+  @doc "What each open task of these numbers (every open one when nil) waits on from a person (sunna/queue#48), by number."
+  @spec queue_waiting_on_input(String.t(), [integer()] | nil) :: %{integer() => [map()]}
+  defexport(queue_waiting_on_input(household_id, numbers \\ nil),
+    do: Queue.waiting_on_input(household_id, numbers)
   )
 
   @doc "A task's next action, or nil."

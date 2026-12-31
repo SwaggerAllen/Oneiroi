@@ -432,12 +432,13 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
       ),
       spec(
         "queue_triage_accept",
-        "Accept tasks from triage into the backlog (sunna/backlog#3): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels match a rule batch; labels, at least one; template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
+        "Accept tasks from triage into the backlog (sunna/backlog#12): task, or tasks for several, each checked on its own; batch, a hand batch it joins at the end, or none when its labels and priority match a rule batch; labels, at least one; priority, 1 (Now) to 5 (Maybe never) or none to clear it, set with the accept as a task's own priority set would set it, a refusal refusing the accept (left out, each keeps its own); template, another template of the house's to rebuild it on as it is accepted, only on a task you own; source_waits true or false to set or clear its source's wait on it, as the source's owner or a witness, a clear needing note. Decided by a witness, or by you from your main conversation or a delegated session within its scope; never from the conversation that filed it, nor from a work run, a round, free time or a coder's conversation.",
         %{
           task: %{type: "integer"},
           tasks: %{type: "array", items: %{type: "integer"}},
           batch: %{type: "integer"},
           labels: %{type: "array", items: %{type: "string"}},
+          priority: %{type: "string"},
           template: %{type: "string"},
           source_waits: %{type: "boolean"},
           note: %{type: "string"}
@@ -916,8 +917,8 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     end
   end
 
-  defp run("queue_triage", args, h, _actor, _me) do
-    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true))
+  defp run("queue_triage", args, h, actor, _me) do
+    Jason.encode!(Sunna.queue_triage_list(h, all: args["all"] == true, actor: actor))
   end
 
   defp run("queue_triage_" <> action, args, h, actor, _me)
@@ -1098,7 +1099,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     task = numbered(args["task"])
     q = trimmed(args["question"])
 
-    with :ok <- Sunna.queue_answer_question(h, task, q, args["answer"], actor) do
+    with :ok <- question_named("answer", task, q, "answer"),
+         :ok <-
+           question_found(
+             Sunna.queue_answer_question(h, task, q, args["answer"], actor),
+             "answer",
+             task,
+             "answer"
+           ) do
       "Answered #{q}. The answer is on its asking step's record and goes to its holder; the step may now close on it."
     end
   end
@@ -1107,7 +1115,14 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     task = numbered(args["task"])
     q = trimmed(args["question"])
 
-    with :ok <- Sunna.queue_withdraw_question(h, task, q, args["note"], actor) do
+    with :ok <- question_named("question_withdraw", task, q, "note"),
+         :ok <-
+           question_found(
+             Sunna.queue_withdraw_question(h, task, q, args["note"], actor),
+             "question_withdraw",
+             task,
+             "note"
+           ) do
       "Withdrew #{q}: its lean stands as the decision, and its number is never given again."
     end
   end
@@ -1135,6 +1150,7 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
     do: %{
       batch: numbered(args["batch"]),
       labels: args["labels"],
+      priority: args["priority"],
       template: trimmed(args["template"]),
       source_waits: args["source_waits"],
       owing: trimmed(args["owing"]),
@@ -1508,6 +1524,39 @@ defmodule Oneiroi.Brain.Queue.QueueTools do
           Enum.map_join(qs, "", &("\n    " <> question_line(&1, names) <> " (removed)"))
     end
   end
+
+  # A question named with the verbs' address prefix is refused with the
+  # call that names it by its citation alone (brain/tools#18), never run
+  # as it; the call is written in the noun spelling, which a verb turn's
+  # words respell (brain/tools#10).
+  defp question_named(action, task, "question/" <> rest = q, field)
+       when is_binary(rest) do
+    if Regex.match?(~r{\A[0-9]+\.[0-9]+(?:/q[0-9]+)?\z}, rest) do
+      not_done() <>
+        "question is #{inspect(q)}, which names no question: a question is named by its citation alone. The call is " <>
+        question_call(action, task || task_of_question(rest), rest, field) <> "."
+    else
+      :ok
+    end
+  end
+
+  defp question_named(_action, _task, _q, _field), do: :ok
+
+  # A question the task has none of: the refusal shows how one is named,
+  # as a call (brain/tools#18).
+  defp question_found({:error, %{site: :sunna_queue_question_absent} = e}, action, _task, field) do
+    not_done() <>
+      (e.details[:named] || e.meaning) <>
+      ": a question is named by its citation, the asking step and its number, as in " <>
+      question_call(action, 54, "54.8/q1", field) <> "."
+  end
+
+  defp question_found(other, _action, _task, _field), do: other
+
+  defp question_call(action, task, q, field),
+    do: ~s{queue (action: "#{action}", task: #{task}, question: "#{q}", #{field}: "…")}
+
+  defp task_of_question(ref), do: ref |> String.split(".") |> hd() |> String.to_integer()
 
   defp question_line(q, names) do
     known = if q.alias, do: " (was #{q.alias})", else: ""

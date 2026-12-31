@@ -186,6 +186,11 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Reads.closed_lines/2`."
   defexport(closed_lines(household_id, tasks), do: Reads.closed_lines(household_id, tasks))
 
+  @doc "See `Reads.waiting_on_input/2`."
+  defexport(waiting_on_input(household_id, numbers \\ nil),
+    do: Reads.waiting_on_input(household_id, numbers)
+  )
+
   @doc "See `Reads.coder_holdings/1`."
   defexport(coder_holdings(resident_id), do: Reads.coder_holdings(resident_id))
 
@@ -320,6 +325,9 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Restream.ensure/1`."
   defexport(restream_ensure(household_id), do: Restream.ensure(household_id))
 
+  @doc "See `Service.priority_offer/4`."
+  defexport(priority_offer(h, n, actor, opts), do: Service.priority_offer(h, n, actor, opts))
+
   @doc "See `Service.restore_offer/3`."
   defexport(restore_offer(h, n, actor), do: Service.restore_offer(h, n, actor))
 
@@ -356,6 +364,16 @@ defmodule Oneiroi.Sunna.Queue do
   @doc "See `Service.arrange/4`."
   defexport(arrange(household_id, entries, actor, expected_revision),
     do: Service.arrange(household_id, entries, actor, expected_revision)
+  )
+
+  @doc "See `Service.arrange_answered/4`."
+  defexport(arrange_answered(household_id, entries, actor, expected_revision),
+    do: Service.arrange_answered(household_id, entries, actor, expected_revision)
+  )
+
+  @doc "See `Service.apply_sort_answered/4`."
+  defexport(apply_sort_answered(id, batch, inputs, actor),
+    do: Service.apply_sort_answered(id, batch, inputs, actor)
   )
 
   @doc "See `Service.assign/6`."

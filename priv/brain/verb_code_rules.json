@@ -6258,7 +6258,7 @@
    "key": "queue_answer",
    "rule": "{answer} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/queue/task/questions.ex:675",
-   "words": "12.3/q1's answer: the decision, and the maintained documents it changes or that it",
+   "words": "12.3/q1's answer is 4,001 characters; at most 4,000: shorten it, or put the detail in a document and cite it",
    "call": {
     "action": "answer",
     "task": 12,
@@ -6645,7 +6645,7 @@
    "key": "queue_mark",
    "rule": "{question} is text of at most 4,000 characters (and not blank when given).",
    "source": "lib/oneiroi/sunna/queue/actions.ex:90",
-   "words": "Invalid question for mark",
+   "words": "question for mark is 4,001 characters; at most 4,000",
    "call": {
     "action": "mark",
     "task": 12,
@@ -6740,7 +6740,7 @@
    "key": "queue_mark_answer",
    "rule": "{note} is text of at most 4,000 characters (and not blank when given).",
    "source": "lib/oneiroi/sunna/queue/actions.ex:90",
-   "words": "Invalid note for mark_answer",
+   "words": "note for mark_answer is 4,001 characters; at most 4,000",
    "call": {
     "action": "mark_answer",
     "task": 12,
@@ -6880,7 +6880,7 @@
    "key": "queue_mark_concern",
    "rule": "{concern} is text of at most 4,000 characters (and not blank when given).",
    "source": "lib/oneiroi/sunna/queue/actions.ex:90",
-   "words": "Invalid concern for mark_concern",
+   "words": "concern for mark_concern is 4,001 characters; at most 4,000",
    "call": {
     "action": "mark_concern",
     "task": 12,
@@ -6938,7 +6938,7 @@
    "key": "queue_mark_refer",
    "rule": "{note} is text of at most 4,000 characters (and not blank when given).",
    "source": "lib/oneiroi/sunna/queue/actions.ex:90",
-   "words": "Invalid note for mark_refer",
+   "words": "note for mark_refer is 4,001 characters; at most 4,000",
    "call": {
     "action": "mark_refer",
     "task": 12,
@@ -7037,7 +7037,7 @@
    "key": "queue_mark_withdraw",
    "rule": "{reason} is text of at most 4,000 characters (and not blank when given).",
    "source": "lib/oneiroi/sunna/queue/actions.ex:90",
-   "words": "Invalid reason for mark_withdraw",
+   "words": "reason for mark_withdraw is 4,001 characters; at most 4,000",
    "call": {
     "action": "mark_withdraw",
     "task": 12,
@@ -7073,7 +7073,7 @@
    "key": "queue_move",
    "rule": "block: {reason} is at most 500 characters.",
    "source": "lib/oneiroi/sunna/queue/task/work.ex:537",
-   "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
+   "words": "the reason is 501 characters; at most 500",
    "call": {
     "action": "move",
     "task": 12,
@@ -7096,7 +7096,7 @@
    "key": "queue_move",
    "rule": "fail: the {reason} (or the {note} when no {reason} is given) is at most 500 characters.",
    "source": "lib/oneiroi/sunna/queue/task/work.ex:537",
-   "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
+   "words": "the reason is 501 characters; at most 500",
    "call": {
     "action": "move",
     "task": 12,
@@ -7408,7 +7408,7 @@
    "key": "queue_move",
    "rule": "route: {note} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/queue/task/questions.ex:778",
-   "words": "12.3/q1 is routed with a note of at most 4000 characters: why it is the witness's",
+   "words": "12.3/q1's routing note is 4,001 characters; at most 4,000",
    "call": {
     "action": "move",
     "task": 12,
@@ -7507,7 +7507,7 @@
    "key": "queue_question",
    "rule": "{decision} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/queue/task/questions.ex:574",
-   "words": "the decision is at most 4000 characters",
+   "words": "the decision is 4,001 characters; at most 4,000",
    "call": {
     "action": "question",
     "task": 12,
@@ -7532,7 +7532,7 @@
    "key": "queue_question",
    "rule": "{lean} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/queue/task/questions.ex:574",
-   "words": "the lean is at most 4000 characters",
+   "words": "the lean is 4,001 characters; at most 4,000",
    "call": {
     "action": "question",
     "task": 12,
@@ -7703,7 +7703,7 @@
    "key": "queue_question_withdraw",
    "rule": "{note} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/queue/task/questions.ex:714",
-   "words": "12.3/q1 is withdrawn with a note of at most 4000 characters: why, the lean then st",
+   "words": "12.3/q1's withdrawal note is 4,001 characters; at most 4,000",
    "call": {
     "action": "question_withdraw",
     "task": 12,
@@ -8281,7 +8281,7 @@
    "key": "queue_task_open",
    "rule": "{outcome} is at most 4,000 characters.",
    "source": "lib/oneiroi/sunna/rules/queue_rules.ex:75",
-   "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
+   "words": "the outcome is 4,001 characters; at most 4,000",
    "call": {
     "action": "task_open",
     "project": "house",
@@ -10158,7 +10158,7 @@
    "key": "session_fire",
    "rule": "{outcome} is at most 4,000 characters (it becomes the task outcome).",
    "source": "lib/oneiroi/sunna/rules/queue_rules.ex:75",
-   "words": "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, t",
+   "words": "the outcome is 4,001 characters; at most 4,000",
    "call": {
     "action": "fire",
     "outcome": {

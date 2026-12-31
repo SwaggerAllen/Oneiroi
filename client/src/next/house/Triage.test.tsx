@@ -345,3 +345,74 @@ describe('Triage (client#44)', () => {
     expect(triage).not.toHaveBeenCalled();
   });
 });
+
+// Priority in triage (sunna/queue#46, sunna/backlog#12, client#60): the
+// card says a set priority, and Accept carries one where the server
+// offers it to the reader.
+describe('Triage priority (client#60)', () => {
+  it("a card says a set priority by its level's number and name, and nothing when it has none", async () => {
+    mount('#/work/triage', { queueTriage: list([{ ...filing207, priority: 2 }, filing208]) });
+    expect(within(await card(207)).getByText('Priority 2 Next')).toBeTruthy();
+    expect(within(await card(208)).queryByText(/Priority/)).toBeNull();
+  });
+
+  it("Accept's priority starts from the task's own and is sent with the accept when changed", async () => {
+    const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 207, ok: true }] }));
+    mount('#/work/triage', { queueTriage: list([{ ...filing207, priority: 4 }]), queueTriageAccept: accept });
+    const c = await card(207);
+    fireEvent.click(decide(c, 'Accept'));
+    const form = within(c).getByRole('group', { name: 'Accept #207' });
+    const priority = within(form).getByRole<HTMLSelectElement>('combobox', { name: 'Priority' });
+    expect(priority.value).toBe('4');
+    fireEvent.change(priority, { target: { value: '2' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Accept #207' }));
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ tasks: [207], batch: null, labels: ['bug'], priority: '2', source_waits: false }));
+  });
+
+  it('a refused priority is said on its card, and the task stays in triage', async () => {
+    const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 208, ok: false, error: 'Priority is 1 (Now), 2 (Next), 3 (Soon), 4 (Later) or 5 (Maybe never), or none to clear it' }] }));
+    mount('#/work/triage', { queueTriage: list([filing208]), queueTriageAccept: accept });
+    const c = await card(208);
+    fireEvent.click(decide(c, 'Accept'));
+    const form = within(c).getByRole('group', { name: 'Accept #208' });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Priority' }), { target: { value: '1' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Accept #208' }));
+    expect(await within(c).findByText(/^Priority is 1 \(Now\)/)).toBeTruthy();
+    expect(within(c).queryByText('#208 is accepted into the backlog.')).toBeNull();
+  });
+
+  it("several together keep each one's own unless one is picked, then each takes it", async () => {
+    const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 207, ok: true }, { task: 208, ok: true }] }));
+    mount('#/work/triage', { queueTriage: list([{ ...filing207, priority: 1 }, filing208]), queueTriageAccept: accept });
+    for (const n of [207, 208]) fireEvent.click(within(await card(n)).getByRole('checkbox', { name: 'Select' }));
+    const together = await screen.findByRole('region', { name: 'Accept the selected' });
+    const priority = within(together).getByRole<HTMLSelectElement>('combobox', { name: 'Priority' });
+    expect(priority.value).toBe('');
+    expect(within(priority).getByRole('option', { name: "Keep each one's own" })).toBeTruthy();
+    fireEvent.click(within(together).getByRole('checkbox', { name: 'bug' }));
+    fireEvent.click(within(together).getByRole('button', { name: 'Accept 2' }));
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ tasks: [207, 208], batch: null, labels: ['bug'] }));
+  });
+
+  it('several together each take the priority picked', async () => {
+    const accept = vi.fn((_a: TriageAccept) => ({ results: [{ task: 207, ok: true }, { task: 208, ok: true }] }));
+    mount('#/work/triage', { queueTriage: list([{ ...filing207, priority: 1 }, filing208]), queueTriageAccept: accept });
+    for (const n of [207, 208]) fireEvent.click(within(await card(n)).getByRole('checkbox', { name: 'Select' }));
+    const together = await screen.findByRole('region', { name: 'Accept the selected' });
+    fireEvent.change(within(together).getByRole('combobox', { name: 'Priority' }), { target: { value: '3' } });
+    fireEvent.click(within(together).getByRole('checkbox', { name: 'bug' }));
+    fireEvent.click(within(together).getByRole('button', { name: 'Accept 2' }));
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ tasks: [207, 208], batch: null, labels: ['bug'], priority: '3' }));
+  });
+
+  it("offers no priority where the server's offer refuses it, for one or for several together", async () => {
+    const refused = { ...filing208, actions: { ...filing208.actions, priority: 'Only a witness or a resident sets a task\'s priority' } };
+    mount('#/work/triage', { queueTriage: list([filing207, refused]) });
+    const c = await card(208);
+    fireEvent.click(decide(c, 'Accept'));
+    expect(within(within(c).getByRole('group', { name: 'Accept #208' })).queryByRole('combobox', { name: 'Priority' })).toBeNull();
+    for (const n of [207, 208]) fireEvent.click(within(await card(n)).getByRole('checkbox', { name: 'Select' }));
+    const together = await screen.findByRole('region', { name: 'Accept the selected' });
+    expect(within(together).queryByRole('combobox', { name: 'Priority' })).toBeNull();
+  });
+});

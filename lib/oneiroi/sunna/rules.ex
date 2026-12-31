@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Rules do
   alias Oneiroi.Sunna.Rules.Errors
   alias Oneiroi.Sunna.Rules.Gates
   alias Oneiroi.Sunna.Rules.Graph
+  alias Oneiroi.Sunna.Rules.Input
   alias Oneiroi.Sunna.Rules.Plugins
   alias Oneiroi.Sunna.Rules.Plugins.Checks, as: PluginChecks
   alias Oneiroi.Sunna.Rules.Plugins.Render, as: PluginRender
@@ -202,8 +203,8 @@ defmodule Oneiroi.Sunna.Rules do
     do: QueueRules.task_builders(specs, builders, template)
   )
 
-  @doc "See `QueueRules.task_head_invalid/0`."
-  defexport(task_head_invalid(), span: false, do: QueueRules.task_head_invalid())
+  @doc "See `QueueRules.task_head_invalid/1`."
+  defexport(task_head_invalid(c), span: false, do: QueueRules.task_head_invalid(c))
 
   @doc "See `QueueRules.task_head_valid?/1`."
   defexport(task_head_valid?(c), span: false, do: QueueRules.task_head_valid?(c))
@@ -231,6 +232,30 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `QueueRules.words?/2`."
   defexport(words?(text, max), span: false, do: QueueRules.words?(text, max))
+
+  @doc "See `QueueRules.words_fault/2`."
+  defexport(words_fault(text, max), span: false, do: QueueRules.words_fault(text, max))
+
+  @doc "See `QueueRules.too_long_words/3`."
+  defexport(too_long_words(what, n, max),
+    span: false,
+    do: QueueRules.too_long_words(what, n, max)
+  )
+
+  @doc "See `QueueRules.too_long_words/4`."
+  defexport(too_long_words(what, n, max, remedy),
+    span: false,
+    do: QueueRules.too_long_words(what, n, max, remedy)
+  )
+
+  @doc "See `Input.step/1`."
+  defexport(input_step(step), span: false, do: Input.step(step))
+
+  @doc "See `Input.task/3`."
+  defexport(input_task(steps, mark, spin_offs),
+    span: false,
+    do: Input.task(steps, mark, spin_offs)
+  )
 
   @doc "See `Slots.allocate/3`."
   defexport(slots_allocate(held, candidates, caps),

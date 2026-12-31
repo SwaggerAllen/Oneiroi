@@ -23,7 +23,9 @@ defmodule OneiroiWeb.MeController do
       key: Oneiroi.Gaia.key_status(p.account_id),
       github: Oneiroi.Gaia.github_token_status(p.account_id),
       roles: Oneiroi.Gaia.roles_of(p.account_id),
-      household: Oneiroi.Gaia.household(p.account_id)
+      household: Oneiroi.Gaia.household(p.account_id),
+      # This server's name as citations spell it (gaia#88), or none.
+      server: Oneiroi.Config.fetch!(:apsu, :server_name)
     })
   end
 

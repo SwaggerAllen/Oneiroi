@@ -1420,15 +1420,21 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   # the file's words at a commit: decided against the turn that wrote
   # them, never this one (kumbukumbu#83). A file the tool cannot find is
   # the tool's own refusal to give.
+  #
+  # The check is the promotion's own (seshat/household#8), the one the
+  # household reach read runs: `:no_file` passes here only because the
+  # tool refuses a missing file itself.
   defp file_allowed(name, args, turn, audience) do
-    with {path, commit} <- source_file(name, args),
-         {:ok, file} <- Seshat.file_provenance(turn.resident_id, path, commit),
-         {:ok, _decision} <-
-           Kumbukumbu.delivery_check_file(turn.resident_id, delivering(turn), audience, file) do
-      Copies.widening(name, path, commit, turn, audience)
-    else
-      {:error, %{kind: :kumbukumbu_withheld_by_policy}} = withheld -> withheld
-      _no_file -> :ok
+    case source_file(name, args) do
+      {path, commit} ->
+        case Seshat.promotion_file_check(turn.resident_id, path, commit, audience) do
+          :ok -> Copies.widening(name, path, commit, turn, audience)
+          {:withheld, error} -> {:error, error}
+          :no_file -> :ok
+        end
+
+      nil ->
+        :ok
     end
   end
 
@@ -1443,13 +1449,6 @@ defmodule Oneiroi.Brain.Tools.Runtime do
        do: {path, copy.full_commit}
 
   defp source_file(_name, _args), do: nil
-
-  defp delivering(turn),
-    do: %{
-      resident_id: turn.resident_id,
-      session_key: Map.get(turn, :session_key),
-      turn_ref: Map.get(turn, :turn_ref)
-    }
 
   # Her words composed in this turn, against this turn's ledger. A copy
   # with none of her own words beside the file asks nothing more.

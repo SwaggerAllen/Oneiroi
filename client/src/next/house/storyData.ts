@@ -269,6 +269,22 @@ export const overview: QueueOverview = {
   tasks: [task(1, 'On rivers'), task(2, 'The herons'), task(3, 'Spec the succession page', { owner: 'witness:a1' })],
 };
 
+/**
+ * Waiting on input (sunna/queue#48, client#61): task 1's 1.2 resting on
+ * a question Andrew answers, task 2's 2.1 finished and held by #212 in
+ * triage, task 3 marked questionable for Andrew. The server's entries;
+ * Work's header counts the three.
+ */
+export const waitingOverview: QueueOverview = {
+  ...overview,
+  tasks: [
+    task(1, 'On rivers', { input: [{ kind: 'question', act: '1.2', question: '1.2/q1', task: null, who: 'witness:a1' }] }),
+    task(2, 'The herons', { input: [{ kind: 'triage', act: '2.1', question: null, task: 212, who: null }] }),
+    task(3, 'Spec the succession page', { owner: 'witness:a1', input: [{ kind: 'mark', act: null, question: null, task: null, who: 'witness:a1' }] }),
+  ],
+  waiting_on_input: { count: 3, tasks: [1, 2, 3] },
+};
+
 export const cards: QueueCard[] = [
   card(1, 'On rivers', 'resident:r1', 'ready'),
   card(1, 'On rivers', 'witness:a1', 'waiting', 1),
@@ -347,6 +363,7 @@ export const taskPage: QueueTaskPage = {
   waivers: [],
   resets: [],
   merge: null,
+  priority: { offered: true, reason: null },
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
@@ -868,11 +885,12 @@ export const twoRuns: WorkLine = {
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
   parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
-  // Her coder's caps beneath N (sunna#215): code full, one waiting.
+  // Her coder's caps beneath N (sunna#215): code full, one waiting; one
+  // step waiting on input and not counted (sunna/coder#5).
   caps: {
-    code: { cap: 4, count: 4, counted: ['120.8', '121.9', '123.8', '124.8'], waiting: ['125.8'] },
-    docs: { cap: 4, count: 1, counted: ['126.5'], waiting: [] },
-    words: 'code: 4 of 4 (120.8, 121.9, 123.8, 124.8); docs: 1 of 4 (126.5); waiting for code: 125.8',
+    code: { cap: 4, count: 4, counted: ['120.8', '121.9', '123.8', '124.8'], input: ['198.8'], waiting: ['125.8'] },
+    docs: { cap: 4, count: 1, counted: ['126.5'], input: [], waiting: [] },
+    words: 'code: 4 of 4 (120.8, 121.9, 123.8, 124.8), not counting 198.8 (waiting on input); docs: 1 of 4 (126.5); waiting for code: 125.8',
   },
   money: { overrun_nanos: 0 },
 };
@@ -1134,7 +1152,8 @@ export const triageEntry = (number: number, title: string, extra: Partial<Triage
   source_waits: false,
   requirements: { batch: 'missing', labels: 'proposed', layers: 'filled' },
   fold: 'not attached to a step',
-  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null },
+  actions: { accept: null, fold: 'fold back: not attached to a step', drop: null, priority: null },
+  priority: null,
   template: 'spot-fix',
   mark: null,
   ...extra,
@@ -1145,7 +1164,7 @@ export const filing207 = triageEntry(207, 'The page needs a back bar', {
   attached: { task: 196, act: '196.1' },
   holds: { act: '196.1', holder: 'resident:r1', close_waiting: true, type: 'draft', takes_work: true },
   fold: 'open',
-  actions: { accept: null, fold: null, drop: null },
+  actions: { accept: null, fold: null, drop: null, priority: null },
 });
 
 /** 208, filed loose, with two layers by hand. */
@@ -1156,7 +1175,7 @@ export const filing216 = triageEntry(216, 'Promote twice', {
   attached: { task: 196, act: '196.2' },
   holds: { act: '196.2', holder: 'resident:r1', close_waiting: false, type: 'promote', takes_work: false },
   fold: 'open',
-  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null },
+  actions: { accept: null, fold: 'fold back: 196.2 takes no work', drop: null, priority: null },
 });
 
 export const triageList: TriageList = {

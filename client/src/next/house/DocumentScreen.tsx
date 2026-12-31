@@ -1,3 +1,4 @@
+import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -736,7 +737,9 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
           <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />
         </>
       )}
-      <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+      <WithCite value={note} onChange={setNote}>
+        <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+      </WithCite>
       {(context.returns ? !viaThrowback : !r.throwback) && targets.choices.length > 0 && (
         <label className={w.meta}>
           A refusal goes back to{' '}
@@ -954,7 +957,9 @@ function Reply({ citation, place, context, space }: { citation: string; place: P
           if (words.trim()) sendIt();
         }}
       >
-        <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
+        <WithCite value={words} onChange={setWords}>
+          <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
+        </WithCite>
         <button type="submit" className={css.primary} disabled={!words.trim() || send.busy}>
           Send
         </button>

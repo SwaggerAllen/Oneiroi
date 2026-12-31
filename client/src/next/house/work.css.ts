@@ -11,7 +11,8 @@ export const section = style({ margin: '8px 0 0', font: `500 11px ${font.mono}`,
 
 export const segmented = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' });
 /** The Backlog's Filters row: one line that scrolls sideways on a narrow screen, never wrapping (screen:next-house). */
-export const filterRow = style({ display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', overflowX: 'auto', whiteSpace: 'nowrap', paddingBlock: 2 });
+/** Wraps, never scrolls: a filter a link sets (waiting on input) and Clear filters stay in sight on a phone. */
+export const filterRow = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingBlock: 2 });
 /** A chosen filter value, removable where it can be. */
 export const chip = style({
   minHeight: 30,

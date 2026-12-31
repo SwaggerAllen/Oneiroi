@@ -371,13 +371,15 @@ knows it), else the page's parent (an activity's task; Work for a
 task), or Back on a document reached from Records; and **Work** beside
 it, straight to the list, unless the step back is already the list.
 
-**Resident triage, built (client#45, sunna/queue#16 to
-sunna/queue#21, sunna/backlog#5 to sunna/backlog#10).**
+**Resident triage, built (client#59, sunna/queue#16 to
+sunna/queue#21, sunna/queue#46, sunna/backlog#5 to sunna/backlog#10).**
 Residents triage the backlog with their own tools: priorities,
 labels, batches and placements land at once, and the witness's review
 is the Backlog itself, with no review screen, bell or summary. Each
 backlog card shows its task's priority by its labels (`2 Next`), and a
-task's page shows it by its title, where a witness sets or clears it.
+task's page shows it by its title, where whoever the page's read offers
+the control to sets or clears it, on a live task or one in triage; the
+page decides nothing of it from who the viewer is.
 A dropped task's page, from what finished, carries **Restore** for its
 owner or a witness only where a restore is allowed (unstarted when
 dropped, not archived, not a schedule's or a session's task), saying
@@ -411,6 +413,20 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
+  *Built (client#61, sunna/queue#48):* a task waiting on input says
+  **Waiting on input** on its card and its page, then what it waits on,
+  who first, each linked where it is answered: `Andrew: 198.8/q3` (a
+  step resting on its question, to the task's open questions),
+  `triage: #212 holds 198.8's finish` (to Triage), `Andrew: its
+  questionable mark` (to the task), `triage: its spin-off #212` (to
+  Triage). A ready review, or a step working on with a question open,
+  says nothing of it. Her coder's caps beneath N name the steps waiting
+  on input that the count leaves out (`code: 3 of 4 (120.8, 123.8,
+  124.8), not counting 198.8 (waiting on input)`, sunna/coder#5). The
+  header's count is every open task waiting, so under Status waiting on
+  input the Backlog lists apart, under **Outside the backlog**, those it
+  has no entry for (a task in triage, one a schedule opened), each
+  saying why; an empty list says `No open task is waiting on input`.
   *Built on PR #472, made one button (sunna/queue#44, client#58):* a card
   carries one **Review →** button only while a review of the viewer's on
   it is hers to submit now, by the server's flag: its approval held by
@@ -474,15 +490,17 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     Several labels AND: a task shows only if it carries every chosen
     label. In the address as `label`, one value per label, repeated.
   - *Status.* One choice among `ready`, `active`, `listening`,
-    `waiting`, `blocked`, `failed` and **questionable**. A task
+    `waiting`, `blocked`, `failed`, **questionable** and **waiting on
+    input** (`input`, client#61). A task
     matches a step status when an activity in its open layer has that
     view as the queue records it, never reinterpreted (blocked folds in
     no task wait the queue does not record as a blocked step). A task
     with no activity in its open layer (between steps) matches no
     Status choice, and still matches Label, Project and Whose.
     Questionable is matched by the task's open mark, not by any step's
-    view, so a marked task with a ready step shows under both. In the
-    address as `status`, one value.
+    view, so a marked task with a ready step shows under both. Waiting
+    on input is matched by the server's read on the task (sunna/queue#48),
+    never by its steps here. In the address as `status`, one value.
   - *With Whose naming a person.* Whose keeps its meaning and is applied
     first: it includes a task where the person (her coder counting as
     hers) holds any unfinished step, one neither done nor skipped, in
@@ -499,7 +517,10 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     further; clearing one leaves the rest. **Clear filters** shows
     whenever any of the four is on, Whose and Project included, and
     removes `who`, `project`, every `label` and every `status` in one
-    update, leaving any other query key as it was.
+    update, leaving any other query key as it was. The filter row wraps
+    onto further lines on a narrow screen and never scrolls sideways, so
+    a filter a link sets (the header's waiting on input) and **Clear
+    filters** are always in sight.
   - *Views only.* Choosing, changing or clearing a filter writes
     nothing: no order, batch membership, task or activity state, label
     or mark. While any filter is on, Whose and Project included, a
@@ -1047,9 +1068,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     nobody says the server's note, and why, under the box.
     Under each task, after its thread, one entry for each resident on the
     task, then its worker's where it has one, then its work document
-    threads (client#43, built at `#/work/chat/session/<task>/<resident or
-    worker>`): a resident's entry opens her task session in Work's chat
-    view, with a box reading "Talk here. Decide on the step." and links to
+    threads (client#180, built at `#/work/chat/session/<task>/<resident or
+    worker>`): a resident's entry opens her task session as her main
+    chat is drawn, its conversation and sending (his message shows at
+    once, her working line under it, her reply in its place, a failed
+    send or turn named with the way to send or run it again, earlier
+    messages paged in as he reads up), without her first day, the
+    navigator or the domain chip, with a box reading "Talk here. Decide
+    on the step." and links to
     the steps and questions waiting on the viewer, where the server says
     he may read and write it; a session locked to him (she has not agreed,
     it opened before her yes, or she is another witness's resident) shows
@@ -1059,8 +1085,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     a resident with no session yet reads "no session yet", in the list and
     in her entry, never that a session exists: where the server says he
     may write to her, the box shows and his first message opens her
-    session and then sends, his words staying in the box if the send
-    fails; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
+    session, once, and then sends, a send again going to the session it
+    opened; where she has not agreed, there is no box; the worker's entry shows its state and her coder's posts in
     the task's threads, with no box, naming `@T<n>-<resident>-coder`.
   - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
@@ -1149,17 +1175,20 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     questions close or anything else arrives for it. No client change:
     the card's `rest` is carried for a later use and read by nothing yet.
 
-**Built (client#44, sunna/queue#5 to #15, sunna/backlog#3).** **Triage**, its own view
+**Built (client#44, client#60, sunna/queue#5 to #15, sunna/queue#46, sunna/backlog#11, sunna/backlog#12).** **Triage**, its own view
 inside Work's Backlog at `#/work/triage`: every task an agent filed and
 nobody has decided yet, the attached filings first,
 then the rest, oldest first in each. Each card names its title, outcome,
 filer, date and conversation; what it holds (`holds 196.1, <holder>'s
 draft · closing: waits for triage`) or `holds nothing`; its waits and
 whether its source waits on it; the batch, layers and label, each
-filled, proposed or missing; and **Accept**, **Fold back** and **Drop**,
+filled, proposed or missing; its priority when it has one (`Priority 2
+Next`); and **Accept**, **Fold back** and **Drop**,
 a disabled one saying why. Accept takes the batch, the layers
-(shown and confirmed by accepting, or another template picked, which rebuilds the task on it)
-and the labels, with the source's wait
+(shown and confirmed by accepting, or another template picked, which rebuilds the task on it),
+the labels and, where the read offers it, the priority (its own
+prefilled; for several, **Keep each one's own** unless a level or No
+priority is picked), with the source's wait
 as a box only the source's owner or a witness may tick or clear, and
 says before the decision when an open batch schedules it at once or a
 closed one leaves its source paused; several may be accepted together.
@@ -1167,7 +1196,9 @@ Fold back lists the waits it would move and, on a review with no
 throwback, asks which earlier work step takes the work. Drop needs a
 reason and warns when the source waits on it. **Decided** lists the last
 seven days, with show all, each naming who decided. Work's header shows
-the in-triage count and how many hold a step, and opens the view; the
+the in-triage count and how many hold a step, and opens the view; beside
+it, the number of tasks waiting on input (`3 waiting on input`,
+client#61, sunna/queue#48), opening the Backlog filtered to them; the
 count and the link are a witness's, the triage routes being his. Until
 T204's backlog tabs ship, the Backlog keeps its list and gains one link
 to Triage with the count, and Triage has a plain way back to the
@@ -1280,7 +1311,7 @@ detaching a slot's document; the deeper "…" back navigation.
 - **Work is a subject.** On the house queue (`#/work`) the header names "Work", a resident's tab bar is gone for Work's own four tabs (Backlog, Chat, Questions, Records; client#33), the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
-- **Backlog** (sunna#264; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the first entry with a live task reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. While that save is pending, the backlog says it is saving and Resume is disabled. A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Each populated batch, hand or rule, has **Sort by dependencies** (above, sunna#244). An empty batch has no sort control. Under sunna#229 to #235 each task's labels appear on its card before the layer line, a retired one marked retired; a questionable task in amber, set apart from a stuck step and a wait, naming its question, who marked it and who answers it; a rule batch's header reading computed, with its rule, who saved it and when, a retired term marked retired, and each member saying which rule it matches, its cards with no drag in or out (a drop into or out of it refused, `membership is computed`), its members' order still arranged by hand; New batch offering a rule with a preview of the tasks it would add and remove, saved against that preview, a stale save refused and the preview shown again; an emptied batch staying in the order at its rank reading `no live tasks`, the top's Open · top held by the first entry with a live task; a witness's Delete on a batch with a note, its live tasks loose where it stood or recomputed, a finished task's batch then reading `(deleted)`; Finished listing tasks only, each with its batch, and no batch row. Which tab Finished sits under follows the backlog tabs' change, whichever lands second. Under any Backlog filter a witness sees each of these arranging controls, and each batch's Manage batch, disabled with one reason line rather than left out (*Label and Status filters*, above).
+- **Backlog** (sunna#264; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the first entry with a live task reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement, naming the revision it read. While that save, or a sort's Apply, is pending, until it answers with the backlog it wrote (sunna/backlog#14), the backlog says it is saving and Resume is disabled, and so is every arranging control (a batch's Top, Up, Down and Bottom, the drag handles, the Open/Closed pills, the ⋯ menu's moves, Sort by dependencies and New batch's Make the batch), each pointing to that line, so the next move names the revision the last one left; a change that still arrives while one saves is not sent, and says so. The answer becomes the backlog shown at once, and only the reads that show the order read again (each line's steps, what waits, the questions and the task pages), the overview too when a task's batch changed; the save's own notice reads nothing (apsu#98). A refusal is shown and the backlog is read again. A resident sees the list without handles, menus or pills to press. Each populated batch, hand or rule, has **Sort by dependencies** (above, sunna#244). An empty batch has no sort control. Under sunna#229 to #235 each task's labels appear on its card before the layer line, a retired one marked retired; a questionable task in amber, set apart from a stuck step and a wait, naming its question, who marked it and who answers it; a rule batch's header reading computed, with its rule, who saved it and when, a retired term marked retired, and each member saying which rule it matches, its cards with no drag in or out (a drop into or out of it refused, `membership is computed`), its members' order still arranged by hand; New batch offering a rule with a preview of the tasks it would add and remove, its Make the batch button always shown beside Cancel but off, with its reason (Write a rule first, Preview the rule first), until the current rule and position have been previewed, and off again when either changes, saved against that preview, a stale save refused and the preview shown again (an existing rule batch's own Manage batch says Save rule); an emptied batch staying in the order at its rank reading `no live tasks`, the top's Open · top held by the first entry with a live task; a witness's Delete on a batch with a note, its live tasks loose where it stood or recomputed, a finished task's batch then reading `(deleted)`; Finished listing tasks only, each with its batch, and no batch row. Which tab Finished sits under follows the backlog tabs' change, whichever lands second. Under any Backlog filter a witness sees each of these arranging controls, and each batch's Manage batch, disabled with one reason line rather than left out (*Label and Status filters*, above).
 - **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
 - **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30). Work's four tabs do the same (on a task's page, Backlog is the list again).
 - **Work's tabs keep their places** (the witness, 2026-12-11: "on all of the workspaces, navigating between tabs retains your state on the previous tabs, but in work we appear to lose state"), by the shell's one rule for every bottom bar (screen:next-shell): a tab tapped opens where it was left, its filters (in the query) and scroll with it. A task's page and an activity's page (and a new activity, a new task, a template) sit under **Backlog**: Backlog stays lit on them, and leaving for Chat, Questions or Records and tapping Backlog returns to the task or activity you were on. Backlog's own filters, whose work and the project, are in the query (`?who=`, `?project=`) as the other tabs' are, so they come back too. A document sits under no tab. This replaces each tab opening its root. Label and Status join them in the query, `?label=` once a label, repeated, and `?status=` (*Label and Status filters*, above).
@@ -1305,3 +1336,11 @@ family, action, read or write, outcome, turn kind and model, with no
 resident field, summing only the residents whose
 `witness_reads_tool_use` is on. There is no floor: in a household of
 one, the sum is her counts. Filter the snapshot by any displayed field or refresh it to read again.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" on the house's inputs**, the house their workspace (client#47, client#50): the thread composer (Enter stays a newline, the round button sends); the Charter's vote words, ballot Why and charter words, not its proposed catalogue; the merge pass's two notes; Questions' answer, route note, decision, lean, withdraw note and task note; a task page's wait reason, move note, note or reason and waiver note; Work's Done when; the document screen's review note and thread reply, each inserting into its own draft alone; Triage's notes; a gate sheet's drop and add notes; the house document editor. Work's chat uses the thread composer, "+" and all; a task session uses her main chat's composer, "+" and all.
+- **In a succession's workspace** the same composer's picker searches the house, shows no filter and says "Not everyone here may be able to open this" (client#50).
+- **Chips naming this server** link as their short form does (client#46).

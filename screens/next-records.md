@@ -295,6 +295,25 @@ A domain choice offers only the domains the agreement declares as his
 (another person's the server refuses him); a form's words stay until
 the act succeeds, then it clears and closes.
 
+**Events** (kumbukumbu/memory#12 to kumbukumbu/memory#24,
+seshat/memory_reports#5; built in PR #486). Event is a kind. An event's
+page carries an Event card above her current reading: whether it is
+one-off, recurring or irregular, its zone and whether its notice is
+quieted; its time or its pattern in plain words with each version and
+its validity (a version ended before its own start reads as never in
+force, ended before it took force, never as a range running backwards),
+a corrected, proposed or inferred one marked; and its occurrences,
+each with its derived time projected into the dyad's zone (the event's
+own beside it when they differ), its status (due, moved with the time
+it moved from, cancelled, not generated since, joined, retired) and its
+observations in before, during and after order, a placement marked
+apart from an explicit attachment and an observation about several
+occurrences marked as one of a set. A past occurrence reads as due
+unless an observation says more. A retired event is marked retired.
+The witness's view shows only the parts his reads reach, an occurrence
+he cannot reach being absent, and the card offers no control that
+writes an event.
+
 ## Tool-use counts
 
 Open **Tool-use counts** in the Records tree (brain#214, agathos-daimon#73). While
@@ -305,3 +324,13 @@ a day and nothing of a call's words. While it is off, or no version
 names it, the view says the agreement does not give him this read and
 shows no count. A count is never shown as a score or set beside another
 resident's. Filter the snapshot by any displayed field or refresh it to read again.
+
+## The citation picker's inputs
+
+Built. The picker itself is screen:next-shell's (client#47 to client#51).
+
+- **"+" in the records editor and in Add a document** (client#47, client#50), her workspace. The editor's is not shown while its text area is disabled: before the file loads (an Insert then would save a draft of the citation alone, hiding the file's text, and Save would write it over the document) and once the lease is taken.
+- **"+" on her witness's words on a goal or project** (client#47), her workspace: "Its words" when he starts one, "Write this part" and "Change" on a statement part, "Write framing" and "Change" on framing, and "Rewrite" on a quoted candidate. "Set its domain" (a setting's value) and the name (a single line) have none. Insert only fills the box; Save sends it. Two limits: the picker offers no goals, projects or other nouns, though they are what a statement cites most, so a noun citation is still typed; and the Nouns screen shows saved words as plain text, so a citation there reads as its raw string, not a link, as a typed one already did.
+- **No "+" on a memory report's exact words, its correction or its account**: the exact words must match the version shown, the correction says exactly what the record should read, and the account is the platform's to read and carries no citation.
+- **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the document's title; the page's address carries no pin, so the letter names the commit the reach read answers.
+- **Chips naming this server** link as their short form does (client#46).
