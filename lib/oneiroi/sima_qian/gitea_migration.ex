@@ -10,7 +10,7 @@ defmodule Oneiroi.SimaQian.GiteaMigration do
   nothing to send and this does nothing.
 
   While it runs, every write to Gitea is refused (`migrating?/0`,
-  `sima_qian_gitea_unavailable`): a write landing first would make the
+  `sima_qian_repos_moving`, nothing sent): a write landing first would make the
   repository and leave the push no history to join. Reads see what has
   arrived so far. A repository that fails to send is logged and left
   unmarked, so the next boot tries again; the writes are opened all the

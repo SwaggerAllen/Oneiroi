@@ -11,7 +11,8 @@ export const section = style({ margin: '8px 0 0', font: `500 11px ${font.mono}`,
 
 export const segmented = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' });
 /** The Backlog's Filters row: one line that scrolls sideways on a narrow screen, never wrapping (screen:next-house). */
-export const filterRow = style({ display: 'flex', flexWrap: 'nowrap', gap: 6, alignItems: 'center', overflowX: 'auto', whiteSpace: 'nowrap', paddingBlock: 2 });
+/** Wraps, never scrolls: a filter a link sets (waiting on input) and Clear filters stay in sight on a phone. */
+export const filterRow = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', paddingBlock: 2 });
 /** A chosen filter value, removable where it can be. */
 export const chip = style({
   minHeight: 30,
@@ -364,7 +365,7 @@ export const layerLine = style({ display: 'block', width: '100%', textAlign: 'st
 export const layerLineOpen = style([layerLine, { fontWeight: 700 }]);
 export const layerFold = style([layerLine, { color: vars.color.textMuted }]);
 
-// A backlog card's reviews (client#40): beside the card's head, below it under 380 px; each entry at least 44 px tall, a commit never wrapped.
+// A backlog card's one Review button (client#182): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
 export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 export const reviewEntries = style({
   display: 'flex',
@@ -388,6 +389,4 @@ export const reviewButton = style({
   cursor: 'pointer',
   whiteSpace: 'nowrap',
 });
-export const reviewMenu = style({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 });
-export const reviewRow = style({ display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: 44, padding: '4px 8px', color: vars.color.text, textDecoration: 'none', overflowWrap: 'anywhere' });
 export const hash = style({ fontFamily: font.mono, whiteSpace: 'nowrap' });

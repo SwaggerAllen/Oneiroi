@@ -233,6 +233,9 @@ defmodule Oneiroi.Seshat.Workspace.HouseCommits do
     |> case do
       {:ok, _events} -> :ok
       {:error, %Error{kind: kind}} when kind in @settled -> :ok
+      # Recorded, its read copy late: done, and no job records it again
+      # (seshat/workspace#2).
+      {:error, %Error{cause: :consistency_timeout}} -> :ok
       {:error, _} = failed -> failed
     end
   end

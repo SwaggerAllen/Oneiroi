@@ -148,7 +148,8 @@ export function DocLink({ a, list, prefix }: { a: QueueActivity; list: QueueActi
         </span>
       </>
     );
-  const target = workPath.doc(a.artifact);
+  // A review of hers is taken on the screen bound to that activity (client#41, client#182).
+  const target = review ? workPath.reviewIt(a.artifact, a.act_id) : workPath.doc(a.artifact);
   return (
     <>
       <a

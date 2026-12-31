@@ -125,6 +125,16 @@ defmodule Oneiroi.Brain.VerbsAcceptanceTest do
     refute words =~ "task_open"
   end
 
+  # brain/tools#18, the case seen in production: a question's citation
+  # sent without its prefix is refused with the call that works, on the
+  # live path, and nothing runs.
+  test "a question's citation sent without question/ is refused with the call that works", ctx do
+    words = exec(ctx, "answer", %{"target" => "246.1/q1", "text" => "(a), keep it"})
+
+    assert words ==
+             ~s{Not done: "246.1/q1" is a path in your library, which answer does not take. Written as a question by its citation, question/<step>/q<n>, the call is answer(target: "question/246.1/q1", …).}
+  end
+
   test "8. household read with no path is refused with read, naming target", ctx do
     words = exec(ctx, "household", %{"action" => "read"})
     assert words =~ "read(target:"

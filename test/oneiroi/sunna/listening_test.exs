@@ -310,7 +310,7 @@ defmodule Oneiroi.Sunna.ListeningTest do
 
     :ok = Seshat.fail_research(ctx.id, l.r, "the page was gone", Actor.new(:hands, "reader"))
     [failed] = Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.answer["number"] == l.r))
-    assert failed.text =~ "could not be done"
+    assert failed.text =~ "failed: the page was gone"
     landed!(ctx, failed.number)
 
     assert %{cause: "arrival"} = listen_row(ctx, l.act)

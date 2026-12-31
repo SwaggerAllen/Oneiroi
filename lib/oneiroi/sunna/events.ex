@@ -201,6 +201,17 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 2, fields: [:id, :day, :reason, :slot], added: [:slot]
   end
 
+  defmodule FreeTimeMissed do
+    # A slot owed whose window closed with nothing recorded (sunna/free_time#3):
+    # `due` the instant it was due, `reason` never_began, cut_off or
+    # after_passes; the event's own `at` is when the loss was noticed. A
+    # fact once written: a later run, rest or failure replaces its row.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :day, :slot, :due, :reason],
+      instants: [:due]
+  end
+
   defmodule RoundStarted do
     # A thinking round (sunna#29): an unannounced wake at a random time
     # in the resident's waking hours, recorded before it runs. Its slot is
@@ -438,7 +449,10 @@ defmodule Oneiroi.Sunna.Events do
   defmodule ActivityRunTurned do
     # A turn of a live run begun (sunna#163, brain#119): its number, or
     # `wrap` for its closing turn, so the line shows where each run is.
-    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+    # Version 2 adds `turn_ref` (sunna/work#13): the turn's own ref, recorded
+    # by the start the session sends as the turn begins; nil before, when
+    # the loop recorded the turn as it handed the wake over.
+    use Oneiroi.Event, version: 2, fields: [:id, :run_id, :turn, :turn_ref], added: [:turn_ref]
   end
 
   defmodule ActivityRunTurnEnded do

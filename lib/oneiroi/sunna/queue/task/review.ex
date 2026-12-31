@@ -577,8 +577,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
       slot?(act.artifact) ->
         {:error, Error.new(:sunna_queue_slot_open, :sunna_queue_decide_slot)}
 
-      act.artifact && not Rules.words?(c.pin, 64) ->
+      act.artifact && Rules.words_fault(c.pin, 64) == :blank ->
         {:error, Error.new(:sunna_queue_pin_required, :sunna_queue_decide_pin)}
+
+      act.artifact && not Rules.words?(c.pin, 64) ->
+        {:error,
+         Error.new(:sunna_queue_pin_required, :sunna_queue_decide_pin_long,
+           named:
+             Rules.too_long_words("the pin", String.length(c.pin), 64, "give the commit you read")
+         )}
 
       true ->
         approve(s, task, act, c)

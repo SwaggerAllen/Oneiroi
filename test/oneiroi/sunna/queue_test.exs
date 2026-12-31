@@ -612,7 +612,9 @@ defmodule Oneiroi.Sunna.QueueTest do
              %{role: "source", citation: "scarlett:design/emergency-access.md", attached: true}
            ] = Reads.documents(ctx.h, [n])[n]
 
-    :ok = Service.attach_document(ctx.h, n, "house/strut:thread/domain-gate@abc", nil, ctx.lily)
+    :ok =
+      Service.attach_document(ctx.h, n, "house/strut:thread/domain-gate@abc1234", nil, ctx.lily)
+
     # Once only, by the path without its pin.
     :ok = Service.attach_document(ctx.h, n, "house/strut:thread/domain-gate", nil, ctx.lily)
     assert length(Reads.documents(ctx.h, [n])[n]) == 4

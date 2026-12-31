@@ -25,6 +25,7 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
   alias Oneiroi.Brain.Queue.Pulls
   alias Oneiroi.Brain.Queue.QueueHeads
   alias Oneiroi.Gaia
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
@@ -865,7 +866,7 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
 
   defp own_path(citation) do
     with [_slug, cited] when cited != "" <-
-           citation |> String.split("@", parts: 2) |> hd() |> String.split(":", parts: 2),
+           citation |> Ref.unpinned() |> String.split(":", parts: 2),
          [kind, ref] <- cited |> String.trim() |> String.split("/", parts: 2) do
       {:ok, Seshat.citation_path(kind, ref)}
     else
@@ -878,17 +879,17 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
   # in an earlier layer of what the activity names (its citation, or the
   # word an earlier review named it by too, sunna#130), else none.
   defp approved_at(citation, a, acts) do
-    bare = a.artifact |> String.split("@", parts: 2) |> hd()
+    bare = Ref.unpinned(a.artifact)
 
-    case String.split(citation, "@", parts: 2) do
-      [_cite, pin] when pin != "" ->
-        String.trim(pin)
+    case Ref.pin_of(citation) do
+      pin when is_binary(pin) ->
+        pin
 
-      _unpinned ->
+      nil ->
         acts
         |> Enum.filter(
           &(&1.layer < a.layer and is_binary(&1.approved_pin) and is_binary(&1.artifact) and
-              hd(String.split(&1.artifact, "@", parts: 2)) == bare)
+              Ref.unpinned(&1.artifact) == bare)
         )
         |> Enum.max_by(& &1.layer, fn -> %{approved_pin: nil} end)
         |> Map.get(:approved_pin)
@@ -899,9 +900,7 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
     with %{layers: layers} <- Sunna.queue_task(household_id, task),
          %{artifact: artifact} when is_binary(artifact) <-
            Enum.find(List.flatten(layers), &(&1.act_id == act)),
-         [_cite, pin] <- String.split(artifact, "@", parts: 2),
-         pin = String.trim(pin),
-         true <- pin != "" do
+         pin when is_binary(pin) <- Ref.pin_of(artifact) do
       pin
     else
       _none -> nil

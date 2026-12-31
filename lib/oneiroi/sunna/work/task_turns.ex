@@ -17,6 +17,16 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
     head, then the assignment, then the authority rule
     (sunna/questions#4). Its recall is the assignment's own words and the
     task's, its own memory lookup.
+  - **A post to her question's answerer** (sunna/wakes#7): a task-thread
+    post that wakes a resident whose only part in the task is an open
+    question of it (`"post"`), and a mention naming her, are turns of her
+    task session too, opened for it if she has none, held and waited for
+    as a mention's are.
+  - **The house queue's word on a question** (sunna/questions#6): a
+    question asked of her, or what comes back to the asking step's
+    holder, is a turn of her task session too, opened for it if she has
+    none (`queue_session/3`, `queue_turn/6`), run by the question's own
+    job rather than enqueued here.
   - **Its end.** A round's turn, answered, passed, failed or expired,
     tells the round (`Oneiroi.Sunna.Wakes.TaskRounds.turn_ended/4`,
     named by atom, a no-op while no such module exists) whether she
@@ -37,14 +47,14 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
   alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.Loop
 
-  @kinds ["round", "mention"]
+  @kinds ["round", "mention", "post"]
 
   # ---- the enqueue ----
 
   @doc """
   Enqueues one turn (one assignment) in her task session: `attrs` with
-  `household_id`, `task`, `resident_id`, `kind` (`"round"` or
-  `"mention"`), `thread`, `reply`, `by` (the writer's member string),
+  `household_id`, `task`, `resident_id`, `kind` (`"round"`, `"mention"`
+  or `"post"`, sunna/wakes#7), `thread`, `reply`, `by` (the writer's member string),
   `round_id` (a round's, else nil), `chain` (an integer, 0 unless
   traded between sessions) and `note` (the assignment's words). Once a
   turn: the same assignment enqueued twice is one job.
@@ -57,7 +67,7 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
       a["kind"] not in @kinds ->
         {:error,
          Error.new(:sunna_task_turn_kind, :sunna_task_turn_kind,
-           named: "kind is round or mention, got #{inspect(a["kind"])}"
+           named: "kind is round, mention or post, got #{inspect(a["kind"])}"
          )}
 
       not (is_binary(a["household_id"]) and is_integer(a["task"]) and is_binary(a["resident_id"])) ->
@@ -122,9 +132,9 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
   def run(%{"household_id" => h, "task" => task, "resident_id" => id} = a) do
     with true <- out_now?(a) || :moved_on,
          {:ok, page} <- open_task(h, task),
-         true <- on_task?(page, id) || :not_on_task,
+         true <- reached?(a, page) || :not_on_task,
          nil <- Loop.conversation_hold(id),
-         {:ok, key} <- open_for(h, task, id),
+         {:ok, key} <- session_of(h, task, id, page),
          nil <- Loop.session_busy(id, key) do
       turn(a, page, key)
     else
@@ -231,6 +241,10 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
 
   defp why(%{"kind" => "mention"} = a, page),
     do: "#{writer(a, page)} named you in #{where(a)}."
+
+  defp why(%{"kind" => "post"} = a, page),
+    do:
+      "#{writer(a, page)} posted in #{where(a)}, and an open question on this task is yours to answer."
 
   defp where(%{"thread" => "threads/work-task-" <> _}), do: "the task's thread"
   defp where(%{"thread" => thread}) when is_binary(thread), do: "`#{thread}`"
@@ -366,6 +380,65 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
 
   defp posted?(_a, _id, _since), do: false
 
+  # ---- the house queue's word on a question (sunna/questions#6) ----
+
+  @doc """
+  Her task session for the house queue's word on a question of the task
+  (sunna/questions#6): a question asked of her, or its answer, its
+  withdrawal or a notice reaching the asking step's holder. Her open
+  session for the task, or one opened now, whether she holds a step there
+  or only answers its question: `{:ok, key}`; `{:snooze, seconds}` while
+  a turn runs or waits there (sunna#193); `:closed` when the task is not
+  open, whose sessions are read and never written to.
+  """
+  @spec queue_session(String.t(), pos_integer(), String.t()) ::
+          {:ok, String.t()} | {:snooze, pos_integer()} | :closed | {:error, term()}
+  def queue_session(household_id, task, resident_id) do
+    with {:ok, page} <- open_task(household_id, task),
+         {:ok, key} <- session_of(household_id, task, resident_id, page),
+         nil <- Loop.session_busy(resident_id, key) do
+      {:ok, key}
+    else
+      wait when is_integer(wait) ->
+        {:snooze, wait}
+
+      {:error, %{kind: kind}}
+      when kind in [:sunna_task_turn_no_task, :sunna_task_turn_task_closed] ->
+        :closed
+
+      {:error, _} = failed ->
+        failed
+    end
+  end
+
+  defp session_of(household_id, task, resident_id, page) do
+    case Loop.open_session(resident_id, household_id, task) do
+      %{session_key: key} -> {:ok, key}
+      nil -> Loop.task_session_for(resident_id, household_id, task, page.task.title)
+    end
+  end
+
+  @doc """
+  The turn of her task session at `key` that carries the house queue's
+  `note` on a question (sunna/questions#6): the task's brief at its head
+  (sunna/work#4), then the note; `recall` its own memory lookup. Answers
+  the wake's result.
+  """
+  @spec queue_turn(String.t(), pos_integer(), String.t(), String.t(), String.t(), term()) ::
+          {:ok, term()} | {:error, term()}
+  def queue_turn(household_id, task, resident_id, key, note, recall) do
+    session = Scope.resident(resident_id, fn -> Store.work_session_by_key(key) end)
+
+    brief =
+      Brief.brief(household_id, task, resident_id, session.last_turn_ended_at, session.pins_seen)
+
+    Wake.wake(resident_id, key, brief <> "\n\n" <> note, :work,
+      surface_kind: :work_run,
+      wake_refs: %{task: task, space: household_id, kind: "question"},
+      recall: recall
+    )
+  end
+
   # ---- the session ----
 
   @doc """
@@ -382,6 +455,23 @@ defmodule Oneiroi.Sunna.Work.TaskTurns do
         nil -> Loop.task_session_for(resident_id, household_id, task, page.task.title)
       end
     end
+  end
+
+  # Who a turn may reach: a round's, the residents on the task; a
+  # mention's or a post's, them and the answerers of its open questions
+  # (sunna/wakes#7).
+  defp reached?(%{"kind" => kind, "resident_id" => id} = a, page)
+       when kind in ["mention", "post"],
+       do: on_task?(page, id) or answers?(a["household_id"], a["task"], id)
+
+  defp reached?(%{"resident_id" => id}, page), do: on_task?(page, id)
+
+  @doc "Whether she answers an open question of the task (sunna#197): her part in it, where she holds no step (sunna/wakes#7)."
+  @spec answers?(String.t(), pos_integer(), String.t()) :: boolean()
+  def answers?(household_id, task, resident_id) do
+    household_id
+    |> Queue.questions(%{task: task, status: ["open"]})
+    |> Enum.any?(&(&1.answerer == "resident:" <> resident_id))
   end
 
   @doc "Whether she is on the task: its owner, or a step's holder in any layer, her coder's counting as hers."

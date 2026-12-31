@@ -842,7 +842,7 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
             {task.template && (
               <>
                 {' '}
-                <button type="button" className={css.linkButton} style={{ fontSize: 13 }} onClick={() => nav(`template/${task.template}`)}>
+                <button type="button" className={css.linkButton} style={{ fontSize: 13 }} onClick={() => nav(workPath.template(task.template as string))}>
                   {task.template} ›
                 </button>
               </>

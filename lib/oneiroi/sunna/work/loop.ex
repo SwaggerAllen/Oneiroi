@@ -65,6 +65,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Work.Sessions
   alias Oneiroi.Sunna.Work.StepRun
   alias Oneiroi.Sunna.Work.Title
+  alias Oneiroi.Sunna.Work.TurnLease
   alias Oneiroi.Sunna.Work.WaitingAnswers
 
   @actor Actor.new(:job, "sunna_work")
@@ -80,6 +81,16 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # turn (sunna#193): a turn that outlasted its wait runs on, and the
   # next note waits for it rather than queuing behind it.
   @busy_wait 60
+  # The refusals a run's turn answers by putting its job off @busy_wait
+  # seconds and reading everything again (sunna#193, sunna/work#13): a busy
+  # session, a lease another turn holds, a start that could not be
+  # recorded or read. None ends, fails or counts against the run.
+  @put_off ~w(brain_session_busy sunna_work_turn_leased sunna_work_turn_lease_fault sunna_work_turn_start_fault sunna_dispatch_failed)a
+  # The refusals after which the job carries nothing (sunna/work#13): the run
+  # ended, cut or followed by a later run; paused, its hold recorded by the
+  # session; out of her hands, ended as moved by the session; or the turn
+  # stopped by its own node for its lease, the run left to the check.
+  @nothing_left ~w(sunna_work_run_ended sunna_work_turn_moved brain_turn_lease_lost)a
 
   # The steps no work line runs (sunna#161). A question is no step at all
   # (sunna#197), so nothing runs one (sunna#265).
@@ -641,11 +652,25 @@ defmodule Oneiroi.Sunna.Work.Loop do
   def check(resident_id) do
     # What needs no agent is done first, whatever her line is doing (sunna#104).
     _ = mechanical(resident_id)
+    _ = TurnLease.sweep(resident_id)
+    live = live_runs(resident_id)
+    leased = TurnLease.leased_runs(resident_id)
+    _ = ask_stop(resident_id, live, leased)
 
-    case Enum.filter(live_runs(resident_id), &left_behind?/1) do
+    case Enum.filter(live, &left_behind?(&1, leased)) do
       [] -> fill(resident_id, MapSet.new(), [])
       left -> end_stalled(resident_id, left)
     end
+  end
+
+  # A run past the stale bound whose turn still holds its lease is never
+  # cut (sunna/work#13): its turn is asked to stop, and once the lease is gone
+  # a later check cuts the run.
+  defp ask_stop(resident_id, live, leased) do
+    for run <- live,
+        MapSet.member?(leased, run.run_id),
+        stalled?(run),
+        do: TurnLease.ask_stop(resident_id, run.run_id)
   end
 
   # Her free places filled, one claim at a time, each claimed run counted
@@ -810,15 +835,21 @@ defmodule Oneiroi.Sunna.Work.Loop do
   defp waits?({:ok, :outlasted}), do: true
   defp waits?(_ok), do: false
 
-  @doc "Whether the tick should ask for a check: a live run left behind, a mechanical step waiting, or a free place with work of hers ready while the house queue runs."
+  @doc "Whether the tick should ask for a check: a live run left behind, an overlong run whose turn's lease is not yet marked, a mechanical step waiting, or a free place with work of hers ready while the house queue runs."
   def due?(resident_id) do
+    leased = TurnLease.leased_runs(resident_id)
+    unmarked = TurnLease.unmarked_runs(resident_id)
+
     Scope.resident(resident_id, fn ->
       state = Store.work_line()
       live = Store.work_runs()
 
       # A run left behind is asked about whatever else holds (sunna#41,
-      # #164): the check is the only place that ends it.
-      Enum.any?(live, &left_behind?/1) or mechanical_waiting?(resident_id) or
+      # #164): the check is the only place that ends it. So is an overlong
+      # run whose turn holds its lease, until the check has marked it
+      # (sunna/work#13): the check is the only place that asks it to stop.
+      Enum.any?(live, &(left_behind?(&1, leased) or stop_owed?(&1, unmarked))) or
+        mechanical_waiting?(resident_id) or
         (house_running?(resident_id) and
            places_taken(resident_id, live) < places(resident_id, state) and
            not stopped?(state) and not household_full?(resident_id) and
@@ -894,9 +925,18 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # A run the check ends rather than waits on: stalled past the bound
   # (#37), or no job left to carry it (#70, #100). A paused run is never
-  # left behind (sunna#164, #165): it waits for the resume.
-  defp left_behind?(%{state: "paused"}), do: false
-  defp left_behind?(run), do: stalled?(run) or dead?(run)
+  # left behind (sunna#164, #165): it waits for the resume. Nor is a run
+  # whose turn holds its step's lease (sunna/work#13), whatever its job rows
+  # say: a node cut off but alive may still be running it.
+  defp left_behind?(%{state: "paused"}, _leased), do: false
+
+  defp left_behind?(run, leased),
+    do: not MapSet.member?(leased, run.run_id) and (stalled?(run) or dead?(run))
+
+  # A live, unpaused run past the stale bound whose turn's lease the check
+  # has not yet marked (sunna/work#13): the check is owed, to ask it to stop.
+  defp stop_owed?(%{state: "paused"}, _unmarked), do: false
+  defp stop_owed?(run, unmarked), do: MapSet.member?(unmarked, run.run_id) and stalled?(run)
 
   # A run with no job left to carry it (sunna#70): a restart killed its
   # turn mid-call, and a work job has one attempt, so nothing will end
@@ -957,6 +997,9 @@ defmodule Oneiroi.Sunna.Work.Loop do
           run_id: run.run_id,
           act: run.act,
           cut: true,
+          # The last started turn this judgment saw (sunna/work#13): one
+          # started since refuses the cut.
+          seen_turn: run.turn,
           touched: touched?(resident_id, run),
           failure: "its turn ended without finishing the run (a restart or a crash)"
         })
@@ -1692,6 +1735,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
       %{act: ^act, run_id: run_id, key: key} ->
         case hold(resident_id, run_id, n) do
           :not_held -> turn(resident_id, {run_id, key}, {h, task, act}, n)
+          # This turn began already (sunna/work#13): read how it stands.
+          :started -> activity_carry_on(resident_id, run_id, {h, task, act}, n, :outlasted)
           held_or_failed -> held_or_failed
         end
 
@@ -1711,9 +1756,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
          {:ok, left} <- allowance(resident_id),
          true <- n <= Config.fetch!(:sunna, :work_turns),
          :ok <- session_turn({h, task, act}, run_id, n),
-         _ <- turned(resident_id, run_id, n),
-         _ <-
-           Wake.log_run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {note, recall} = activity_note(resident_id, {run_id, key}, {h, task, act}, n, left),
          {:ok, result} <-
            wake(
@@ -1722,7 +1764,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
              note,
              :work,
              Queue.activity_surface_additions(h, act),
-             %{task: task, act: act, space: space(resident_id, h)},
+             run_refs({h, task, act}, run_id, n, resident_id),
              recall
            ) do
       activity_carry_on(resident_id, run_id, {h, task, act}, n, result)
@@ -1739,6 +1781,20 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # Outlasted (brain#97): its own result (sunna#210), carried on as
       # spent rounds are.
       {:error, %{kind: :brain_wake_outlasted}} ->
+        activity_carry_on(resident_id, run_id, {h, task, act}, n, :outlasted)
+
+      # Refused at its start, or busy (sunna/work#13): put off, or nothing
+      # left to carry; a turn that began already is read as outlasted.
+      {:error, %{kind: kind}} when kind in @put_off ->
+        {:snooze, @busy_wait}
+
+      {:error, %{kind: kind}} when kind in @nothing_left ->
+        :ok
+
+      {:error, %{kind: :sunna_work_turn_paused}} ->
+        reheld(resident_id, run_id, n)
+
+      {:error, %{kind: :sunna_work_turn_started}} ->
         activity_carry_on(resident_id, run_id, {h, task, act}, n, :outlasted)
 
       {:error, _} = failed ->
@@ -1768,16 +1824,27 @@ defmodule Oneiroi.Sunna.Work.Loop do
     activity_close(resident_id, run_id, act, {:ok, :recorded})
   end
 
-  # A run's turn begun, by its run id (sunna#163, brain#119).
-  defp turned(resident_id, key, turn),
-    do:
-      Commands.work_dispatch(%Commands.TurnActivityRun{
-        actor: @actor,
-        at: Clock.now(),
-        id: resident_id,
-        run_id: key,
-        turn: turn
-      })
+  # A run's turn's wake refs: its task, step and space, and the run and
+  # turn the session starts it under (sunna/work#13), with the step's queue.
+  defp run_refs({h, task, act}, run_id, turn, resident_id),
+    do: %{
+      task: task,
+      act: act,
+      space: space(resident_id, h),
+      work_run: run_id,
+      work_turn: turn,
+      work_household: h
+    }
+
+  @doc false
+  # The loop's holder check, for the session's start (sunna/work#13).
+  def hers?(resident_id, h, task, act), do: still_hers?(resident_id, h, task, act)
+
+  @doc false
+  # A start refused because the step left her hands (sunna/work#13): the run
+  # ends as moved, and the next check is asked for.
+  def end_moved(resident_id, run_id, act),
+    do: activity_close(resident_id, run_id, act, {:ok, :recorded})
 
   # Why a turn ended (sunna#210): its own result, whatever comes next.
   defp turn_cause(:outlasted), do: "outlasted"
@@ -1813,6 +1880,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
       {:ok, [%Events.ActivityRunHeld{} | _]} -> :ok
       {:ok, []} -> :not_held
       {:error, %{kind: :sunna_work_run_ended}} -> :ok
+      # The turn began already (sunna/work#13): no hold is recorded for it.
+      {:error, %{kind: :sunna_work_turn_started}} -> :started
       {:error, _} = failed -> failed
     end
   end
@@ -1843,8 +1912,18 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   defp activity_carry_on(resident_id, key, {h, task, act}, n, result) do
     cause = turn_cause(result)
-    _ = turn_ended(resident_id, key, n, cause)
 
+    # The stream says whether this turn is carried on here (sunna/work#13):
+    # not started yet, the job is put off and reads everything again; its
+    # end recorded already, someone else carried it on.
+    case turn_ended(resident_id, key, n, cause) do
+      {:error, %{kind: :sunna_work_turn_not_started}} -> {:snooze, @busy_wait}
+      {:error, %{kind: :sunna_work_turn_ended_already}} -> :ok
+      _recorded_or_gone -> carry_on(resident_id, key, {h, task, act}, n, cause)
+    end
+  end
+
+  defp carry_on(resident_id, key, {h, task, act}, n, cause) do
     next =
       if cause in ["rounds_spent", "outlasted"] and n < Config.fetch!(:sunna, :work_turns),
         do: n + 1,
@@ -1856,6 +1935,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       # the step; not, the run carries on here.
       case hold(resident_id, key, next) do
         :not_held -> carry(resident_id, key, {h, task, act}, next)
+        :started -> :ok
         held_or_failed -> held_or_failed
       end
     else
@@ -1933,6 +2013,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       %{act: ^act, run_id: run_id, key: key} ->
         case hold(resident_id, run_id, "wrap") do
           :not_held -> wrap(resident_id, {run_id, key}, {h, task, act})
+          :started -> wrap_outlasted(resident_id, run_id, act)
           held_or_failed -> held_or_failed
         end
 
@@ -1955,8 +2036,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
   end
 
   defp wrap_turn(resident_id, {run_id, key}, {h, task, act}) do
-    _ = turned(resident_id, run_id, "wrap")
-    _ = Wake.log_run(resident_id, "work", [%{kind: "activity_wrap", act: act, task: task}])
     facts = Gap.wrap(resident_id, run_id, act)
     # Hers alone to end (sunna#225): a run rests its step only when
     # its last turn ended as she ended it, never cut by its rounds,
@@ -1978,14 +2057,62 @@ defmodule Oneiroi.Sunna.Work.Loop do
              }),
              :planning,
              Queue.activity_surface_additions(h, act),
-             %{task: task, act: act, space: space(resident_id, h)},
+             run_refs({h, task, act}, run_id, "wrap", resident_id),
              activity_recall(h, task, act)
            ) do
-        {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
-        other -> other
+        {:error, %{kind: kind}} when kind in [:brain_wake_outlasted, :sunna_work_turn_started] ->
+          :outlasted
+
+        other ->
+          other
       end
 
-    activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
+    wrapped(resident_id, run_id, act, result, hers?)
+  end
+
+  defp wrapped(resident_id, run_id, act, result, hers?) do
+    case result do
+      :outlasted ->
+        wrap_outlasted(resident_id, run_id, act)
+
+      # A closing turn refused as busy, or its lease held, is put off and
+      # never closes the run (sunna/work#13): no failure, no retry spent.
+      {:error, %{kind: kind}} when kind in @put_off ->
+        {:snooze, @busy_wait}
+
+      {:error, %{kind: kind}} when kind in @nothing_left ->
+        :ok
+
+      {:error, %{kind: :sunna_work_turn_paused}} ->
+        reheld(resident_id, run_id, "wrap")
+
+      result ->
+        activity_close(resident_id, run_id, act, result, hers? and not waits?(result))
+    end
+  end
+
+  # A start refused as paused (sunna/work#13): the session recorded the
+  # hold as it refused, and the job records it again as it reads the run,
+  # so a hold the session could not record (a store fault) is never lost.
+  # Running again, the job is put off and reads everything again; a turn
+  # begun meanwhile is its own job's to carry.
+  defp reheld(resident_id, run_id, turn) do
+    case hold(resident_id, run_id, turn) do
+      :ok -> :ok
+      :started -> :ok
+      _running_or_failed -> {:snooze, @busy_wait}
+    end
+  end
+
+  # A closing turn the wait gave up on, or one already begun (sunna/work#13):
+  # the run is closed once the stream records that turn's end; not
+  # started, the job is put off; ended already, someone else closed it.
+  defp wrap_outlasted(resident_id, run_id, act) do
+    case turn_ended(resident_id, run_id, "wrap", "outlasted") do
+      {:error, %{kind: :sunna_work_turn_not_started}} -> {:snooze, @busy_wait}
+      {:error, %{kind: :sunna_work_turn_ended_already}} -> :ok
+      _recorded_or_gone -> activity_close(resident_id, run_id, act, {:ok, :outlasted})
+    end
   end
 
   # The step's own open questions as the wrap begins (sunna#225): a

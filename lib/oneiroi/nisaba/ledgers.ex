@@ -57,14 +57,7 @@ defmodule Oneiroi.Nisaba.Ledgers do
           period: period
         }
 
-        case Router.dispatch(command) do
-          {:ok, _} ->
-            :ok
-
-          {:error, reason} ->
-            {:error,
-             Error.caught(:nisaba_dispatch_failed, :nisaba_ledgers_set_budget_dispatch, reason)}
-        end
+        with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -322,8 +315,10 @@ defmodule Oneiroi.Nisaba.Ledgers do
   # naming the call and what was waited on, never a failure of the call.
   # Anything else may or may not have written: sent again under the same
   # ref, which the aggregate answers with nothing when it has it
-  # (`Ledger`), and only when every try fails is the call reported
-  # unrecorded, naming what it was.
+  # (`Ledger`), and only when every try fails is the call reported as a
+  # record whose writing isn't known, naming what it was. One of the two
+  # plain dispatches in `lib` (conventions §8): it handles the timeout
+  # itself.
   defp dispatch_record(command, tries_left) do
     case Router.dispatch(command) do
       {:ok, _events} ->
@@ -348,8 +343,8 @@ defmodule Oneiroi.Nisaba.Ledgers do
         # What the call was, never what it said: the purpose, the model,
         # the tokens and the cost, the call's ref and the turn it ran in.
         Logger.error(
-          "nisaba: a model call was made and not recorded after #{@record_tries} tries " <>
-            "(#{facts(command)})",
+          "nisaba: a model call was made and recording it failed #{@record_tries} times, " <>
+            "so whether it was written isn't known (#{facts(command)})",
           [component: "nisaba"] ++ Oneiroi.Error.metadata(e)
         )
 

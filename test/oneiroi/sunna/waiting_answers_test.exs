@@ -37,6 +37,7 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
   defmodule Port do
     @moduledoc false
+    use Oneiroi.WorkTurnSession
     # The wake port as a run meets it, in the test's own process: each
     # wake told to the test with the note it was handed. What the turn
     # does inside (`{:during, key}`, a function run once) and what it
@@ -417,7 +418,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     :ok = Oneiroi.Brain.answer_plugin(ctx.id, p, true, "agreed", ctx.andrew)
     assert %{on: false} = Enum.find(Oneiroi.Brain.plugins(ctx.id).plugins, &(&1.key == "letters"))
 
-    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 1)
+    # A turn starts once (sunna/work#13): the next turn is the one rendered.
+    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, 2)
     assert_received {:asked, messages}
     sent = inspect(messages)
     assert sent =~ "oracle question #40 (letter ##{n})"
@@ -623,13 +625,22 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     paragraph = WaitingAnswers.paragraph(ctx.id, key)
     assert paragraph =~ "research #5 (letter ##{n})"
 
-    # The same turns rendered again, as their jobs run them.
-    for {turn, bare} <- [{1, first}, {2, second}] do
-      assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, act, turn)
-      assert_received {:woke, ^key, :work, told}
-      assert String.replace(told, paragraph, "") == bare
-      assert told != bare
-    end
+    # The same notes rendered again. A turn starts once (sunna/work#13),
+    # so the first note is rendered as its turn renders it, and the later
+    # one is the next turn's, as its job runs it, its number the one
+    # difference beside the paragraph.
+    page = Sunna.queue_task(ctx.h, ctx.n)
+    a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
+    again = Loop.first_note(ctx.id, key, page, a)
+    assert String.replace(again, paragraph, "") == first
+    assert again != first
+
+    third = told!(key)
+
+    assert String.replace(third, paragraph, "") ==
+             String.replace(second, "turn 2 of at most", "turn 3 of at most")
+
+    assert third =~ paragraph
 
     # Read, it is waiting no more: the wrap is as before this rule.
     _ = tool(ctx, key, "letter_list", %{number: n})
@@ -685,8 +696,17 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert bare =~ "read the document at that pin before it changes anything"
 
     n = answer!(ctx, key, "oracle", 8)
-    assert :ok = Loop.activity_turn(ctx.id, key, ctx.h, ctx.n, build, 1)
-    assert_received {:woke, ^key, :work, told}
+    # Rendered as its turn renders it: a turn starts once (sunna/work#13).
+    page = Sunna.queue_task(ctx.h, ctx.n)
+
+    told =
+      Loop.first_note(
+        ctx.id,
+        key,
+        page,
+        Enum.find(List.flatten(page.layers), &(&1.act_id == build))
+      )
+
     assert told =~ "oracle question #8 (letter ##{n})"
     assert String.replace(told, WaitingAnswers.paragraph(ctx.id, key), "") == bare
   end
@@ -709,6 +729,8 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
         run_id: first_run,
         act: act,
         cut: true,
+        # The cut names the turn it judged (sunna/work#13): turn 1 ran.
+        seen_turn: 1,
         touched: true,
         failure: "its turn ended without finishing the run (a restart or a crash)"
       })

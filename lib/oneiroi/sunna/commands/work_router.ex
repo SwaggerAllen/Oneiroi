@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.Commands.WorkRouter do
     prefix: "work-",
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
-      ~w(RestWork ResetWorkRuns ResetActivityRuns RenewActivityRuns SkipCareWait ResumeWork ChangeCheckinRun ChangeStepRun StartActivityRun EndActivityRun TurnActivityRun EndActivityRunTurn HoldActivityRun SetWorkParallel SetClaudeCodeCaps RecordCoderNotice HoldRunStep LiftRunHold OpenWorkSession ReleaseWorkSession EndWorkSessionTurn AgreeWorkReads)
+      ~w(RestWork ResetWorkRuns ResetActivityRuns RenewActivityRuns SkipCareWait ResumeWork ChangeCheckinRun ChangeStepRun StartActivityRun EndActivityRun TurnActivityRun EndActivityRunTurn HoldActivityRun CheckActivityRunTurn SetWorkParallel SetClaudeCodeCaps RecordCoderNotice HoldRunStep LiftRunHold OpenWorkSession ReleaseWorkSession EndWorkSessionTurn AgreeWorkReads)
 
   alias Oneiroi.Sunna.Error
 
@@ -20,6 +20,13 @@ defmodule Oneiroi.Sunna.Commands.WorkRouter do
   defp failed(reason, command),
     do:
       Error.caught(:sunna_dispatch_failed, :sunna_work_router_dispatch, reason,
+        command: command.__struct__
+      )
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:sunna_recorded_late, :sunna_work_router_late, :consistency_timeout,
         command: command.__struct__
       )
 end

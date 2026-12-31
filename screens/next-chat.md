@@ -212,7 +212,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     conversation and row (sunna#169), by the same ten-minute rule as any
     session: a run paused or held past it shows under today's.
   - A work session links from here into its task's entry in Work's Chat
-    (client#43), the same view, with its message box where its witness
+    (client#180), this chat's own conversation view, with its message box where its witness
     may write; a session locked to him (sunna/work#3) shows there with no
     words and no box. The task is read from the session's title,
     `Work · #<n>`; a succession workspace's run stays unlinked.
@@ -322,7 +322,12 @@ the recorded routes, timing, revision or pin, origin paths and selection
 budget where available. An empty path and an unrecorded one read
 differently. The learning record adds feedback, use citations and each
 weight change with its two ends, step and values before and after
-(kumbukumbu#219 and kumbukumbu#220). Opening the inspector reads the
+(kumbukumbu#219 and kumbukumbu#220). Memory evidence (client#54 and
+client#55) shows the rest of the learning record in
+words (the reading, the refused names, the duplicates, the record's time,
+a failure to settle), links each bookmark to its Memory page, tells a
+record he cannot read apart from a failed read, and links **The whole
+record** to the turn's page in Memory. Opening the inspector reads the
 context and traversal runs again. After the agreement change and activation required by
 brain#222, the server witness preview assembles only its authorized public
 sections. The standing agreement is the only

@@ -26,6 +26,10 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
               backlinks :: boolean()
             ) :: {list(), term()}
 
+  @doc "An occurrence of one of her events as the doc a reader reached gives it, read directly (`Library.EventRecall.occurrence/3`, kumbukumbu/memory#14), or nil where that reader does not reach it."
+  @callback event_occurrence(resident_id :: String.t(), doc :: map(), occurrence :: String.t()) ::
+              map() | nil
+
   @doc "The nouns whose entries cite any of `citations`, by what they cite (`Library.NounBook.citing/2`), or `:unfolded` before her rows keep it."
   @callback noun_book_citing(resident_id :: String.t(), citations :: [String.t()]) ::
               {:ok, [String.t()]} | :unfolded

@@ -90,3 +90,10 @@ words go to lose their taint.
 
 ## seshat#195
 Memory owns the labels but cannot see scenes, and the library sees both, so it hands the range over where it already holds it and the derived facts commit with the row.
+
+## #2
+A retry after a timeout or a failure answer that was not one added the same row twice. A request key sent by the caller would allow deliberate duplicates, but only helps a client that repeats its key, and a resident retrying by hand does not; the same words on the same day are almost never meant twice, and a todo done is the one row that is. The latest row of the words is the one compared, not the first: a todo done and added again would otherwise be compared with its done first row, so an exact retry of the re-add wrote a third row, and a re-add recorded late never learned its number. A repeat renders the day's file because the first call may have recorded the row and failed to render it.
+
+## #3
+The event being on the stream is what recording means; rendering the day's file from rows that lack the row would write a file that drops it, so the render waits for the copy instead. Waiting for the row's number alone was not enough: a todo's done, a scene's correction and the day's close change rows that already exist, so a wait on the number rendered the old facts at once. Each waits for its own mark in the copy instead (done_at, the correction's time, the day's complete), which costs one predicate a change and needs no stream version in the job. A render that fails after the event is on the stream answered the call as a failure before, and its exact retry answered "already there" over a file that lacked the row; the render is the job's to finish, so the answer is the record's.
+

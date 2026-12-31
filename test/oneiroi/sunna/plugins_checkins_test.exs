@@ -9,6 +9,7 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
+  alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
@@ -746,6 +747,161 @@ defmodule Oneiroi.Sunna.PluginsCheckinsTest do
     assert {:ok, []} = Gaia.convert_house_checkins(c.h, [%{key: "evening", template: "x"}])
     house_at(c, ~U[2026-12-10 19:00:00.000000Z])
     assert [%{template: "house-checkin"}] = tasks(c)
+  end
+
+  # A template as the old check-in job stored it on 2026-12-21, before the
+  # steps carried their plugin: every field it had then, and no other.
+  defp old_step(name, type),
+    do: %{
+      "name" => name,
+      "type" => type,
+      "action" => nil,
+      "optional" => false,
+      "destination" => nil,
+      "role" => "unknown",
+      "surface_additions" => [],
+      "assignee" => nil,
+      "artifact" => nil,
+      "surface_additions_by" => nil,
+      "throwback" => nil
+    }
+
+  defp old_layers("house-checkin"),
+    do: [
+      [old_step("Open the check-in thread", "checkin-thread")],
+      [old_step("Check in", "checkin-reply")]
+    ]
+
+  defp old_layers("resident-checkin"), do: [[old_step("Check in", "checkin-reply")]]
+
+  # Appended as the old job recorded it, since today's definition would
+  # give its steps their plugins; the queue's aggregate and projection then
+  # read it as they would after a restart.
+  defp old_template!(c, name) do
+    stream = "queue-" <> c.h
+
+    event = %EventStore.EventData{
+      event_type: "Elixir.Oneiroi.Sunna.Events.Queue.TemplateDefined",
+      data: %{
+        "id" => c.h,
+        "name" => name,
+        "title" => name,
+        "at" => "2026-12-09T12:00:00.000000Z",
+        "actor" => %{"id" => "checkins", "kind" => "job", "model" => nil},
+        "layers" => old_layers(name)
+      },
+      metadata: %{}
+    }
+
+    :ok = Oneiroi.EventStore.append_to_stream(stream, :any_version, [event])
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 10_000)
+
+    assert :ok =
+             Commanded.Subscriptions.wait_for(Oneiroi.Commanded, stream, length(events),
+               consistency: ["sunna_queue"],
+               timeout: 10_000
+             )
+
+    _ = Aggregate.shutdown(Oneiroi.Commanded, Sunna.Queue.Household, stream)
+    assert stored(c, name) == old(c, name)
+  end
+
+  defp old(_c, name), do: name |> old_layers() |> Jason.encode!() |> Jason.decode!(keys: :atoms)
+
+  defp stored(c, name),
+    do:
+      Commanded.aggregate_state(Oneiroi.Commanded, Sunna.Queue.Household, "queue-" <> c.h).templates[
+        name
+      ]
+
+  defp starter(name) do
+    {:ok, layers} = Sunna.Rules.template_layers(Sunna.Rules.checkin_templates()[name].layers)
+    layers
+  end
+
+  defp evening_fires_for_each(c, b) do
+    house_at(c, ~U[2026-12-10 19:00:00.000000Z])
+    assert [t] = Enum.filter(tasks(c), &(&1.template == "house-checkin"))
+    :ok = perform(c.h)
+
+    assert [[%{status: "done"}], replies] = page(c, t.number).layers
+
+    assert Enum.sort(Enum.map(replies, & &1.assignee)) ==
+             Enum.sort(["resident:" <> c.id, "resident:" <> b])
+
+    refute Enum.any?(Sunna.checkin_occurrences(:house, c.h), &(&1.status == "missed"))
+  end
+
+  test "checkins#9: a house-checkin the old check-in job stored before steps carried plugins is redefined at the conversion, and the evening fires for each resident",
+       c do
+    {:ok, _} = Oneiroi.Seshat.household_propose_contract(c.a, "We share this house.", "first")
+    b = resident(c)
+    old_template!(c, "house-checkin")
+    :ok = Gaia.set_house_checkin(c.h, "evening", "Evening", "19:00", c.a)
+    assert %{template: nil} = Gaia.house_schedules(c.h)["evening"]
+
+    house_at(c, ~U[2026-12-10 12:00:00.000000Z])
+    assert %{template: "house-checkin"} = Gaia.house_schedules(c.h)["evening"]
+    assert stored(c, "house-checkin") == starter("house-checkin")
+    assert %{defined_by: "job:schedule"} = Queue.template(c.h, "house-checkin")
+    evening_fires_for_each(c, b)
+  end
+
+  test "checkins#9: a household converted while it kept the old house-checkin is repaired at its next tick, and the evening fires",
+       c do
+    {:ok, _} = Oneiroi.Seshat.household_propose_contract(c.a, "We share this house.", "first")
+    b = resident(c)
+    old_template!(c, "house-checkin")
+
+    # The release as it ran: the schedule converted, the old template left
+    # standing.
+    :ok = Gaia.set_house_checkin(c.h, "evening", "Evening", "19:00", c.a)
+    sched = Map.put(Sunna.Rules.checkin_house_schedule(), :key, "evening")
+    assert {:ok, _} = Gaia.convert_house_checkins(c.h, [sched])
+    assert stored(c, "house-checkin") == old(c, "house-checkin")
+
+    house_at(c, ~U[2026-12-10 12:00:00.000000Z])
+    assert stored(c, "house-checkin") == starter("house-checkin")
+    evening_fires_for_each(c, b)
+  end
+
+  test "checkins#9: a resident converted while she kept the old resident-checkin is repaired at her next tick, and her morning opens",
+       c do
+    old_template!(c, "resident-checkin")
+
+    {:ok, _} =
+      ScheduleRouter.dispatch_sited(%Sunna.Commands.ConvertCheckins{
+        id: c.id,
+        schedules: [Map.put(Sunna.Rules.checkin_resident_schedule(c.id, nil), :key, "morning")],
+        actor: Actor.new(:job, "schedule"),
+        at: Clock.now()
+      })
+
+    assert stored(c, "resident-checkin") == old(c, "resident-checkin")
+    at(c, ~U[2026-12-10 07:00:00.000000Z])
+    assert stored(c, "resident-checkin") == starter("resident-checkin")
+    assert [%{template: "resident-checkin"} = t] = tasks(c)
+    assert [[%{assignee: assignee}]] = page(c, t.number).layers
+    assert assignee == "resident:" <> c.id
+    assert :ok = perform(c.id)
+    assert [%{status: "complete"}] = tasks(c)
+  end
+
+  test "checkins#3, #9: a house-checkin a person defined stands, even in the old steps' shape",
+       c do
+    {:ok, _} = Oneiroi.Seshat.household_propose_contract(c.a, "We share this house.", "first")
+    _b = resident(c)
+
+    template(c, "house-checkin", [
+      [%{name: "Open the check-in thread", type: "checkin-thread"}],
+      [%{name: "Check in", type: "checkin-reply"}]
+    ])
+
+    mine = stored(c, "house-checkin")
+    :ok = Gaia.set_house_checkin(c.h, "evening", "Evening", "19:00", c.a)
+    house_at(c, ~U[2026-12-10 12:00:00.000000Z])
+    assert stored(c, "house-checkin") == mine
+    assert %{defined_by: "witness:" <> _} = Queue.template(c.h, "house-checkin")
   end
 
   test "A88: a resident who joins before the claim gets her reply, with the default words; the morning's task is not changed",

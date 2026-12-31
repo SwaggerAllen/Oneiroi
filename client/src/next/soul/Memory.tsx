@@ -258,6 +258,7 @@ function grain(target: string) {
 // used by it. The same numbers she reads with memory_use.
 function Use({ name, rows }: { name: string; rows: RetrievalCount[] }) {
   const { id } = useSubject();
+  const { push } = useNav();
   return (
     <section className={css.section} aria-label="How retrieval was used">
       <p className={css.note}>
@@ -274,6 +275,11 @@ function Use({ name, rows }: { name: string; rows: RetrievalCount[] }) {
           {r.last_turn_ref && <TurnEvidence residentId={id} turnRef={r.last_turn_ref} target={r.target} />}
         </div>
       ))}
+      {/* The cutover's record is a migration's, read now and then: a line at Use's foot (client#56). */}
+      <button type="button" className={css.link} onClick={() => push('memory/cutover')}>
+        <span>The cutover record: what the refold rebuilt, and what it set aside</span>
+        <span className={css.meta}>›</span>
+      </button>
     </section>
   );
 }

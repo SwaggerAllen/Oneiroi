@@ -4,7 +4,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   for one named review activity answers for it alone, with its revision,
   whether the document screen can display it, what approving authorizes
   and each decision's hold (sunna/queue#3); the viewer's review entries,
-  read the same way (sunna/queue#4); and the pinned reads the screen
+  read the same way (sunna/queue#52); and the pinned reads the screen
   reads at that revision, proved by content: a file changed after the
   pin still reads its old words there (seshat/household#6,
   seshat/library#3). Every acceptance example of those decisions is a
@@ -110,6 +110,17 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     body =
       ctx.conn
       |> get("/v1/documents/context", %{citation: citation, review: act})
+      |> json_response(200)
+
+    assert_schema(body, "DocumentContext", OneiroiWeb.ApiSpec.spec())
+    body
+  end
+
+  # The unbound read, as the activity page's Review it opens it.
+  defp context(ctx, citation) do
+    body =
+      ctx.conn
+      |> get("/v1/documents/context", %{citation: citation})
       |> json_response(200)
 
     assert_schema(body, "DocumentContext", OneiroiWeb.ApiSpec.spec())
@@ -405,6 +416,30 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     # never shown on the document screen.
     assert %{"revision" => "abc1234", "readable" => false} = b
     assert b["controls"]["approve"] == nil
+  end
+
+  test "apsu#101: an address with an @ in its path is pinned at its last @, and has no pin without one",
+       ctx do
+    pinned = "https://example.com/notes/@lily/today@fed4321"
+    n = task!(ctx, [[review(ctx, pinned)]])
+
+    c = context(ctx, pinned, "#{n}.1")
+
+    assert %{
+             "revision" => "fed4321",
+             "binding" => %{"revision" => "fed4321", "readable" => false}
+           } = c
+
+    assert c["binding"]["controls"]["approve"] == nil
+
+    bare = "https://example.com/notes/@lily/today"
+    m = task!(ctx, [[review(ctx, bare)]])
+
+    b = context(ctx, bare, "#{m}.1")["binding"]
+    assert %{"revision" => nil, "readable" => false} = b
+
+    assert %{"kind" => "no_revision", "words" => "no revision the platform can read"} =
+             b["controls"]["approve"]
   end
 
   test "sunna/queue#3: another repository's pull request answers not readable here, and its entry opens the pull request",
@@ -992,9 +1027,9 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
   defp to_hold(returns, to),
     do: Enum.find_value(returns["targets"], &(&1["act"] == to && &1["hold"]))
 
-  # ---- sunna/queue#4 ----
+  # ---- sunna/queue#52 ----
 
-  test "sunna/queue#4: the entries: none without a review of hers, one naming its target at its revision, two in order, a slot named, the screen's holds",
+  test "sunna/queue#52: the entries: none without a review of hers, one naming its target at its revision, two in order, a slot named, the screen's holds",
        ctx do
     lone = task!(ctx, [[draft(ctx, ctx.plan)]])
     one = task!(ctx, [[review(ctx, ctx.plan)]])
@@ -1030,7 +1065,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     end
   end
 
-  test "sunna/queue#4: blocked and task-wait holds read in their words on the entry", ctx do
+  test "sunna/queue#52: blocked and task-wait holds read in their words on the entry", ctx do
     n = task!(ctx, [[review(ctx, ctx.plan)]])
     :ok = Sunna.queue_block(ctx.h, n, "#{n}.1", "the house is moving", nil, ctx.andrew)
 
@@ -1134,6 +1169,245 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     # A task holding only the others' reviews is in no entry of hers.
     theirs = for _ <- 1..4, do: build.([lily], Enum.random([true, false]))
     assert Enum.filter(entries(ctx), &(&1["task"] in theirs)) == []
+  end
+
+  # ---- sunna/queue#52 ----
+
+  # The flag the card's one Review button reads: hers to submit now.
+  defp flagged(ctx, n),
+    do: for(e <- entries(ctx), e["task"] == n, do: {e["act"], e["submittable"]})
+
+  defp approve(ctx, n, act, sha),
+    do: move(ctx, n, act, "decide", %{outcome: "approved", note: "fine", pin: sha}).status
+
+  test "sunna/queue#52: only a review hers to submit now is flagged; held, waiting, question-held and waived ones are not, an external page or pull request at a pin is, and two ready ones are both, in layer order",
+       ctx do
+    sha = last(ctx, @plan)
+    ready = task!(ctx, [[review(ctx, ctx.plan)]])
+    blocked = task!(ctx, [[review(ctx, ctx.plan)]])
+
+    :ok =
+      Sunna.queue_block(ctx.h, blocked, "#{blocked}.1", "the house is moving", nil, ctx.andrew)
+
+    later = task!(ctx, [[draft(ctx, ctx.plan)], [review(ctx, ctx.plan)]])
+    asked = task!(ctx, [[review(ctx, ctx.plan)]])
+
+    {:ok, _q} =
+      Service.add_question(
+        ctx.h,
+        asked,
+        %{asks: "#{asked}.1", answerer: ctx.me, decision: "Which wording?", lean: "The first."},
+        ctx.andrew
+      )
+
+    waived = task!(ctx, [[review(ctx, ctx.plan)], [draft(ctx, ctx.plan)]])
+    assert move(ctx, waived, "#{waived}.1", "decide", %{outcome: "waived"}).status == 200
+    external = task!(ctx, [[review(ctx, "https://example.com/essay@abc1234")]])
+    unpinned = task!(ctx, [[review(ctx, "https://example.com/unpinned")]])
+    pr = "https://github.com/someone/else/pull/5@def5678"
+    pull = task!(ctx, [[review(ctx, pr)]])
+    # A house document and one of hers with no words at the pin: their
+    # words are what is approved, and the screen cannot show them.
+    gone_house = String.replace(ctx.plan, @plan, "human/andrew/missing.md") <> "@" <> sha
+    gone_hers = "#{ctx.lily.slug}:design/missing.md@#{sha}"
+    gone = task!(ctx, [[review(ctx, gone_house), review(ctx, gone_hers, %{name: "Hers"})]])
+    two = task!(ctx, [[review(ctx, ctx.plan), review(ctx, ctx.other, %{name: "Other"})]])
+
+    assert flagged(ctx, ready) == [{"#{ready}.1", true}]
+    assert flagged(ctx, blocked) == [{"#{blocked}.1", false}]
+    assert flagged(ctx, later) == [{"#{later}.2", false}]
+    assert flagged(ctx, asked) == [{"#{asked}.1", false}]
+    assert flagged(ctx, waived) == [{"#{waived}.1", false}]
+    # Read only on its own page, its approval held by nothing: flagged,
+    # and taken where its activity page's Review it opens it.
+    assert flagged(ctx, external) == [{"#{external}.1", true}]
+    assert flagged(ctx, pull) == [{"#{pull}.1", true}]
+    # With no revision the platform can read, its approval is held.
+    assert flagged(ctx, unpinned) == [{"#{unpinned}.1", false}]
+
+    for e <- entries(ctx), e["task"] == gone do
+      assert e["readable"] == false and e["controls"]["approve"] == nil, inspect(e)
+    end
+
+    assert flagged(ctx, gone) == [{"#{gone}.1", false}, {"#{gone}.2", false}]
+    assert flagged(ctx, two) == [{"#{two}.1", true}, {"#{two}.2", true}]
+
+    # A flagged entry is readable on the document screen bound to it, or
+    # read only on its own page, where the screen bound to it (the
+    # activity page's Review it, sunna/queue#52) answers this review at its
+    # revision and says it is read on its own page.
+    for e <- entries(ctx), e["submittable"] do
+      if e["readable"] do
+        assert e["opens"] == %{"kind" => "document", "url" => nil}
+        assert e["own_page"] == false
+      else
+        assert e["own_page"] == true
+        c = context(ctx, e["artifact"], e["act"])
+        assert c["review"]["act"] == e["act"]
+        assert c["revision"] == e["revision"]
+        assert %{"own_page" => true, "readable" => false, "hold" => nil} = c["binding"]
+      end
+    end
+
+    # A house or member document unreadable at its revision is no own page.
+    for e <- entries(ctx), e["task"] == gone, do: assert(e["own_page"] == false)
+
+    # The route agrees: each readable review flagged is approved, each not refused.
+    assert approve(ctx, blocked, "#{blocked}.1", sha) in 400..499
+    assert approve(ctx, later, "#{later}.2", sha) in 400..499
+    assert approve(ctx, asked, "#{asked}.1", sha) in 400..499
+    assert approve(ctx, ready, "#{ready}.1", sha) == 200
+    assert approve(ctx, external, "#{external}.1", "abc1234") == 200
+    assert approve(ctx, pull, "#{pull}.1", "def5678") == 200
+    # Approved, it has left her: no entry, so no button.
+    assert flagged(ctx, ready) == []
+  end
+
+  # The class: over a seeded walk of moves, every entry the server flags
+  # as hers to submit now is one the decide route approves, and every
+  # readable one it leaves unflagged the route refuses.
+  test "sunna/queue#52: over a seeded walk, an entry is flagged hers to submit now exactly when the decide route takes its approval",
+       ctx do
+    :rand.seed(:exsss, {44, 12, 29})
+    sha = last(ctx, @plan)
+    # A house document and an external page read only on its own page.
+    steps = [
+      review(ctx, ctx.plan),
+      review(ctx, "https://example.com/walk@abc1234"),
+      draft(ctx, ctx.plan)
+    ]
+
+    tasks =
+      for _ <- 1..8 do
+        layers = for _ <- 1..Enum.random(2..4), do: [Enum.random(steps)]
+        task!(ctx, [[draft(ctx, ctx.plan)] | layers])
+      end
+
+    seen =
+      Enum.reduce(1..100, MapSet.new(), fn _, seen ->
+        n = Enum.random(tasks)
+        _ = walk_world(ctx, n)
+
+        case Enum.filter(entries(ctx), &(&1["task"] == n)) do
+          [] ->
+            seen
+
+          es ->
+            e = Enum.random(es)
+            status = approve(ctx, n, e["act"], e["revision"] || sha)
+
+            assert e["submittable"] == (status == 200),
+                   "#{e["act"]}: flagged #{e["submittable"]}, hold #{inspect(e["hold"])}, route #{status}"
+
+            MapSet.put(seen, e["submittable"])
+        end
+      end)
+
+    # Both sides were reached.
+    assert seen == MapSet.new([true, false])
+  end
+
+  test "sunna/queue#52: two of her reviews of one pull request, and of one external page, each answer their own bound read, read on its own page, and deciding one leaves the other",
+       ctx do
+    for artifact <- [
+          "https://github.com/someone/else/pull/7@def5678",
+          "https://example.com/two@abc1234"
+        ] do
+      pin = artifact |> String.split("@") |> List.last()
+      n = task!(ctx, [[review(ctx, artifact), review(ctx, artifact, %{name: "Again"})]])
+      [a1, a2] = ["#{n}.1", "#{n}.2"]
+
+      for a <- [a1, a2] do
+        assert %{
+                 "review" => %{"act" => ^a},
+                 "revision" => ^pin,
+                 "binding" => %{
+                   "activity" => ^a,
+                   "own_page" => true,
+                   "readable" => false,
+                   "hold" => nil,
+                   "controls" => %{"approve" => nil}
+                 }
+               } = context(ctx, artifact, a)
+      end
+
+      # The unbound read answers the first alone: what Review it used to open for both.
+      assert %{"review" => %{"act" => ^a1}, "binding" => nil} = context(ctx, artifact)
+
+      assert approve(ctx, n, a2, pin) == 200
+      assert %{"binding" => %{"hold" => %{"kind" => "decided"}}} = context(ctx, artifact, a2)
+
+      assert %{
+               "review" => %{"act" => ^a1},
+               "binding" => %{"hold" => nil, "controls" => %{"approve" => nil}}
+             } =
+               context(ctx, artifact, a1)
+
+      assert [%{"act" => ^a1, "submittable" => true}] =
+               Enum.filter(entries(ctx), &(&1["task"] == n))
+    end
+  end
+
+  test "sunna/queue#52: a house document's bound read is no own page", ctx do
+    n = task!(ctx, [[review(ctx, ctx.plan)]])
+
+    assert %{"binding" => %{"own_page" => false, "readable" => true}} =
+             context(ctx, ctx.plan, "#{n}.1")
+
+    # A read naming no review of hers here says no own page either.
+    assert %{"binding" => %{"own_page" => false, "hold" => %{"kind" => _}}} =
+             context(ctx, ctx.plan, "#{n}.9")
+  end
+
+  # The class: over generated artifacts each under several of her reviews,
+  # every bound read answers its own activity, and approving one at its
+  # bound revision leaves each other one answering itself, undecided.
+  test "sunna/queue#52: over artifacts with several reviews each, each bound read answers its own review, and approving one leaves the others open",
+       ctx do
+    :rand.seed(:exsss, {52, 12, 30})
+
+    kinds = [
+      {ctx.plan, false},
+      {"https://github.com/someone/else/pull/9@def5678", true},
+      {"github/someone/else:pr/11@abc1234", true},
+      {"https://example.com/walk?draft=2@fed4321", true}
+    ]
+
+    seen =
+      for round <- 1..8, reduce: MapSet.new() do
+        seen ->
+          {artifact, own} = Enum.at(kinds, rem(round, length(kinds)))
+          count = Enum.random(2..4)
+          n = task!(ctx, [for(i <- 1..count, do: review(ctx, artifact, %{name: "R#{i}"}))])
+          acts = for i <- 1..count, do: "#{n}.#{i}"
+
+          revisions =
+            Map.new(acts, fn a ->
+              assert %{
+                       "review" => %{"act" => ^a},
+                       "binding" => %{"activity" => ^a, "hold" => nil, "own_page" => ^own} = b
+                     } =
+                       context(ctx, artifact, a)
+
+              {a, b["revision"]}
+            end)
+
+          chosen = Enum.random(acts)
+          assert approve(ctx, n, chosen, revisions[chosen]) == 200
+
+          for a <- acts, a != chosen do
+            assert %{
+                     "review" => %{"act" => ^a},
+                     "binding" => %{"hold" => nil, "controls" => %{"approve" => nil}}
+                   } =
+                     context(ctx, artifact, a),
+                   "#{artifact}: #{a} after approving #{chosen}"
+          end
+
+          MapSet.put(seen, own)
+      end
+
+    assert seen == MapSet.new([true, false])
   end
 
   # ---- the pinned reads ----

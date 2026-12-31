@@ -92,6 +92,25 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   # alone: the kind's general rule after it would recite the rulebook
   # (brain/toolkit#2), then its remedy, where it carries one.
   def text({:error, %{meaning: meaning, remedy: remedy} = e}) do
+    if recorded_late?(e),
+      do: "Recorded: " <> sentence(meaning) <> remedied(remedy),
+      else: refused_text(e, meaning, remedy)
+  end
+
+  def text({:error, reason}), do: not_done() <> "that did not work: #{inspect(reason)}"
+
+  # A command recorded whose read copy had not caught up in time is no
+  # refusal (brain/tools#21): its answer opens "Recorded:", never "Not done:".
+  # Read off the cause, which every late kind keeps, or the kind's name.
+  @doc false
+  def recorded_late?(%{cause: :consistency_timeout}), do: true
+
+  def recorded_late?(%{kind: kind}) when is_atom(kind),
+    do: kind |> Atom.to_string() |> String.ends_with?("_recorded_late")
+
+  def recorded_late?(_other), do: false
+
+  defp refused_text(e, meaning, remedy) do
     details =
       case e do
         %{details: details} when is_list(details) -> details
@@ -114,8 +133,6 @@ defmodule Oneiroi.Brain.Toolkit.Common do
 
     not_done() <> lead <> remedied(remedy)
   end
-
-  def text({:error, reason}), do: not_done() <> "that did not work: #{inspect(reason)}"
 
   # A refusal whose reason already says what to do carries no remedy
   # (sunna/queue#45): nothing is said after it.

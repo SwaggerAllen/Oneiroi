@@ -54,12 +54,20 @@ defmodule Oneiroi.Sunna.Commands.TaskRouter do
       )
 
     Logger.error(
-      "sunna: a task's command was not recorded (#{inspect(command.__struct__)})",
+      "sunna: a task's command failed on the command bus and may have been recorded " <>
+        "(#{inspect(command.__struct__)})",
       [component: "sunna"] ++ Oneiroi.Error.metadata(error)
     )
 
     error
   end
+
+  # Recorded, with the read copy behind it (`Oneiroi.Router`, conventions §8).
+  defp late(command),
+    do:
+      Error.caught(:sunna_recorded_late, :sunna_task_router_late, :consistency_timeout,
+        command: command.__struct__
+      )
 
   defp problem_words(:note_required), do: "this decision carries your note, and none was given"
   defp problem_words(:actor_required), do: "the command named no one acting"

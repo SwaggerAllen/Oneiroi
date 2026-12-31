@@ -84,15 +84,18 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const addressed = pinOf(citation);
   if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
   const pinned = bound && binding.readable && !!opened;
+  // Read only on its own page (client#182: another repository's pull request, an external page): nothing is read
+  // here, and its decision is submitted at the revision opened, the one its activity's decision is checked against.
+  const ownPage = bound && !binding.readable && binding.own_page && !!opened;
   // Bound but with nothing to read at a revision: nothing is read, rather than other words shown.
-  const unread = bound && !pinned;
+  const unread = bound && !pinned && !ownPage;
   const waits = !!review && !context.data;
   // The same reads, under the same keys, as Records' own views of it; a pinned read under its commit too.
   const at = pinned ? ['at', opened] : [];
   const house = useQuery({
     queryKey: [...houseThreadKey(place?.path ?? ''), ...at],
     queryFn: () => (pinned ? api.householdRead(place?.path ?? '', opened) : api.householdRead(place?.path ?? '')),
-    enabled: !!place?.house && !waits && !unread,
+    enabled: !!place?.house && !waits && !unread && !ownPage,
     // The author's session may settle use-citations after the document's write notice; a pinned read's head may move.
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
@@ -100,15 +103,15 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const hers = useQuery({
     queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full', ...at),
     queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), opened) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
-    enabled: !!place && !place.house && !!residentId && !waits && !unread,
+    enabled: !!place && !place.house && !!residentId && !waits && !unread && !ownPage,
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const read = place?.house ? house : hers;
   const answered = read.data ? (read.data as { commit?: string | null }).commit ?? null : null;
   const head = read.data ? (read.data as { head?: string | null }).head ?? null : null;
-  // Said as shown only once the read answered that commit (client#41).
-  const shown = pinned && sameCommit(answered, opened) ? opened : null;
+  // Said as shown only once the read answered that commit (client#41); a review read on its own page, at the revision opened.
+  const shown = pinned && sameCommit(answered, opened) ? opened : ownPage ? opened : null;
   const refused = pinned && !shown && (read.isError || !!read.data);
   const headNow = shown && head && !sameCommit(head, opened) ? head : null;
   const moved = bound && opened && binding.revision && !sameCommit(binding.revision, opened) ? binding.revision : null;
@@ -130,7 +133,8 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
       </div>
       <DocumentTasks citation={citation} review={review} />
       <h1 className={w.pageTitle}>{title}</h1>
-      {!place && <p className={css.refused}>This is not a document citation.</p>}
+      {!place && !ownPage && <p className={css.refused}>This is not a document citation.</p>}
+      {ownPage && binding.unreadable && <p className={css.note}>{binding.unreadable}</p>}
       {(read.isPending && read.fetchStatus !== 'idle') || context.isPending ? <p className={css.note}>Reading…</p> : null}
       {(read.isError || context.isError) && !refused && <p className={css.refused}>This document could not be read.</p>}
       {unread && (

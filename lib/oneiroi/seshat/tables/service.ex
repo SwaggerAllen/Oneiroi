@@ -644,10 +644,25 @@ defmodule Oneiroi.Seshat.Tables.Service do
   def any_chunks?, do: Repo.exists?(from(x in Chunk, where: ^tenant()))
 
   @doc "Replaces a document's chunks: a delete and one insert, or the delete alone when there are none."
-  def replace_chunks(path, rows) do
-    Repo.delete_all(from(c in Chunk, where: ^tenant(), where: c.path == ^path))
-    rows |> Enum.chunk_every(1000) |> Enum.each(&Repo.insert_all(Chunk, &1))
+  def replace_chunks(path, rows, opts \\ []) do
+    Repo.delete_all(from(c in Chunk, where: ^tenant(), where: c.path == ^path), opts)
+    rows |> Enum.chunk_every(1000) |> Enum.each(&Repo.insert_all(Chunk, &1, opts))
     :ok
+  end
+
+  @doc "A document's hash, its row held until the transaction ends: `{:ok, hash}`, or `:absent`."
+  def document_hash_held(path) do
+    case Repo.one(
+           from(d in Document,
+             where: ^tenant(),
+             where: d.path == ^path,
+             lock: "FOR UPDATE",
+             select: {d.hash}
+           )
+         ) do
+      {hash} -> {:ok, hash}
+      nil -> :absent
+    end
   end
 
   @doc "The nearest chunks of the admitted documents to a vector, at their admitted revisions and the model, nearest first, then by chunk and citation."

@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   @moduledoc """
   A review read for one named activity, and what holds each of its
   decisions (sunna/queue#3), and the viewer's reviews a task's card
-  carries (sunna/queue#4): read from the activity, its task, its
+  carries (sunna/queue#52): read from the activity, its task, its
   questions and its waivers, the evidence the decide route itself checks
   (`Oneiroi.Sunna.Queue.Task.Review`). The route stays the authority:
   every send is checked again there, and these words only say in advance
@@ -76,7 +76,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   end
 
   @doc """
-  The reviews of `me`'s a task's card carries (sunna/queue#4), each read
+  The reviews of `me`'s a task's card carries (sunna/queue#52), each read
   as `read/5` reads it: on every open task, each review assigned
   exactly to her that is ready, active, pending behind a layer still to
   open or blocked, and each of hers waived or approved and waiting on its

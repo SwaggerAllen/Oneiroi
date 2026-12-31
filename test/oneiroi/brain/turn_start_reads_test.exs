@@ -46,8 +46,15 @@ defmodule Oneiroi.Brain.TurnStartReadsTest do
   # what their entries cite, a fixed few a hop. At 630 with a cold face
   # once the first branch follows citations both ways
   # (kumbukumbu/edges#2): each hop's inward links read beside its
-  # outward ones, a fixed few more a hop.
-  @budget 640
+  # outward ones, a fixed few more a hop. At 654 with a cold face once
+  # every bounded read runs in a savepoint of its own (apsu#83), so a
+  # read cancelled outside its statements' own leaves the turn's
+  # transaction usable: its savepoint and its release, two a bounded
+  # read. At 662 with a cold face (654 without the event nouns) with
+  # event memory's come-round notice (kumbukumbu/memory#20): her event
+  # nouns found by their recorded entries and read by name, eight
+  # statements a turn.
+  @budget 668
 
   setup do
     witness = Fixtures.account!()

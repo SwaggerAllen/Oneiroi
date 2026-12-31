@@ -85,8 +85,8 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
       BatchRule.name(name) != :ok ->
         refuse(:slug, elem(BatchRule.name(name), 1))
 
-      !Rules.words?(a["note"], Rules.words()) ->
-        refuse(:note, "Supply note for #{action}")
+      fault = note_fault(a["note"], action) ->
+        fault
 
       s.labels[name] ->
         refuse(:retired, "#{name} is retired")
@@ -155,11 +155,10 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
   defp batch_action("batch_open", c, n), do: event(c, E.BatchOpened, number: n)
   defp batch_action("batch_close", c, n), do: event(c, E.BatchClosed, number: n)
 
-  defp batch_action("batch_delete", c, n) do
-    if Rules.words?(c.data["note"], Rules.words()),
-      do: event(c, E.BatchDeleted, number: n, note: c.data["note"]),
-      else: refuse(:note, "Supply note for batch_delete")
-  end
+  defp batch_action("batch_delete", c, n),
+    do:
+      note_fault(c.data["note"], "batch_delete") ||
+        event(c, E.BatchDeleted, number: n, note: c.data["note"])
 
   defp batch_action(action, _, _), do: refuse(:action, "Unknown action #{action}")
 
@@ -174,6 +173,20 @@ defmodule Oneiroi.Sunna.Backlog.BoardDecisions do
       (me == c.owner or holder?(me, c.holders) or
          (c.actor.kind == :resident and ctx[:house] == true and ctx[:coder] == false and
             ctx[:live] == true))
+  end
+
+  # A note left out and a note too long are two checks (sunna#130).
+  defp note_fault(note, action) do
+    case Rules.words_fault(note, Rules.words()) do
+      nil ->
+        nil
+
+      :blank ->
+        refuse(:note, "Supply note for #{action}")
+
+      {:long, n} ->
+        refuse(:note, Rules.too_long_words("The note for #{action}", n, Rules.words()))
+    end
   end
 
   defp unknown_retirement?(action, entry), do: action == "label_retire" and is_nil(entry)

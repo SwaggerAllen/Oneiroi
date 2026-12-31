@@ -12,18 +12,25 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   the session as it was and the turn goes on uncompacted; the next turn
   tries again, since the count is still over the line. Nothing is logged
   about the content.
+
+  A work turn's lease deadline (sunna/work#13, brain/turn#4) is read
+  before each of the flush's model calls, each of its tool calls and the
+  summary's call, as the turn loop reads it: once it has passed, no model
+  call is made and the compaction fails with `brain_turn_lease_lost`, and
+  a tool call answers the lease's refusal.
   """
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.SafeWord
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Turn.History
+  alias Oneiroi.Brain.Turn.Lease
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Result
 
-  @doc "Compacts the turn's session if due. A dropped call stops the turn. Otherwise returns `:ok`, `:skipped`, or the failure."
+  @doc "Compacts the turn's session if due. Her safe word in the flush, in its words or a call, stops the turn. Otherwise returns `:ok`, `:skipped`, or the failure."
   @spec maybe(map()) :: :ok | :stopped | :skipped | {:error, term()}
   def maybe(turn) do
     {result, _turn} = run_if_due(turn)
@@ -86,7 +93,8 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   end
 
   # The flush is a tool round or two with the reply discarded: what it
-  # produces is bookmarks, not words.
+  # produces is bookmarks, not words. Her safe word in it, in the words
+  # or a call, stops the turn before assembly (brain/turn#2).
   defp flush(turn, transcript) do
     prompt = Nisaba.prompt_message("memory_flush")
     notice = get_in(Tools.surface_opened_of(turn) || %{}, [:notice])
@@ -97,17 +105,41 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   end
 
   defp loop(turn, messages, round, rounds) do
+    if Lease.lapsed?(turn),
+      do: {lapsed(), turn},
+      else: flush_call(turn, messages, round, rounds)
+  end
+
+  defp flush_call(turn, messages, round, rounds) do
     request =
       Nisaba.provider_request(turn.model, messages,
         tools: Tools.definitions_for(turn.resident_id, turn)
       )
 
     case Nisaba.call(turn.resident_id, :chat, request, turn.resident) do
-      {:ok, %Result{tool_calls: [_ | _] = calls}} ->
+      {:ok, %Result{} = result} -> answered(turn, messages, round, rounds, result)
+      {:error, reason} -> {{:error, reason}, turn}
+    end
+  end
+
+  # Her words first, before any of the round's calls runs, as the turn
+  # loop's stream ends on the word before its round's calls run; then
+  # her calls, split at the first carrying the word (brain#206).
+  defp answered(turn, messages, round, rounds, %Result{content: content, tool_calls: calls}) do
+    text = to_string(content)
+
+    cond do
+      SafeWord.in?({:text, text}) ->
+        {:stopped, stop(turn, :words, SafeWord.cut(text))}
+
+      calls in [nil, []] ->
+        {:ok, turn}
+
+      true ->
         case SafeWord.split(calls) do
           {before, [call | _]} ->
             {_results, turn} = run_calls(before, turn)
-            {:stopped, Map.put(turn, :dropped_call, Tools.call_label(call.name, call.arguments))}
+            {:stopped, stop(turn, {:call, Tools.call_label(call.name, call.arguments)}, text)}
 
           {_, []} when round < rounds ->
             {results, turn} = run_calls(calls, turn)
@@ -116,21 +148,35 @@ defmodule Oneiroi.Brain.Turn.Compaction do
           {_, []} ->
             {:ok, turn}
         end
+    end
+  end
 
-      {:ok, %Result{}} ->
-        {:ok, turn}
+  # The one stop outcome every ending reads (brain/turn#2): its cause and
+  # the stopping round's words it keeps. A stop in a call also names the
+  # call for the stop line (brain/turn#3); a stop in words names none.
+  defp stop(turn, cause, text) do
+    turn = Map.put(turn, :flush_stop, %{cause: cause, text: text})
 
-      {:error, reason} ->
-        {{:error, reason}, turn}
+    case cause do
+      {:call, label} -> Map.put(turn, :dropped_call, label)
+      :words -> turn
     end
   end
 
   defp run_calls(calls, turn) do
     Enum.map_reduce(calls, turn, fn call, turn ->
-      {output, turn} = Tools.execute(call.name, call.arguments, turn)
+      {output, turn} =
+        if Lease.lapsed?(turn),
+          do: {Lease.refusal(), turn},
+          else: Tools.execute(call.name, call.arguments, turn)
+
       {%{role: :tool, tool_call_id: call.id, content: output}, turn}
     end)
   end
+
+  # A work turn whose lease deadline has passed starts no model call in
+  # its compaction either (sunna/work#13): the session stays uncompacted.
+  defp lapsed, do: {:error, Error.new(:brain_turn_lease_lost, :brain_compaction_lease_lapsed)}
 
   defp assistant(calls) do
     %{
@@ -149,6 +195,10 @@ defmodule Oneiroi.Brain.Turn.Compaction do
   end
 
   defp summarise(turn, session, transcript) do
+    if Lease.lapsed?(turn), do: lapsed(), else: summary_call(turn, session, transcript)
+  end
+
+  defp summary_call(turn, session, transcript) do
     previous =
       case session.summary do
         nil -> ""

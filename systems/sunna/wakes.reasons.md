@@ -108,3 +108,6 @@ sunna#189 kept a task's threads to whoever could act now because a post's turns 
 
 ## #6
 A wake that carried several pieces of work at once had one memory lookup cover all of them, and a review's context crowded out another's. One assignment a wake keeps each piece's context its own, and posts in one thread may still be read together because they are one conversation.
+
+## #7
+A question's wake and what came back of it already reached her in her task session (sunna/questions#6), but a post on the same task to the same answerer still went to her main chat as a letter, and a person naming her in the task's thread was told she was not on the task. So one task reached her in two places, and her main chat heard of work it holds nothing of. The house reaching her main chat should always be something someone chose to do, a letter to her or a mention in a house thread, never a side effect of where a task's wake happened to land. The post's turn is a kind of its own because it is not the house asking: it is a member's post, held and paid as a mention's turn is, where a question's wake keeps its own timing. A round stays with the residents on the task because a round is the task's people taking turns; an answerer is reached for her question, by a post that concerns it or a name that calls her.

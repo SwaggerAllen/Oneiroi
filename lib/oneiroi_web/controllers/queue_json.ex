@@ -29,6 +29,7 @@ defmodule OneiroiWeb.QueueJSON do
       "BacklogEntry" => backlog_entry(),
       "BacklogFinished" => backlog_finished(),
       "QueueBacklog" => backlog(),
+      "QueueArranged" => arranged(),
       "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
@@ -1243,6 +1244,29 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
+  defp arranged do
+    %Schema{
+      title: "QueueArranged",
+      description:
+        "An arrangement or a sort's Apply, answered with the backlog it wrote (sunna/backlog#14): its entries in the order and its revision, the one the next arrangement names. What finished is not in it: no arrangement changes it.",
+      type: :object,
+      additionalProperties: false,
+      required: [:ok, :backlog],
+      properties: %{
+        ok: %Schema{type: :boolean, enum: [true]},
+        backlog: %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: [:entries, :revision],
+          properties: %{
+            revision: %Schema{type: :string},
+            entries: %Schema{type: :array, items: ref("BacklogEntry")}
+          }
+        }
+      }
+    }
+  end
+
   defp waiting do
     %Schema{
       title: "QueueWaiting",
@@ -1675,6 +1699,8 @@ defmodule OneiroiWeb.QueueJSON do
         kind: %Schema{type: :string, enum: ~w(return refusal rerun lapsed)},
         reason: %Schema{
           type: :string,
+          description:
+            "Why it came back or was held; `behind_staging` only on a return written before sunna/merge_pass#5, which makes none for it.",
           enum:
             ~w(conflict failing_checks behind_staging head_mismatch checks_not_green blocked mergeability_pending mergeability_unresolved rerun)
         },

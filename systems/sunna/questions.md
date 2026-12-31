@@ -6,10 +6,12 @@ paths:
   - test/oneiroi/sunna/listening_test.exs
   - test/oneiroi/sunna/question_rest_test.exs
   - test/oneiroi/sunna/question_route_test.exs
+  - test/oneiroi/sunna/question_session_wake_test.exs
   - test/oneiroi/sunna/question_wake_retry_test.exs
   - test/oneiroi/sunna/questions_migration_test.exs
   - test/oneiroi/sunna/questions_object_test.exs
   - test/oneiroi/sunna/waiting_answers_test.exs
+  - test/oneiroi_web/answer_length_mcp_test.exs
 scope: Questions on a step, their routing, answers and rests, listens, late and waiting answers, and questionable marks.
 ---
 
@@ -130,7 +132,12 @@ Every question on its asking step, cited `<step>/q<n>`, its answer and withdrawa
   - *A contested class.* A reviewer who finds that a clarification changed the behaviour sends the work back as any review does, citing the answer.
   - *After.* Proceed, a clarification or a withdrawal releases the hold where it stood: the work line fires the held steps again and their closes are allowed. A merge or a release recorded while the mark stood (sunna#230) settles at once on what was recorded, as the merge watch would have settled it then (done at the approved head, blocked otherwise, sunna#118); a task dropped instead keeps the recorded merge on its history and settles nothing.
   - *What it changes.* sunna#85 and sunna#206 state its effect on each. sunna#120 states its effect.
+- **#6 A question's wake, and what the house queue says back about it, reach a resident in her task session on that task, never her main chat.** Amends sunna#197's wake of a resident answerer and its delivery to a resident holder, and sunna/questions#3's channel to her.
+  - *Where.* A question asked of a resident, or passed to her (sunna#178), wakes her task session on the question's task (sunna/work#11): her open one, or one opened for it now, whether she holds a step on the task or only answers its question; a later question on the task reaches the same session. An answer, a withdrawal (sunna#225), a never-reached notice (sunna/questions#3) and a reset's notice (sunna#206) going to a resident reach her the same way. Nothing of it goes to her main chat. Work's Chat lists the session as it lists a holder's (client#43), whether or not she holds a step.
+  - *When.* As before: a manifested wake on her log (sunna#71), her quiet hours aside as a house check-in's are (sunna#65), not held by her work line; a turn running or waiting in that session is waited for (sunna#193). The turn opens with the task's brief (sunna/work#4), claims no run and moves no step.
+  - *What stays.* A witness is rung on his bell, and her Claude Code's delivery is a letter to the conversation its step is bound to (sunna#219). A resident not active or not open to the house is declined as before; a task no longer open, whose sessions are read and never written to, wakes her main chat as before.
+  - *As built.* `Questions.Routes`'s resident wake, through `Work.task_queue_session/3` and `Work.task_queue_turn/6`; a wake waiting on a busy session snoozes its job; the task's sessions list carries every resident with a session on the task. Tested by `test/oneiroi/sunna/question_session_wake_test.exs`.
 
 ## #2 Depends on
 
-Boundary deps, as `Oneiroi.Sunna.Questions` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/coder, sunna/commands, sunna/error, sunna/events, sunna/queue, sunna/rules, sunna/store, sunna/wake, sunna/wakes.
+Boundary deps, as `Oneiroi.Sunna.Questions` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, sunna/coder, sunna/commands, sunna/error, sunna/events, sunna/queue, sunna/rules, sunna/store, sunna/wake, sunna/wakes, sunna/work.
