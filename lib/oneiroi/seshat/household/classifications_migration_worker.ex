@@ -1,7 +1,7 @@
 defmodule Oneiroi.Seshat.Household.ClassificationsMigrationWorker do
   @moduledoc """
   The houses' legacy `CLASSIFICATIONS.json` moved into their units'
-  front matter (seshat/household#24), on the `seshat_household` queue:
+  front matter (seshat/household#25), on the `seshat_household` queue:
   with `house`, that house's (`ClassificationsMigration.migrate/1`, safe
   to run again); with none, the sweep, which queues one for every house
   whose read model still holds the file. A house imported later is

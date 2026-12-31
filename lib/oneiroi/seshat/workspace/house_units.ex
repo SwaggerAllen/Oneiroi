@@ -48,7 +48,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
   The units of the house `house` from its shelf documents and its house
   threads, in unit order; no citation, which is its name's (`cite/2`).
   Each unit's classification is its own file's front matter
-  (seshat/household#24); `acts`, a house's `CLASSIFICATIONS.json` not yet
+  (seshat/household#25); `acts`, a house's `CLASSIFICATIONS.json` not yet
   migrated, stands in for a unit whose file carries none, its latest act
   for that unit.
   """
@@ -161,7 +161,7 @@ defmodule Oneiroi.Seshat.Workspace.HouseUnits do
 
   @doc """
   What a classification act leaves in its unit's front matter
-  (seshat/household#24): its result, who made it, when, why, and the
+  (seshat/household#25): its result, who made it, when, why, and the
   revision it was about (`of`), so a later act can restrict an earlier
   one without moving its source pin.
   """

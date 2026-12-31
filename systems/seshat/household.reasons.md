@@ -278,11 +278,11 @@ The copy is the promotion's own act, made from the commit the stream recorded as
 
 Text until PR #563.
 
-## #23
+## #24
 The rule of seshat#99 stands; its authorizing record moved from `PUBLISHED.md` to the library stream with seshat/library#20, and a copy made from a publication later taken back stays, since the house holds what she gave it.
 
-## #24
+## #25
 An acts file at the house's root, rewritten whole on every act, grows without bound with the house's history, and every reader of a unit's labels decoded all of it. The latest act is all a unit's state, domains and labels are derived from, so it is kept where the unit is, in the file a person reads, and what came before is the repository's history and the file events, which already keep every write. Writing it must not read as an edit, or every act would unclassify its own unit, move its citation and show it to every member as changed. Carrying it across every write keeps a rewrite from loosening a restriction, which the acts file did by living apart from the files. The migration moves each house's acts into its files once, with nothing re-derived differently, so no audience gains or loses a unit by it.
 
-## #25
-#5's storage named the acts file; a unit's classification is its own file's now (#24), and the units' rows are refolded by the paths a commit touches, so an act refolds its own unit rather than the house whole. The rest of the rule keeps #5's reasons.
+## #26
+#5's storage named the acts file; a unit's classification is its own file's now (#25), and the units' rows are refolded by the paths a commit touches, so an act refolds its own unit rather than the house whole. The rest of the rule keeps #5's reasons.

@@ -572,7 +572,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          title: meta["title"] || path,
          # The platform's keys are its own record, not the document's
          # words: a house unit has no single owner, so every reader's copy
-         # is stripped (seshat/household#24).
+         # is stripped (seshat/household#25).
          content: Library.platform_matter_strip(text),
          writing_turn: Words.writing_turn(meta),
          sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),

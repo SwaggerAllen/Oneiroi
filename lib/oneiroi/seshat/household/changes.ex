@@ -202,7 +202,7 @@ defmodule Oneiroi.Seshat.Household.Changes do
 
   # Whether a file's blob `now` differs from `before` only in the
   # platform's front matter: a classification act changed it, which
-  # changes nothing she was shown (seshat/household#24).
+  # changes nothing she was shown (seshat/household#25).
   defp classified_only?(view, path, before, now)
        when is_binary(before) and is_binary(now) and before != now do
     with old when is_binary(old) <- blob_text(view, path, before),
