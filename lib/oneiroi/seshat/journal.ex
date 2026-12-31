@@ -32,6 +32,11 @@ defmodule Oneiroi.Seshat.Journal do
   def errors, do: Errors.all()
 
   @doc false
+  # The system's `oban_queues` registry (apsu#93): a day's render after a
+  # row recorded late (seshat/journal#3).
+  def oban_queues, do: [{:seshat_journal, []}]
+
+  @doc false
   # The system's `children` registry (apsu#93): its projectors, gathered by
   # `Oneiroi.Seshat.children/0`.
   def children,

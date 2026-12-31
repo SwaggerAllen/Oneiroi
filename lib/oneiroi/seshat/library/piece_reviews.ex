@@ -60,9 +60,15 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
     }
   end
 
-  @doc "The witness approves or declines the version of the piece he read, with a note."
+  @doc """
+  The witness approves or declines the version of the piece he read,
+  with a note: the version the file holds when he decides, its hash read
+  from the file and never from the row, which an index run brings up to
+  date after the write (seshat#42, seshat/library#5).
+  """
   def review(resident_id, path, decision, note, %Actor{} = actor) do
-    with %{} = doc <- Enum.find(Documents.list(resident_id), &(&1.path == path)) || none(path) do
+    with %{} <- Enum.find(Documents.list(resident_id), &(&1.path == path)) || none(path),
+         {:ok, words, _sha} <- file_words(resident_id, path) do
       dispatch(%Commands.ReviewPiece{
         actor: actor,
         at: Clock.now(),
@@ -70,8 +76,16 @@ defmodule Oneiroi.Seshat.Library.PieceReviews do
         path: path,
         decision: decision,
         note: note,
-        hash: doc.hash
+        hash: Documents.hash(words)
       })
+    end
+  end
+
+  defp file_words(resident_id, path) do
+    case Oneiroi.SimaQian.repo_read({:resident, resident_id}, path) do
+      {:ok, _words, _sha} = read -> read
+      {:error, %{kind: :sima_qian_repos_absent}} -> none(path)
+      {:error, _unread} = failed -> failed
     end
   end
 

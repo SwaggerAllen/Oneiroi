@@ -8,6 +8,8 @@ defmodule Oneiroi.Seshat.Library do
 
   use Boundary,
     deps: [
+      # A connection the store closed during an index group (seshat/library#4).
+      DBConnection,
       Oneiroi.AgathosDaimon,
       Oneiroi.Ethos,
       Oneiroi.Gaia,
@@ -112,6 +114,12 @@ defmodule Oneiroi.Seshat.Library do
        tag: :bound,
        usage:
          "the statement timeout of the library's search by meaning and the one search's library half in milliseconds, as the transcript search's KUMBUKUMBU_SEARCH_TIMEOUT_MS; past it the search answers from the chunk index's approximate read, said as such, under the same bound (seshat#198)"},
+      {:index_write_timeout_ms, "SESHAT_INDEX_WRITE_TIMEOUT_MS",
+       cast: :integer,
+       default: "120000",
+       tag: :bound,
+       usage:
+         "how long one group of an index run's changed files may take to write its chunks and rows, in milliseconds (seshat/library#4); under DBConnection's fifteen seconds a group of large vectors ran past it on 2026-12-30 and the run failed; a bound, not measured"},
       {:versions_limit, "SESHAT_VERSIONS_LIMIT",
        cast: :integer,
        default: "100",
@@ -148,6 +156,8 @@ defmodule Oneiroi.Seshat.Library do
   # with none, off the boot path.
   def oban_queues,
     do: [
+      # The index run a write asks for (seshat/library#5).
+      {:seshat_index, []},
       {:seshat_nouns,
        concurrency: 1,
        cron: [
@@ -286,6 +296,11 @@ defmodule Oneiroi.Seshat.Library do
     do: Documents.write(resident_id, path, content, actor, opts)
   )
 
+  @doc "Whether an edit request was applied already (seshat/library#8), decided on the library aggregate."
+  defexport(documents_edit_applied?(resident_id, path, digest, words),
+    do: Documents.edit_applied?(resident_id, path, digest, words)
+  )
+
   @doc "Writes several new files of a kind the platform writes as one commit and one index run (seshat#98: a book's manifest, chapters and history). Every file is checked first (its path, its kind, its size), so a book that cannot land writes nothing; then each is recorded, then the files go together."
   defexport(documents_write_all(resident_id, entries, actor, message),
     do: Documents.write_all(resident_id, entries, actor, message)
@@ -322,6 +337,11 @@ defmodule Oneiroi.Seshat.Library do
 
   @doc "The latest runs."
   defexport(index_runs(resident_id, limit), do: Index.runs(resident_id, limit))
+
+  @doc "Asks for one resident's index run in a few seconds (seshat/library#5): requests close together share it."
+  defexport(index_request(resident_id),
+    do: Oneiroi.Seshat.Library.IndexWorker.request(resident_id)
+  )
 
   @doc "The nearest chunks to a query, its embedding billed under `purpose`, and how they were read (seshat#198): `:exact` within `SESHAT_SEARCH_TIMEOUT_MS` a statement; `:approximate` through the chunk index when the exact read ran past it or `approximate: true` asked; refused by name when the index cannot be read or the approximate read runs past the bound too. An empty library answers empty and exact with no model call."
   defexport(index_search(resident_id, query, actor), do: Index.search(resident_id, query, actor))

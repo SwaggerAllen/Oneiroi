@@ -230,10 +230,19 @@ defmodule Oneiroi.Seshat.Library.Errors do
          "share what she thinks of it instead: a note of her own, with the quoted words and their locator"},
       {:seshat_noun_invalid, "the noun change was refused",
        remedy: "check the named part, source and recorder, then try again"},
-      {:seshat_dispatch_failed,
-       "the command did not reach the library, the journal or the scenes aggregate: the command middleware or the event store refused it",
+      {:seshat_index_rows_late,
+       "an index run a write asked for waits for the rows of the files it names: the write was recorded and the library's read copy had not caught up (seshat/library#5)",
+       remedy: "nothing is needed: the run is tried again until they are there"},
+      {:seshat_write_may_land,
+       "the file had not changed when it was read again, but the repository gave no answer to the write, so it may still land (seshat/library#6)",
        remedy:
-         "retry; if it repeats, an operator reads the log line carrying this error's site and cause"}
+         "for a write or an edit, sending exactly the same call again is safe; otherwise read the file before trying again"},
+      {:seshat_write_unknown,
+       "it isn't known whether the file changed: the repository's answer was lost and the file, read again, is neither as it was nor as it was sent, or could not be read (seshat/library#6)",
+       remedy: "read it before trying again"},
+      {:seshat_dispatch_failed,
+       "the command bus failed on this command; unless the cause is a refusal, it may have been recorded",
+       remedy: "read it before sending it again"}
     ]
   end
 end

@@ -9,7 +9,9 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   its sha moved), so Gitea, not this node, orders every write. A
   refusal for a moved file is `sima_qian_repos_conflict`; Gitea not answering
   is `sima_qian_gitea_unavailable`, and the write is refused (the
-  witness, 2026-11-16). A repository missing on its first write is made
+  witness, 2026-11-16), though one whose answer was lost may have
+  landed; one refused before it is sent, while the disk is moving, is
+  `sima_qian_repos_moving`. A repository missing on its first write is made
   (its organization, its readers) and the write tried once more.
 
   A repository takes one write at a time from this node, and a write
@@ -354,7 +356,7 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   # one landing first would leave the push no history to join.
   defp moved do
     if GiteaQueue.moving?(),
-      do: {:error, Error.new(:sima_qian_gitea_unavailable, :sima_qian_repos_gitea_moving)},
+      do: {:error, Error.new(:sima_qian_repos_moving, :sima_qian_repos_gitea_moving)},
       else: :ok
   end
 

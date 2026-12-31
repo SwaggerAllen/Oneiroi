@@ -54,35 +54,114 @@ defmodule Oneiroi.Seshat.Journal.Journals do
              :text,
              :summary
            ]),
-         :ok <- open_day(resident_id, day, actor),
-         {:ok, [event]} <-
-           Router.dispatch_sited(%Commands.AddJournalEntry{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             day: day,
-             kind: kind,
-             text: text,
-             register: register,
-             summary: blank_to_nil(summary),
-             session_key: opts[:provenance][:session_key],
-             turn_ref: opts[:provenance][:turn_ref],
-             labels: opts[:provenance][:labels] || @common_room
-           }),
-         :ok <- render_day(resident_id, day, actor) do
-      # The row holds its citations as a record nobody edits (seshat#145).
-      :ok =
-        Citations.record_citers_record(
-          resident_id,
-          "journal",
-          "#{day}/#{event.number}",
-          Enum.join(Enum.reject([text, summary], &is_nil/1), "\n"),
-          event.at
-        )
+         :ok <- open_day(resident_id, day, actor) do
+      command = %Commands.AddJournalEntry{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        day: day,
+        kind: kind,
+        text: text,
+        register: register,
+        summary: blank_to_nil(summary),
+        session_key: opts[:provenance][:session_key],
+        turn_ref: opts[:provenance][:turn_ref],
+        labels: opts[:provenance][:labels] || @common_room
+      }
 
-      {:ok, %{day: day, number: event.number, kind: kind, rewrites: rewrites}}
+      with {:ok, done} <- added(resident_id, command, actor) do
+        {:ok, Map.merge(%{day: day, kind: kind, rewrites: rewrites}, done)}
+      end
     end
   end
+
+  # The row's dispatch, as recorded: its number and the day's file
+  # rendered; a repeat of a row the day holds, that row's number and
+  # nothing recorded (seshat/journal#2); recorded with the read copy late
+  # (seshat/journal#3), its number from the aggregate's own state when it
+  # can be had, and the day's file rendered once the copy holds the row,
+  # here or by a retried job, never from rows that lack it.
+  defp added(resident_id, command, actor) do
+    case Router.dispatch_sited(command) do
+      {:ok, [event]} ->
+        with :ok <- render_day(resident_id, command.day, actor) do
+          :ok = cite_row(resident_id, command, event.number, event.at)
+          {:ok, %{number: event.number}}
+        end
+
+      {:error, %{kind: :seshat_entry_exists} = e} ->
+        {:ok, %{number: Keyword.fetch!(e.details, :number), already: true}}
+
+      {:error, %{cause: :consistency_timeout}} ->
+        number = recorded_number(resident_id, command)
+        _rendered = render_when_held(resident_id, command.day, number, actor)
+        if number, do: :ok = cite_row(resident_id, command, number, command.at)
+        {:ok, %{number: number, late: true}}
+
+      other ->
+        other
+    end
+  end
+
+  # The row holds its citations as a record nobody edits (seshat#145).
+  defp cite_row(resident_id, command, number, at) do
+    Citations.record_citers_record(
+      resident_id,
+      "journal",
+      "#{command.day}/#{number}",
+      Enum.join(Enum.reject([command.text, command.summary], &is_nil/1), "\n"),
+      at
+    )
+  end
+
+  @doc "How many rows the aggregate holds for a day, the read copy aside (seshat/journal#3)."
+  @spec recorded_count(String.t(), String.t()) :: non_neg_integer()
+  def recorded_count(resident_id, day),
+    do:
+      resident_id
+      |> state()
+      |> Map.get(:days, %{})
+      |> Map.get(day, %{count: 0})
+      |> Map.get(:count)
+
+  defp state(resident_id),
+    do:
+      Commanded.aggregate_state(
+        Module.concat([Oneiroi, Commanded]),
+        Aggregate,
+        Router.__stream_prefix__() <> resident_id
+      )
+
+  # The row's number as the aggregate holds it, the read copy aside:
+  # the day's row with these words, which is the one just recorded.
+  defp recorded_number(resident_id, command) do
+    Aggregate.repeat(state(resident_id).days, command)
+  rescue
+    _ -> nil
+  end
+
+  @doc """
+  Renders a day's file once its rows hold `number` (seshat/journal#3):
+  now when the read copy has it, else by a job retried until it has; nil
+  (the number unknown) renders by the job once the copy's count of the
+  day has grown. `:ok` when rendered now, `:queued` when left to the job.
+  """
+  @spec render_when_held(String.t(), String.t(), pos_integer() | nil, Actor.t()) ::
+          :ok | :queued | {:error, term()}
+  def render_when_held(resident_id, day, number, %Actor{} = actor) do
+    if is_integer(number) and held?(resident_id, day, number),
+      do: render_day(resident_id, day, actor),
+      else: Oneiroi.Seshat.Journal.RenderWorker.queue(resident_id, "journal", day, number)
+  end
+
+  @doc "Whether the read copy holds a day's row `number`."
+  @spec held?(String.t(), String.t(), pos_integer()) :: boolean()
+  def held?(resident_id, day, number),
+    do:
+      Enum.any?(
+        Scope.resident(resident_id, fn -> Tables.journal_entries(day) end),
+        &(&1.number == number)
+      )
 
   @doc """
   Adds entries an import carried from another platform's notes (seshat

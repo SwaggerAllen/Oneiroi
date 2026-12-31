@@ -72,7 +72,8 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
           composed_for: c.composed_for,
           lineage: lineage,
           registers: registers,
-          source: c.source
+          source: c.source,
+          edit: c.edit
         }
     end
   end
@@ -897,11 +898,14 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     end
   end
 
+  # `edit` (seshat/library#8): the edit request the path's latest version
+  # came from, nil for a whole write or an adoption.
   defp register(l, e) do
     kind = Kinds.released(e.kind)
     doc = Map.get(l.documents, e.path, %{kind: kind, hash: nil, url: nil})
+    doc = Map.merge(doc, %{kind: kind, hash: e.hash, edit: Map.get(e, :edit)})
     l = lineage(l, e)
-    %{l | id: e.id, documents: Map.put(l.documents, e.path, %{doc | kind: kind, hash: e.hash})}
+    %{l | id: e.id, documents: Map.put(l.documents, e.path, doc)}
   end
 
   defp lineage(l, e) do
