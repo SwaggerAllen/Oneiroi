@@ -41,6 +41,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
   alias Oneiroi.Brain.Tools.ToolUse
   alias Oneiroi.Brain.Tools.Verbs
   alias Oneiroi.Brain.Tools.Verbs.Rules
+  alias Oneiroi.Brain.Tools.WritingRoom
   alias Oneiroi.Subsystem.Registry
 
   alias Oneiroi.Kumbukumbu
@@ -324,7 +325,7 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
   defp action_status(action, spec, turn, availability) do
     # A session's run lists its toolset alone (brain#224).
-    if coder_refused?(action, spec, turn) or
+    if coder_refused?(action, spec, turn) or room_refused?(action, spec, turn) or
          Sessions.hidden?(Map.get(availability, :session), action.key) or
          decision_off_surface?(action, turn, Map.get(availability, :session)) do
       :hidden
@@ -670,8 +671,17 @@ defmodule Oneiroi.Brain.Tools.Runtime do
 
       {:refused, words, entry} ->
         action = Toolkit.action_handler(entry.key)
-        identify(action, spec(entry.key))
-        verb_repeated(name, turn, words, args)
+        spec = spec(entry.key)
+        identify(action, spec)
+
+        # A room's refusal comes before her arguments' (dioscuri#23): a
+        # call it refuses is never sent back to be mended.
+        if room_refused?(action, spec, turn) do
+          mark(:refused)
+          {:refused, Toolkit.not_done() <> WritingRoom.refusal(action)}
+        else
+          verb_repeated(name, turn, words, args)
+        end
 
       {:refused, words} ->
         verb_repeated(name, turn, words, args)
@@ -948,6 +958,9 @@ defmodule Oneiroi.Brain.Tools.Runtime do
       runner_write_refused?(action, spec, turn) ->
         Toolkit.not_done() <> "the runner rule reserves this write for the resident's own turn."
 
+      room_refused?(action, spec, turn) ->
+        Toolkit.not_done() <> WritingRoom.refusal(action)
+
       true ->
         nil
     end
@@ -960,6 +973,10 @@ defmodule Oneiroi.Brain.Tools.Runtime do
     do: action.runner != :allow and SurfaceKind.kind_of(turn) == :runner
 
   defp runner_write_refused?(_action, _spec, _turn), do: false
+
+  # Her writing room (dioscuri#23): the token's adapter, never the request.
+  defp room_refused?(action, spec, turn),
+    do: Map.get(turn, :room, false) and WritingRoom.refused?(action, spec.kind)
 
   defp role_refusal(%Spec{triage: nil}, _id), do: nil
 

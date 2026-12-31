@@ -415,7 +415,10 @@ defmodule Oneiroi.SimaQian.Export do
       |> carried_uuids()
       |> Enum.flat_map_reduce({%{}, %{}}, fn uuid, acc ->
         name = name(uuid, resident_id)
-        {entries, acc} = uuid |> stream() |> Enum.map_reduce(acc, &entry(&1, uuid, name, &2))
+
+        {entries, acc} =
+          uuid |> sized() |> Enum.map_reduce(acc, &entry(&1, uuid, name, &2))
+
         Headroom.room!()
         {entries, acc}
       end)
@@ -450,7 +453,7 @@ defmodule Oneiroi.SimaQian.Export do
     end)
   end
 
-  defp entry(%EventStore.RecordedEvent{} = recorded, uuid, name, {shared, cited}) do
+  defp entry({%EventStore.RecordedEvent{} = recorded, bytes}, uuid, name, {shared, cited}) do
     exported? = exported?(recorded)
     %module{} = recorded.data
     {type, shared} = shared(shared, module, fn -> type(module) end)
@@ -463,6 +466,7 @@ defmodule Oneiroi.SimaQian.Export do
       order: order,
       stream_uuid: uuid,
       stream_version: recorded.stream_version,
+      bytes: bytes,
       name: name,
       type: type,
       at: DateTime.to_unix(recorded.data.at, :microsecond),
@@ -519,7 +523,7 @@ defmodule Oneiroi.SimaQian.Export do
     try do
       spool =
         entries
-        |> Stream.chunk_every(batch())
+        |> parts(batch(), read_bytes())
         |> Enum.reduce(spool, fn part, spool ->
           Headroom.room!()
           recorded = read_part(part)
@@ -553,11 +557,36 @@ defmodule Oneiroi.SimaQian.Export do
   # versions, and a run is never longer than the batch.
   defp read_part(part) do
     part
-    |> Enum.group_by(fn {e, _} -> e.stream_uuid end, fn {e, _} -> e.stream_version end)
-    |> Enum.flat_map(fn {uuid, versions} ->
-      versions |> Enum.sort() |> runs() |> Enum.flat_map(&read_run(uuid, &1))
+    |> Enum.group_by(fn {e, _} -> e.stream_uuid end, fn {e, _} -> {e.stream_version, e.bytes} end)
+    |> Enum.flat_map(fn {uuid, sized} ->
+      bytes = Map.new(sized)
+
+      sized
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.sort()
+      |> runs()
+      |> Enum.flat_map(&read_run(uuid, &1, bytes))
     end)
     |> Map.new(&{{&1.stream_uuid, &1.stream_version}, &1})
+  end
+
+  # A day's entries in parts of at most `count` events and `bytes` of the
+  # store's bytes each, in order, an event larger than `bytes` a part of
+  # its own (sima-qian#101).
+  defp parts(entries, count, bytes) do
+    entries
+    |> Enum.chunk_while(
+      {[], 0, 0},
+      fn {e, _ordinal} = entry, {part, n, size} ->
+        if part != [] and (n >= count or size + e.bytes > bytes),
+          do: {:cont, Enum.reverse(part), {[entry], 1, e.bytes}},
+          else: {:cont, {[entry | part], n + 1, size + e.bytes}}
+      end,
+      fn
+        {[], _n, _size} -> {:cont, {[], 0, 0}}
+        {part, _n, _size} -> {:cont, Enum.reverse(part), {[], 0, 0}}
+      end
+    )
   end
 
   defp runs(sorted) do
@@ -576,20 +605,28 @@ defmodule Oneiroi.SimaQian.Export do
     )
   end
 
-  defp read_run(uuid, {first, last}) do
-    case read(uuid, first, last - first + 1) do
+  defp read_run(uuid, {first, last}, bytes) do
+    size = Enum.sum(for v <- first..last, do: Map.get(bytes, v, 0))
+
+    case read(uuid, first, last - first + 1, size) do
       {:ok, events} -> events
       {:error, :stream_not_found} -> []
     end
   end
 
   # Every read of the store the export makes, at most a batch of events
-  # (sima-qian#94), each one counted.
-  defp read(uuid, from, count) do
+  # (sima-qian#94) and `read_bytes/0` of the store's bytes, or one larger
+  # event alone (sima-qian#101), each one counted with its bytes.
+  defp read(uuid, from, count, bytes) do
     result = Oneiroi.EventStore.read_stream_forward(uuid, from, count)
 
     with {:ok, events} <- result,
-         do: :telemetry.execute([:oneiroi, :sima_qian, :export, :read], %{events: length(events)})
+         do:
+           :telemetry.execute(
+             [:oneiroi, :sima_qian, :export, :read],
+             %{events: length(events), bytes: bytes},
+             %{stream: uuid}
+           )
 
     result
   end
@@ -597,6 +634,10 @@ defmodule Oneiroi.SimaQian.Export do
   @doc "How many events one read of the export decodes, and one batch of a day holds (sima-qian#94)."
   @spec batch() :: pos_integer()
   def batch, do: max(Config.fetch!(:sima_qian, :export_batch), 1)
+
+  @doc "How many of the store's bytes one read of the export receives, a larger event read alone (sima-qian#101)."
+  @spec read_bytes() :: pos_integer()
+  def read_bytes, do: max(Config.fetch!(:sima_qian, :export_read_bytes), 1)
 
   # The reading copies (sima-qian#41), rewritten whole like the day
   # files; a copy this run did not render is one no line supports any
@@ -863,27 +904,90 @@ defmodule Oneiroi.SimaQian.Export do
   @spec prefix(String.t()) :: String.t()
   def prefix(name), do: name |> String.split("-", parts: 2) |> hd()
 
-  @doc "One stream by its id, forward, lazily."
+  @doc "One stream by its id, forward, lazily, each read bounded by its count and its bytes (sima-qian#101)."
   @spec stream(String.t()) :: Enumerable.t()
-  def stream(stream_uuid) do
+  def stream(stream_uuid), do: stream_uuid |> sized() |> Stream.map(&elem(&1, 0))
+
+  # Each event with its bytes as the store sent them. A read is sized
+  # first (sima-qian#101): the next batch's sizes asked of the store, and
+  # only as many events read as fit `read_bytes/0`, at least one. A count
+  # alone let twenty-five events of nearly two megabytes each, a
+  # traversal's runs, into one read. The sizes asked and not yet read are
+  # kept for the next read, so each event's size is asked once.
+  defp sized(stream_uuid) do
     Stream.resource(
-      fn -> 0 end,
+      fn -> {0, [], false} end,
       fn
-        :done ->
-          {:halt, :done}
-
-        from ->
-          size = batch()
-
-          case read(stream_uuid, from, size) do
-            {:ok, []} -> {:halt, :done}
-            {:ok, events} when length(events) < size -> {events, :done}
-            {:ok, events} -> {events, List.last(events).stream_version + 1}
-            {:error, :stream_not_found} -> {:halt, :done}
-          end
+        :done -> {:halt, :done}
+        state -> sized_step(stream_uuid, state)
       end,
       fn _ -> :ok end
     )
+  end
+
+  # `pending` is the sizes asked and not read, from version `from` on;
+  # `ended?` once the store said the stream holds no more past them.
+  defp sized_step(stream_uuid, {from, pending, ended?}) do
+    {pending, ended?} = topped(stream_uuid, from, pending, ended?)
+
+    case fitting(pending, read_bytes()) do
+      [] -> {:halt, :done}
+      sizes -> sized_read(stream_uuid, from, sizes, {Enum.drop(pending, length(sizes)), ended?})
+    end
+  end
+
+  # More sizes asked only while what is pending could still fit more.
+  defp topped(stream_uuid, from, pending, ended?) do
+    size = batch()
+    held = pending |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+
+    if ended? or length(pending) >= size or (pending != [] and held > read_bytes()) do
+      {pending, ended?}
+    else
+      start = if pending == [], do: from, else: elem(List.last(pending), 0) + 1
+      asked = size - length(pending)
+      more = Oneiroi.EventStore.sizes(stream_uuid, start, asked)
+      {pending ++ more, length(more) < asked}
+    end
+  end
+
+  defp sized_read(stream_uuid, from, sizes, {left, ended?}) do
+    bytes = Map.new(sizes)
+    total = sizes |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+
+    case read(stream_uuid, from, length(sizes), total) do
+      {:ok, []} ->
+        {:halt, :done}
+
+      {:ok, events} ->
+        sized = Enum.map(events, &{&1, Map.get(bytes, &1.stream_version, 0)})
+        next = List.last(events).stream_version + 1
+
+        # Fewer than sized (never by the store's contract): ask afresh.
+        state =
+          cond do
+            length(events) < length(sizes) -> {next, [], false}
+            left == [] and ended? -> :done
+            true -> {next, left, ended?}
+          end
+
+        {sized, state}
+
+      {:error, :stream_not_found} ->
+        {:halt, :done}
+    end
+  end
+
+  # The longest prefix of `sizes` within `bytes`, never fewer than one.
+  defp fitting([], _bytes), do: []
+
+  defp fitting([first | rest], bytes) do
+    {kept, _size} =
+      Enum.reduce_while(rest, {[first], elem(first, 1)}, fn {_v, b} = s, {kept, size} ->
+        if size + b > bytes, do: {:halt, {kept, size}}, else: {:cont, {[s | kept], size + b}}
+      end)
+
+    Enum.reverse(kept)
   end
 
   defp ordered(map) when is_map(map) and not is_struct(map) do

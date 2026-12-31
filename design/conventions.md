@@ -465,12 +465,16 @@ to a human, so a flaky suite defeats the automation.
   connection; a cross-tenant job sets the scope per resident explicitly and
   is named in its system doc.
 - **The event store is scoped by stream naming**, read only through
-  Commanded; nothing reads `eventstore.*` directly. One named exception:
+  Commanded; nothing reads `eventstore.*` directly. Two named exceptions:
   `Oneiroi.SimaQian.LogCopy` (sima-qian#72) writes a succession's fork
   and cutover straight into the store's tables, because a copy through
   the API puts her whole history in front of every subscription (it took
-  production down, 2026-11-26); its test pins the store's schema, so an
-  upgrade that changes the tables fails there first.
+  production down, 2026-11-26); and `Oneiroi.EventStore.sizes/3`
+  (sima-qian#101) reads each event's size and never its contents, so the
+  export can bound a read by its bytes before it reads, because a read
+  bounded by its count alone decoded most of two gigabytes at once and
+  killed the instance (2026-12-31). Each one's test pins the store's
+  schema, so an upgrade that changes the tables fails there first.
 - **A projector's query names its tenant.** Projectors run under the
   platform scope, so row-level security filters nothing they touch: a
   `where:` on a number, a ref, a slug or a session key alone reaches every
