@@ -289,7 +289,8 @@ it('18. No false success', async () => {
     </>,
     {
       queueBacklog: { ...backlog, entries: [{ kind: 'task', number: 196, open: true, top: true }], finished: [] },
-      queueTask: { ...taskPage, layers: [[activity(0, { act_id: '196.' })]] },
+      // Its one layer the open one, so the layer list shows its step line (client#52).
+      queueTask: { ...taskPage, task: { ...taskPage.task, open_layer: 0 }, layers: [[activity(0, { act_id: '196.' })]] },
       householdRead: { ...weekDoc, path, commit: head },
     },
   );

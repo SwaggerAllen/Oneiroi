@@ -1,10 +1,39 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { QueueResetSeen } from '../../api/types';
+import type { QueueResetSeen, QueueTaskPage } from '../../api/types';
 import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
-import { coderTaskPage, escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
+import {
+  checkinWitness,
+  coderReadyWitness,
+  coderTaskPage,
+  completeOther,
+  completeWitness,
+  escalatedTaskPage,
+  heldByQuestionPage,
+  heldReviewPage,
+  holderActivePage,
+  holderReadyPage,
+  listeningPage,
+  markedAnswerer,
+  markedHolder,
+  noListPage,
+  noPrWitness,
+  othersStepPage,
+  outOfRunsHers,
+  outOfRunsWitness,
+  overview,
+  overviewAs,
+  queueApi,
+  rangeDiffTaskPage,
+  resetTaskPage,
+  resolveTaskPage,
+  taskPage,
+  tenLayerPage,
+  waivedTaskPage,
+  witnessOnTheirsPage,
+} from './storyData';
 
 // A task's page, an activity's, and a new activity's.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -15,7 +44,7 @@ type Story = StoryObj<typeof meta>;
 const on = (api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, hash: '#/work/task/1' });
 
 export const Typical: Story = { parameters: on() };
-export const Complete: Story = { parameters: on({ ...queueApi, queueTask: { ...taskPage, task: { ...taskPage.task, status: 'complete', open_layer: null, completed_at: '2026-11-30T09:00:00Z' } } }) };
+export const Complete: Story = { parameters: on({ ...queueApi, queueTask: completeWitness }) };
 export const Loading: Story = { parameters: on({ queueTask: PENDING }) };
 export const Unreadable: Story = { parameters: on({ queueTask: fail(404, 'No such task.') }) };
 export const LongNarrow: Story = {
@@ -58,3 +87,31 @@ export const CoderSteps: Story = { parameters: on({ ...queueApi, queueTask: code
 export const CoderStepDelegated: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 export const CoderStepLimited: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }), render: (a) => <ActivityPage {...a} actId="1.3" /> };
 export const CoderStepsNarrow: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }, 'narrow'), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+
+// The task page above the fold (task #198, client#52, client#53): the mock's order, and each page's actions the server's list for its viewer.
+const as = (me: string, page: QueueTaskPage, width?: 'narrow'): Story => ({ args: { overview: overviewAs(me), number: page.task.number }, parameters: on({ ...queueApi, queue: overviewAs(me), queueTask: page }, width) });
+const asActivity = (me: string, page: QueueTaskPage, actId: string): Story => ({ ...as(me, page), render: (a) => <ActivityPage {...a} actId={actId} /> });
+
+export const HolderReady: Story = as('resident:r1', holderReadyPage);
+export const HolderReadyPhone: Story = as('resident:r1', holderReadyPage, 'narrow');
+export const HolderActive: Story = as('resident:r1', holderActivePage);
+export const HeldByQuestion: Story = as('resident:r1', heldByQuestionPage);
+export const SomeoneElsesStep: Story = as('resident:r2', othersStepPage);
+export const WitnessOnHers: Story = as('witness:a1', witnessOnTheirsPage);
+export const CoderStepReady: Story = as('witness:a1', coderReadyWitness);
+export const ReviewHeld: Story = as('witness:a1', heldReviewPage);
+export const MergeReviewNoPr: Story = as('witness:a1', noPrWitness);
+export const MarkedHolder: Story = as('resident:r1', markedHolder);
+export const MarkedAnswerer: Story = as('witness:a1', markedAnswerer);
+export const OutOfRunsHers: Story = as('resident:r1', outOfRunsHers);
+export const OutOfRunsWitness: Story = as('witness:a1', outOfRunsWitness);
+export const Listening: Story = as('resident:r1', listeningPage);
+export const CompleteMember: Story = as('resident:r2', completeOther);
+export const CheckIn: Story = as('witness:a1', checkinWitness);
+export const TenLayers: Story = as('witness:a1', tenLayerPage);
+export const TenLayersPhone: Story = as('witness:a1', tenLayerPage, 'narrow');
+export const NoList: Story = as('witness:a1', noListPage);
+export const HolderActiveActivity: Story = asActivity('resident:r1', holderActivePage, '1.2');
+export const HeldByQuestionActivity: Story = asActivity('resident:r1', heldByQuestionPage, '1.2');
+export const SomeoneElsesStepActivity: Story = asActivity('resident:r2', othersStepPage, '1.2');
+export const NoListActivity: Story = asActivity('witness:a1', noListPage, '1.2');

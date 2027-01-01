@@ -191,6 +191,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   def execute(%{} = s, %C.FailActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- not_failed_review(act, c.actor),
          :ok <- live(s, task, act),
          :ok <- may_work(task, act, c.actor),
          :ok <- reason_ok(c.what) do
@@ -489,17 +490,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   end
 
   # A done activity whose plugin refuses a reopen, or one skipped for
-  # having nothing to do, refuses it, saying why (sunna/queue#33).
+  # having nothing to do, refuses it, saying why (sunna/queue#33), by the
+  # one check a retry and a review's return ask too (sunna/queue#47).
   defp plugin_reopens(act) do
-    case Rules.gates_reopen_refused(act) do
-      nil ->
-        :ok
-
-      why ->
-        {:error,
-         Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
-           named: "#{act.id} cannot be reopened: #{why}"
-         )}
+    case Rules.gates_reopen_refusal(act) do
+      nil -> :ok
+      refused -> {:error, refused}
     end
   end
 
@@ -543,19 +539,52 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # finishes it.
   defp not_release(act, actor) do
     if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
-      do:
-        {:error,
-         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-           named: platform_words(act)
-         )},
+      do: {:error, advised(platform_refusal(act))},
       else: :ok
+  end
+
+  # Its reason says what to do, skip it with a note, so it carries no
+  # remedy of its kind's: the release's merge would not fit a check-in's
+  # step, and said after the reason it would say it twice (sunna/queue#45).
+  defp advised(e), do: %{e | remedy: nil}
+
+  # A review ends by its decision (sunna/queue#23): a person's Failed on
+  # one is refused, and Block stays open; the work line's own fail of a
+  # review whose run a stop ended stays (sunna#109, #165).
+  defp not_failed_review(%{type: "review"} = act, actor) do
+    if work_line?(actor),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_review_decides, :sunna_queue_fail_review,
+           named:
+             "#{act.id} is a review: a review ends by its decision, and is blocked when it cannot be decided"
+         )}
+  end
+
+  defp not_failed_review(_act, _actor), do: :ok
+
+  # A release's refusal is a release's; any other step the platform ends
+  # has a kind of its own, never the release's (sunna/queue#45).
+  defp platform_refusal(act) do
+    if Rules.plugins_key(act) == "queue.release",
+      do:
+        Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+          named: platform_words(act),
+          whole: true
+        ),
+      else:
+        Error.new(:sunna_queue_finish_by_platform, :sunna_queue_finish_by_platform_run,
+          named: platform_words(act),
+          whole: true
+        )
   end
 
   defp platform_words(act) do
     if Rules.plugins_key(act) == "queue.release",
       do:
-        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead",
-      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead"
+        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead.",
+      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead."
   end
 
   # Scarlett's second guard: a promotion to the house is finished only by

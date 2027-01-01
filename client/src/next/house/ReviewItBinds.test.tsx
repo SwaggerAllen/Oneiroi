@@ -5,7 +5,7 @@ import { api, type HouseDoc } from '../../api/client';
 import type { DocumentContext, QueueActivity, QueueCard, ReviewBinding, ReviewEntry } from '../../api/types';
 import { Backlog } from './Backlog';
 import { unpinned } from './queueText';
-import { overview, resolveTaskPage } from './storyData';
+import { can, overview, resolveTaskPage, witnessTaskActions } from './storyData';
 import { ActivityPage } from './TaskPage';
 import { HouseWork } from './Work';
 import { workHref, workPath } from './workRoutes';
@@ -13,9 +13,9 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#182: Review it, from an activity's page and from the backlog card,
-// opens the document screen bound to that activity. Opened unbound, the
-// screen took the first review open for her on the artifact, so Review it
+// client#184: Review › on the activity page and Review → on the card each
+// open the document screen bound to that activity. Opened unbound, the
+// screen took the first review open for her on the artifact, so acting
 // on a second review of one document or pull request decided the first.
 
 afterEach(() => {
@@ -65,21 +65,27 @@ function serve(k: Kind, acts: string[]) {
   vi.spyOn(api, 'queue').mockResolvedValue(overview);
   vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1' } as Awaited<ReturnType<typeof api.me>>);
   const layer = acts.map((act) => ({ ...resolveTaskPage.layers[0][0], act_id: act, type: 'review', name: `Review ${act}`, assignee: me, view: 'ready', status: 'pending', artifact, action: null, awaiting_merge: false, approved_pin: null, waived_by: null }) as QueueActivity);
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, layers: [layer], questions: [] });
+  const decisions = [can('approve'), can('changes', { needs: ['note', 'return_to'] }), can('declined', { needs: ['note', 'return_to'] }), can('waive')];
+  vi.spyOn(api, 'queueTask').mockResolvedValue({
+    ...resolveTaskPage,
+    layers: [layer],
+    questions: [],
+    actions: { task: witnessTaskActions(), steps: Object.fromEntries(acts.map((act) => [act, decisions])), questions: {} },
+  });
   const move = vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
   return { asked, move };
 }
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-/** The activity page's Review it for `act`: the address it navigates to. */
+/** The activity page's Review › for `act`: the address it navigates to. */
 async function reviewIt(act: string): Promise<string> {
   render(
     <QueryClientProvider client={client()}>
       <ActivityPage number={1} actId={act} names={{ [me]: 'you' }} overview={overview} />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Review it' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Review ›' }));
   const at = window.location.hash;
   cleanup();
   return at;
@@ -129,9 +135,9 @@ function rng(seed: number) {
   };
 }
 
-describe('client#182: Review it binds its own review', () => {
+describe('client#184: Review › binds its own review', () => {
   for (const k of ['house', 'pr', 'page'] as Kind[]) {
-    it(`two open reviews of one ${k === 'house' ? 'document' : k === 'pr' ? 'pull request' : 'external page'}: Review it on each opens its own controls, and approving one decides that one alone`, async () => {
+    it(`two open reviews of one ${k === 'house' ? 'document' : k === 'pr' ? 'pull request' : 'external page'}: Review › on each opens its own controls, and approving one decides that one alone`, async () => {
       const acts = ['1.1', '1.2'];
       const { asked, move } = serve(k, acts);
       for (const act of acts) {
@@ -144,7 +150,7 @@ describe('client#182: Review it binds its own review', () => {
     });
   }
 
-  it('over generated artifacts with several reviews each, Review it and the backlog card each open that review alone, bound to the same activity', async () => {
+  it('over generated artifacts with several reviews each, Review › and the backlog card each open that review alone, bound to the same activity', async () => {
     const next = rng(182);
     const kinds: Kind[] = ['house', 'pr', 'pr-address', 'page'];
     const seen = new Set<Kind>();
@@ -160,7 +166,7 @@ describe('client#182: Review it binds its own review', () => {
       const named = `round ${round}: ${k}, ${act} of ${acts.join(' ')}`;
       expect(fromActivity, named).toBe(workHref(workPath.doc(ARTIFACT[k], act)));
       expect(fromCard.endsWith(`?review=${act}`), named).toBe(true);
-      // A review read on its own page: the card's button is exactly Review it's target.
+      // A review read on its own page: the card's button is targeting the same address as Review ›.
       if (ownPage(k)) expect(fromCard).toBe(fromActivity);
       for (const at of [fromActivity, fromCard]) {
         window.location.hash = at;
