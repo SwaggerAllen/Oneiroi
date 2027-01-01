@@ -93,4 +93,30 @@ defmodule Oneiroi.ApsuTest do
     # Base64 of fewer than 32 bytes is still refused.
     assert {:error, _} = Apsu.cast_secret_key_base(Base.encode64(:crypto.strong_rand_bytes(16)))
   end
+
+  test "a server's name is a domain with a dot; a refusal says so and names what is missing" do
+    for good <- ["strutco.io", "oneiroi.strutco.io", "oneiroi.onrender.com", "a-1.b2"] do
+      assert {:ok, ^good} = Apsu.cast_server_name(good)
+    end
+
+    for bad <- [
+          "oneiroi",
+          "my-house",
+          "https://oneiroi.onrender.com",
+          "oneiroi.onrender.com/",
+          "oneiroi.onrender.com:443",
+          "Oneiroi.onrender.com",
+          ".strutco.io",
+          "strutco.io.",
+          "strutco..io",
+          "oneiroi_prod.strutco.io",
+          "strutco.io\n",
+          " strutco.io"
+        ] do
+      assert {:error, reason} = Apsu.cast_server_name(bad)
+      assert reason =~ "domain"
+      assert reason =~ "at least one dot"
+      assert reason =~ "oneiroi.example.com"
+    end
+  end
 end
