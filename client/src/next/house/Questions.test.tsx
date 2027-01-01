@@ -265,8 +265,8 @@ describe('the task page shows questions beside their steps, never in the layers 
     expect(workLayers([[activity(0)], [activity(1), row]]).map((l) => l.map((a) => a.act_id))).toEqual([['1.1'], ['1.2']]);
     mount('#/work/task/1', { queueTask: { ...taskPageQuestions, layers: [[activity(0)], [activity(1), row]] } });
     const layers = await screen.findByRole('list', { name: 'Layers' });
-    // Layer 1 is done, folded before the open one; the question row is in neither.
-    expect(within(layers).getAllByRole('button').map((b) => b.textContent)).toEqual(['1 · done · show', '1.2 · review · Review · you · ready · gate']);
+    // Layer 1 is done, folded before the open one; the question row is in neither, and each step line's copy control sits beside it (client#71).
+    expect(within(layers).getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.textContent)).toEqual(['1 · done · show', '1.2 · review · Review · you · ready · gate']);
   });
 });
 

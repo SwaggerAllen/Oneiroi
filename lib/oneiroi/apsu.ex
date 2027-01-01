@@ -231,7 +231,7 @@ defmodule Oneiroi.Apsu do
        cast: &__MODULE__.cast_server_name/1,
        required: false,
        usage:
-         "this server's name in a citation (apsu#64): a domain its operator controls, lowercase labels joined by dots; unset, no canonical citation is written and a server-qualified citation resolves as unreachable server"},
+         "this server's name in a citation (apsu#64): a domain its operator controls, with at least one dot, such as oneiroi.example.com: lowercase letters, digits and -, no scheme, port, path or spaces; unset, no canonical citation is written and a server-qualified citation resolves as unreachable server"},
       {:secret_key_base, "APSU_SECRET_KEY_BASE",
        cast: &__MODULE__.cast_secret_key_base/1,
        secret: true,
@@ -368,7 +368,8 @@ defmodule Oneiroi.Apsu do
       {:ok, raw}
     else
       # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
-      {:error, "is not a server's name: lowercase labels of letters, digits and -, at least two"}
+      {:error,
+       "is not a server's name: it must be a domain with at least one dot, such as oneiroi.example.com (lowercase letters, digits and -, no scheme, port, path or spaces)"}
     end
   end
 

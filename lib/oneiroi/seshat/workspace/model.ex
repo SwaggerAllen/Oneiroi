@@ -99,8 +99,8 @@ defmodule Oneiroi.Seshat.Workspace.Model do
 
   # ---- the reads (frozen, C0) ----
 
-  # Check for classification history in the same statement as the import.
-  def read_state(w) do
+  # Read the head and classification history in the same statement as the import.
+  def read_state(w, mode) do
     {kind, id} = space(w)
 
     acts =
@@ -109,14 +109,16 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         select: 1
       )
 
-    platform(fn ->
-      Repo.one(
-        from(s in HouseSpace,
-          where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-          select: {true, exists(acts)}
-        )
-      ) || {false, nil}
-    end)
+    query =
+      from(s in HouseSpace,
+        where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
+        select: {true, exists(acts), s.head_sha}
+      )
+
+    # Hold the head for the list's transaction. Concurrent readers can
+    # share it, but a projection cannot advance it between list queries.
+    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
+    platform(fn -> Repo.one(query) || {false, nil, nil} end)
   end
 
   @doc "Whether the space's import has folded (seshat#163); until then it is read the old way."

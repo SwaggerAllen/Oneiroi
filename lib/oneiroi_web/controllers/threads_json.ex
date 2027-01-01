@@ -55,6 +55,11 @@ defmodule OneiroiWeb.ThreadsJSON do
       additionalProperties: false,
       required: [:meta, :body],
       properties: %{
+        number: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "The reply number, counted from 1. Absent on the trunk."
+        },
         meta: %Schema{type: :object, additionalProperties: %Schema{type: :string}},
         body: %Schema{type: :string},
         use_citations: %Schema{type: :array, items: %Schema{type: :string}}

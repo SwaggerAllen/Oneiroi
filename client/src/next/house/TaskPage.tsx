@@ -1,3 +1,4 @@
+import { QueueCopy, SlotCopy } from './SpaceCopy';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type Ref } from 'react';
@@ -8,7 +9,7 @@ import { PluginFacts, StepSettings, TaskGates } from './Gates';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, removedBy, showsRangeDiff, runNowLine, runsHolding, forkNote, fromLine, GATED, glyph, LETS, nameOf, since, rearranged, TYPES, type DrawnLayer, type Names, askerWords, decisionWords, historyOfQuestion, isQuestionCitation, leanWords, lineageLines, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
+import { actName, historyLine, removedBy, showsRangeDiff, runNowLine, runsHolding, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, nameOf, since, rearranged, TYPES, type DrawnLayer, type Names, askerWords, decisionWords, historyOfQuestion, isQuestionCitation, leanWords, lineageLines, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
 import { MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
 import * as w from './work.css';
@@ -226,6 +227,7 @@ function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; 
       <h1 className={w.pageTitle} ref={titleRef} tabIndex={-1}>
         {task.title}
       </h1>
+      <QueueCopy header kind="task" target={task.number} />
       <span className={css.meta}>Owner {nameOf(names, task.owner)}</span>
       {task.schedule && <ScheduleLine task={task} />}
       {!scheduled && <TaskClassification key={task.number} page={page} overview={overview} names={names} />}
@@ -565,6 +567,13 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {glyph(a.type)} {a.type}
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
+      <QueueCopy header kind="step" target={a.act_id} />
+      {a.artifact && isPrCitation(a.artifact) && (
+        <div className={css.row}>
+          <span className={w.meta}>{a.artifact}</span>
+          <SlotCopy target={a.artifact_target} />
+        </div>
+      )}
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {a.view === 'ready' && mine ? 'Ready for you' : `${a.view[0].toUpperCase()}${a.view.slice(1)}`}
@@ -652,6 +661,7 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
       </span>
       <span className={w.typeWord}>{glyph('question')} question</span>
       <h1 className={w.pageTitle}>{decisionWords(q)}</h1>
+      <QueueCopy header kind="question" target={q.citation} />
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {STATUS_WORD[q.status]}

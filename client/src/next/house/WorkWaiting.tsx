@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useQuery } from '@tanstack/react-query';
 import type { QueueCard, QueueLaterCard, QueueOverview, QueueQuestionListed } from '../../api/types';
 import * as css from '../settings/settings.css';
@@ -77,7 +78,7 @@ function Row({ card: c, detail }: { card: QueueCard | QueueLaterCard; detail: st
   return (
     <li className={w.docRow}>
       <div className={w.docMain}>
-        <a className={css.linkButton} href={workHref(workPath.activity(c.task, c.act))}>
+        <QueueCopy kind="step" target={c.act} /><a className={css.linkButton} href={workHref(workPath.activity(c.task, c.act))}>
           {c.act} {c.name ?? c.type}
         </a>
         <span className={w.meta}>
@@ -92,7 +93,7 @@ function QuestionRow({ question: x }: { question: QueueQuestionListed }) {
   return (
     <li className={w.docRow}>
       <div className={w.docMain}>
-        <a className={css.linkButton} href={workHref(workPath.activity(x.task, x.citation))}>
+        <QueueCopy kind="question" target={x.citation} /><a className={css.linkButton} href={workHref(workPath.activity(x.task, x.citation))}>
           {x.citation} {decisionWords(x)}
         </a>
         <span className={w.meta}>

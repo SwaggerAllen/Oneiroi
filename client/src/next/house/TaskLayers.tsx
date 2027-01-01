@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { QueueActivity } from '../../api/types';
 import { actName, nameOf, type Names } from './queueText';
 import { LAYERS_AFTER_OPEN, layerLineWords, layerRange, stepView } from './actionList';
+import { QueueCopy } from './SpaceCopy';
 import * as w from './work.css';
 
 /**
@@ -11,7 +12,8 @@ import * as w from './work.css';
  * show N; the finished layers before the open one folded into one line
  * too ("1–4 · done · show"). With nothing open, every layer but the last
  * reads as finished. Each line opens its step, and is read as "layer 3 of
- * 10, review, Andrew, waiting, gate".
+ * 10, review, Andrew, waiting, gate"; each step line carries its step's
+ * copy control beside it, the fold lines none.
  */
 export function LayerList({ layers, open, names, onOpen }: { layers: QueueActivity[][]; open: number | null; names: Names; onOpen: (id: string) => void }) {
   const [early, setEarly] = useState(false);
@@ -32,7 +34,7 @@ export function LayerList({ layers, open, names, onOpen }: { layers: QueueActivi
       {layers.slice(from, until).flatMap((layer, k) => {
         const i = from + k;
         return layer.map((a) => (
-          <li key={a.act_id}>
+          <li key={a.act_id} className={w.layerRow}>
             <button
               type="button"
               className={i === open ? w.layerLineOpen : w.layerLine}
@@ -41,6 +43,8 @@ export function LayerList({ layers, open, names, onOpen }: { layers: QueueActivi
             >
               {layerLineWords(a, names)}
             </button>
+            {/* Its step's citation, beside the line and never inside it (client#71, client#72). */}
+            <QueueCopy kind="step" target={a.act_id} />
           </li>
         ));
       })}

@@ -97,7 +97,9 @@ defmodule Oneiroi.Seshat.FollowingTest do
     assert {:ok, %{label: "Garden", content: nil, opens: opens, notices: notices}} =
              Seshat.follow(her(w), pinned, [])
 
-    assert opens.path == "scratch/flowers.md" and is_nil(opens[:commit])
+    # The follow names the version it opened (seshat/citations#4).
+    assert opens.path == "scratch/flowers.md"
+    assert opens.commit == head(w.id)
 
     assert [
              %{reason: :followed_from, words: "followed from scratch/garden.md"},

@@ -149,3 +149,10 @@ rest, kept and shown, with no effect.
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside a check-in's words** in Rhythm, and beside a report's words, her workspace (client#47, client#50).
+
+## Copy citation
+
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
+
+- **A day**: each session row copies `transcript/<session>`; journal entries and scenes have none (no citable form, T277 and T210), and the day's journal and scenes files carry the control in Records' viewer.
+- **Important dates**: each row copies `date/<n>`.

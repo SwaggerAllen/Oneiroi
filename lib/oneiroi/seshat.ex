@@ -267,6 +267,12 @@ defmodule Oneiroi.Seshat do
   @doc "A succession's step thread's entries, oldest first, read from the thread itself (seshat#119, #125), each by its reply's number."
   @spec succession_step_entries(String.t(), String.t()) :: [map()]
   defexport(succession_step_entries(workspace_id, step),
+    do: Workspace.step_thread_entries(workspace_id, step).entries
+  )
+
+  @doc "A step thread's entries and, when present, its workspace path and commit (janus/workspace#4)."
+  @spec succession_step_thread(String.t(), String.t()) :: map()
+  defexport(succession_step_thread(workspace_id, step),
     do: Workspace.step_thread_entries(workspace_id, step)
   )
 

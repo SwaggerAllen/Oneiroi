@@ -443,7 +443,8 @@ describe('the task page above the fold (client#52, client#53)', () => {
   it('example 20: on a ten-layer task with layer 5 open, the list shows "1–4 · done", layers 5 to 9 and "10 · show 1", layer 5 bold', async () => {
     taskAs(ANDREW, tenLayerPage);
     const list = await screen.findByRole('list', { name: 'Layers' });
-    const lines = within(list).getAllByRole('button');
+    // The step lines and folds, without the copy control beside each step line (client#71).
+    const lines = within(list).getAllByRole('button', { name: /^(?!Copy citation)/ });
     expect(lines.map((b) => b.textContent?.split(' · ')[0])).toEqual(['1–4', '1.5', '1.6', '1.7', '1.8', '1.9', '10']);
     expect(lines[0].textContent).toBe('1–4 · done · show');
     expect(lines[6].textContent).toBe('10 · show 1');

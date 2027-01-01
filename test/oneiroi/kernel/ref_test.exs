@@ -22,15 +22,18 @@ defmodule Oneiroi.RefTest do
 
   defp pattern, do: Ref.pattern(Ref.record_kinds() ++ @grammar["document_kinds"])
 
-  defp shape(o, server) do
+  defp shape(o, text) do
     canonical =
-      case Grammar.canonical(o, server) do
+      case Grammar.canonical(o, @grammar["server"]) do
         {:ok, c} -> c
         {:refused, _} -> nil
       end
 
     shaped = %{
       "string" => o.string,
+      "form" => Atom.to_string(o.form),
+      "spelling" => Atom.to_string(o.spelling),
+      "at" => text |> binary_part(0, o.at) |> String.codepoints() |> length(),
       "kind" => o.kind,
       "ref" => o.ref,
       "scope" => o.scope,
@@ -45,22 +48,84 @@ defmodule Oneiroi.RefTest do
     if o.malformed, do: Map.put(shaped, "malformed", o.malformed), else: shaped
   end
 
+  test "20. A folder, read alike" do
+    assert Grammar.version() == 6
+    assert @grammar["grammar_version"] == 6
+
+    text = "lily:folder/work/influencer/task-12/@a1b2c3d"
+    assert [o] = Ref.extract(text, pattern())
+    assert o.spelling == :short
+    assert [%{spelling: :canonical}] = Ref.extract("lily@home.example:folder/work/x/", pattern())
+
+    assert %{
+             kind: "folder",
+             ref: "work/influencer/task-12/",
+             pin: "a1b2c3d",
+             identity: "folder/work/influencer/task-12/"
+           } = o
+
+    assert {:ok, "lily@home.example:folder/work/influencer/task-12/@a1b2c3d"} =
+             Ref.canonical(o, @grammar["server"])
+
+    assert [%{malformed: "malformed pin"}] = Ref.extract("lily:folder/x/@xyz", pattern())
+
+    assert [%{spelling: :canonical, malformed: "malformed pin"}] =
+             Ref.extract("lily@home.example:folder/x/@xyz", pattern())
+
+    assert [%{spelling: :short, identity: "folder/x.md"}] =
+             Ref.extract("lily@home.example:folder/x", pattern())
+
+    assert [] = Ref.extract("`#{text}`", pattern())
+  end
+
+  test "21. Disagreement fails" do
+    assert Grammar.version() == @grammar["grammar_version"]
+
+    for entry <- @grammar["texts"] do
+      %{"text" => text, "citations" => cited} = entry
+      agree(text, pattern(), cited)
+      if cited == [], do: assert(is_binary(entry["why"]), text)
+    end
+
+    for entry <- @corpus["texts"] do
+      %{"text" => text, "occurrences" => cited} = entry
+      agree(text, Ref.pattern(~w(writing keepsake)), cited)
+    end
+
+    examples = Enum.flat_map(@grammar["texts"], & &1["citations"])
+
+    kinds =
+      Ref.record_kinds() ++
+        Ref.root_kinds() ++ Grammar.house_kinds() ++ Grammar.code_kinds() ++ Grammar.rule_kinds()
+
+    for kind <- Enum.uniq(kinds) do
+      assert Enum.any?(examples, &(&1["kind"] == kind)), "No shared text for kind #{kind}"
+    end
+
+    assert Enum.sort(Enum.map(Grammar.spellings(), &Atom.to_string/1)) ==
+             Enum.sort(Enum.uniq(Enum.map(examples, & &1["spelling"])))
+  end
+
+  defp agree(text, kinds, cited) do
+    found = Ref.extract(text, kinds, pulls_repo: @grammar["pulls_repo"])
+    assert length(found) == length(cited), "#{text}: number of occurrences"
+
+    for {o, expected} <- Enum.zip(found, cited) do
+      actual = shape(o, text)
+      shared = Map.delete(expected, "bare")
+
+      for field <- Enum.uniq(Map.keys(shared) ++ Map.keys(actual)) do
+        assert Map.fetch(actual, field) == Map.fetch(shared, field),
+               "#{text}: #{field} for #{expected["string"]}"
+      end
+    end
+  end
+
   test "the shared table: every parser's reading, the server's held to it (apsu#65)" do
     assert Ref.record_kinds() == @grammar["record_kinds"]
     assert Ref.root_kinds() == @grammar["root_kinds"]
     assert Grammar.house_kinds() == @grammar["house_kinds"]
     assert Grammar.code_kinds() == @grammar["code_kinds"]
-    assert Grammar.version() == @grammar["grammar_version"]
-
-    for %{"text" => text, "citations" => cited} = entry <- @grammar["texts"] do
-      found =
-        for o <- Ref.extract(text, pattern(), pulls_repo: @grammar["pulls_repo"]),
-            do: shape(o, @grammar["server"])
-
-      assert found == cited, text
-      # A text that yields nothing says why.
-      if cited == [], do: assert(is_binary(entry["why"]), text)
-    end
 
     for %{"kind" => kind, "ref" => ref, "path" => path} <- @grammar["document_paths"],
         do: assert(Ref.document_path(kind, ref) == path)

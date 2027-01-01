@@ -597,6 +597,11 @@ defmodule Oneiroi.SimaQian do
   @spec repo_snapshot(repo()) :: {:ok, %{String.t() => String.t()}} | {:error, term()}
   defexport(repo_snapshot(repo), do: Repos.snapshot(repo))
 
+  @doc "The repository's snapshot and the head read to get it, nil before the first commit."
+  @spec repo_snapshot_with_head(repo()) ::
+          {:ok, %{String.t() => String.t()}, String.t() | nil} | {:error, term()}
+  defexport(repo_snapshot_with_head(repo), do: Repos.snapshot_with_head(repo))
+
   @doc "The commit `main` is at, nil before the first (sima-qian#61)."
   @spec repo_head(repo()) :: {:ok, String.t() | nil} | {:error, term()}
   defexport(repo_head(repo), do: Repos.head(repo))

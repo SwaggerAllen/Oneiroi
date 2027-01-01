@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.Household.Threads do
         path: thread,
         title: t.trunk.meta["title"],
         trunk: %{meta: t.trunk.meta, body: t.trunk.body},
-        replies: Enum.map(t.replies, &%{meta: &1.meta, body: &1.body}),
+        replies: Enum.map(t.replies, &reply_post/1),
         doc: doc && Map.take(doc, [:path, :commit, :present]),
         text: Words.thread_text(thread, t, nil, doc)
       }
@@ -67,6 +67,17 @@ defmodule Oneiroi.Seshat.Household.Threads do
         _none -> {:ok, read}
       end
     end
+  end
+
+  # The number stored by the writer is also what a cited reply resolves by.
+  defp reply_post(%{meta: meta, body: body}) do
+    number =
+      case Integer.parse(to_string(meta["reply"])) do
+        {n, ""} when n > 0 -> n
+        _missing -> nil
+      end
+
+    %{meta: meta, body: body, number: number}
   end
 
   @doc "The thread on one of her documents, or nil: the document's one thread in her space."

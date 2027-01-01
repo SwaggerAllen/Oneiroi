@@ -9,6 +9,15 @@ defmodule Oneiroi.TenantRowsTest do
   move. The sequential scan is switched off for the read, so the count
   is the index's: a seeded table this small would be scanned whole
   either way.
+
+  Each read is counted twice, once under a custom plan and once under a
+  generic one (the plan Postgres may keep for a statement once it has
+  run five times on a connection), both planned here. A plan an earlier test
+  left cached on the pooled connection was planned under that test's
+  settings and that moment's statistics, and no setting made here
+  reaches it: a generic plan built while the table stood vacuumed empty
+  is a sequential scan, which read every tenant's rows here, 153 then
+  303, in CI on 2026-12-31.
   """
   use Oneiroi.DataCase, async: true
 
@@ -103,10 +112,13 @@ defmodule Oneiroi.TenantRowsTest do
       seed(schema, c.other, row, (@theirs + 1)..(2 * @theirs), c)
       later = read_rows(table, c.her, fn -> read.(c) end)
 
-      assert later == before,
-             "#{table}: #{before} rows read, then #{later} once hers stayed and another's doubled"
+      for plan <- [:custom, :generic] do
+        assert later[plan] == before[plan],
+               "#{table}, #{plan} plan: #{before[plan]} rows read, then #{later[plan]} once hers stayed and another's doubled"
 
-      assert before < @theirs, "#{table}: #{before} rows read for #{@mine} of hers"
+        assert before[plan] < @theirs,
+               "#{table}, #{plan} plan: #{before[plan]} rows read for #{@mine} of hers"
+      end
     end
   end
 
@@ -117,13 +129,20 @@ defmodule Oneiroi.TenantRowsTest do
   end
 
   # The rows the read fetched from the table, sequentially or through an
-  # index, in this test's own transaction.
+  # index, in this test's own transaction, under each kind of plan.
+  # `DISCARD PLANS` drops the connection's cached plans, so each kind is
+  # planned now, under this transaction's settings.
   defp read_rows(table, resident, fun) do
     Scope.resident(resident, fn ->
       Repo.query!("SET LOCAL enable_seqscan = off")
-      before = fetched(table)
-      fun.()
-      fetched(table) - before
+      Repo.query!("DISCARD PLANS")
+
+      Map.new([custom: "force_custom_plan", generic: "force_generic_plan"], fn {plan, mode} ->
+        Repo.query!("SELECT set_config('plan_cache_mode', $1, true)", [mode])
+        before = fetched(table)
+        fun.()
+        {plan, fetched(table) - before}
+      end)
     end)
   end
 

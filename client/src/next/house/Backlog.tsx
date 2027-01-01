@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
@@ -184,7 +185,7 @@ export function Backlog({
           <h2 className={w.section}>Outside the backlog</h2>
           {outside.map((t) => (
             <div key={t.number} className={css.column} style={{ gap: 4 }}>
-              <TaskLink n={t.number} title={t.title} />
+              <TaskLink n={t.number} title={t.title} /><QueueCopy kind="task" target={t.number} />
               <Classification task={t} labels={q.labels} names={names} />
               <span className={w.meta}>
                 #{t.number} · {t.project} · {outsideWords(t)}
@@ -318,6 +319,7 @@ function Rows({
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <div className={w.backlogCardHead}>
             <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+            <QueueCopy kind="task" target={t ? n : null} />
             <ReviewButton entries={reviews.get(n) ?? []} />
           </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
@@ -611,7 +613,7 @@ function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map
       <h2 className={w.section}>Finished · newest first</h2>
       {finished.slice(0, count).map((f) => (
         <div key={`${f.kind}${f.number}`} className={w.finishedRow}>
-          <span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+          <QueueCopy kind="task" target={tasks.has(f.number) ? f.number : null} /><span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
           <span>
             {`#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}${f.batch_deleted ? ' (deleted)' : ''}` : ''}`}
           </span>

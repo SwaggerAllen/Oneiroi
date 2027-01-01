@@ -73,7 +73,8 @@ describe('Soul pages', () => {
     expect(screen.getByText(/INTENTION 3 · DROPPED · AT SOUL LINE 2/)).toBeTruthy();
     expect(screen.getByText('“I still mean it as it stands.”')).toBeTruthy();
     expect(screen.getByText(/INTENTION 4 · OPEN · AT POSITION 2/)).toBeTruthy();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['‹ Soul']);
+    expect(screen.getAllByRole('button', { name: /^Copy citation/ })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.textContent)).toEqual(['‹ Soul']);
   });
 
   it('keeps the seeds when her intentions cannot be read', async () => {

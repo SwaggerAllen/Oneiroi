@@ -204,6 +204,12 @@ defmodule Oneiroi.SimaQian.Repos do
     with {:ok, files} <- tree(repo), do: {:ok, Map.new(files, &{&1.path, &1.sha})}
   end
 
+  @doc "One snapshot and the exact head it was read at, empty before the first commit."
+  def snapshot_with_head(repo) do
+    with {:ok, files, commit} <- client().tree_with_head(repo),
+         do: {:ok, Map.new(files, &{&1.path, &1.sha}), commit}
+  end
+
   @doc "The commit `main` is at, nil before the first (sima-qian#61): what a citation pins."
   def head(repo), do: client().head(repo)
 

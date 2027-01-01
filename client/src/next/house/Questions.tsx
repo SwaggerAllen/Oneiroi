@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useState } from 'react';
 import type { QueueQuestion } from '../../api/types';
 import { Field, Select, TextArea } from '../settings/common';
@@ -46,7 +47,7 @@ export function QuestionsBeside({ questions, names, href, removed = false, title
           <a className={css.linkButton} href={href(q)}>
             {q.citation}
           </a>
-          {questionLine(q, names).slice(q.citation.length)}
+          {questionLine(q, names).slice(q.citation.length)}<QueueCopy kind="question" target={q.citation} />
           {removed ? ' · removed' : ''}
         </p>
       ))}

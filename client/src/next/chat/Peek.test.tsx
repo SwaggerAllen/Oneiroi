@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { me } from '../../stories/data';
 import { api } from '../../api/client';
 import type { CitationFollow } from '../../api/types';
 import { Peek } from './Peek';
@@ -38,6 +39,7 @@ const peek = (citation: { slug: string; kind: string; ref: string; pin?: string 
 // notices, and an unresolved one its reason, in the server's words.
 describe('following a chip', () => {
   it("follows the pinned citation, opens the document where it is now and says the server's notices", async () => {
+    vi.spyOn(api, 'me').mockResolvedValue({ ...me, server: 'home.example' });
     const follow = vi.spyOn(api, 'citationFollow').mockResolvedValue(
       followed({
         opens: { scope: 'lily', kind: 'writing', path: 'writing/new.md', commit: null, session: null, turn: null, key: null, ref: null, number: null, act: null, question: null, respell: null, reply: null, section: null },
@@ -53,7 +55,21 @@ describe('following a chip', () => {
     expect(screen.getByText('cited at abc1234; changed since; @abc1234 reads the cited version')).toBeTruthy();
     expect(follow).toHaveBeenCalledWith('r1', 'lily:writing/old@abc1234');
     await screen.findByText('Now.');
+    expect(screen.getByText('Cited at abc1234')).toBeTruthy();
+    expect(screen.queryByText('Showing abc1234')).toBeNull();
     expect(read).toHaveBeenLastCalledWith('r1', 'writing/new.md');
+    expect(await screen.findByRole('button', { name: 'Copy citation lily@home.example:writing/old.md@abc1234' })).toBeTruthy();
+  });
+
+  it('copies the commit an unpinned follow opened, without citing a later head', async () => {
+    vi.spyOn(api, 'me').mockResolvedValue({ ...me, server: 'home.example' });
+    vi.spyOn(api, 'citationFollow').mockResolvedValue(followed({
+      opens: { scope: 'lily', kind: 'writing', path: 'writing/new.md', commit: '9f31c2a', session: null, turn: null, key: null, ref: null, number: null, act: null, question: null, respell: null, reply: null, section: null },
+    }));
+    vi.spyOn(api, 'document').mockResolvedValue({ content: 'The full text.' });
+    peek({ slug: 'lily', kind: 'writing', ref: 'old' });
+    expect(await screen.findByRole('button', { name: 'Copy citation lily@home.example:writing/new.md@9f31c2a' })).toBeTruthy();
+    expect(screen.getByText('Showing 9f31c2a')).toBeTruthy();
   });
 
   // apsu#70: a letter opens no document, so the follow's read is shown.
