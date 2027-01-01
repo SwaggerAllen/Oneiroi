@@ -25,6 +25,16 @@ const LILY: Subject = { id: 'r1', slug: 'lily', name: 'Lily' };
 
 // client#38: every citation the grammar reads is a chip, hers opening her peek.
 describe('citation chips', () => {
+  it('shows a folder as a chip without a link or peek (client#75)', () => {
+    vi.spyOn(api, 'library').mockResolvedValue({ kinds: [], documents: [], unadopted: [] } as unknown as LibraryIndex);
+    const onCite = vi.fn();
+    render(<Markdown text="lily:folder/work/influencer/task-12/@a1b2c3d" onCite={onCite} />, { wrapper: frame(LILY) });
+    const chip = screen.getByText('folder/work/influencer/task-12/@a1b2c3d');
+    expect(chip.tagName).toBe('SPAN');
+    fireEvent.click(chip);
+    expect(onCite).not.toHaveBeenCalled();
+  });
+
   it('shows the same baseline with an absent or empty generated list', () => {
     const { container, rerender } = render(<UseCitations />, { wrapper: frame(LILY) });
     const baseline = container.innerHTML;

@@ -59,6 +59,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Gap
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.Work.Sessions
@@ -90,8 +91,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # session; out of her hands, ended as moved by the session; or the turn
   # stopped by its own node for its lease, the run left to the check.
   @nothing_left ~w(sunna_work_run_ended sunna_work_turn_moved brain_turn_lease_lost)a
-  # What an activity blocked for its runs says (sunna#106).
-  @out_of_runs "out of runs"
 
   # The steps no work line runs (sunna#161). A question is no step at all
   # (sunna#197), so nothing runs one (sunna#265).
@@ -114,20 +113,60 @@ defmodule Oneiroi.Sunna.Work.Loop do
   out it is opened again, with the note. The holder's loop checks at once.
   """
   def runs_back(household_id, task, act, note, %Actor{} = actor) do
-    with {:ok, a} <- queue_activity(household_id, task, act),
-         {:ok, resident_id} <- resident_holder(a),
-         {:ok, _} <-
-           Commands.work_dispatch(%Commands.ResetActivityRuns{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             act: act,
-             note: note
-           }),
+    with {:ok, a, command} <- runs_back_ok(household_id, task, act, note, actor),
+         {:ok, _} <- Commands.work_dispatch(command),
          :ok <- reopen_spent(household_id, task, a, note, actor) do
-      worker().enqueue_check(resident_id)
+      worker().enqueue_check(command.id)
       :ok
     end
+  end
+
+  @doc """
+  The give-back's one check (sunna/queue#22, sunna/work#7, #8), run by
+  `runs_back/5` before it writes and by the task's read for its caller,
+  with nothing written: `:ok` or the refusal.
+  """
+  def runs_back_check(household_id, task, act, %Actor{} = actor) do
+    with {:ok, _a, _command} <- runs_back_ok(household_id, task, act, "check", actor), do: :ok
+  end
+
+  # The activity, held by a resident, given back by a witness (the line's
+  # own decision, run on no state), and with runs to give back: some
+  # counted since it last moved, or a block for running out (sunna/work#8).
+  defp runs_back_ok(household_id, task, act, note, actor) do
+    with {:ok, a} <- queue_activity(household_id, task, act),
+         {:ok, resident_id} <- resident_holder(a),
+         command = %Commands.ResetActivityRuns{
+           actor: actor,
+           at: Clock.now(),
+           id: resident_id,
+           act: act,
+           note: note
+         },
+         :ok <- line_decides(command),
+         :ok <- runs_to_give(resident_id, a) do
+      {:ok, a, command}
+    end
+  end
+
+  defp line_decides(command) do
+    case Line.execute(%Line{}, command) do
+      {:error, _} = refused -> refused
+      _events -> :ok
+    end
+  end
+
+  defp runs_to_give(resident_id, a) do
+    runs = Map.get(Scope.resident(resident_id, fn -> Store.work_activity_runs() end), a.act_id, 0)
+
+    if runs > 0 or (a.status == "blocked" and Rules.out_of_runs?(a.reason)),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_runs_not_given_back, :sunna_work_runs_back_none,
+           named:
+             "#{a.act_id} has no runs counted since it last moved and is not blocked for running out: there are no runs to give back"
+         )}
   end
 
   defp queue_activity(household_id, task, act) do
@@ -151,10 +190,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Opened again only when running out is what blocked it: another block
   # is a person's, and theirs to clear.
+  # The give-back's own reopen, the one way a step blocked out of runs
+  # opens again (sunna/work#7).
   defp reopen_spent(household_id, task, %{status: "blocked", reason: reason} = a, note, actor)
        when is_binary(reason) do
-    if String.starts_with?(reason, @out_of_runs),
-      do: Queue.reopen(household_id, task, a.act_id, note, actor),
+    if Rules.out_of_runs?(reason),
+      do: Queue.reopen_given_back(household_id, task, a.act_id, note, actor),
       else: :ok
   end
 
@@ -1270,7 +1311,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       card.household,
       card.task,
       card.act,
-      "#{@out_of_runs}: #{bound} runs with nothing moving; your witness gives them back on its task",
+      "#{Rules.out_of_runs()}: #{bound} runs with nothing moving; your witness gives them back on its task",
       nil,
       Actor.new(:resident, resident_id)
     )

@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask, ReviewEntry } from '../../api/types';
@@ -55,7 +56,7 @@ export function Backlog({
   const { key: QUEUE, api: qa, space } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
-  // The viewer's reviews each card carries (client#182, sunna/queue#52): the house's queue alone has the route.
+  // The viewer's reviews each card carries (client#184, sunna/queue#52): the house's queue alone has the route.
   const reviewEntries = useQuery({ queryKey: [...QUEUE, 'reviews'], queryFn: qa.queueReviewEntries, enabled: space.kind === 'house', retry: false });
   const reviews = byTask(reviewEntries.data?.entries ?? []);
   const [entries, setEntries] = useState<Entries | null>(null);
@@ -186,7 +187,7 @@ export function Backlog({
           <h2 className={w.section}>Outside the backlog</h2>
           {outside.map((t) => (
             <div key={t.number} className={css.column} style={{ gap: 4 }}>
-              <TaskLink n={t.number} title={t.title} />
+              <TaskLink n={t.number} title={t.title} /><QueueCopy kind="task" target={t.number} />
               <Classification task={t} labels={q.labels} names={names} />
               <span className={w.meta}>
                 #{t.number} · {t.project} · {outsideWords(t)}
@@ -322,6 +323,7 @@ function Rows({
         <div className={css.column} style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <div className={w.backlogCardHead}>
             <TaskLink n={n} title={t?.title ?? `Task #${n}`} />
+            <QueueCopy kind="task" target={t ? n : null} />
             <ReviewButton entries={reviews.get(n) ?? []} />
           </div>
           {t && <Classification task={t} labels={labels} names={names}/>}
@@ -408,11 +410,11 @@ function byTask(entries: ReviewEntry[]): Map<number, ReviewEntry[]> {
 }
 
 /**
- * Where the card's Review button goes (client#182): for an entry the
+ * Where the card's Review button goes (client#184): for an entry the
  * document screen can display, that screen at the entry's revision, bound
  * to that activity, where its decision is submitted; for one read only on
  * its own page (another repository's pull request, an external page), the
- * very target its activity page's Review it opens, bound to that activity
+ * very target its activity page's Review › opens, bound to that activity
  * too, through the same function. Only an entry the server says is hers
  * to submit now gets a button (sunna/queue#52).
  */
@@ -439,7 +441,7 @@ function EntryLine({ e }: { e: ReviewEntry }) {
 }
 
 /**
- * A card's one Review button (client#182): shown only when one of the
+ * A card's one Review button (client#184): shown only when one of the
  * viewer's reviews on the task is hers to submit right now, by the
  * server's own check (sunna/queue#52), never a menu. With several, the
  * first in the task's layer order, the order the server gives them. A
@@ -617,7 +619,7 @@ function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map
       <h2 className={w.section}>Finished · newest first</h2>
       {finished.slice(0, count).map((f) => (
         <div key={`${f.kind}${f.number}`} className={w.finishedRow}>
-          <span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+          <QueueCopy kind="task" target={tasks.has(f.number) ? f.number : null} /><span className={w.finishedWhen}>{new Date(f.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
           <span>
             {`#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}${f.batch_deleted ? ' (deleted)' : ''}` : ''}`}
           </span>

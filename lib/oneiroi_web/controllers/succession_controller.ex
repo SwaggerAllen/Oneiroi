@@ -895,6 +895,11 @@ defmodule OneiroiWeb.SuccessionController do
                required: [:entries, :readers, :recipients, :round, :open],
                properties: %{
                  thread: %Schema{type: :boolean, description: "true: the step has a thread"},
+                 path: %Schema{
+                   type: :string,
+                   description: "The path of an opened workspace thread"
+                 },
+                 commit: %Schema{type: :string, description: "The workspace commit read"},
                  entries: %Schema{
                    type: :array,
                    items: %Reference{"$ref": "#/components/schemas/ThreadEntry"}

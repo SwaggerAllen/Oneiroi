@@ -10,12 +10,10 @@ defmodule Oneiroi.Seshat.Household.Work do
   """
 
   alias Oneiroi.Actor
-  alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Rounds
   alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace
-  alias Oneiroi.Seshat.Workspace.Space
   alias Oneiroi.Sunna
 
   @doc false
@@ -24,11 +22,15 @@ defmodule Oneiroi.Seshat.Household.Work do
   # tasks with something unread). With no `task`, the open tasks, and a
   # closed one only while something in its threads is unread.
   def threads(%Actor{} = actor, filter \\ %{}),
-    do: Workspace.reading(actor, :house, &threads_of(actor, &1, filter))
+    do:
+      Workspace.reading_list(
+        actor,
+        Map.get(filter, :space, :house),
+        &threads_of(actor, &1, filter)
+      )
 
   defp threads_of(actor, w, filter) do
-    with %Space{kind: :household} <- w,
-         {:ok, view} <- Workspace.read_view(w) do
+    Workspace.at_head(w, fn view, commit ->
       unread = Rounds.work_counted(actor, w, view)
 
       by_task =
@@ -44,14 +46,8 @@ defmodule Oneiroi.Seshat.Household.Work do
         |> Enum.map(&task_row(w.id, &1, Map.get(by_task, &1.number, [])))
         |> Enum.filter(&wanted?(&1, filter))
 
-      {:ok, %{tasks: tasks}}
-    else
-      %Space{} ->
-        {:error, Error.new(:seshat_workspace_off, :seshat_workspace_work_list_off)}
-
-      other ->
-        other
-    end
+      {:ok, %{tasks: tasks, commit: commit}}
+    end)
   end
 
   # The task threads and work document threads as a listing shows them,

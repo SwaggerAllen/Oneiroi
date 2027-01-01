@@ -22,7 +22,7 @@ const rowBase = {
 } as const;
 
 export const row = style(rowBase);
-export const rowButton = style({ ...rowBase, width: '100%', textAlign: 'left', font: `15px ${font.ui}`, cursor: 'pointer' });
+export const rowButton = style({ ...rowBase, flex: 1, minWidth: 0, border: 0, padding: 0, textDecoration: 'none', textAlign: 'left', font: `15px ${font.ui}`, cursor: 'pointer' });
 export const title = style({ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
 export const place = style({ color: vars.color.textMuted });
 export const when = style({ flex: 'none', font: `500 11px ${font.mono}`, color: vars.color.textMuted });

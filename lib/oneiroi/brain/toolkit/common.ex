@@ -87,10 +87,13 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   # one, "a chain cannot fork replace the head of the chain" (fixture run
   # 41240586421, turn 12).
   # A refusal that can name what failed says it first (sunna#121): the
-  # step, the document, what it lacks, before the rule it broke.
+  # step, the document, what it lacks, before the rule it broke. A named
+  # part its check gives as the whole reason (`whole: true`) is said
+  # alone: the kind's general rule after it would recite the rulebook
+  # (brain/toolkit#2), then its remedy, where it carries one.
   def text({:error, %{meaning: meaning, remedy: remedy} = e}) do
     if recorded_late?(e),
-      do: "Recorded: " <> sentence(meaning) <> " " <> sentence(upcase_first(remedy)),
+      do: "Recorded: " <> sentence(meaning) <> remedied(remedy),
       else: refused_text(e, meaning, remedy)
   end
 
@@ -108,19 +111,33 @@ defmodule Oneiroi.Brain.Toolkit.Common do
   def recorded_late?(_other), do: false
 
   defp refused_text(e, meaning, remedy) do
-    named =
+    details =
       case e do
-        %{details: details} when is_list(details) -> Keyword.get(details, :named)
-        _none -> nil
+        %{details: details} when is_list(details) -> details
+        _none -> []
       end
 
-    lead =
-      if is_binary(named),
-        do: sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning)),
-        else: sentence(meaning)
+    named = Keyword.get(details, :named)
 
-    not_done() <> lead <> " " <> sentence(upcase_first(remedy))
+    lead =
+      cond do
+        is_binary(named) and Keyword.get(details, :whole) == true ->
+          sentence(upcase_first(named))
+
+        is_binary(named) ->
+          sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning))
+
+        true ->
+          sentence(meaning)
+      end
+
+    not_done() <> lead <> remedied(remedy)
   end
+
+  # A refusal whose reason already says what to do carries no remedy
+  # (sunna/queue#45): nothing is said after it.
+  defp remedied(nil), do: ""
+  defp remedied(remedy), do: " " <> sentence(upcase_first(remedy))
 
   def sentence(text),
     do: if(String.ends_with?(text, [".", "?", "!"]), do: text, else: text <> ".")

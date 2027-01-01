@@ -427,6 +427,21 @@ defmodule Oneiroi.Sunna.LateWaitExamplesTest do
     completed = Enum.find_index(h, &(&1 == "completed"))
     assert last_clear < completed
     assert done == nil or last_clear < done
+
+    # sunna/queue#49 with #510: every row this wait's events wrote, the
+    # several rows of the clearing's reconciliation included, names its
+    # event and its place among that event's rows, and the task's read
+    # gives them in the order they happened.
+    rows = Reads.task(ctx.h, n).history
+    assert Enum.all?(rows, &(is_integer(&1.event_number) and is_integer(&1.ordinal)))
+    assert rows == Enum.sort_by(rows, &{&1.at, &1.event_number, &1.ordinal})
+    assert length(Enum.uniq_by(rows, &{&1.event_number, &1.ordinal})) == length(rows)
+
+    tail = Enum.drop(rows, last_clear)
+    keys = Enum.map(tail, &{&1.event_number, &1.ordinal})
+    assert keys == Enum.sort(keys)
+    assert Enum.map(tail, & &1.what) |> Enum.take(1) == ["no longer waits"]
+    assert List.last(Enum.map(tail, & &1.what)) == "completed"
   end
 
   test "22, 27 (sunna/queue#59): Stop waiting with a note records the note, then the completion, and nothing later completes it twice",

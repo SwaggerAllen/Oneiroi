@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { BookmarkRevocations } from '../chat/BookmarkRevocations';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -142,6 +143,7 @@ function Row({ b, inIndex }: { b: Bookmark; inIndex: boolean }) {
   const { push } = useNav();
   return (
     <div className={b.pinned_at ? css.cardHers : css.card}>
+      <CopyCitation kind="bookmark" target={b.number} />
       <p className={css.meta}>
         #{b.number} · {day(b.anchor_at)} · {spanWords(b.turns_back).toUpperCase()}
         {b.pinned_at ? ` · PINNED BY ${who(b.pinned_by?.kind, name).toUpperCase()}` : ''}
@@ -210,6 +212,7 @@ export function BookmarkPage({ number, onBack }: { number: number; onBack: () =>
     <ScrollArea label={`Bookmark ${number}`}>
       <div className={css.page}>
         <PageHead title={`Bookmark ${number}`} onBack={onBack} />
+        {b && <CopyCitation header kind="bookmark" target={b.number} />}
         {one.isPending && <p className={css.note}>Reading…</p>}
         {one.error && <p className={css.note}>This bookmark couldn't be read here.</p>}
         {b && (

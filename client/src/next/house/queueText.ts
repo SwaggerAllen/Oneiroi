@@ -712,54 +712,6 @@ export function backfillLine(s: { day: string; pass: string; turn: number; to: s
 }
 
 
-/** What a move on the task page allows, or why not (sunna#131, #132). */
-export type Verdict = { ok: true } | { ok: false; why: string };
-
-type Placed = { act_id: string; status: string; awaiting_merge?: boolean; reopen_refused?: string | null };
-
-const finishedOrDecided = (a: Placed) => a.status === 'done' || a.status === 'skipped' || a.awaiting_merge === true;
-const layerOf = (layers: Placed[][], id: string) => layers.findIndex((l) => l.some((x) => x.act_id === id));
-const pastWords = (ids: string[], id: string) => `${ids.join(', ')} after ${id} ${ids.length === 1 ? 'has' : 'have'} finished or been decided`;
-
-/** The activities in later layers that finished or were decided (sunna#132): what a reopen or a move cannot pass. */
-export function movedPast(layers: Placed[][], id: string): string[] {
-  const at = layerOf(layers, id);
-  return at < 0 ? [] : layers.slice(at + 1).flat().filter(finishedOrDecided).map((x) => x.act_id);
-}
-
-/** What a reopen or a move sends back to waiting: later work taken, blocked or failed. */
-export function returnedAfter(layers: Placed[][], id: string): string[] {
-  const at = layerOf(layers, id);
-  return at < 0 ? [] : layers.slice(at + 1).flat().filter((x) => ['active', 'blocked', 'failed'].includes(x.status)).map((x) => x.act_id);
-}
-
-/** Whether a done or skipped activity reopens (sunna#116, #132, sunna/queue#33): its plugin allows it, as the server reads it, and nothing after it has finished or been decided. */
-export function reopenVerdict(layers: Placed[][], id: string): Verdict {
-  const why = layers.flat().find((x) => x.act_id === id)?.reopen_refused;
-  if (why) return { ok: false, why: `${id} cannot be reopened: ${why}` };
-  const past = movedPast(layers, id);
-  return past.length ? { ok: false, why: pastWords(past, id) } : { ok: true };
-}
-
-/** Whether an activity moves to a layer of its own (sunna#131), naming the check that refuses it, as the server does. */
-export function ownLayerVerdict(layers: Placed[][], id: string, taskOpen: boolean): Verdict {
-  const at = layerOf(layers, id);
-  const a = at < 0 ? undefined : layers[at].find((x) => x.act_id === id);
-  if (!a) return { ok: false, why: `there is no ${id} on the task` };
-  if (!taskOpen) return { ok: false, why: 'the task is not open' };
-  if (a.status === 'done') return { ok: false, why: `${id} is done; running finished work again is a reopen first` };
-  if (layers[at].length === 1) return { ok: false, why: `${id} is alone in its layer already` };
-  const past = movedPast(layers, id);
-  if (past.length) return { ok: false, why: pastWords(past, id) };
-  return { ok: true };
-}
-
-/** The confirm a move that sends later work back says first (sunna#131, #132). */
-export function laterWorkWords(layers: Placed[][], id: string): string {
-  const back = returnedAfter(layers, id);
-  return back.length ? `Later work returns to waiting: ${back.join(', ')}.` : 'Later work returns to waiting.';
-}
-
 // ---- a merge's review and its pull request (sunna#139–#142) ----
 
 /**
@@ -891,11 +843,6 @@ export function questionsBeside(questions: QueueQuestion[], actId: string): Queu
   return questions.filter((q) => q.asks === actId);
 }
 
-/** A step's own open questions: while any is, its finish, skip, promote and review decisions wait (sunna#197). */
-export function openQuestionsOn(questions: QueueQuestion[], actId: string): QueueQuestion[] {
-  return questions.filter((q) => q.asks === actId && q.status === 'open');
-}
-
 /** A question by its citation, or by an old question activity's id it keeps as an alias. */
 export function questionBy(questions: QueueQuestion[], id: string): QueueQuestion | undefined {
   return questions.find((q) => q.citation === id) ?? questions.find((q) => q.alias === id);
@@ -931,19 +878,6 @@ export function questionState(q: QueueQuestion, names: Names): string {
 export function questionLine(q: QueueQuestion, names: Names): string {
   const routed = q.routed ? ` — passed on by ${nameOf(names, q.routed.from)}: ${q.routed.note ?? ''}` : '';
   return `${q.citation} to ${nameOf(names, q.answerer)}: ${decisionWords(q)}${routed} — ${questionState(q, names)}`;
-}
-
-/** What a step's own open questions hold (sunna#197), naming each by citation and the three ways it ends; null with none open. */
-export function heldByQuestions(open: QueueQuestion[], names: Names): string | null {
-  if (open.length === 0) return null;
-  const each = open.map((q) => `${q.citation} (${nameOf(names, q.answerer)} answers it)`).join(', ');
-  return `Its close waits on ${each}: Finish, Skip, Promote and its decisions wait until ${open.length === 1 ? 'it is' : 'each is'} answered, or withdrawn or superseded by its asker, the task's owner or a witness.`;
-}
-
-/** Whether the viewer may withdraw or supersede a question (sunna#197): its asker (her coder's counting as hers), the task's owner or a witness. */
-export function mayCloseQuestion(q: Pick<QueueQuestion, 'asker'>, owner: string, me: string): boolean {
-  const hers = me.startsWith('resident:') ? `coder:${me.slice('resident:'.length)}` : null;
-  return me.startsWith('witness:') || me === owner || (q.asker !== null && (me === q.asker || hers === q.asker));
 }
 
 /** The statuses Work's Questions filters by (sunna#197): never skipped. */
@@ -987,18 +921,6 @@ export function preferredAnswerer(holder: string, owner: string, members: { assi
   if (residents.has(hers)) return hers;
   if (residents.has(owner)) return owner;
   return '';
-}
-
-/**
- * Whether a question may be asked beside a step (sunna#157, #197), as the
- * server checks it: the step sits in the task's open layer, and
- * the asker holds it (her coder's counting as hers), owns the task
- * or is a witness.
- */
-export function mayAsk(a: { type: string; layer: number; assignee: string }, task: { status: string; owner: string; open_layer: number | null }, me: string): boolean {
-  if (task.status !== 'open' || a.type === 'question' || a.layer !== task.open_layer) return false;
-  const hers = me.startsWith('resident:') ? `coder:${me.slice('resident:'.length)}` : null;
-  return me.startsWith('witness:') || me === task.owner || me === a.assignee || hers === a.assignee;
 }
 
 /** A task's lineage in words (sunna#152, #156): its frozen proposal, its successor documents, where it was found. */
@@ -1171,7 +1093,7 @@ export function noteWords({ narrowed, stepFiltered, arranger, person, project, l
 /** Two spellings of one commit: one a prefix of the other, neither empty. */
 export const sameCommit = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
 
-/** What an entry opens, in words (client#182): its pull request, the document, or nothing attached. */
+/** What an entry opens, in words (client#184): its pull request, the document, or nothing attached. */
 export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string {
   const pr = e.artifact?.match(/:pr\/(\d+)/);
   if (pr) return `PR #${pr[1]}`;
@@ -1179,7 +1101,7 @@ export function reviewTarget(e: Pick<ReviewEntry, 'artifact' | 'slot'>): string 
   return e.slot ? `nothing attached to ${e.slot}` : 'nothing attached';
 }
 
-/** An entry's line and its accessible name (client#182): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
+/** An entry's line and its accessible name (client#184): `197.4 · the document @ abc1234`, `Review 197.4: the document at abc1234`. */
 export function reviewWords(e: Pick<ReviewEntry, 'act' | 'artifact' | 'slot' | 'revision'>): { label: string; name: string } {
   const target = reviewTarget(e);
   const sha = e.revision ? e.revision.slice(0, 7) : null;

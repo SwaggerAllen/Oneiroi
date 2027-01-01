@@ -114,7 +114,7 @@ describe('notices', () => {
     expect(houseKeys(n('household-reacts'))).toEqual(keys);
   });
 
-  // Work's tabs (client#33 to #36): pushed, never polled.
+  // Work's tabs (client#33 to #35, client#85): pushed, never polled.
   it("reads Work's Chat and unread again on a thread written, and its Questions, Records and task counts on a queue notice", () => {
     const covers = (keys: unknown[][], key: unknown[]) => keys.some((k) => k.every((x, i) => x === key[i]));
     const thread = houseKeys(n('threads-h1'));

@@ -520,7 +520,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   (sunna#147, nil while open), what it waits on and the tasks waiting on
   it (sunna#144), its questions in asking order, each beside its asking
   step and never in the layers (sunna#197), and how many are open
-  (client#36). Nil when none, and for a number no task could have, larger
+  (client#85). Nil when none, and for a number no task could have, larger
   than a task's number column holds (seshat/turns#4): the words of a post
   name such numbers, and the lookup would fail after the post was saved.
   """
@@ -545,7 +545,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             Repo.all(
               from(h in S.History,
                 where: h.household_id == ^household_id and h.task == ^number,
-                order_by: [h.at, h.id]
+                order_by: [h.at, h.event_number, h.ordinal, h.id]
               )
             )
 
@@ -587,7 +587,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
             waiting_tasks: waiting_tasks,
             # Its questions, each on its asking step, in asking order
-            # (sunna#197), and how many are open (client#36).
+            # (sunna#197), and how many are open (client#85).
             questions: Enum.map(questions, &question_view/1),
             open_questions: Enum.count(questions, &(&1.status == "open")),
             # What each activity's plugin suggests after it, advice only:
@@ -1177,11 +1177,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
       answered = answered_at(household_id, rows)
       listens = open_listens(household_id, rows)
       rests = rests(household_id, rows)
+      names = Map.new(members(household_id), &{&1.assignee, &1.name})
 
       rows
       |> Enum.map(fn {a, t} ->
         a
         |> card(Backlog.board_classified(t, labels), Map.get(waits, a.task, []), taken[a.act_id])
+        |> Map.update(:mark, nil, &marker_named(&1, names))
         |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:listen, listens[a.act_id])
         |> Map.put(:rest, rests[a.act_id])
@@ -1813,6 +1815,13 @@ defmodule Oneiroi.Sunna.Queue.Reads do
         into: %{},
         do: {t, %{entry: i, batch_place: if(e.kind == "batch", do: j), open: e.open}}
   end
+
+  # The mark's marker by her name beside her id, for the words a hold
+  # says (`WorkDecision.step_hold/1`), as a refusal says them.
+  defp marker_named(%{"marker" => marker} = m, names) when is_binary(marker),
+    do: Map.put(m, "marker_name", Map.get(names, marker, marker))
+
+  defp marker_named(m, _names), do: m
 
   defp placed(c, places) do
     o = Map.get(places, c.task, %{entry: nil, batch_place: nil, open: false})

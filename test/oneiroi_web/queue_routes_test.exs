@@ -882,6 +882,27 @@ defmodule OneiroiWeb.QueueRoutesTest do
     # The legacy spelling is stored in its full form (sunna#212).
     assert %{artifact: "github/SwaggerAllen/Oneiroi:pr/77"} = named.("PR review")
 
+    expected = %{"scope" => "github/SwaggerAllen/Oneiroi", "kind" => "pr", "ref" => "77"}
+    page = ctx.conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
+    step = page["layers"] |> List.flatten() |> Enum.find(&(&1["act_id"] == review))
+    assert step["artifact_target"] == expected
+
+    rows = ctx.conn |> get("/v1/household/queue/records", %{task: n}) |> json_response(200)
+    assert_schema(rows, "QueueRecords", OneiroiWeb.ApiSpec.spec())
+
+    targets =
+      get_in(rows, [
+        "tasks",
+        Access.all(),
+        "groups",
+        Access.all(),
+        "records",
+        Access.all(),
+        "target"
+      ])
+
+    assert expected in List.flatten(targets)
+
     # The same pull request in its other spellings is one target: nothing new.
     before = Oneiroi.Sunna.queue_task(h, n)
 
@@ -979,7 +1000,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # Task #50: what Work's tabs read. Questions by type and task, oldest
   # first, answered apart (client#34); Records by slot with the picker
   # and the assignee filter (client#35); the waiting view's two groups
-  # (sunna#191); a task page's counts (client#36). Each answer held to its
+  # (sunna#191); a task page's counts (client#85). Each answer held to its
   # schema.
   test "Work's tabs: questions, records, the waiting view's groups and the task's counts",
        ctx do
@@ -1052,7 +1073,12 @@ defmodule OneiroiWeb.QueueRoutesTest do
                    %{
                      "group" => "proposal",
                      "records" => [
-                       %{"key" => "lily:design/w.md", "matched_by" => [^lily], "superseded" => []}
+                       %{
+                         "key" => "lily:design/w.md",
+                         "matched_by" => [^lily],
+                         "superseded" => [],
+                         "target" => %{"scope" => "lily", "kind" => "design", "ref" => "w.md"}
+                       }
                      ]
                    }
                  ]

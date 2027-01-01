@@ -191,9 +191,28 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
 
   defp reconcile(_, _, %{state: "running"}), do: :ok
   defp reconcile(t, a, %{state: "cut"} = r), do: claim(t, a, r, @job, "Retry after #{r.run_id}")
-  defp reconcile(_, %{status: status}, %{state: status}), do: :ok
 
-  defp reconcile(t, a, r) do
+  # A step put back to waiting after its run ended (a reopen, a review's
+  # return, or an earlier step's reopen, sunna/queue#47) starts again
+  # under a new run, never moved again by the run that ended
+  # (sunna/checkins#14): one that failed or was blocked, or the
+  # platform's, which takes no turn, done or skipped.
+  defp reconcile(t, %{view: "ready"} = a, %{state: state} = r)
+       when state in ["failed", "blocked"],
+       do: claim(t, a, r, @job, "Again after #{r.run_id}")
+
+  defp reconcile(t, %{view: "ready"} = a, %{state: state, turn: nil} = r)
+       when state in ["done", "thread", "skipped"] do
+    if platform?(a),
+      do: claim(t, a, r, @job, "Again after #{r.run_id}"),
+      else: moved_by_run(t, a, r)
+  end
+
+  defp reconcile(_, %{status: status}, %{state: status}), do: :ok
+  defp reconcile(t, a, r), do: moved_by_run(t, a, r)
+
+  # The step moved as its live run ended.
+  defp moved_by_run(t, a, r) do
     note = "#{Work.checkin_run_describe(r)} #{r.reason}"
 
     case r.state do
@@ -372,24 +391,50 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
-  defp manual_move(%{task: %{status: status}}, _) when status != "open",
+  @doc """
+  What `manual/2` checks before it ends a run or moves the task
+  (sunna/queue#22), with nothing written: `:ok` when the move would go on
+  to the task's own check, else the refusal it would give.
+  """
+  def manual_check(h, c) do
+    if Oneiroi.Commanded.Middleware.Actor.problems(c) == [],
+      do: manual_ok(Queue.task(h, c.task), c),
+      else: refused("A decision needs a note")
+  end
+
+  # One check for the press and the read (sunna/queue#22); the move's own
+  # refusal comes before any run is ended (sunna/queue#42).
+  defp manual_ok(%{task: %{status: status}}, _) when status != "open",
     do: refused("The task is closed")
 
-  # The move's own refusal comes before any run is ended (sunna/queue#42).
+  defp manual_ok(_page, %C.DropTask{} = c), do: Commands.task_refusal(c)
+
+  defp manual_ok(page, c) do
+    case Enum.find(List.flatten(page.layers), &(&1.act_id == c.act)) do
+      nil -> refused("Name a step of this task")
+      a -> run_ok(if(one_turn?(a), do: latest(c.id, a)), c)
+    end
+  end
+
+  defp run_ok(%{state: state}, c) when state in ["running", "claimed"],
+    do: Commands.task_refusal(c)
+
+  defp run_ok(%{state: state}, _) when state in ["completed", "done", "thread", "skipped"],
+    do: refused("This step has finished")
+
+  defp run_ok(_run, _c), do: :ok
+
   defp manual_move(page, %C.DropTask{} = c) do
-    with :ok <- Commands.task_refusal(c),
+    with :ok <- manual_ok(page, c),
          :ok <- stop_unstarted(page, "blocked", c.note),
          {:ok, _} <- Queue.dispatch_move(c),
          do: :ok
   end
 
   defp manual_move(page, c) do
-    case Enum.find(List.flatten(page.layers), &(&1.act_id == c.act)) do
-      nil ->
-        refused("Name a step of this task")
-
-      a ->
-        manual_then_advance(a, c)
+    with :ok <- manual_ok(page, c) do
+      a = Enum.find(List.flatten(page.layers), &(&1.act_id == c.act))
+      manual_then_advance(a, c)
     end
   end
 
@@ -435,15 +480,49 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
        )}
   end
 
-  defp retry_step(%{status: "dropped"} = t, _, _, _, _),
-    do: refused(t.note || "The task was dropped")
+  @doc """
+  What a retry checks before it claims a run or reopens the step
+  (sunna/queue#22), with nothing written: `:ok` for a run it would claim,
+  `:line` for a step it reopens as the queue does (whose own check the
+  caller runs), or the refusal `retry/6` would give.
+  """
+  def retry_check(h, n, act, note, actor) do
+    page = Queue.task(h, n)
+    a = page && Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
-  defp retry_step(_, nil, _, _, _), do: refused("Unknown step")
+    case page && retry_ok(page.task, a, note, actor, nil) do
+      {:ok, _r} -> :ok
+      :line -> :line
+      nil -> refused("Unknown step")
+      refused -> refused
+    end
+  end
 
   defp retry_step(t, a, note, actor, expected) do
-    if one_turn?(a),
-      do: retry_run(t, a, latest(t.household_id, a), note, actor, expected),
-      else: reopen_on_line(t, a, note, actor)
+    case retry_ok(t, a, note, actor, expected) do
+      {:ok, r} -> claim(t, a, r, actor, "Retry #{r.run_id}: #{note}")
+      :line -> reopen_on_line(t, a, note, actor)
+      refused -> refused
+    end
+  end
+
+  defp retry_ok(%{status: "dropped"} = t, _, _, _, _),
+    do: refused(t.note || "The task was dropped")
+
+  defp retry_ok(_, nil, _, _, _), do: refused("Unknown step")
+
+  # A finished step is put back only past the one check its Reopen and a
+  # review's return ask too (sunna/queue#47), in its words, before its run
+  # is judged: a done or skipped check-in reply is refused whether or not
+  # a run of it can be read, naming the run where one can. One its plugin lets reopen reopens as the
+  # queue reopens it; a failed or blocked one reads its last run.
+  defp retry_ok(t, a, note, actor, expected) do
+    cond do
+      refused = Rules.gates_reopen_refusal(a) -> {:error, finished_by(refused, t, a)}
+      is_nil(expected) and a.status in ["done", "skipped"] -> :line
+      one_turn?(a) -> retry_run(t, a, latest(t.household_id, a), note, actor, expected)
+      true -> :line
+    end
   end
 
   defp retry_run(_t, a, nil, _note, _actor, expected), do: unreadable(expected || a.act_id)
@@ -460,29 +539,29 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
       not retry_note?(note) ->
         refused("A retry needs a note")
 
-      a.status in ["done", "skipped"] ->
-        reopen_refused(a, r)
-
       a.status not in ["failed", "blocked"] ->
         Work.checkin_run_refuse(r)
 
       true ->
-        claim(t, a, r, actor, "Retry #{r.run_id}: #{note}")
+        {:ok, r}
     end
   end
 
-  # A done or skipped step whose plugin refuses a reopen refuses it,
-  # naming the run that finished it (sunna/checkins#5).
-  defp reopen_refused(a, r) do
-    case manifest(a) do
-      %{returns: %{reopen: {:refused, words}}} ->
-        {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_checkin_reopen_refused,
-           named: "#{String.capitalize(words)}: #{Work.checkin_run_describe(r)}"
-         )}
+  # The one check's words, then the run that finished the step where one
+  # can be read (sunna/checkins#5): a reply with no run, as in a task
+  # opened by hand, says the check's words alone.
+  defp finished_by(e, t, a) do
+    case one_turn?(a) && latest(t.household_id, a) do
+      %{} = r ->
+        named = Keyword.fetch!(e.details, :named)
 
-      _ ->
-        Work.checkin_run_refuse(r)
+        %{
+          e
+          | details: Keyword.put(e.details, :named, "#{named}: #{Work.checkin_run_describe(r)}")
+        }
+
+      _none ->
+        e
     end
   end
 

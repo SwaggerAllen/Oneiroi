@@ -474,7 +474,7 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
       %{task: %{mark: %{} = m}} ->
         {:error,
          Sunna.Error.new(:sunna_queue_invalid, :sunna_queue_marked,
-           named: "Questionable — #{m["marker"]} asked #{m["question"]}"
+           named: Sunna.queue_said(h, "Questionable — #{m["marker"]} asked #{m["question"]}")
          )}
 
       _ ->

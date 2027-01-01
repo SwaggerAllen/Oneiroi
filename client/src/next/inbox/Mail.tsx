@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
@@ -108,6 +109,7 @@ export function MailThreadCard({ thread, all, open: startOpen = false, classify 
                 {l.meant_for !== null ? ` (${l.meant_for})` : ''} · {when(l.sent_at)}
                 {l.noticed_as !== null ? ` · ${noticedLine(l.noticed_as)}` : ''}
               </p>
+              <CopyCitation kind="letter" target={l.number} />
               {l.text === null ? (
                 <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p>
               ) : (
@@ -201,6 +203,7 @@ function Outside({
                 <Message key={`m${e.message.number}`} message={e.message} blocked={blocked.has(`${e.message.platform}:${e.message.sender}`)} />
               ) : (
                 <div key={`r${e.reply.number}`} className={`${css.thread} ${css.hers}`}>
+                  <CopyCitation kind="reply_draft" target={e.reply.number} />
                   <p className={css.meta}>
                     {name}'s reply #{e.reply.number} · {e.reply.state}
                     {e.reply.url ? ' · ' : ''}
@@ -235,7 +238,7 @@ function Message({ message: m, blocked }: { message: CorrespondenceMessage; bloc
   if (m.state === 'blocked')
     return (
       <p className={css.meta}>
-        #{m.number} · {m.platform} · from {m.sender} · {when(m.sent_at)} · blocked, not kept
+        #{m.number} · {m.platform} · from {m.sender} · {when(m.sent_at)} · blocked, not kept <CopyCitation kind="message" target={m.number} />
       </p>
     );
   return (
@@ -244,6 +247,7 @@ function Message({ message: m, blocked }: { message: CorrespondenceMessage; bloc
         #{m.number} · {m.platform} · from {from} · {when(m.sent_at)} · {m.read_at ? 'read' : 'unread'}
         {m.verified ? '' : ' · sender not verified'}
       </p>
+      <CopyCitation kind="message" target={m.number} />
       {m.subject && <p className={css.text} style={{ fontWeight: 600 }}>{m.subject}</p>}
       <details>
         <summary className={css.summary}>{firstLine(m.text ?? '')}</summary>

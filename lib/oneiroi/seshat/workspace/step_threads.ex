@@ -102,19 +102,25 @@ defmodule Oneiroi.Seshat.Workspace.StepThreads do
   number. A platform line is
   `event`; an earlier remark, pass or turn its own kind (`withheld` for an
   old turn whose words were kept out); a reply since is a `remark`, or a
-  `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the
-  workspace or the thread is not there.
+  `turn` when it was sent to one resident, its event `Replied`. Under no member: empty entries when the
+  workspace or the thread is not there. The read names its path and commit only for an existing workspace thread (janus/workspace#4).
   """
-  @spec entries(String.t(), String.t()) :: [map()]
+  @spec entries(String.t(), String.t()) :: map()
   def entries(workspace_id, step) do
     with :ok <- step_ok(step),
          %Space{state: state} = w when state != "removed" <-
            Space.succession(workspace_id),
-         {:ok, view} <- Files.view(w),
-         {:ok, t} <- Files.load_thread(view, path(step)) do
-      t.replies |> Enum.map(&shape/1) |> Enum.sort_by(& &1.seq)
+         {:ok, result} <- Files.at_head(w, &read_step(&1, &2, path(step))) do
+      result
     else
-      _none -> []
+      _none -> %{entries: []}
+    end
+  end
+
+  defp read_step(view, commit, thread) do
+    with {:ok, t} <- Files.load_thread(view, thread) do
+      entries = t.replies |> Enum.map(&shape/1) |> Enum.sort_by(& &1.seq)
+      {:ok, %{entries: entries, path: thread, commit: commit}}
     end
   end
 

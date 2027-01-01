@@ -122,6 +122,12 @@ defmodule Oneiroi.Sunna.Rules do
   @doc "See `QueueRules.opening/2`."
   defexport(opening(c, n), span: false, do: QueueRules.opening(c, n))
 
+  @doc "See `QueueRules.out_of_runs/0`."
+  defexport(out_of_runs, span: false, do: QueueRules.out_of_runs())
+
+  @doc "See `QueueRules.out_of_runs?/1`."
+  defexport(out_of_runs?(reason), span: false, do: QueueRules.out_of_runs?(reason))
+
   @doc "See `QueueRules.pr_citation?/1`."
   defexport(pr_citation?(citation), span: false, do: QueueRules.pr_citation?(citation))
 
@@ -379,6 +385,9 @@ defmodule Oneiroi.Sunna.Rules do
 
   @doc "See `Gates.reopen_refused/1`."
   defexport(gates_reopen_refused(act), span: false, do: Gates.reopen_refused(act))
+
+  @doc "See `Gates.reopen_refusal/1`."
+  defexport(gates_reopen_refusal(act), span: false, do: Gates.reopen_refusal(act))
 
   @doc "See `Gates.drop_words/1`."
   defexport(gates_drop_words(act), span: false, do: Gates.drop_words(act))

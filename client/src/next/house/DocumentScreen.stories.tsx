@@ -3,7 +3,7 @@ import { LONG, me } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { AddToTask, DocumentScreen, ThreadSheet } from './DocumentScreen';
-import { boundDocContext, docContext, overview, queueApi, reviewBinding, reviewHold, thread, weekAt, weekDoc } from './storyData';
+import { boundDocContext, docContext, overview, queueApi, reviewBinding, reviewHold, thread, weekAt, weekDoc, heldReviewContext, noListContext } from './storyData';
 
 // The one document screen: a document at its pin, its tasks, its thread
 // bar and the review open for you.
@@ -19,6 +19,9 @@ export const UnderReview: Story = { parameters: env({ subject: HOUSE, api }) };
 export const MergeHeld: Story = {
   parameters: env({ subject: HOUSE, api: { ...api, documentContext: { ...docContext, review: docContext.review && { ...docContext.review, action: 'merge', artifact: 'github:pr/201', merge_gate: 'Waiting on a resident review by someone other than Lily.' } } } }),
 };
+// Its review controls are the read's list (client#53): held by an open question, and a read with no list.
+export const ReviewHeld: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: heldReviewContext } }) };
+export const ReviewNoList: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: noListContext } }) };
 export const InNoTask: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: { ...docContext, tasks: [], review: null, house: null } } }) };
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: PENDING, householdRead: PENDING } }) };
 export const Unreadable: Story = { parameters: env({ subject: HOUSE, api: { ...api, householdRead: fail(404, 'No such record.') } }) };

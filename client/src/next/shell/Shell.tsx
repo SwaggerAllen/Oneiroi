@@ -6,6 +6,7 @@ import { useShell } from '../state/store';
 import { stackOf, topOf, useLastTab, useNav, useNavMemory, usePlace, useStack } from '../state/nav';
 import { subjectBase, useSubject } from '../state/resident';
 import { elsewhere, useUnread } from './unread';
+import { CopyAnnouncements } from './CopyCitation';
 import { Header } from './Header';
 import { usePushSlide, useTabDissolve } from './motion';
 import { OfflineBar } from './OfflineBar';
@@ -46,7 +47,11 @@ function pageOf(place: ReturnType<typeof usePlace>): { page: SettingsSection | n
  * the address. The tab open is the address's, or under a page the tab the
  * workspace was last on; each other tab shows where it was left.
  */
-export function Shell({ residentId, residentName, waiting, failing = false, onReconnect, renderTab, house = false }: ShellProps) {
+export function Shell(props: ShellProps) {
+  return <CopyAnnouncements><Workspace {...props} /></CopyAnnouncements>;
+}
+
+function Workspace({ residentId, residentName, waiting, failing = false, onReconnect, renderTab, house = false }: ShellProps) {
   const unread = useUnread().counts;
   const subject = useSubject();
   const base = subjectBase(subject);
