@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QueueTaskPage } from '../../api/types';
+import type { QueueAction, QueueTaskPage } from '../../api/types';
 import { installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { useNavMemory } from '../state/nav';
@@ -9,8 +9,8 @@ import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
-import { askerWords, decisionWords, heldByQuestions, historyOfQuestion, lineageLines, leanWords, mayAsk, mayCloseQuestion, openQuestionsOn, preferredAnswerer, questionBy, questionLine, questionsBeside, questionsByStep, stepStatus, stepWords, workLayers } from './queueText';
-import { activity, overview, question, questionRead, questions, queueApi, taskPageQuestions } from './storyData';
+import { askerWords, decisionWords, historyOfQuestion, lineageLines, leanWords, preferredAnswerer, questionBy, questionLine, questionsBeside, questionsByStep, stepStatus, stepWords, workLayers } from './queueText';
+import { activity, can, cannot, closeWaits, overview, question, questionRead, questions, queueApi, taskPageQuestions } from './storyData';
 
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
@@ -89,9 +89,6 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     expect(askerWords(bare, names)).toBe('not recorded');
     expect(askerWords(lq(), names)).toBe("Lily's coder");
     expect(questionLine(bare, names)).toBe('23.7/q1 to Andrew: decision not recorded — open, with Andrew');
-    // Nobody recorded as its asker: only the owner or a witness may close it.
-    expect(mayCloseQuestion(bare, 'resident:scarlett', 'resident:lily')).toBe(false);
-    expect(mayCloseQuestion(bare, 'resident:scarlett', 'witness:andrew')).toBe(true);
   });
 
   it("reads its history from its asking step's lines that name it by citation, never a longer one's", () => {
@@ -100,44 +97,29 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     expect(historyOfQuestion(rows, lq()).map((h) => h.what)).toEqual(['23.7/q1 asked', '23.7/q1 routed to witness:andrew']);
   });
 
-  it('is asked by the step holder (her coder counting as hers), the owner or a witness, in the open layer only', () => {
-    const step = { act_id: '23.7', type: 'implement', layer: 6, assignee: 'coder:lily' };
-    const task = { status: 'open', owner: 'resident:scarlett', open_layer: 6 };
-    expect(mayAsk(step, task, 'resident:lily')).toBe(true);
-    expect(mayAsk(step, task, 'witness:andrew')).toBe(true);
-    expect(mayAsk(step, task, 'resident:scarlett')).toBe(true);
-    expect(mayAsk(step, task, 'resident:other')).toBe(false);
-    expect(mayAsk({ ...step, layer: 7 }, task, 'resident:lily')).toBe(false);
-  });
-
-  it('is withdrawn or superseded by its asker (her coder counting as hers), the owner or a witness', () => {
-    const q = lq();
-    expect(mayCloseQuestion(q, 'resident:scarlett', 'resident:lily')).toBe(true);
-    expect(mayCloseQuestion(q, 'resident:scarlett', 'resident:scarlett')).toBe(true);
-    expect(mayCloseQuestion(q, 'resident:scarlett', 'witness:andrew')).toBe(true);
-    expect(mayCloseQuestion(q, 'resident:scarlett', 'resident:other')).toBe(false);
-  });
-
   it('asks with an answerer, the decision and a required lean, a subject and discussion optional', () => {
     const onAsk = vi.fn();
     render(<AskQuestion members={members} busy={false} onAsk={onAsk} />);
-    const button = screen.getByRole('button', { name: 'Ask' }) as HTMLButtonElement;
+    // Its confirm says what is missing first (client#53).
+    expect(screen.getByRole('button', { name: 'Choose who answers first' }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('What the decision will be if nobody answers. Required.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Who answers'), { target: { value: 'witness:andrew' } });
     fireEvent.change(screen.getByLabelText('The exact decision needed'), { target: { value: 'Keep the name?' } });
     // No lean, no question: "no lean" is not a value.
-    expect(button.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Give your lean first' }));
     fireEvent.change(screen.getByLabelText('Your lean'), { target: { value: '   ' } });
-    expect(button.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Give your lean first' })).toBeTruthy();
+    expect(onAsk).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Your lean'), { target: { value: ' Keep it. ' } });
-    expect(button.disabled).toBe(false);
+    const button = screen.getByRole('button', { name: 'Ask' });
+    expect(button.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(button);
     expect(onAsk).toHaveBeenLastCalledWith({ answerer: 'witness:andrew', decision: 'Keep the name?', lean: 'Keep it.' });
     fireEvent.change(screen.getByLabelText('The exact decision needed'), { target: { value: 'Rename it?' } });
     fireEvent.change(screen.getByLabelText('Your lean'), { target: { value: 'No.' } });
     fireEvent.change(screen.getByLabelText("Subject (a document's citation, optional)"), { target: { value: 'lily:doc/x.md@abc' } });
     fireEvent.change(screen.getByLabelText("Discussion (a thread's citation, optional)"), { target: { value: 'threads/work-task-23' } });
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
     expect(onAsk).toHaveBeenLastCalledWith({ answerer: 'witness:andrew', decision: 'Rename it?', lean: 'No.', subject: 'lily:doc/x.md@abc', discussion: 'threads/work-task-23' });
   });
 
@@ -146,8 +128,10 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
     const onAnswerChange = vi.fn();
     const props = { answerer: 'Andrew', mine: true, busy: false, onAnswerChange, onAnswer };
     const { rerender } = render(<AnswerQuestion {...props} answer="" />);
-    const button = screen.getByRole('button', { name: 'Answer' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    const button = screen.getByRole('button', { name: 'Write the answer first' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
+    expect(onAnswer).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'Yes' } });
     expect(onAnswerChange).toHaveBeenCalledWith('Yes');
     rerender(<AnswerQuestion {...props} answer="  Yes; no documents change. " />);
@@ -182,10 +166,9 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
       const onPass = vi.fn();
       const props = { answerer: 'Lily', mine: true, busy: false, answer: '', onAnswerChange: vi.fn(), onAnswer: vi.fn(), onPass };
       const { rerender } = render(<AnswerQuestion {...props} witnesses={[house[0]]} />);
-      const pass = screen.getByRole('button', { name: 'Pass to Andrew' }) as HTMLButtonElement;
-      expect(pass.disabled).toBe(true);
+      expect(screen.getByRole('button', { name: 'Say why first' }).getAttribute('aria-disabled')).toBe('true');
       fireEvent.change(screen.getByLabelText('Why it is his decision, and what you recommend'), { target: { value: ' His call; I recommend yes. ' } });
-      fireEvent.click(pass);
+      fireEvent.click(screen.getByRole('button', { name: 'Pass to Andrew' }));
       expect(onPass).toHaveBeenCalledWith('witness:andrew', 'His call; I recommend yes.');
 
       const two = [house[0], { assignee: 'witness:beth', name: 'Beth', kind: 'witness' }];
@@ -218,46 +201,41 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
   });
 });
 
-describe("a step's close waits for its own open questions (sunna#197)", () => {
-  it('names each open question of its own and the three ways it ends', () => {
-    const open = openQuestionsOn([question(), question({ citation: '1.2/q2', n: 2, status: 'answered' }), question({ citation: '1.1/q1', asks: '1.1' })], '1.2');
-    expect(open.map((x) => x.citation)).toEqual(['1.2/q1']);
-    expect(heldByQuestions(open, { 'witness:a1': 'Andrew' })).toBe(
-      "Its close waits on 1.2/q1 (Andrew answers it): Finish, Skip, Promote and its decisions wait until it is answered, or withdrawn or superseded by its asker, the task's owner or a witness.",
-    );
-    expect(heldByQuestions([], {})).toBeNull();
-  });
+describe("a step's close waits for its own open questions, as the list says (sunna#197, client#53)", () => {
+  const HELD = closeWaits('1.2', '1.2/q1', 'Lily');
+  const withList = (page: QueueTaskPage, list: QueueAction[]): QueueTaskPage => ({ ...page, actions: { task: [], steps: { '1.2': list }, questions: {} } });
 
-  it('shows Finish and Skip disabled on a step with an open question, naming it', async () => {
-    mount('#/work/task/1/act/1.2', { queueTask: building() });
-    expect(await screen.findByText(/^Its close waits on 1\.2\/q1 \(you answer/)).toBeTruthy();
+  it('shows Finish and Skip disabled on a step with an open question, in the server\'s words', async () => {
+    mount('#/work/task/1/act/1.2', { queueTask: withList(building(), [can('block'), cannot('finish', HELD), can('fail'), cannot('skip', HELD)]) });
+    const finish = await screen.findByRole('button', { name: 'Finish…' });
+    const reason = screen.getByText(HELD);
+    expect(finish.getAttribute('aria-disabled')).toBe('true');
+    expect(finish.getAttribute('aria-describedby')).toBe(reason.id);
     fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
-    fireEvent.change(screen.getByLabelText('Note, or the reason'), { target: { value: 'Done.' } });
-    expect((screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Skip' }).getAttribute('aria-describedby')).toBe(reason.id);
     // A block stays allowed: it does not close the step.
-    expect((screen.getByRole('button', { name: 'Block' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Block…' }).getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('frees them once its questions are closed', async () => {
-    mount('#/work/task/1/act/1.2', { queueTask: building([question({ status: 'answered', answer: 'One.' })]) });
-    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
-    fireEvent.change(screen.getByLabelText('Note, or the reason'), { target: { value: 'Done.' } });
-    expect((screen.getByRole('button', { name: 'Finish' }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.queryByText(/^Its close waits on/)).toBeNull();
+  it('frees them once the list does', async () => {
+    mount('#/work/task/1/act/1.2', { queueTask: withList(building([question({ status: 'answered', answer: 'One.' })]), [can('block'), can('finish'), can('fail'), can('skip')]) });
+    expect((await screen.findByRole('button', { name: 'Finish…' })).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
+    expect(screen.getByRole('button', { name: 'Skip' }).getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByText(HELD)).toBeNull();
   });
 
   it("holds a review's waiver too, a decision on it", async () => {
-    const page = { ...taskPageQuestions, questions: [question()] };
-    mount('#/work/task/1/act/1.2', { queueTask: page });
-    expect(await screen.findByText(/^Its close waits on 1\.2\/q1/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Waive' }) as HTMLButtonElement).disabled).toBe(true);
+    mount('#/work/task/1/act/1.2', { queueTask: withList({ ...taskPageQuestions, questions: [question()] }, [cannot('approve', HELD), cannot('waive', HELD)]) });
+    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    expect(screen.getByRole('button', { name: 'Waive' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getAllByText(HELD).length).toBeGreaterThan(0);
   });
 
   it('asks beside the step with its lean, answering the citation', async () => {
     const askQuestion = vi.fn(async () => ({ citation: '1.2/q2' }));
-    mount('#/work/task/1/act/1.2', { queueTask: building([]), askQuestion });
+    mount('#/work/task/1/act/1.2', { queueTask: withList(building([]), [can('ask'), can('block')]), askQuestion });
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask a question…' }));
     fireEvent.change(await screen.findByLabelText('Who answers'), { target: { value: 'resident:r1' } });
     fireEvent.change(screen.getByLabelText('The exact decision needed'), { target: { value: 'One piece?' } });
     fireEvent.change(screen.getByLabelText('Your lean'), { target: { value: 'One.' } });
@@ -287,16 +265,21 @@ describe('the task page shows questions beside their steps, never in the layers 
     expect(workLayers([[activity(0)], [activity(1), row]]).map((l) => l.map((a) => a.act_id))).toEqual([['1.1'], ['1.2']]);
     mount('#/work/task/1', { queueTask: { ...taskPageQuestions, layers: [[activity(0)], [activity(1), row]] } });
     const layers = await screen.findByRole('list', { name: 'Layers' });
-    expect(within(layers).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Draft, draft, done', 'Review, review, ready']);
+    // Layer 1 is done, folded before the open one; the question row is in neither, and each step line's copy control sits beside it (client#71).
+    expect(within(layers).getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.textContent)).toEqual(['1 · done · show', '1.2 · review · Review · you · ready · gate']);
   });
 });
 
 describe("a question's own page (sunna#197)", () => {
   const asResident = { ...overview, me: 'resident:r1' };
+  // Each viewer's list for 1.2/q1 (sunna/queue#22): Andrew answers it and may close it; Lily, its asker's resident, may close it.
+  const asked = (list: QueueAction[]): QueueTaskPage => ({ ...taskPageQuestions, actions: { task: [], steps: {}, questions: { '1.2/q1': list } } });
+  const andrews = asked([can('answer'), can('withdraw'), can('supersede')]);
+  const lilys = asked([can('withdraw'), can('supersede')]);
 
   it('carries its asker, answerer and owner, decision, lean, subject and discussion, and the pass above the answer box', async () => {
     const answerQuestion = vi.fn(async () => undefined);
-    mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions, answerQuestion });
+    mount('#/work/task/1/act/1.2/q1', { queueTask: andrews, answerQuestion });
     expect(await screen.findByRole('heading', { name: 'Is the river essay one piece or two?' })).toBeTruthy();
     const facts = screen.getByLabelText('The question');
     expect(within(facts).getByText("Asked by Lily's coder")).toBeTruthy();
@@ -311,30 +294,30 @@ describe("a question's own page (sunna#197)", () => {
   });
 
   it('offers no Finish, Skip, Reopen or Own layer in More moves: only Withdraw and Supersede', async () => {
-    mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions });
+    mount('#/work/task/1/act/1.2/q1', { queueTask: andrews });
     fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
     const more = screen.getByLabelText('More moves');
     for (const name of ['Finish', 'Skip', 'Reopen', 'Reopen…', 'Take', 'Block', 'Failed', 'Assign']) expect(screen.queryByRole('button', { name })).toBeNull();
     expect(screen.queryByRole('button', { name: /own layer/i })).toBeNull();
     // The withdraw note's citation "+" (client#47) is no move.
-    expect(within(more).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Add a citation').map((b) => b.textContent)).toEqual(['Withdraw', 'Supersede…']);
+    expect(within(more).getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Add a citation').map((b) => b.textContent)).toEqual(['Say why first', 'Supersede…']);
   });
 
   it('is withdrawn with a required note', async () => {
     const withdrawQuestion = vi.fn(async () => undefined);
-    mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions, queue: asResident, withdrawQuestion });
+    mount('#/work/task/1/act/1.2/q1', { queueTask: lilys, queue: asResident, withdrawQuestion });
     fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
-    const withdraw = screen.getByRole('button', { name: 'Withdraw' }) as HTMLButtonElement;
-    expect(withdraw.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Say why first' }));
+    expect(withdrawQuestion).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Why it is withdrawn'), { target: { value: ' Decided in the thread. ' } });
-    fireEvent.click(withdraw);
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
     await waitFor(() => expect(withdrawQuestion).toHaveBeenCalledWith(1, '1.2/q1', 'Decided in the thread.'));
     expect(await screen.findByText('1.2/q1 is withdrawn.')).toBeTruthy();
   });
 
   it('is superseded by a new question beside the same step, the form filled from it', async () => {
     const askQuestion = vi.fn(async () => ({ citation: '1.2/q2' }));
-    mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions, queue: asResident, askQuestion });
+    mount('#/work/task/1/act/1.2/q1', { queueTask: lilys, queue: asResident, askQuestion });
     fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Supersede…' }));
     const form = screen.getByLabelText('Supersede 1.2/q1');
@@ -355,8 +338,8 @@ describe("a question's own page (sunna#197)", () => {
     );
   });
 
-  it('offers no withdraw or supersede to anyone else', async () => {
-    mount('#/work/task/1/act/1.2/q1', { queueTask: taskPageQuestions, queue: { ...overview, me: 'resident:r2' } });
+  it('offers no withdraw or supersede to anyone the list gives none', async () => {
+    mount('#/work/task/1/act/1.2/q1', { queueTask: asked([]), queue: { ...overview, me: 'resident:r2' } });
     expect(await screen.findByText('Andrew answers it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'More moves' })).toBeNull();
   });
@@ -420,10 +403,10 @@ describe("a task's lineage and notes (sunna#152, #156, #159)", () => {
   it('notes the task with words, never empty', () => {
     const onNote = vi.fn();
     render(<NoteTask busy={false} onNote={onNote} />);
-    const button = screen.getByRole('button', { name: 'Add the note' }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Say why first' }));
+    expect(onNote).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('A note on the task (it moves nothing)'), { target: { value: 'Migration: drafting.' } });
-    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Add the note' }));
     expect(onNote).toHaveBeenCalledWith('Migration: drafting.');
   });
 });

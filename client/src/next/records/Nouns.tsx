@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { useState } from 'react';
 import { WithCite } from '../shell/picker/CitePlus';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -8,6 +9,14 @@ import { soulKey } from '../soul/keys';
 import { BackBar } from './BackBar';
 import { recordsKey } from './keys';
 import * as css from './records.css';
+
+// The noun book's keys include the part kind. A merged name can be
+// the other noun's first observation, even in the list of aliases.
+function CopyPart({ id, header }: { id: string; header?: boolean }) {
+  const [kind, target, extra] = id.split('/');
+  if (!['noun', 'alias', 'observation', 'statement', 'candidate'].includes(kind)) return null;
+  return <CopyCitation kind={kind} target={extra === undefined ? target : null} header={header} />;
+}
 
 // A placement's reason is its record (the words, the source time, the
 // version, kumbukumbu/memory#16): the history shows its words.
@@ -71,7 +80,10 @@ export function Nouns({ residentId, target, onOpen, onBack }: Props) {
           {refused}
           {query.data.goals && <GoalsList goals={query.data.goals} docs={docs} act={act} busy={write.isPending} domains={domains} />}
           {docs.length === 0 && <p>No noun documents yet.</p>}
-          {docs.map(d => <button type="button" className={css.folder} key={d.noun} onClick={() => open(d.noun)}>{d.name} · {d.kind}{d.retired && ' · retired'}</button>)}
+          {docs.map(d => <div key={d.noun} className={css.tools}>
+            <button type="button" className={css.folder} onClick={() => open(d.noun)}>{d.name} · {d.kind}{d.retired && ' · retired'}</button>
+            <CopyPart id={d.noun} />
+          </div>)}
         </>}
     </div>
   </ScrollArea>;
@@ -101,6 +113,7 @@ export function GoalsList({ goals, docs, act, busy, domains = [] }: { goals: Goa
     <h2 className={css.cardHeading}>Your GOALS.md list{goals.cut_over ? '' : ' · not cut over yet'}</h2>
     {entries.map((e, i) => <div key={(e.noun ?? e.framing ?? '') + i}>
       {name(e)}{withdrawn(e) && ' · withdrawn'}
+      {e.noun && <CopyPart id={e.noun} />}
       <button className={css.quiet} disabled={busy || i === 0} onClick={() => move(i, -1)}>Up</button>
       <button className={css.quiet} disabled={busy || i === entries.length - 1} onClick={() => move(i, 1)}>Down</button>
       {(e.noun || withdrawn(e)) && <button className={css.quiet} disabled={busy} onClick={() => act({ op: 'list', entries: entries.filter((_, j) => j !== i) })}>Take off the list</button>}
@@ -207,6 +220,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
     <h2 className={css.cardHeading}>Your statement</h2>
     {parts.length === 0 && <p className={css.note}>No current statement.</p>}
     {parts.map(p => <article key={p.id} id={p.id}>
+      <CopyPart id={p.id} />
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his · {p.written_at ?? p.recorded}{p.status && ` · ${p.status.replaceAll('_', ' ')}`} · {domainOf(p)}</div>
       <p>{p.text}</p>
       {p.part !== 'status' && <Words cite label="Change" initial={p.text} busy={busy} onSave={text => act({ op: 'state', noun, part: p.part, text, revises: p.statement ?? p.id })} />}
@@ -244,6 +258,7 @@ function Statement({ doc, docs, act, busy }: { doc: NounDocument; docs: NounDocu
 function Candidates({ doc, act, busy, domains }: { doc: NounDocument; act?: Act; busy: boolean; domains: string[] }) {
   return <>{(doc.candidates ?? []).map(c => <article className={css.card} key={c.id} id={c.id}>
     <div className={css.meta}>{c.label} · {c.recorded} · {domainOf(c)}</div>
+    <CopyPart id={c.id} />
     <p>“{c.text}”</p>
     <div className={css.note}>{c.source}</div>
     {act && c.state === 'live' && <>
@@ -259,16 +274,18 @@ export function NounPage({ doc, docs, open, act, busy = false, domains = [] }: {
   const goal = his(doc.kind);
   return <>
     <div className={css.meta}>{doc.kind} · {doc.retired ? 'retired' : doc.full ? 'full document' : 'placeholder'}</div>
-    <h1 className={css.title}>{doc.name}</h1>
-    {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source}</p>)}
+    <div className={css.tools}><h1 className={css.title}>{doc.name}</h1><CopyPart id={doc.noun} header /></div>
+    {doc.aliases.map(a => <p key={a.id}>Also known as {a.text} · {a.observed} · {a.source} <CopyPart id={a.id} /></p>)}
     {doc.event_page && <EventSection page={doc.event_page} />}
     {goal && (act ? <Statement doc={doc} docs={docs} act={act} busy={busy} /> : (doc.statement ?? []).map(p => <article className={css.card} key={p.id}>
+      <CopyPart id={p.id} />
       <div className={css.meta}>{PARTS[p.part ?? ''] ?? p.part} · his statement · {p.written_at ?? p.recorded} · {domainOf(p)}</div><p>{p.text}</p>
     </article>))}
     {goal && <Candidates doc={doc} act={act} busy={busy} domains={domains} />}
     {doc.summary && <section className={css.card}><h2 className={css.cardHeading}>Her current reading</h2><p>{doc.summary.text}</p>{doc.summary.cites?.map(link)}</section>}
     {goal && doc.observations.length > 0 && <h2 className={css.cardHeading}>Her observations</h2>}
     {doc.observations.map(o => <article className={css.card} key={o.id} id={o.id}>
+      <CopyPart id={o.id} />
       <div className={css.meta}>{o.observed} · {o.actor}{o.inference && ' · inference'}{o.superseded_by && ' · superseded'}{(o.disagrees || o.disagreement) && ' · disagreement'} · {domainOf(o)}</div>
       <p>{o.text}</p>
       <div className={css.note}>Recorded {o.recorded} · {o.source}</div>
@@ -293,7 +310,7 @@ export function EventSection({ page }: { page: EventPage }) {
     {page.times.map(t => <p key={t.id}>{t.words}{t.superseded_by && ' · corrected'}{t.proposed && ' · proposed'}{t.inference && ' · inference'}</p>)}
     {page.occurrences.map(o => <article key={o.citation} id={o.citation} className={css.card}>
       <div className={css.meta}>{o.time} · {o.due}{o.moved_from && ` · moved from ${o.moved_from}`}{o.joined && ' · joined'}{o.retired && ' · retired'}</div>
-      {o.observations.map(x => <p key={x.id}>{x.position} · {x.text}{x.how === 'placed' && ' · placed'}{x.set && ' · one of several'}</p>)}
+      {o.observations.map(x => <p key={x.id}>{x.position} · {x.text}{x.how === 'placed' && ' · placed'}{x.set && ' · one of several'}<CopyPart id={x.id} /></p>)}
     </article>)}
   </section>;
 }

@@ -1,3 +1,5 @@
+import { threadId } from '../shell/copy';
+import { SpaceCopy } from './SpaceCopy';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { draftKey } from '../state/drafts';
@@ -114,11 +116,11 @@ export function WorkChat({ overview: q, thread, session = null }: { overview: Qu
                   #{t.number} · {t.title} ›
                 </a>
                 <ul className={w.docs}>
-                  <ThreadRow t={t.thread} onOpen={() => open(t.thread.path)} />
+                  <ThreadRow commit={threads.data?.commit} t={t.thread} onOpen={() => open(t.thread.path)} />
                   {/* Beside the task's thread, its sessions and its worker (client#43). */}
                   <SessionRows task={t.number} onOpen={(who) => nav(`${workPath.session(t.number, who)}${query}`)} />
                   {t.doc_threads.map((th) => (
-                    <ThreadRow key={th.path} t={th} onOpen={() => open(th.path)} />
+                    <ThreadRow commit={threads.data?.commit} key={th.path} t={th} onOpen={() => open(th.path)} />
                   ))}
                 </ul>
               </section>
@@ -130,9 +132,10 @@ export function WorkChat({ overview: q, thread, session = null }: { overview: Qu
   );
 }
 
-function ThreadRow({ t, onOpen }: { t: WorkThreadSummary; onOpen: () => void }) {
+function ThreadRow({ t, onOpen, commit }: { commit?: string | null; t: WorkThreadSummary; onOpen: () => void }) {
   return (
     <li className={w.docRow}>
+      <SpaceCopy space={HOUSE_SPACE} kind="thread" target={t.last_at ? threadId(t.path) : null} pin={commit} />
       <div className={w.docMain}>
         <button type="button" className={css.linkButton} style={{ alignSelf: 'flex-start', textAlign: 'left' }} onClick={onOpen}>
           {t.thread_kind === 'task' ? "The task's thread" : (t.doc ?? t.title)}

@@ -1,7 +1,7 @@
 import type { TriageEntry, TriageList } from '../../api/client';
 import type { Agreement, BackfillStatus, HouseCheckins, HouseContract, HouseDoc, HouseShelf, HouseTurns, TaskRounds, TaskSessions, WorkThreads } from '../../api/client';
 import type { Message, Transcript } from '../../api/types';
-import type { ActivityPluginListed, DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { ActivityPluginListed, DocumentContext, ReviewBinding, ReviewEntry, ReviewHold, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun, QueueAction } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -352,9 +352,87 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   ...extra,
 });
 
+/** The inputs each action's command takes, as the server lists them. */
+const NEEDS: Record<string, string[]> = {
+  block: ['reason'],
+  fail: ['reason'],
+  skip: ['note'],
+  reopen: ['note'],
+  own_layer: ['note'],
+  withdraw_close: ['note'],
+  hand_off: ['note'],
+  assign: ['assignee'],
+  attach_pr: ['artifact'],
+  approve: ['note'],
+  changes: ['note'],
+  declined: ['note'],
+  stop_waiting: ['note'],
+  wait: ['task', 'reason'],
+  mark: ['question'],
+  mark_concern: ['note'],
+  mark_proceed: ['note'],
+  mark_revise: ['note', 'outcome'],
+  mark_drop: ['note'],
+  mark_refer: ['note'],
+  mark_withdraw: ['note'],
+  note: ['note'],
+  drop: ['note'],
+  archive: ['note'],
+  answer: ['answer'],
+  route: ['assignee', 'note'],
+  withdraw: ['note'],
+  supersede: ['question'],
+  ask: ['answerer', 'decision', 'lean'],
+  priority: ['priority'],
+};
+
+/** An action the viewer may take now. */
+export const can = (action: string, extra: Partial<QueueAction> = {}): QueueAction => ({ action, enabled: true, reasons: [], needs: NEEDS[action] ?? [], returns: [], ends_listen: false, ...extra });
+
+/** An action shown disabled, with each reason that holds, in the server's words. */
+export const cannot = (action: string, words: string | string[], extra: Partial<QueueAction> = {}): QueueAction =>
+  can(action, { enabled: false, reasons: [words].flat().map((w) => ({ kind: 'state', site: 'step', words: w })), ...extra });
+
+/** The task controls a witness has on an open task (the owner's are the same). */
+export const witnessTaskActions = (waitsOn: number[] = []): QueueAction[] => [
+  can('new_activity'),
+  can('wait'),
+  ...waitsOn.map((on) => can('stop_waiting', { on })),
+  can('labels'),
+  can('mark'),
+  can('note'),
+  can('priority'),
+  can('reset'),
+  can('reset_documents'),
+  can('drop'),
+  can('archive'),
+];
+
 export const taskPage: QueueTaskPage = {
   gates: null,
   counts: { chat_unread: 0, open_questions: 0 },
+  // Andrew's list (sunna/queue#22): his ready review's decisions, the done draft's reopen, and the task's controls.
+  actions: {
+    task: [
+      { action: 'new_activity', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
+      { action: 'wait', enabled: true, reasons: [], needs: ['task', 'reason'], returns: [], ends_listen: false },
+      { action: 'stop_waiting', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false, on: 2 },
+      { action: 'labels', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
+      { action: 'mark', enabled: true, reasons: [], needs: ['question'], returns: [], ends_listen: false },
+      { action: 'waive_all', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
+      { action: 'note', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false },
+      { action: 'priority', enabled: true, reasons: [], needs: ['priority'], returns: [], ends_listen: false },
+      { action: 'reset', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
+      { action: 'reset_documents', enabled: true, reasons: [], needs: [], returns: [], ends_listen: false },
+      { action: 'drop', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false },
+      { action: 'archive', enabled: true, reasons: [], needs: ['note'], returns: [], ends_listen: false },
+    ],
+    steps: {
+      '1.1': [{ action: 'reopen', enabled: false, reasons: [{ kind: 'state', site: 'step', words: '1.1 reopens once 1.2 is decided or reopened first.' }], needs: ['note'], returns: [], ends_listen: false }],
+      '1.2': ['approve', 'changes', 'declined', 'waive', 'block', 'skip', 'assign'].map((action) => ({ action, enabled: true, reasons: [], needs: ['changes', 'declined', 'approve'].includes(action) ? ['note'] : action === 'block' ? ['reason'] : action === 'skip' ? ['note'] : action === 'assign' ? ['assignee'] : [], returns: [], ends_listen: false })),
+    },
+    questions: {},
+  },
   questions: [],
   thread: 'threads/work-task-1',
   task: { ...task(1, 'On rivers'), open_layer: 1 },
@@ -376,6 +454,7 @@ export const taskPage: QueueTaskPage = {
 /** A review waived, not approved (sunna#180, #181), and a merge's review the platform holds (sunna#182). */
 export const waivedTaskPage: QueueTaskPage = {
   ...taskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.3': [can('block'), can('skip'), can('assign'), can('attach_pr')] }, questions: {} },
   task: { ...taskPage.task, open_layer: 2 },
   layers: [
     [activity(0)],
@@ -402,6 +481,8 @@ export const docContext: DocumentContext = {
   tasks: [{ number: 1, title: 'On rivers', project: 'oneiroi', status: 'open' }],
   review: { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), gated: true, artifact: 'house/rookery:doc/plans/week.md' },
   merge: null,
+  // Andrew's decisions on his review (sunna/queue#22).
+  review_actions: ['approve', 'waive', 'changes', 'declined'].map((action) => ({ action, enabled: true, reasons: [], needs: action === 'waive' ? [] : ['note'], returns: [], ends_listen: false })),
 };
 
 export const weekDoc: HouseDoc = { path: 'plans/week.md', title: 'The week', content: '# The week\n\nMonday: the river essay.\n\nTuesday: review.' };
@@ -543,6 +624,7 @@ export const questionRead = (all: QueueQuestionListed[]) => (task: number, id: s
 
 /** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
 export const workThreads: WorkThreads = {
+  commit: '45f732b',
   tasks: [
     {
       number: 1,
@@ -802,6 +884,7 @@ export const housePlugins: { plugins: ActivityPluginListed[] } = {
 };
 
 export const queueApi: ApiMocks = {
+  householdShelf: shelf,
   me,
   queue: overview,
   activityPlugins: housePlugins,
@@ -810,7 +893,7 @@ export const queueApi: ApiMocks = {
   queueQuestions: questionsRead(questions),
   queueQuestion: questionRead(questions),
   queueBacklog: backlog,
-  // The viewer's reviews on the cards (client#182).
+  // The viewer's reviews on the cards (client#184).
   queueReviewEntries: reviewEntries,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({
@@ -838,7 +921,7 @@ export const queueApi: ApiMocks = {
   householdTaskRounds: { rounds: [] },
   householdTaskRoundStop: { ok: true },
   transcriptPage: workTranscript,
-  householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
+  householdWorkThreads: (filter) => ({ commit: workThreads.commit, tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
   householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
   unread: { residents: [], house: { count: 0, threads: {}, seen: {} }, work: { count: 1, threads: { 'threads/work-task-1': 1 }, seen: { 'threads/work-task-1': '2026-11-29T10:00:00Z' } } },
   backfill: (id) => (id === 'r1' ? backfill : null),
@@ -918,7 +1001,7 @@ export const householdRunsSet: QueueOverview = { ...overview, parallel: { m: 3, 
 export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, caps: _c, ...rest }) => rest)(twoRuns);
 
 /** Task 1's page with its second step held by Lily's line. */
-export const taskPageRunning: QueueTaskPage = { ...taskPage, layers: [[activity(0)], [activity(1, { assignee: 'resident:r1', view: 'active', gated: false })]] };
+export const taskPageRunning: QueueTaskPage = { ...taskPage, actions: { task: witnessTaskActions([2]), steps: { '1.2': [can('block'), can('fail'), can('skip'), can('assign'), can('runs_back')] }, questions: {} }, layers: [[activity(0)], [activity(1, { assignee: 'resident:r1', view: 'active', gated: false })]] };
 
 /** The bell's entry for a stop that paused two runs (brain#167). */
 export const stoppedTwo: NeedsYouEntry = {
@@ -977,6 +1060,7 @@ export const conflictFact = fact({ new_head: '2222222bbbb', new_base: 'b1b1b1b11
 
 export const resolveTaskPage: QueueTaskPage = {
   ...taskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.2': [can('block'), can('finish'), can('fail'), can('skip'), can('assign')] }, questions: {} },
   task: { ...taskPage.task, title: 'Resolve conflicts, the merge pass and the reset buttons', template: 'doc-to-pr', template_version: 3, resolve_conflicts: true, bounces: 1, open_layer: 1 },
   waits_on: [],
   layers: resolveLayers(),
@@ -991,6 +1075,7 @@ export const resolveTaskPage: QueueTaskPage = {
 /** After the return, resolve-conflicts finished on the new head: the reviews judge by the range-diff (sunna#202). */
 export const rangeDiffTaskPage: QueueTaskPage = {
   ...resolveTaskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.3': [can('skip'), can('assign')], '1.4': [can('approve'), can('changes'), can('declined'), can('waive'), can('block'), can('skip')] }, questions: {} },
   task: { ...resolveTaskPage.task, open_layer: 2 },
   layers: resolveLayers({ status: 'done', view: 'done', pin: '2222222bbbb' }).map((l, i) => (i === 2 ? l.map((a) => ({ ...a, status: 'pending', view: 'ready' as const })) : l)),
   merge: { ...resolveTaskPage.merge!, latest: conflictFact, facts: [conflictFact], range_diff: { old_base: 'b0b0b0b0000', old_head: '1111111aaaa', new_base: 'b1b1b1b1111', new_head: '2222222bbbb', command: 'git range-diff b0b0b0b0000..1111111aaaa b1b1b1b1111..2222222bbbb' } },
@@ -999,6 +1084,7 @@ export const rangeDiffTaskPage: QueueTaskPage = {
 /** The third return escalated to the witness (sunna#203), his question beside resolve-conflicts. */
 export const escalatedTaskPage: QueueTaskPage = {
   ...resolveTaskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.2': [can('block'), can('fail'), cannot('skip', closeWaits('1.2', '1.2/q1', 'Andrew')), can('assign')] }, questions: { '1.2/q1': [can('answer'), can('withdraw'), can('supersede')] } },
   task: { ...resolveTaskPage.task, bounces: 2, escalated: true },
   layers: resolveLayers({ status: 'done', view: 'done' }),
   // The platform's question to the witness beside resolve-conflicts, by citation (sunna#197, #203).
@@ -1038,6 +1124,7 @@ export const documentReset: QueueReset = {
 /** The task after its document reset: rebuilt as not started with new ids, the reset in its history and its inventory. */
 export const resetTaskPage: QueueTaskPage = {
   ...resolveTaskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.6': [can('take'), can('block'), can('skip'), can('assign'), can('hand_off')] }, questions: {} },
   task: { ...resolveTaskPage.task, open_layer: 0, bounces: 0, documents: [{ role: 'pr', citation: null, key: 'pr', attached: false }] },
   layers: [
     [activity(0, { act_id: '1.6', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: 'slot:pr', assignee: 'coder:r1', status: 'pending', view: 'ready', gated: false })],
@@ -1101,6 +1188,7 @@ export const coderRuns: NonNullable<QueueActivity['delegations']> = [
 
 export const coderTaskPage: QueueTaskPage = {
   ...taskPage,
+  actions: { task: witnessTaskActions(), steps: { '1.2': [can('block'), can('fail'), can('skip'), can('assign')], '1.3': [can('reopen'), can('skip'), can('assign')] }, questions: {} },
   layers: [
     [activity(0)],
     [
@@ -1194,6 +1282,7 @@ export const triageList: TriageList = {
 /** Task 196's page: 196.1 draft, 196.2 promote, 196.3 review (no throwback). */
 export const page196: QueueTaskPage = {
   ...taskPage,
+  actions: { task: witnessTaskActions(), steps: { '196.1': [can('block'), cannot('finish', "196.1's close waits on #207 in triage."), can('skip'), can('assign'), can('withdraw_close')] }, questions: {} },
   task: { ...triageTasks[0], open_layer: 0 },
   layers: [
     [activity(0, { act_id: '196.1', task: 196, type: 'draft', name: 'Draft', status: 'active', view: 'active' })],
@@ -1221,3 +1310,152 @@ export const triageApi: ApiMocks = {
   queueTriage: triageList,
   queueTask: (n: number) => (n === 196 ? page196 : { ...taskPage, task: triageTasks.find((t) => t.number === n) ?? taskPage.task, waits_on: [], waiting_tasks: [] }),
 };
+
+// ---- The task page above the fold (task #198, client#85, client#53) ----
+// Each page's actions are its list as the server gives it to that viewer
+// (sunna/queue#22): enabled, or disabled with every reason that holds.
+
+/** The overview as a given member reads it. */
+export const overviewAs = (me: string): QueueOverview => ({ ...overview, me });
+
+const draftStep = (extra: Partial<QueueActivity>) => activity(1, { type: 'draft', name: 'Draft the second part', slot: 'draft', assignee: 'resident:r1', gated: false, ...extra });
+const withActions = (page: QueueTaskPage, steps: Record<string, QueueAction[]>, task: QueueAction[] = [], qs: Record<string, QueueAction[]> = {}): QueueTaskPage => ({ ...page, actions: { task, steps, questions: qs } });
+const lilysPage = (step: Partial<QueueActivity>): QueueTaskPage => ({ ...taskPage, layers: [[activity(0)], [draftStep(step)], [activity(2, { act_id: '1.3', name: 'Review', type: 'review', assignee: 'witness:a1', status: 'pending', view: 'waiting' })]] });
+
+/** Example 2: Lily's own ready step, one blocker: she has Take and Block…; taken, Finish… is the primary. */
+export const holderReadyPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('ask'), can('take'), can('block'), can('skip')] }, [can('note'), can('priority')]);
+export const holderActivePage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [can('ask'), can('block'), can('finish'), can('fail'), can('skip')] }, [can('note'), can('priority')]);
+
+/**
+ * The server's own words for a step held by an open question (Guards.close_waits/2
+ * with the refusal's meaning, members said by name; sunna/queue#22): the
+ * fixtures say what the server says, never a sentence of their own (198.10).
+ */
+export function closeWaits(act: string, citation: string, name: string): string {
+  return `${act} waits for ${citation} (open, for ${name}) before it can close; a question ends when its answerer answers it (queue_answer), or when its asker, the task's owner or a witness withdraws it (queue_question_withdraw) or supersedes it (queue_question with supersedes); its work goes on meanwhile, on the lean: a step's close waits for its own open questions (sunna#197): its finish, skip, promote and every review decision on it, and a layer edit removing it, wait while one is open; its work goes on, on the lean`;
+}
+
+const HELD_Q = closeWaits('1.2', '1.2/q1', 'Andrew');
+/** Example 3: her active step held by its question to a witness. */
+export const heldByQuestionPage = withActions(
+  { ...lilysPage({ status: 'active', view: 'active' }), questions: [question()], counts: { chat_unread: 0, open_questions: 1 } },
+  { '1.2': [can('ask'), can('block'), cannot('finish', HELD_Q), can('fail'), cannot('skip', HELD_Q)] },
+  [can('note')],
+);
+
+/** Example 4: another member on Lily's active step: nothing on it. */
+export const othersStepPage = withActions(lilysPage({ status: 'active', view: 'active' }), { '1.2': [] }, []);
+
+/** Example 5: a witness on a resident's ready step. */
+export const witnessOnTheirsPage = withActions(lilysPage({ status: 'pending', view: 'ready' }), { '1.2': [can('ask'), can('take'), can('block'), can('skip'), can('assign')] }, witnessTaskActions([2]));
+
+const coderReady = (list: QueueAction[]) => withActions(lilysPage({ type: 'implement', name: 'Build it', slot: 'pr', artifact: 'slot:pr', assignee: 'coder:r1', status: 'pending', view: 'ready', handed_off: false }), { '1.2': list });
+/** Example 6: her coder's step, ready, not handed off: Lily and a witness have Take, the witness Hand it over for her too, another member neither. */
+// Her coder's step: she may hand it over to her Claude Code herself (sunna/queue#22).
+export const coderReadyHers = coderReady([can('ask'), can('take'), can('block'), can('hand_off')]);
+export const coderReadyWitness = coderReady([can('ask'), can('take'), can('block'), can('skip'), can('assign'), can('hand_off')]);
+export const coderReadyOther = coderReady([]);
+
+const HELD_REVIEW = closeWaits('1.2', '1.2/q1', 'Lily');
+/** Example 7: a witness's ready review with a question open on it: still readable, its decisions held. */
+export const heldReviewPage = withActions(
+  { ...taskPage, questions: [question({ answerer: 'resident:r1', asker: 'witness:a1' })], counts: { chat_unread: 0, open_questions: 1 } },
+  { '1.2': [cannot('approve', HELD_REVIEW), cannot('changes', HELD_REVIEW), cannot('declined', HELD_REVIEW), cannot('waive', HELD_REVIEW), can('block')] },
+  witnessTaskActions([2]),
+);
+export const heldReviewContext: DocumentContext = { ...docContext, review_actions: [cannot('approve', HELD_REVIEW), cannot('waive', HELD_REVIEW), cannot('changes', HELD_REVIEW), cannot('declined', HELD_REVIEW)] };
+
+const mergeReview = (list: QueueAction[]) =>
+  withActions(
+    { ...taskPage, layers: [[activity(0)], [activity(1, { name: 'PR review', type: 'review', action: 'merge', destination: 'staging', artifact: 'slot:pr', slot: 'pr', assignee: 'resident:r2', status: 'pending', view: 'ready' })]] },
+    { '1.2': list },
+  );
+/** Example 8: a merge's review naming no pull request: its link disabled, Attach PR for whoever may attach one. */
+export const noPrReviewer = mergeReview([cannot('approve', '1.2 names no pull request: attach the PR first.'), can('changes'), can('declined'), can('waive'), can('attach_pr')]);
+export const noPrWitness = mergeReview([can('block'), can('skip'), can('assign'), can('attach_pr')]);
+export const noPrOther = mergeReview([]);
+
+const MARK = { marker: 'resident:r2', answerer: 'witness:a1', question: 'Is this still wanted?', concerns: [], referral: null, merges: [], at: '2026-11-29T09:00:00Z' } as unknown as NonNullable<QueueTask['mark']>;
+// The server's words for the mark's hold, its marker by name (marks.ex, sunna/queue#22).
+const MARKED = 'Questionable — Scarlett asked Is this still wanted?: the task is marked questionable, so its work waits, every decision and waiver among it, until the mark is answered or withdrawn (sunna#230)';
+const marked = (steps: QueueAction[], task: QueueAction[]): QueueTaskPage => withActions({ ...lilysPage({ status: 'pending', view: 'ready' }), task: { ...taskPage.task, mark: MARK }, waits_on: [] }, { '1.2': steps }, task);
+/** Example 9: marked questionable, asking a witness: the holder's Take held by the mark, Block… still works; the answerer's answer moves, the marker's Withdraw. */
+export const markedHolder = marked([cannot('take', MARKED), can('block')], [can('mark_concern')]);
+export const markedAnswerer = marked([cannot('take', MARKED), can('block'), can('skip'), can('assign')], [can('mark_proceed'), can('mark_revise'), can('mark_drop'), can('mark_refer'), can('mark_concern')]);
+export const markedMarker = marked([], [can('mark_withdraw'), can('mark_concern')]);
+export const proceededHolder = withActions({ ...markedHolder, task: { ...markedHolder.task, mark: null } }, { '1.2': [can('take'), can('block')] }, [can('note')]);
+
+// The server's words for S1's refusal (sunna/work#7).
+const OUT = '1.2 ran out of runs: a witness gives the runs back on its task, and that reopens it.';
+const outOfRunsStep = lilysPage({ status: 'blocked', view: 'blocked', reason: 'out of runs: 20 of 20 runs since it last moved' });
+/** Example 10: her step blocked out of runs: her Reopen… disabled saying a witness gives the runs back; the witness's Give the runs back. */
+export const outOfRunsHers = withActions(outOfRunsStep, { '1.2': [cannot('reopen', OUT)] }, [can('note')]);
+export const outOfRunsWitness = withActions(outOfRunsStep, { '1.2': [can('reopen'), can('skip'), can('assign'), can('runs_back')] }, witnessTaskActions([2]));
+
+/** Example 12: her step listening for a research answer: Finish… enabled, ending the listen. */
+export const listeningPage = withActions(lilysPage({ status: 'active', view: 'listening' }), { '1.2': [can('block', { ends_listen: true }), can('finish', { ends_listen: true }), can('fail', { ends_listen: true }), can('skip', { ends_listen: true })] }, [can('note')]);
+
+const STALE = closeWaits('1.2', '1.2/q1', 'Andrew');
+/** Example 13: her page read before a question was opened elsewhere, then the reread. */
+export const stalePage = holderActivePage;
+export const rereadPage = withActions({ ...holderActivePage, questions: [question()] }, { '1.2': [can('block'), cannot('finish', STALE), can('fail'), cannot('skip', STALE)] }, [can('note')]);
+
+const completeLayers = [[activity(0)], [activity(1, { name: 'Review', status: 'done', view: 'done' }), activity(1, { act_id: '1.3', position: 1, name: 'Map', type: 'draft', assignee: 'resident:r1', status: 'skipped', view: 'skipped', gated: false })]];
+const complete = (steps: Record<string, QueueAction[]>, task: QueueAction[] = []): QueueTaskPage =>
+  withActions({ ...taskPage, waits_on: [], task: { ...taskPage.task, status: 'complete', open_layer: null, completed_at: '2026-11-30T09:00:00Z' }, layers: completeLayers }, steps, task);
+/** Example 17: a complete task: a witness's Reopen… on the last layer's steps; a member who is not the owner sees the line alone. */
+export const completeWitness = complete({ '1.2': [can('reopen', { returns: [] })], '1.3': [cannot('reopen', '1.3 was skipped after 1.2 was decided: reopen 1.2 first.'), can('own_layer')] }, [can('archive')]);
+export const completeOther = complete({});
+
+const checkin = (list: QueueAction[]): QueueTaskPage =>
+  withActions(
+    {
+      ...taskPage,
+      waits_on: [],
+      task: { ...taskPage.task, number: 4, title: 'Morning check-in', project: 'check-ins', template: null, open_layer: 0 },
+      layers: [[activity(0, { act_id: '4.1', task: 4, name: 'Reply', type: 'checkin-reply', slot: null, artifact: null, assignee: 'resident:r1', status: 'blocked', view: 'blocked', reason: 'no reply before the check-in closed' })]],
+    },
+    { '4.1': list },
+  );
+/** Example 18: a check-in's reply step, blocked: a witness's Reopen and Skip, each needing a note; its holder has none here (her retry is her check-in history's, sunna#261); anyone else neither. */
+export const checkinWitness = checkin([can('reopen'), can('skip')]);
+export const checkinHolder = checkin([]);
+export const checkinOther = checkin([]);
+
+/** Example 20: a ten-layer task with layer 5 open. */
+export const tenLayerPage: QueueTaskPage = withActions(
+  {
+    ...taskPage,
+    task: { ...taskPage.task, open_layer: 4 },
+    layers: Array.from({ length: 10 }, (_, i) => [
+      activity(i, { act_id: `1.${i + 1}`, name: `Step ${i + 1}`, type: i % 2 ? 'review' : 'draft', assignee: i % 2 ? 'witness:a1' : 'resident:r1', status: i < 4 ? 'done' : i === 4 ? 'pending' : 'pending', view: i < 4 ? 'done' : i === 4 ? 'ready' : 'waiting', gated: i % 2 === 1 }),
+    ]),
+  },
+  { '1.5': [can('take'), can('block'), can('skip'), can('assign')] },
+  witnessTaskActions([2]),
+);
+
+/** Example 15: a list that disagrees with what the step's holder and state would suggest: Lily's waiting step, and a witness given Finish on it. */
+export const contraryPage = withActions({ ...lilysPage({ status: 'pending', view: 'waiting' }), questions: [question()] }, { '1.2': [can('finish')] }, [], { '1.2/q1': [can('answer')] });
+/** A read with no list: no actions, said so. */
+export const noListPage: QueueTaskPage = { ...lilysPage({ status: 'active', view: 'active' }), actions: null, questions: [question()] };
+export const contraryContext: DocumentContext = { ...docContext, review: { ...docContext.review!, assignee: 'resident:r2' }, review_actions: [can('approve')] };
+export const noListContext: DocumentContext = { ...docContext, review_actions: null };
+
+/** The task-page story fixtures, each with the member it is read by: the Now block and the activity's page show the same actions for each (example 16). */
+export const taskStories: { name: string; page: QueueTaskPage; me: string; step: string }[] = [
+  { name: 'HolderReady', page: holderReadyPage, me: 'resident:r1', step: '1.2' },
+  { name: 'HolderActive', page: holderActivePage, me: 'resident:r1', step: '1.2' },
+  { name: 'HeldByQuestion', page: heldByQuestionPage, me: 'resident:r1', step: '1.2' },
+  { name: 'SomeoneElsesStep', page: othersStepPage, me: 'resident:r2', step: '1.2' },
+  { name: 'WitnessOnHers', page: witnessOnTheirsPage, me: 'witness:a1', step: '1.2' },
+  { name: 'CoderStepWitness', page: coderReadyWitness, me: 'witness:a1', step: '1.2' },
+  { name: 'ReviewHeld', page: heldReviewPage, me: 'witness:a1', step: '1.2' },
+  { name: 'MergeReviewNoPr', page: noPrWitness, me: 'witness:a1', step: '1.2' },
+  { name: 'MarkedAnswerer', page: markedAnswerer, me: 'witness:a1', step: '1.2' },
+  { name: 'OutOfRunsWitness', page: outOfRunsWitness, me: 'witness:a1', step: '1.2' },
+  { name: 'Listening', page: listeningPage, me: 'resident:r1', step: '1.2' },
+  { name: 'CheckInWitness', page: checkinWitness, me: 'witness:a1', step: '4.1' },
+  { name: 'TenLayers', page: tenLayerPage, me: 'witness:a1', step: '1.5' },
+  { name: 'NoList', page: noListPage, me: 'witness:a1', step: '1.2' },
+];

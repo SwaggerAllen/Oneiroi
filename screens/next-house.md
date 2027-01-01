@@ -427,14 +427,14 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   input the Backlog lists apart, under **Outside the backlog**, those it
   has no entry for (a task in triage, one a schedule opened), each
   saying why; an empty list says `No open task is waiting on input`.
-  *Built on PR #472, made one button (sunna/queue#52, client#182):* a card
+  *Built on PR #472, made one button (sunna/queue#52, client#184):* a card
   carries one **Review →** button only while a review of the viewer's on
   it is hers to submit now, by the server's flag: its approval held by
   nothing, on a document the screen can display. It names that activity
   and the revision it opens (`1.2 · the document @ 0123456`) and opens
   the document screen at that revision bound to that activity, where the
   review is submitted; a pull request's or an external page's opens the
-  page its activity page's **Review it** opens (the document screen at
+  page its activity page's **Review ›** link opens (the document screen at
   its artifact, bound to that activity, which submits it at its revision
   without displaying it; an artifact stored as its address reaches it
   whole, client#181). A held review (an open question,
@@ -747,11 +747,12 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   **Drop** and **Refer** (a recommendation with a note), each offered to
   whoever may give it, and **Withdraw** for the marker; the history
   keeping both wordings, the class and who decided; and in a rule batch,
-  which rule the task matches and each move with its cause.
+  which rule the task matches and each move with its cause. Its order,
+  and where its actions come from: *Task page above the fold*, below.
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
-  with **Review it** on a review of yours (it opens the document screen
-  bound to that review, client#182)
+  with the Now block's **Review ›** link on a review of yours (it opens
+  the document screen bound to that review, client#184)
   and the other moves under **More moves** (take, finish, failed, block
   with its reason alone, a task wait being the task's own (sunna#145),
   reopen, skip, assign; take only on a step the viewer may take, never
@@ -787,7 +788,7 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   waiting for <its PR> to merge" (sunna#180, #181). A merge's review
   into staging, ready or active, shows the platform's line for why its
   PR is not merged yet (sunna#182). A review's holder, while it is
-  undecided and the task open, has **Waive** under **Review it**: an
+  undecided and the task open, has **Waive** under **Review ›**: an
   optional note, and no checkbox, sending the decide move with
   `outcome: "waived"` and `waive_rest` always, so it waives this review
   and her later ones on the task; a review still waiting is waived
@@ -824,6 +825,194 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   changes**, Cancel and **Remove** (asks twice, saying it forks the
   template). Saved through the layer edit (sunna#85) with the whole task
   as it stands; started work is shown but not editable. Its history.
+  Its action area is the task page's Now block, from the server's list:
+  *Task page above the fold*, below.
+- **Task page above the fold** (client#85 and client#53 on the client,
+  sunna/queue#22 for the list the server gives, and the five new
+  refusals, sunna/queue#23 to #25 and sunna/work#7 and #8). The task's
+  page follows the mock's order, and every action on it, on the
+  activity's page, on a question's page and among the document screen's
+  review controls is the server's list for the viewer, never a rule of
+  the client's.
+  - *Order*, in the web client at any width: **the header** (number,
+    project, status; title; owner; labels; the outcome clamped to two
+    lines with **Show more**, which also holds the lineage and template
+    lines; the closed note, or a check-in's start notes, when there are
+    any); **the links row** in the header (Chat with the viewer's
+    unread, Records, Questions with the open count, and on a house queue
+    task **History**, opening its thread on Events only, *The task's
+    thread with its history*), scrolling sideways on a phone, never
+    wrapping; **the blockers**, if any; **the Now panel**; **the
+    layers**; **the controls row**; and **below**, everything else the
+    page carries today (questions beside steps, merge facts, the tasks
+    waiting on this one, awaiting-merge lines, coder facts), then on a
+    house queue task the card with the note and Run now (a succession's
+    task keeps its History card with its run lines there), the resets,
+    **Reset**, **Drop** and **Archive**. The History link stands where
+    the mock draws *Thread* (T199), and Records where it draws
+    *Documents*.
+  - *The Now panel.* One block for each step of the open layer, the
+    viewer's own first, then in layer order. Each has a head line
+    ("Now: <step id> <its name> · <holder> · active", the state
+    in the step card's words, sunna#148) with the document it works on
+    and its pin under it; the state lines the activity's page shows
+    (hand-off or slot wait, scheduling hold, surface additions, release
+    words, coder facts, approval, waiver, merge wait, merge gate, no
+    pull request, reason or note); the buttons, exactly the actions the
+    list gives this viewer on this step, in the mock's order (**Open
+    document**, or **Review ›** for the review's holder; **Ask a
+    question…**; **Block…**; then the primary one last, **Take**,
+    **Finish…** or **Reopen…**), the rest under **More moves**, opened
+    in place; the reasons under the buttons; and **Open step ›** to the
+    activity's page. A viewer with no action on another's step sees the
+    read-only line ("<step id> is <holder>'s") with **Open document** and
+    **Open step ›**. With no open layer (complete, dropped, archived)
+    the panel is one line saying so, then, for the owner or a witness,
+    the last layer's done and skipped steps, each with **Reopen…** and,
+    for a skipped one, **Move to its own layer**, enabled or disabled as
+    the list says; anyone else sees the line alone.
+  - *Reading is never held.* **Open document** and **Review ›** are
+    navigation, not actions: an open question, a mark or a missing pull
+    request holds the decision on the document's screen, and its reason
+    shows beside the link. The one disabled case is a step whose
+    document is not filled yet ("slot:pr is empty"). A promote-to-house
+    step offers **Take** and **Open document**, with "A promotion
+    finishes when it is promoted" beside it; T201's control takes the
+    primary place when it lands.
+  - *A disabled action says why.* It is `aria-disabled`, stays
+    focusable, and points by `aria-describedby` to its reasons, shown
+    under the buttons in the server's words, all that hold, in the
+    list's order (the mark, an open question, the state). An action the
+    list leaves out is absent. A required input left empty is said on
+    the confirm button of the action's own form ("Say why first",
+    "Choose someone else first"). A press in flight reads "Saving…". A
+    refused press shows the refusal where it was pressed and reads the
+    page again.
+  - *Blockers.* The questionable mark first (its question, marker,
+    answerer, concerns, referral and merges recorded while marked, and
+    its answer moves for whoever the list lets make them), then one line
+    for each task it waits on with the reason, **Stop waiting** on each
+    for the owner or a witness opening its own reason field. T200's
+    words for a late blocker go here when it lands.
+  - *Layers.* The mock's compact list: one line a layer, or one a step
+    where a layer has several, each with its id, verb, name, holder,
+    state, and *gate* on a review that is one; the open layer bold; the
+    open layer and the four after it shown, the rest folded into one
+    line with **show N**; finished layers before the open one folded
+    into one line too ("1–4 · done · show"). Each line opens its step.
+    It is a list, each item read as "layer 3 of 10, review, <holder>,
+    waiting, gate". The template editor keeps today's drawing.
+  - *Controls row.* Every task control kept, each for whoever the list
+    allows: **New activity**, **Waits…** (today's add-wait form),
+    **Labels…**, **Mark questionable**, **Waive all my reviews** or
+    **Unwaive all my reviews**, **Note…**, forms opening in a sheet. On
+    a house queue task **Note…** is not in the row: the note-only move
+    is offered once, in the card under the layers (client#85).
+    **Change gates…** is T150's gate sheet (sunna/queue#29, #30), beside the row. A press's result shows under the
+    row it was pressed in. A check-in task keeps the few controls it
+    has today: no labels, mark, wait form, **New activity**, **Reset**
+    or **Archive**.
+  - *What appears that was hidden.* **Finish…**, **Failed** and
+    **Skip** on a listening step for whoever may make them, saying the
+    move ends the listening (sunna#216), and a listening review's
+    decision; **Block…** on a resident's check-in step for a witness.
+    Both were the server's already.
+  - *The activity's page* renders the same Now block in its "Where it
+    stands" card, from the same list, so the two pages show the same
+    actions and reasons; its layout and sections do not change.
+  - *Phone and focus.* At 390×844, for a task with one blocker whose
+    open layer holds one step of the viewer's, the title, links,
+    blocker, Now block with its buttons and the layers' first lines show
+    without scrolling. On load focus lands on the Now panel's heading
+    when the viewer has an action there, else on the title. Under 360px
+    the buttons stack full width with the primary one at the bottom.
+  - *Not here.* The thread and its history, which are *The task's
+    thread with its history* (T199); layer chips (T206); the mock's
+    `g t`, `g l` and "Skip to thread", which T199 does not bring; late blockers (T200), promotion (T201), gate editing (T150);
+    the choices inside a form (which holders or layers a picker lists);
+    the backlog, the template editor and Work's other lists, which keep
+    their own rules.
+  - *Its examples*, each a test the build writes and its reviews check
+    against (the server's in the queue's tests, the screens' beside the
+    task page's):
+    1. *Order.* A task with a blocker reads title, links, blocker, Now,
+       layers, controls; the links appear once.
+    2. *Holder, ready.* Her ready step's block has **Take**; pressing it
+       makes the step active without leaving the page, and the primary
+       button becomes **Finish…**.
+    3. *Held by a question.* Her active step has its question q1 open
+       to a witness: **Finish…** is disabled with the server's words
+       naming q1 and its answerer, read on focus, and **Skip** carries
+       the same reason for whoever has it.
+    4. *Someone else's step.* Another member opens the task while the
+       step is the holder's and active: she sees the read-only line,
+       **Open document** and **Open step ›**, and no **Finish**,
+       **Block**, **Skip** or **Assign**, on this page and on the
+       activity's page.
+    5. *A witness on another's step.* A witness opens a task whose ready
+       step is a resident's: he has **Take**, **Block…**, and **Skip**
+       and **Assign** under **More moves**.
+    6. *Coder step.* A step ready, held by a resident's Claude Code, not
+       handed off: she and a witness see **Take** and **Hand it over**
+       (for the witness, *for her*); another member sees neither.
+    7. *Review held, still readable.* A witness's ready review has a
+       question open on it: **Review ›** opens the document, the reason
+       shows beside it, and on the document's screen Approve, Ask for
+       changes, Decline and Waive are disabled with the same words.
+    8. *Merge review, no pull request.* Its document link is disabled
+       ("slot:pr is empty"); **Attach PR** is offered to the owner, a
+       witness, the reviewer or a holder of a step, and to nobody else.
+    9. *Marked questionable.* A member marks the task, asking a witness:
+       the mark is the first blocker; the holder's **Take** is disabled
+       with the mark's words and **Block…** still works; the answerer
+       has **Proceed**, **Proceed, revised**, **Drop** and **Refer**,
+       the marker **Withdraw**; after Proceed, **Take** is enabled.
+    10. *Out of runs (sunna/work#7).* Her step is blocked out of runs:
+        she sees **Reopen…** disabled, saying a witness gives the runs
+        back; a reopen she sends through her tool is refused with the
+        same words and nothing is written; a witness has **Give the runs
+        back**, and pressing it reopens the step. Sharing its layer,
+        the owner's **Move to its own layer…** is disabled with the same
+        words. Every reason names members by name.
+    11. *Already the holder (sunna/queue#24).* Assigning a handed-off
+        coder step to the Claude Code that holds it is refused, and the
+        hand-off and its conversation stand.
+    12. *Listening.* Her step listens for a research answer:
+        **Finish…** is enabled and says it ends the listening;
+        finishing ends the listen and the step is done.
+    13. *Stale page.* Her page shows **Finish…** enabled; a question is
+        opened elsewhere before she presses: the server refuses, nothing
+        is written, the block shows the refusal, and after the reread
+        the button is disabled with that reason.
+    14. *One set of rules, asserted* (sunna/queue#22's test). For every
+        task fixture, step, action and viewer, with valid inputs: the
+        command is accepted exactly when the list offers the action
+        enabled; when the list says disabled, the refusal's words are
+        among its reasons; when the list leaves it out, the command is
+        refused.
+    15. *The client decides nothing.* Given a page whose list disagrees
+        with what the step's holder and state would suggest, all four
+        pages show what the list says; given no list, they show no
+        actions and say so.
+    16. *Two pages, one list.* For each task-page story fixture, the Now
+        block and the activity's page show the same actions with the
+        same reasons.
+    17. *Complete task.* A witness sees "Nothing is open: the task is
+        complete", then the last layer's steps with **Reopen…**, enabled
+        or disabled with the server's reason; a member who is not the
+        owner sees the line alone.
+    18. *Check-in.* A check-in's reply step is blocked: a witness has
+        **Reopen** (its retry) and **Skip**, each needing a note; its
+        holder has **Reopen** too, her plugin giving her the retry
+        (sunna/checkins#9); any other member has neither.
+    19. *Stop waiting.* A witness presses **Stop waiting** on one
+        blocker: a reason field opens under that line, and the confirm
+        says "Say why first" until he writes one; another member sees
+        the line without the button.
+    20. *Layers.* On a ten-layer task with layer 5 open, the list shows
+        "1–4 · done", layers 5 to 9, and "10 · show 1"; layer 5 is bold.
+    21. *Phone.* At 390×844 the first screen above holds; at 340px the
+        buttons stack with the primary one last.
 - **New activity.** The fork warning first ("Adding an activity forks
   doc-to-pr for this task. Task #9 then runs its own copy, named
   doc-to-pr · #9; the template itself doesn't change"; once forked, that
@@ -1137,7 +1326,8 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     task's owner or a witness may withdraw it with a note or supersede
     it with a new question. A step with an open question of its own
     shows its Finish, Skip and decision controls disabled, naming the
-    question. **Questions** lists questions as such, filterable by
+    question. A question's page and these controls show the server's
+    list of actions (client#53). **Questions** lists questions as such, filterable by
     answerer, task and status (open, answered, withdrawn, superseded),
     and no question as skipped. History lines name a question by its
     citation; their words are the build's.
@@ -1226,7 +1416,7 @@ superseded conversation's turn applies only to steps still bound to its key.
 One screen for a document (design/document-threads.md §5), reached from
 a task's documents and cards (`#/work/doc/<citation>`, the citation
 carried whole whatever its characters, a pull request or a page stored as
-its address included, client#181), from a review (**Review it**), and from Records: the resident's viewer and the
+its address included, client#181), from a review (the Now block's **Review ›** link), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 
@@ -1235,7 +1425,10 @@ history and edit stay theirs).
   **+ Start a task from this** (New task with it filled in) and **Add to
   task ▾**: search the open tasks, pick one, choose its role (an empty
   slot, which fills it, or a source), **Add to #N**.
-- **The document** in the voice's serif.
+- **The document** in the voice's serif. With no review bound, a pinned
+  address opens the words at that pin. If the read fails or cannot confirm
+  that revision, the screen says why, shows no substitute words and says
+  nothing about approval. An unpinned address opens the current words.
 - **The floating bar** at its foot: the thread's row (how many posts, the
   last one and whose, "also in the house" when her document is shared
   there; it opens the thread) and, when a review of this document is open
@@ -1259,7 +1452,8 @@ history and edit stay theirs).
   line ("<name> is yours · Approved · waiting for … to merge", or
   "Waived by you · waiting for … to merge" when waived, sunna#180), so an
   approval visibly lands; a merge's review into staging the platform
-  holds says why under the line (sunna#182).
+  holds says why under the line (sunna#182). Its review controls come
+  from the server's list, as the task's pages' actions do (client#53).
 - *Built on PR #472 (sunna/queue#3, seshat/household#6, seshat/library#3,
   client#41, client#42):* opened
   from a backlog entry, the address names the activity
@@ -1280,6 +1474,13 @@ history and edit stay theirs).
   told apart from a decision that refuses, an uncertain answer is
   reread before anything is said, and Retry is offered only at the same
   revision with its holds unchanged.
+- *Built on PR #489 (sunna/queue#44, client#53):* each bound control's
+  hold is the one check's, in its refusal's words, and the screen adds
+  no rule of its own beyond the note and the revision an approval names;
+  a review of a task waiting on another task says the wait on its line
+  and holds no decision, and a review approved and waiting on its merge
+  may be approved again at its pull request's new head. Opened without
+  an activity, the controls are the read's list (client#53).
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has
@@ -1411,6 +1612,17 @@ Everywhere:
 31. `@T٣`, `@T9٣` and `@T99999999999999999999` are sent in a house thread → each post lands once and he gets an ordinary answer. The first two are plain text; the third's note says there is no such task (seshat/turns#4).
 32. On a phone with the keyboard up, and with a screen reader: `@l` shows its list above the caret even during composition, a tap completes it once with the caret after the space, and the row's text and what it does are announced while focus stays in the box.
 
+## Copy citation
+
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples. The house's name comes from its shelf; a house with none disables every control on its things, "This house has no name for citations yet".
+
+- **Records**: a house document's view, the house's own files among them, copies `house/<name>@<srv>:doc/<path>@<commit>` at its read's commit, shown beside the control.
+- **The document screen**: its header copies the document at its shown pin. The floating bar and the thread sheet copy the thread whole, and each house reply `thread/<id>/<n>`, at the commit the thread's read answered; on her document, neither the floating bar nor the sheet has a whole-thread control (T337), and each reply copies unpinned (seshat/household#9).
+- **Chat**: each thread card copies its thread at the commit the shelf was read at (seshat/household#9); an opened thread copies itself in its header and each reply on its row, at the commit it was read at.
+- **Work's Chat**: each thread row at the commit Work's thread list was read at; an opened thread as Chat's.
+- **Work**: each Backlog card and Triage card copies `task/<n>`; a task's page its task in the header and each step row its step; an activity's page `step/<n>.<k>`; a question's page and each question row (Questions beside, Work's Questions, the waiting view) `question/<n>.<k>/q<m>`; the waiting view's step rows their step. All unpinned, from the number in the data, never a label.
+- **Work's Records**: each record row copies its slot's citation in full, from the target its read names and at the pin the row shows; a pull request `github/<owner>/<repo>:pr/<n>`, as the attached pull request on a step page does.
+- **None:** the Charter page (its read holds versions, not a commit; `CONTRACT.md`'s Records view has the control), search hits, gate sheet rows and the merge pass's facts (steps and questions named inside another step's facts, each with its own row elsewhere).
 ## The task's thread with its history
 
 *Built in PR #510* (client#80 to client#85, sunna/queue#49 and #50). A house queue task's thread, opened in Work's Chat, shows the task's history beside its posts as one stream, newest first; the task's page loses its History card. A succession's queue is untouched.
@@ -1428,7 +1640,7 @@ Everywhere:
 | Trunk | shown, at the oldest end | shown, at the oldest end | — |
 
 - **The platform's lines and their keys** (seshat#131, client#81). `review:N`: a review's decision. `event:N`: a step repointed (`ArtifactRepointed`, one row per repointed step), a slot filled, a pull request attached, a merge by the platform and a merge settled, a gate added and a gate dropped (sunna/queue#29; each writes a "gate added" or "gate dropped" row), and her task session's claim and release (a row each, from the work line). Each of those is matched once its rows carry numbers. `draft:<path>@<commit>` (a draft changed) and `link:<thread>#<reply>` (a link line) name no event and are always shown; so is a review line written with no key.
-- **The task's page** (client#85). No History card. A **History** link sits with Chat, Records and Questions and opens the thread on Events only, in the viewer's order. The note-only move and Run now, each active resident step's live run lines, sit together in one small card under the layers; the note is never in the thread's composer. Where the page has a row of the task's controls (T198), Note… leaves that row for the card and is offered once; every other control stays in the row, in either order of building. The activity's page keeps its History section, and so does the page of a step removed by a reset.
+- **The task's page** (client#85). No History card. A **History** link sits in the header's links row with Chat, Records and Questions and opens the thread on Events only, in the viewer's order. The note-only move and Run now, each active resident step's live run lines, sit together in one small card under the layers, where a succession's task keeps its History card; the note is never in the thread's composer. **Note…** is not in the controls row (*Task page above the fold*): it is offered once, in the card, enabled or held with its reasons as the server's list says, and every other control stays in the row. The activity's page keeps its History section, and so does the page of a step removed by a reset.
 - **Paging** (client#82). The newest 30 entries of the filtered stream, then **Load older (n)**, 30 at a time, strictly older than the oldest drawn entry; arrivals placed by their key and said, "1 new entry" at the top, "1 earlier entry arrived: 199.3 decided changes" with a jump anywhere else, and "the platform's line for 199.3 is now shown as its event" when a row replaces its line.
 - **Marks** (client#83). The read mark goes only up to the oldest unread post not drawn, and with every unread post drawn, to the thread's newest entry, never a history row's instant; events after the viewer's mark carry a **new** pill that changes no count.
 - **Failed reads** (client#84). "Reading the task…"; "The task's history couldn't be read: events are missing here." with **Retry**; "The thread couldn't be read: posts and the platform's lines are missing." with **Retry** and no mark sent; both failed, one line with **Retry**; a stale read kept and marked. The first good read of a missing source opens the newest 30 of the filtered stream without announcing arrivals or replacements, keeping the filter, order, `since` and draft.

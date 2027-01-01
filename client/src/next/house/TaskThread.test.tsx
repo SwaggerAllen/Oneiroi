@@ -11,7 +11,8 @@ import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
 import { HOUSE, thread } from './keys';
 import { QueueSpaceContext } from './queueSpace';
-import { activity, overview, queueApi, taskPage, twoRuns } from './storyData';
+import type { QueueAction } from '../../api/types';
+import { activity, cannot, overview, queueApi, taskPage, twoRuns } from './storyData';
 import { TaskPage } from './TaskPage';
 
 window.matchMedia ??= (query: string) =>
@@ -157,15 +158,37 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     const queueTask = { ...page({ ...event(1), what: 'note', act_id: null, note: 'The note' }), layers: [[activity(1, { assignee: 'resident:r1', status: 'active', view: 'active' })]] };
     mount({ queueTask, work: twoRuns }, task);
     const card = await screen.findByRole('region', { name: 'Task note and live runs' });
-    expect(screen.getByRole('region', { name: 'Layers' }).nextElementSibling).toBe(card);
-    expect(screen.getByRole('button', { name: 'Add the note' })).toBe(within(card).getByRole('button', { name: 'Add the note' }));
+    // Under the layers and the controls row, where a succession's History card is; Note… is offered once, here (client#85).
+    const controls = screen.getByRole('region', { name: 'Controls' });
+    expect(screen.getByRole('region', { name: 'Layers' }).nextElementSibling).toBe(controls);
+    expect(controls.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(controls).queryByRole('button', { name: 'Note…' })).toBeNull();
+    expect(within(controls).getAllByRole('button').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^History ·/)).toBeNull();
+    expect(screen.getByLabelText('A note on the task (it moves nothing)')).toBe(within(card).getByLabelText('A note on the task (it moves nothing)'));
     await within(card).findByText(/1.2 running on Lily's line/);
     fireEvent.click(screen.getByRole('link', { name: 'History ›' }));
     await screen.findByRole('feed');
     expect(articles()[0].textContent).toContain('The note');
     expect(within(articles()[0]).getByText('task')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add the note' })).toBeNull();
+    expect(screen.queryByLabelText('A note on the task (it moves nothing)')).toBeNull();
     expect(screen.queryByText(/1.2 running on Lily's line/)).toBeNull();
+  });
+
+  it("9 the card's note is the server's list's: held with its reasons, or absent with no live run", async () => {
+    const held = 'The task is marked questionable: answer the mark first.';
+    const withNote = (note: QueueAction[]) => ({ ...page(), actions: { ...taskPage.actions!, task: [...taskPage.actions!.task.filter((x) => x.action !== 'note'), ...note] } });
+    mount({ queueTask: withNote([cannot('note', held)]) }, task);
+    const card = await screen.findByRole('region', { name: 'Task note and live runs' });
+    const note = within(card).getByRole('button', { name: 'Note…' });
+    expect(note.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(note.getAttribute('aria-describedby')!)?.textContent).toBe(held);
+    expect(within(card).queryByLabelText('A note on the task (it moves nothing)')).toBeNull();
+    cleanup();
+    mount({ queueTask: withNote([]) }, task);
+    await screen.findByRole('region', { name: 'Layers' });
+    expect(screen.queryByRole('region', { name: 'Task note and live runs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Note…' })).toBeNull();
   });
 
   it('10 History leaves three unread until All draws the posts', async () => {
@@ -356,6 +379,9 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     fireEvent.click(details.querySelector('summary')!);
     expect(details.textContent).toMatch(/Decision 1.*Decision 2/);
     expect(screen.queryByRole('link', { name: 'History ›' })).toBeNull();
+    // A succession's Note… stays in its controls row, and it has no note card.
+    expect(within(screen.getByRole('region', { name: 'Controls' })).getByRole('button', { name: 'Note…' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Task note and live runs' })).toBeNull();
   });
 
   it('19 the feed keeps its chip focused and preserves the full step and seven pin characters at 360px', async () => {
@@ -392,3 +418,4 @@ describe("The task's thread with its history (client#80 to #85)", () => {
     expect(markRead).not.toHaveBeenCalled();
   });
 });
+

@@ -1,3 +1,5 @@
+import { CopyCitation } from '../shell/CopyCitation';
+import { documentParts } from '../shell/copy';
 import { ProposeFromReach } from '../shell/picker/ProposePromotion';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -76,6 +78,12 @@ export function Viewer({
           {doc?.written_at ? ` · ${new Date(doc.written_at).toLocaleString()}` : ''}
           {doc?.written_by ? ` · by ${doc.written_by}` : ''}
         </div>
+        {read.data && (
+          <div className={css.tools}>
+            {read.data.commit && <span>Showing {read.data.commit.slice(0, 12)}</span>}
+            <CopyCitation header scope={slug} {...documentParts(path, read.data.content)} pin={read.data.commit} />
+          </div>
+        )}
         {/* The one document screen's task line and thread (screen:next-house, sunna#91, seshat#107). */}
         <DocumentTasks citation={`${slug}:${path}`} />
         <h1 className={css.title}>{doc?.title ?? path.split('/').pop()?.replace(/\.md$/, '')}</h1>

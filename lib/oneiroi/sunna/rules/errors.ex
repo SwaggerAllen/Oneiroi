@@ -12,6 +12,9 @@ defmodule Oneiroi.Sunna.Rules.Errors do
       {:sunna_queue_invalid,
        "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, title or outcome in words; an assignee a member (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown; layers of activities, each a verb; a reason or note at most 500 or 4,000 characters",
        remedy: "say each in words, and name assignees as the house's members list gives them"},
+      {:sunna_queue_already_holder,
+       "a step is assigned only to someone who does not hold it already (sunna/queue#24): nothing is recorded",
+       remedy: "assign it to another member, or leave it with its holder"},
       {:sunna_queue_shape,
        "a gated activity (send, publish, spend, merge) sits only in the layer directly after a review of the same artifact naming its destination and action (§6.1), and names its artifact; a promote-to-house names its artifact, its review optional (sunna#105)",
        remedy:

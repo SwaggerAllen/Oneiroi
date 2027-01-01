@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { draftKey, useDraft, useDrafts } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
@@ -155,6 +156,7 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
         On {reply.platform} from {reply.account} to {reply.to}
         {reply.in_reply_to ? ` · answering message #${reply.in_reply_to}` : ''}
       </p>
+      <CopyCitation header kind="reply_draft" target={reply.number} />
       <p className={css.text}>{reply.text}</p>
       {reply.state === 'drafted' ? (
         <>

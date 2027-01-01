@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { DocumentContext, QueueCard } from '../../api/types';
 import { DocumentScreen } from './DocumentScreen';
+import { can } from './storyData';
 
 // The witness, 2026-11-27: task #11's review refused "an approval names
 // the revision approved, its pin" — the screen never sent one (sunna#110).
@@ -39,7 +40,7 @@ const review = {
 } as unknown as QueueCard;
 
 function page(context: Partial<DocumentContext>) {
-  vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], review, revision: null, ...context } as DocumentContext);
+  vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], review, revision: null, review_actions: [can('approve'), can('waive'), can('changes'), can('declined')], ...context } as DocumentContext);
   vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
   vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.', use_citations: ['lily:bookmark/12'] });
   const move = vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
@@ -78,7 +79,8 @@ describe('a review approved from the document screen (sunna#110)', () => {
     page({ revision: null });
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Hm.' } });
-    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Ask for changes' }) as HTMLButtonElement).disabled).toBe(false);
+    // The revision an approval names is a required input the screen lacks: said on the button (client#53).
+    expect(screen.getByRole('button', { name: 'The revision could not be read' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Ask for changes' }).getAttribute('aria-disabled')).toBeNull();
   });
 });

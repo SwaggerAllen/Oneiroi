@@ -70,14 +70,15 @@ describe('the reset buttons (sunna#205, #206)', () => {
     expect(screen.getByLabelText('Why, for Reset documents (optional)')).toBeTruthy();
   });
 
-  it('shows neither to anyone but a witness, nor on a closed task', async () => {
-    vi.spyOn(api, 'queueTask').mockResolvedValue(resolveTaskPage);
+  it('shows neither to anyone the list gives neither, nor on a closed task', async () => {
+    // A resident's read: the list carries no reset (sunna/queue#22).
+    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, actions: { task: [], steps: {}, questions: {} } });
     withQueries(<TaskPage number={1} names={names} overview={asResident} />);
     await screen.findByText(resolveTaskPage.task.title);
     expect(screen.queryByRole('button', { name: 'Update to current template' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reset documents' })).toBeNull();
     cleanup();
-    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, task: { ...resolveTaskPage.task, status: 'complete', open_layer: null } });
+    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, task: { ...resolveTaskPage.task, status: 'complete', open_layer: null }, actions: { task: [], steps: {}, questions: {} } });
     withQueries(<TaskPage number={1} names={names} overview={overview} />);
     await screen.findByText(resolveTaskPage.task.title);
     expect(screen.queryByRole('button', { name: 'Reset documents' })).toBeNull();
@@ -234,7 +235,7 @@ describe('a step a reset removed (sunna#206)', () => {
     vi.spyOn(api, 'queueTask').mockResolvedValueOnce(resolveTaskPage).mockResolvedValue(resetTaskPage);
     const move = vi.spyOn(api, 'queueMove').mockRejectedValue(refusal('sunna_queue_step_cancelled', '1.2 was cancelled by the document reset of 2026-12-10 (onto current flow)'));
     withQueries(<ActivityPage number={1} actId="1.2" names={names} overview={overview} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(move).toHaveBeenCalledWith(1, '1.2', 'finish', expect.anything()));
     expect(await screen.findByText('Cancelled')).toBeTruthy();
@@ -252,7 +253,8 @@ describe('resolve-conflicts and the merge facts (sunna#198, #201 to #204)', () =
   it("draws resolve-conflicts in its own layer and names the task's template version", async () => {
     vi.spyOn(api, 'queueTask').mockResolvedValue(resolveTaskPage);
     withQueries(<TaskPage number={1} names={names} overview={overview} />);
-    expect(await screen.findByRole('button', { name: 'Resolve conflicts, resolve-conflicts, active' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^layer 2 of 3, resolve-conflicts, .+, active: 1\.2 Resolve conflicts$/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.getByText(/from the doc-to-pr template, version 3/)).toBeTruthy();
   });
 

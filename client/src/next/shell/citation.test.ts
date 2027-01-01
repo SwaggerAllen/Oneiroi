@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CODE_KINDS, DECISION_DOCUMENTS, GRAMMAR_VERSION, HOUSE_KINDS, QUEUE_KINDS, RECORD_KINDS, ROOT_KINDS, ambiguousNumber, canonical, codeAddress, documentPath, exactRef, isServer, occurrences, parse, STORED, table } from './citation';
+import { SPELLINGS, RULE_KINDS, type Occurrence, type Table, CODE_KINDS, DECISION_DOCUMENTS, GRAMMAR_VERSION, HOUSE_KINDS, QUEUE_KINDS, RECORD_KINDS, ROOT_KINDS, ambiguousNumber, canonical, codeAddress, documentPath, exactRef, isServer, occurrences, parse, STORED, table } from './citation';
 
-interface Expected {
-  string: string;
-  kind: string;
-  ref: string;
-  scope: string | null;
-  server: string | null;
-  identity: string | null;
-  pin: string | null;
-  anchor: string | null;
-  canonical: string | null;
-  count: number;
-  malformed?: string;
-}
+type Expected = Omit<Occurrence, 'malformed'> & { canonical: string | null; malformed?: string };
 
 interface Grammar {
   grammar_version: number;
@@ -34,7 +22,7 @@ interface Grammar {
 
 interface Corpus {
   slug: string;
-  texts: { text: string; citations: { kind: string; ref: string; pin?: string }[]; client?: unknown }[];
+  texts: { text: string; citations: { kind: string; ref: string; pin?: string }[]; occurrences: Expected[]; client?: unknown }[];
 }
 
 // The table the server holds Oneiroi.Ref.Grammar to (test/oneiroi/kernel/ref_test.exs), apsu#65.
@@ -64,27 +52,44 @@ describe('the citation grammar (apsu#63, client#38)', () => {
     for (const { kind, ref, exact } of GRAMMAR.refs) expect([kind, ref, exactRef(kind, ref)]).toEqual([kind, ref, exact]);
   });
 
-  it('reads every text of the shared table as the server does', () => {
-    for (const { text, citations, why } of GRAMMAR.texts) {
-      const got = occurrences(text, kinds, opts).map((o) => {
-        const c = canonical(o, GRAMMAR.server);
-        return {
-          string: o.string,
-          kind: o.kind,
-          ref: o.ref,
-          scope: o.scope,
-          server: o.server,
-          identity: o.identity,
-          pin: o.pin,
-          anchor: o.anchor,
-          canonical: 'ok' in c ? c.ok : null,
-          count: o.count,
-          ...(o.malformed ? { malformed: o.malformed } : {}),
-        };
+  it('20. A folder, read alike', () => {
+    expect(GRAMMAR_VERSION).toBe(6);
+    expect(GRAMMAR.grammar_version).toBe(6);
+    const text = 'lily:folder/work/influencer/task-12/@a1b2c3d';
+    const folder = parse(text, kinds)!;
+    expect(parse('lily@home.example:folder/work/x/', kinds)?.spelling).toBe('canonical');
+    expect(folder).toMatchObject({ spelling: 'short', kind: 'folder', ref: 'work/influencer/task-12/', pin: 'a1b2c3d', identity: 'folder/work/influencer/task-12/', bare: 'lily:folder/work/influencer/task-12/' });
+    expect(canonical(folder, GRAMMAR.server)).toEqual({ ok: 'lily@home.example:folder/work/influencer/task-12/@a1b2c3d' });
+    expect(parse('lily:folder/x/@xyz', kinds)?.malformed).toBe('malformed pin');
+    expect(parse('lily@home.example:folder/x/@xyz', kinds)).toMatchObject({ spelling: 'canonical', malformed: 'malformed pin' });
+    expect(parse('lily@home.example:folder/x', kinds)).toMatchObject({ spelling: 'short', identity: 'folder/x.md' });
+    expect(occurrences('`' + text + '`', kinds)).toEqual([]);
+  });
+
+  it('21. Disagreement fails', () => {
+    expect(GRAMMAR_VERSION, 'grammar_version').toBe(GRAMMAR.grammar_version);
+
+    function agree(text: string, grammar: Table, expected: Expected[]) {
+      const got = occurrences(text, grammar, opts).map(({ malformed, ...o }) => {
+        const c = canonical({ ...o, malformed }, GRAMMAR.server);
+        return { ...o, at: [...text.slice(0, o.at)].length, canonical: 'ok' in c ? c.ok : null, ...(malformed ? { malformed } : {}) };
       });
-      expect(got, text).toEqual(citations);
-      if (why) expect(got, `${text} (${why})`).toEqual([]);
+      expect(got, text).toEqual(expected);
     }
+
+    for (const { text, citations, why } of GRAMMAR.texts) {
+      agree(text, kinds, citations);
+      if (why) expect(citations, `${text} (${why})`).toEqual([]);
+    }
+    const corpus = table(RECORD_KINDS, ['writing', 'keepsake']);
+    for (const entry of CORPUS.texts) agree(entry.text, corpus, entry.occurrences);
+
+    const examples = GRAMMAR.texts.flatMap((t) => t.citations);
+    const seen = new Set(examples.map((o) => o.kind));
+    for (const kind of [...RULE_KINDS, ...RECORD_KINDS, ...ROOT_KINDS, ...HOUSE_KINDS, ...CODE_KINDS]) {
+      expect(seen, `No shared text for kind ${kind}`).toContain(kind);
+    }
+    expect(new Set(examples.map((o) => o.spelling))).toEqual(new Set(SPELLINGS));
   });
 
   it('reads her own citations in the corpus as every parser must', () => {

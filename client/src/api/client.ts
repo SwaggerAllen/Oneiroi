@@ -419,6 +419,7 @@ export interface HouseHit {
 export type ShelfPage = HouseShelf | { contract: HouseContract; notice: string; slug?: never; next?: never };
 
 export interface HouseShelf {
+  commit?: string | null;
   household_id: string;
   /** Its name for citations (gaia#44), null until a witness names it. */
   slug: string | null;

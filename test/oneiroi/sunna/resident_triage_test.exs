@@ -287,7 +287,10 @@ defmodule Oneiroi.Sunna.ResidentTriageTest do
       other = Fixtures.resident!(c.witness)
       _top = open(c, "top")
       n = c.from.(other.id)
-      assert refused(c, "task_reset", %{task: n, template: "spot-fix"}) =~ "resident:#{other.id}"
+      # The owner by her name, never her id (sunna/queue#22).
+      said = refused(c, "task_reset", %{task: n, template: "spot-fix"})
+      assert said =~ "is Lily's"
+      refute said =~ "resident:#{other.id}"
       assert {:ok, _} = priority(c, n, 1)
       assert task(c, n).task.priority == 1
     end

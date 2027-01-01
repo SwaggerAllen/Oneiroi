@@ -201,6 +201,49 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   end
 
   @tag at: :prepared, opts: [solo: false, catalog: 3]
+  test "Copy citation 23 — The house's lists name their commit (server)", ctx do
+    base = "/v1/residents/#{ctx.id}/succession/workspace"
+    %{"workspace" => %{"workspace_id" => ws}} = get_json(ctx, base)
+    h = Oneiroi.Gaia.household_id(ctx.account.id)
+
+    {:ok, _} =
+      Oneiroi.Seshat.household_post(Oneiroi.Actor.new(:witness, ctx.account.id), %{
+        "title" => "Plans",
+        "content" => "What next?"
+      })
+
+    for {repo, shelf, work} <- [
+          {{:household, h}, "/v1/household", "/v1/household/work/threads"},
+          {{:workspace, ws}, base <> "/shelf", base <> "/work/threads"}
+        ] do
+      {:ok, sha} = Oneiroi.SimaQian.repo_head(repo)
+      assert is_binary(sha)
+      assert %{"commit" => ^sha, "threads" => [_ | _]} = get_json(ctx, shelf)
+      assert %{"commit" => ^sha, "tasks" => _} = body = get_json(ctx, work)
+      assert_schema(body, "WorkThreads", OneiroiWeb.ApiSpec.spec())
+    end
+  end
+
+  @tag at: :deliberating, opts: [solo: false, catalog: 3]
+  test "Copy citation 26 — A step's thread names itself (server)", ctx do
+    base = "/v1/residents/#{ctx.id}/succession/workspace"
+    %{"workspace" => %{"workspace_id" => ws}} = get_json(ctx, base)
+    {:ok, sha} = Oneiroi.SimaQian.repo_head({:workspace, ws})
+    assert is_binary(sha)
+
+    assert %{commit: ^sha, path: "threads/step-questions" = path, entries: [_ | _]} =
+             Oneiroi.Seshat.succession_step_thread(ws, "questions")
+
+    assert %{"commit" => ^sha, "path" => ^path, "entries" => [_ | _]} =
+             get_json(ctx, base <> "/threads/questions")
+
+    room = get_json(ctx, base <> "/threads/deliberation")
+    assert room["thread"]
+    refute Map.has_key?(room, "path")
+    refute Map.has_key?(room, "commit")
+  end
+
+  @tag at: :prepared, opts: [solo: false, catalog: 3]
   test "the prepared succession, its workspace, a thread, the log and the catalog answer to their schemas",
        ctx do
     spec = OneiroiWeb.ApiSpec.spec()

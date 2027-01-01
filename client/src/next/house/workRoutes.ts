@@ -95,8 +95,8 @@ export const workPath = {
   /** The document screen; with `review` (client#41) bound to that one review activity. */
   doc: (citation: string, review?: string | null) => withQuery(`doc/${routeText(citation)}`, { review }),
   /**
-   * Where a review of hers is taken from its activity's page (Review it,
-   * client#182): the document screen at the activity's artifact, bound to
+   * Where a review of hers is taken from its activity's page (Review ›,
+   * client#184): the document screen at the activity's artifact, bound to
    * that activity, so the screen reads that review alone and its revision
    * (a pin, a document's head or a pull request's), never another review
    * of the same artifact. The backlog card's button goes here too for a

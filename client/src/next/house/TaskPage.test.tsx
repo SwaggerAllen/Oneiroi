@@ -96,10 +96,12 @@ describe("her coder's steps (sunna#218, #219)", () => {
     expect(within(running).queryByText('Final message')).toBeNull();
   });
 
-  it("shows each step's coder facts on the task's page", async () => {
+  it("shows each open step's coder facts in its Now block on the task's page", async () => {
     page(<TaskPage number={1} names={names} overview={overview} />);
-    const built = await screen.findByLabelText('Build it: her coder');
+    const built = await screen.findByLabelText('Now 1.2');
     expect(within(built).getByRole('list', { name: 'Delegated runs' })).toBeTruthy();
-    expect(within(screen.getByLabelText('Docs: her coder')).getByText(/usage limit in turn t-121/)).toBeTruthy();
+    expect(within(screen.getByLabelText('Now 1.3')).getByText(/usage limit in turn t-121/)).toBeTruthy();
+    // Said once: the open layer's steps are not repeated below.
+    expect(screen.queryByLabelText('Build it: her coder')).toBeNull();
   });
 });

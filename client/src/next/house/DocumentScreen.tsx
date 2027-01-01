@@ -1,3 +1,7 @@
+import { CopyCitation } from '../shell/CopyCitation';
+import { documentParts, threadId } from '../shell/copy';
+import { SpaceCopy } from './SpaceCopy';
+import { HOUSE_SPACE } from './space';
 import { WithCite } from '../shell/picker/CitePlus';
 import { WithMentions } from './mentions/Mentions';
 import { draftKey, useDraft } from '../state/drafts';
@@ -5,12 +9,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, RequestFailed, whyFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
-import type { ApiError, DocumentContext, QueueOverview, ResidentThread, ReviewBinding, ReviewControls as Holds, ReviewHold } from '../../api/types';
+import type { ApiError, DocumentContext, QueueOverview, ResidentThread, ReviewBinding, ReviewControls as Holds, ReviewHold, QueueAction } from '../../api/types';
 import { Markdown, UseCitations } from '../chat/Markdown';
 import { DOC_CONTEXT, PUSHED_FALLBACK_MS } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, heldByQuestions, lineDiff, sameCommit, isPrCitation, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
+import { actName, lineDiff, sameCommit, isPrCitation, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { MergeFact, RangeDiff } from './MergePass';
 import * as w from './work.css';
@@ -19,6 +23,8 @@ import { WorkBack } from './WorkBack';
 import { recordsKey } from '../records/keys';
 import { meKey, residentKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { ActionButton, ConfirmButton, Reasons } from './actions';
+import { actionOf, firstMissing, NO_ACTIONS, reasonLines } from './actionList';
 
 const QUEUE = [...HOUSE, 'queue'];
 
@@ -82,18 +88,19 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const [opened, setOpened] = useState<string | null>(null);
   const addressed = pinOf(citation);
   if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
-  const pinned = bound && binding.readable && !!opened;
-  // Read only on its own page (client#182: another repository's pull request, an external page): nothing is read
+  const revision = bound ? opened : addressed;
+  const pinned = !!revision && (!bound || binding.readable);
+  // Read only on its own page (client#184: another repository's pull request, an external page): nothing is read
   // here, and its decision is submitted at the revision opened, the one its activity's decision is checked against.
   const ownPage = bound && !binding.readable && binding.own_page && !!opened;
   // Bound but with nothing to read at a revision: nothing is read, rather than other words shown.
   const unread = bound && !pinned && !ownPage;
   const waits = !!review && !context.data;
   // The same reads, under the same keys, as Records' own views of it; a pinned read under its commit too.
-  const at = pinned ? ['at', opened] : [];
+  const at = pinned ? ['at', revision] : [];
   const house = useQuery({
     queryKey: [...houseThreadKey(place?.path ?? ''), ...at],
-    queryFn: () => (pinned ? api.householdRead(place?.path ?? '', opened) : api.householdRead(place?.path ?? '')),
+    queryFn: () => (pinned ? api.householdRead(place?.path ?? '', revision) : api.householdRead(place?.path ?? '')),
     enabled: !!place?.house && !waits && !unread && !ownPage,
     // The author's session may settle use-citations after the document's write notice; a pinned read's head may move.
     refetchInterval: PUSHED_FALLBACK_MS,
@@ -101,7 +108,7 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   });
   const hers = useQuery({
     queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full', ...at),
-    queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), opened) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
+    queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), revision) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
     enabled: !!place && !place.house && !!residentId && !waits && !unread && !ownPage,
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
@@ -110,9 +117,9 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const answered = read.data ? (read.data as { commit?: string | null }).commit ?? null : null;
   const head = read.data ? (read.data as { head?: string | null }).head ?? null : null;
   // Said as shown only once the read answered that commit (client#41); a review read on its own page, at the revision opened.
-  const shown = pinned && sameCommit(answered, opened) ? opened : ownPage ? opened : null;
+  const shown = pinned && sameCommit(answered, revision) ? revision : ownPage ? opened : null;
   const refused = pinned && !shown && (read.isError || !!read.data);
-  const headNow = shown && head && !sameCommit(head, opened) ? head : null;
+  const headNow = bound && shown && head && !sameCommit(head, opened) ? head : null;
   const moved = bound && opened && binding.revision && !sameCommit(binding.revision, opened) ? binding.revision : null;
   // Reread at head (client#42): the context again for the same activity, and the words at the revision it now names.
   const reread = () =>
@@ -128,7 +135,13 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
       <WorkBack parent="" onPrevious={onBack} />
       <div className={w.citation}>
         {unpinned(citation)}
-        {pin ? ` @${short(pin)}` : ''}
+        {pin ? ` @${short(pin)}` : answered ? ` @${short(answered)}` : ''}
+        {place?.house && house.data && (
+          <SpaceCopy space={HOUSE_SPACE} header kind="doc" target={house.data.path} pin={pin ? shown : answered} />
+        )}
+        {place && !place.house && hers.data && (
+          <CopyCitation header scope={place.slug} {...documentParts(hers.data.document.path, hers.data.content)} pin={pin ? shown : answered} />
+        )}
       </div>
       <DocumentTasks citation={citation} review={review} />
       <h1 className={w.pageTitle}>{title}</h1>
@@ -141,10 +154,10 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
           {binding.unreadable ?? (binding.revision ? 'The screen cannot display it.' : 'The review names no revision to read.')} The revision could not be shown here, so it cannot be approved from this screen.
         </p>
       )}
-      {refused && opened && (
+      {refused && revision && (
         <p className={css.refused}>
-          The revision at {short(opened)} could not be shown
-          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}. Approval at it stays off.
+          The revision at {short(revision)} could not be shown
+          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}.{bound && ' Approval at it stays off.'}
         </p>
       )}
       {headNow && opened && <HeadMoved head={headNow} opened={opened} before={read.data?.content ?? ''} path={place?.path ?? ''} house={!!place?.house} residentId={residentId} onReread={reread} />}
@@ -313,6 +326,7 @@ type Space = 'mine' | 'house';
 
 /** One post of either thread, as the sheet and the bar read it. */
 interface Post {
+  number?: number | null;
   key: string;
   by: string;
   at: string;
@@ -323,12 +337,12 @@ interface Post {
 
 function postsOfMine(t: ResidentThread | undefined): Post[] {
   if (!t) return [];
-  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
+  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ number: p.number, key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
 function postsOfHouse(d: HouseDoc | undefined): Post[] {
   if (!d) return [];
-  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
+  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ number: p.meta.reply ? Number(p.meta.reply) : null, key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
 /** The threads a document has, each read whole and kept current by the channels. */
@@ -346,7 +360,15 @@ function useThreads(citation: string, readOpenThread = false, review: string | n
     refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false,
   });
   const house = useQuery({ queryKey: houseThreadKey(housePath ?? ''), queryFn: () => api.householdRead(housePath as string), enabled: !!housePath, refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false });
-  return { context: c, mine: postsOfMine(mine.data), house: postsOfHouse(house.data) };
+  function control(space: Space, post?: Post) {
+    const path = space === 'mine' ? mine.data?.path : house.data?.path;
+    if (!path || (space === 'mine' && !post) || (post && !post.number)) return null;
+    const target = threadId(path) + (post ? '/' + post.number : '');
+    return space === 'mine'
+      ? <CopyCitation scope={placeOf(citation)?.slug ?? ''} kind="thread" target={target} />
+      : <SpaceCopy space={HOUSE_SPACE} kind="thread" target={target} pin={house.data?.commit} header={!post} />;
+  }
+  return { control, context: c, mine: postsOfMine(mine.data), house: postsOfHouse(house.data) };
 }
 
 /**
@@ -358,7 +380,7 @@ function useThreads(citation: string, readOpenThread = false, review: string | n
 export function ThreadBar({ citation, review = null, bound = null }: { citation: string; review?: string | null; bound?: Bound | null }) {
   const overview = useOverview();
   useHouseLive(overview.data?.household_id);
-  const { context, mine, house } = useThreads(citation, false, review);
+  const { context, mine, house, control } = useThreads(citation, false, review);
   // A bound review's decision (client#42) outlives its controls: decided, the context holds it and the controls go.
   const decision = useReviewDecision(citation, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
@@ -371,6 +393,7 @@ export function ThreadBar({ citation, review = null, bound = null }: { citation:
   const both = !!context.house && !place?.house;
   return (
     <div className={w.floatBar}>
+      {control(posts === house ? 'house' : 'mine')}
       <button type="button" className={w.threadRow} onClick={() => setOpen(true)} aria-label="Open the thread">
         <span className={w.threadCount}>Thread · {posts.length}</span>
         <span className={w.threadLast}>{last ? `${postKind(last.meta, me.data?.account_id) === 'mine' ? 'you' : last.by || 'someone'}: ${last.body.trim().split('\n')[0]}` : place?.house ? 'No thread yet · Start one' : 'No thread yet · Start one with her'}</span>
@@ -617,28 +640,28 @@ function DecisionSaid({ decision, onReread }: { decision: Decision; onReread?: (
   }
 }
 
-/** Why no return can succeed, in the route's words for the nearest earlier step (sunna/queue#32); null when nothing comes before it. */
-function refusedWords(returns: DocumentContext['returns'] | undefined): string | null {
-  const last = returns?.targets[returns.targets.length - 1];
-  return last?.hold ? last.hold.words : null;
-}
-
 /**
  * A review of this document open for you (the existing decide route):
- * a note, then Approve, Waive (sunna#180), Ask for changes or Decline.
- * Waive is always of this review and her later ones on the task
- * (sunna#181, #184), with no checkbox; waived, it reads Unwaive, which
- * takes it back. A refusal goes back to the template's throwback.
- * Bound to one activity (client#41, #42): its authorization line and
- * each control's hold from the context, the revision the one shown, and
- * the decision sent as useReviewDecision sends it.
+ * a note, then Approve, Waive (sunna#180), Ask for changes or Decline,
+ * Unwaive once waived (sunna#184) and Attach the PR (sunna#139). Waive is
+ * always of this review and her later ones on the task (sunna#181, #184),
+ * with no checkbox. A refusal goes back to the template's throwback, or to
+ * the earlier step chosen here. The screen decides none of them itself
+ * (client#53): unbound, each is exactly as the read's list gives it,
+ * absent when it leaves one out, disabled with its reasons in the
+ * server's words, and none at all, said so, when the read carries no
+ * list; bound to one activity (client#41, #42), each control's hold is
+ * the context's, read from the same check (sunna/queue#22), the revision
+ * the one shown, and the decision sent as useReviewDecision sends it.
  */
 function ReviewControls({ context, overview, bound = null, decision }: { context: DocumentContext; overview?: QueueOverview; bound?: Bound | null; decision?: Decision }) {
   const r = context.review!;
+  const list = context.review_actions;
   // The review note is a draft by task and act (client#31), kept until the decision goes through.
   const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
-  const legacy = useAction([...HOUSE], ['resident']);
-  const busy = bound && decision ? decision.busy : legacy.busy;
+  const act = useAction([...HOUSE], ['resident'], DOC_CONTEXT);
+  const [pressing, setPressing] = useState<string | null>(null);
+  const busy = bound && decision ? decision.busy : act.busy;
   // Where a refusal goes (sunna#142, sunna/queue#32): the earlier
   // activities a return may reach, as the context reads them by the decide
   // route's own check, its first choice preselected (the throwback when a
@@ -647,12 +670,8 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
   const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback, context.returns ?? null);
   // A review whose throwback a return reaches names no target; one whose throwback cannot be reached names one the read offers.
   const viaThrowback = !!r.throwback && targets.initial === r.throwback;
-  // Its decisions wait while a question of its own is open (sunna#197), each named.
-  const held = openQuestionsOn(page.data?.questions ?? [], r.act);
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
-  // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
-  const mayRefuse = context.returns ? !!returnTo : !!r.throwback || !!returnTo;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
   const revision = bound ? bound.shown : context.revision;
   const fieldsOf = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
@@ -660,30 +679,28 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
     outcome === 'waived'
       ? { outcome, note, waive_rest: true }
       : { outcome, note, pin: revision ?? undefined, return_to: outcome === 'approved' || (viaThrowback && returnTo === r.throwback) || (!context.returns && r.throwback) ? undefined : (returnTo ?? undefined) };
-  const decide = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
-    bound && decision
-      ? void decision.send({ task: r.task, act: r.act, move: 'decide', outcome, fields: fieldsOf(outcome), revision: bound.opened, holds: holdsOf(bound.binding) }, () => setNote(''))
-      : void legacy.run(() => api.queueMove(r.task, r.act, 'decide', fieldsOf(outcome)).then(() => setNote('')));
+  const decide = (name: string, outcome: 'approved' | 'waived' | 'changes' | 'declined') => {
+    if (bound && decision) return void decision.send({ task: r.task, act: r.act, move: 'decide', outcome, fields: fieldsOf(outcome), revision: bound.opened, holds: holdsOf(bound.binding) }, () => setNote(''));
+    setPressing(name);
+    void act
+      .run(() => api.queueMove(r.task, r.act, 'decide', fieldsOf(outcome)).then(() => setNote('')))
+      .finally(() => setPressing(null));
+  };
   // A waiver taken back (sunna#184): the review hers to decide again, her later ones no longer waived.
-  const unwaive = () =>
-    bound && decision
-      ? void decision.send({ task: r.task, act: r.act, move: 'unwaive', outcome: 'unwaived', fields: {}, revision: bound.opened, holds: holdsOf(bound.binding) })
-      : void legacy.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined));
+  const unwaive = () => {
+    if (bound && decision) return void decision.send({ task: r.task, act: r.act, move: 'unwaive', outcome: 'unwaived', fields: {}, revision: bound.opened, holds: holdsOf(bound.binding) });
+    setPressing('unwaive');
+    void act.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined)).finally(() => setPressing(null));
+  };
   const task = overview?.tasks.find((t) => t.number === r.task);
   const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
   const [open, setOpen] = useState(!!bound);
-  // A merge's review naming no pull request is refused an approval (sunna#140); one approved waits on its merge (sunna#118).
-  const noPr = wantsPr(r) && !r.awaiting_merge;
   const waiting = mergeWait(r, names);
   const gate = mergeGate(r);
-  // Each move's hold, as the context reads it for the bound activity (sunna/queue#3), shown on its control.
+  // Each move's hold, as the context reads it for the bound activity (sunna/queue#3, from the one check, sunna/queue#22), shown on its control.
   const holdOf = (m: Move) => bound?.binding.controls?.[m] ?? null;
   // The review's revision moved past the one opened: no decision on it here until Reread at head.
   const moved = !!bound?.moved;
-  // Unwaive or Waive (client#41): bound, from the context's controls, since a review waived ahead names no waived_by;
-  // Unwaive unless it is held as not waived. Unbound, by whether it was waived.
-  const unwaiveHold = holdOf('unwaive');
-  const mayUnwaive = bound ? unwaiveHold?.kind !== 'not_waived' : !!r.waived_by;
   const line = (
     <span className={w.reviewLine}>
       {actName(r)} is yours · {bound?.binding.state?.words ?? waiting ?? r.view}
@@ -702,6 +719,31 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
         </button>
       </div>
     );
+  const buttons: [name: string, label: string, outcome: 'approved' | 'waived' | 'changes' | 'declined' | null][] = [
+    ['approve', 'Approve', 'approved'],
+    ['waive', 'Waive', 'waived'],
+    ['unwaive', 'Unwaive', null],
+    ['changes', 'Ask for changes', 'changes'],
+    ['declined', 'Decline', 'declined'],
+  ];
+  const shown = buttons.flatMap(([name, label, outcome]) => (list ?? []).filter((x) => x.action === name).map((x) => ({ x, label, outcome })));
+  const attach = actionOf(list, 'attach_pr');
+  const reasons = reasonLines(`review-${r.task}-${r.act.replace(/[^A-Za-z0-9-]/g, '-')}`, [...shown.map((s) => s.x), ...(attach ? [attach] : [])]);
+  // A required input left empty is said on the button (client#53): the note, and the revision an approval names.
+  const missing = (x: QueueAction) => (x.action === 'approve' && r.artifact && !context.revision ? 'the revision' : firstMissing(x.needs, { note, reason: note }));
+  // Bound, Unwaive or Waive is the context's (client#41): Unwaive unless it is held as not waived.
+  const mayUnwaive = holdOf('unwaive')?.kind !== 'not_waived';
+  // The inputs a decision sends, as unbound: a note, and the revision an approval names (sunna#110).
+  const noteLess = (m: Move) => m !== 'waive' && m !== 'unwaive' && !note.trim();
+  const boundButton = (m: Move, label: string, onPress: () => void, className: string, title?: string) => (
+    <Held key={m} hold={holdOf(m)}>
+      {(describedBy) => (
+        <button type="button" className={className} aria-describedby={describedBy} disabled={busy || !!holdOf(m) || (moved && m !== 'waive' && m !== 'unwaive') || noteLess(m) || (m === 'approve' && !revision)} onClick={onPress} title={title}>
+          {label}
+        </button>
+      )}
+    </Held>
+  );
   return (
     <div className={css.column}>
       {line}
@@ -735,73 +777,62 @@ function ReviewControls({ context, overview, bound = null, decision }: { context
           {context.merge.range_diff && <RangeDiff diff={context.merge.range_diff} />}
         </>
       )}
-      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} />}
-      {noPr && (
+      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} attach={!!attach?.enabled} />}
+      {/* A merge's review naming no pull request (sunna#140): said as it stands; the attach is the list's. */}
+      {wantsPr(r) && !r.awaiting_merge && <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>}
+      {attach?.enabled && !waiting && <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />}
+      {attach && !attach.enabled && <ActionButton a={attach} label="Attach the PR" describedBy={reasons.of(attach)} onPress={() => {}} />}
+      {!list && !bound ? (
+        <p className={css.note}>{NO_ACTIONS}</p>
+      ) : (
         <>
-          <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>
-          <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />
+          <WithCite value={note} onChange={setNote}>
+            <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+          </WithCite>
+          {(context.returns ? !viaThrowback : !r.throwback) && targets.choices.length > 0 && (
+            <label className={w.meta}>
+              A refusal goes back to{' '}
+              <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
+                {targets.choices.map((x) => (
+                  <option key={x.act_id} value={x.act_id}>
+                    {x.act_id} · {actName(x)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {bound ? (
+            <div className={css.row}>
+              {boundButton('approve', 'Approve', () => decide('approve', 'approved'), css.primary)}
+              {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
+              {mayUnwaive ? boundButton('unwaive', 'Unwaive', unwaive, css.secondary) : boundButton('waive', 'Waive', () => decide('waive', 'waived'), css.secondary, 'Waives this review and your later reviews on this task')}
+              {boundButton('changes', 'Ask for changes', () => decide('changes', 'changes'), css.secondary)}
+              {boundButton('declined', 'Decline', () => decide('declined', 'declined'), css.quiet)}
+            </div>
+          ) : (
+            <>
+              <div className={w.moveRow}>
+                {shown.map(({ x, label, outcome }) =>
+                  x.enabled ? (
+                    <ConfirmButton
+                      key={x.action}
+                      primary={x.action === 'approve'}
+                      label={label}
+                      missing={missing(x)}
+                      saving={act.busy && pressing === x.action}
+                      onPress={() => (outcome ? decide(x.action, outcome) : unwaive())}
+                    />
+                  ) : (
+                    <ActionButton key={x.action} a={x} label={label} primary={x.action === 'approve'} describedBy={reasons.of(x)} onPress={() => {}} />
+                  ),
+                )}
+              </div>
+              <Reasons lines={reasons.lines} />
+            </>
+          )}
         </>
       )}
-      <WithCite value={note} onChange={setNote}>
-        <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
-      </WithCite>
-      {(context.returns ? !viaThrowback : !r.throwback) && targets.choices.length > 0 && (
-        <label className={w.meta}>
-          A refusal goes back to{' '}
-          <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
-            {targets.choices.map((x) => (
-              <option key={x.act_id} value={x.act_id}>
-                {x.act_id} · {actName(x)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {/* Bound, the context's holds say these on the controls themselves. */}
-      {!bound && !mayRefuse && !page.isPending && <span className={w.meta}>{refusedWords(context.returns) ?? 'Nothing comes before it in the task, so it cannot be sent back.'}</span>}
-      {!bound && held.length > 0 && <span className={css.refused}>{heldByQuestions(held, names)}</span>}
-      <div className={css.row}>
-        <Held hold={holdOf('approve')}>
-          {(describedBy) => (
-            <button type="button" className={css.primary} aria-describedby={describedBy} disabled={busy || held.length > 0 || !note.trim() || (!!(bound || r.artifact) && !revision) || wantsPr(r) || !!holdOf('approve') || moved} onClick={() => decide('approved')}>
-              Approve
-            </button>
-          )}
-        </Held>
-        {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
-        {mayUnwaive ? (
-          <Held hold={holdOf('unwaive')}>
-            {(describedBy) => (
-              <button type="button" className={css.secondary} aria-describedby={describedBy} disabled={busy || !!holdOf('unwaive')} onClick={unwaive}>
-                Unwaive
-              </button>
-            )}
-          </Held>
-        ) : (
-          <Held hold={holdOf('waive')}>
-            {(describedBy) => (
-              <button type="button" className={css.secondary} aria-describedby={describedBy} disabled={busy || held.length > 0 || !!r.awaiting_merge || !!holdOf('waive')} onClick={() => decide('waived')} title="Waives this review and your later reviews on this task">
-                Waive
-              </button>
-            )}
-          </Held>
-        )}
-        <Held hold={holdOf('changes')}>
-          {(describedBy) => (
-            <button type="button" className={css.secondary} aria-describedby={describedBy} disabled={busy || held.length > 0 || !note.trim() || !mayRefuse || !!holdOf('changes') || moved} onClick={() => decide('changes')}>
-              Ask for changes
-            </button>
-          )}
-        </Held>
-        <Held hold={holdOf('declined')}>
-          {(describedBy) => (
-            <button type="button" className={css.quiet} aria-describedby={describedBy} disabled={busy || held.length > 0 || !note.trim() || !mayRefuse || !!holdOf('declined') || moved} onClick={() => decide('declined')}>
-              Decline
-            </button>
-          )}
-        </Held>
-      </div>
-      {legacy.said && <p className={css.refused}>{legacy.said.text}</p>}
+      {act.said && <p className={css.refused}>{act.said.text}</p>}
     </div>
   );
 }
@@ -828,7 +859,7 @@ function Held({ hold, children }: { hold: ReviewHold | null; children: (describe
  * shows as the channel says it was written.
  */
 export function ThreadSheet({ citation, review = null, onClose }: { citation: string; review?: string | null; onClose: () => void }) {
-  const { context, mine, house } = useThreads(citation, true, review);
+  const { context, mine, house, control } = useThreads(citation, true, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const place = placeOf(citation);
   const spaces: Space[] = place?.house ? ['house'] : context?.house ? ['mine', 'house'] : ['mine'];
@@ -850,7 +881,7 @@ export function ThreadSheet({ citation, review = null, onClose }: { citation: st
       <div className={w.sheet} role="dialog" aria-modal="true" aria-label="The document's thread" onClick={(e) => e.stopPropagation()}>
         <div className={w.sheetHead}>
           <div className={w.sheetTop}>
-            <h2 className={w.sheetTitle}>Thread · {title}</h2>
+            <h2 className={w.sheetTitle}>Thread · {title}</h2>{control(space)}
             <button type="button" className={css.quiet} onClick={onClose}>
               Close ✕
             </button>
@@ -875,14 +906,14 @@ export function ThreadSheet({ citation, review = null, onClose }: { citation: st
             if (kind === 'platform')
               return (
                 <div key={p.key} className={w.platform}>
-                  {p.body.trim()}
+                  {p.body.trim()}{control(space, p)}
                   <div className={w.byline}>{when(p.at)}</div>
                 </div>
               );
             return (
               <div key={p.key} style={{ display: 'flex', flexDirection: 'column', alignItems: kind === 'mine' ? 'flex-end' : 'flex-start' }}>
                 <div className={kind === 'mine' ? w.bubbleMine : w.bubbleHers}>
-                  {p.body.trim()}
+                  {p.body.trim()}{control(space, p)}
                   {p.meta.by_kind === 'resident' && <UseCitations citations={p.useCitations} />}
                 </div>
                 <span className={w.byline}>

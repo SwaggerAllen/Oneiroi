@@ -83,6 +83,14 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   end
 
   @impl true
+  # The working tree can change after head/1. Read the commit itself.
+  def tree_with_head(repo) do
+    with {:ok, commit} <- head(repo),
+         {:ok, files} <- if(commit, do: tree_at(repo, commit), else: {:ok, []}),
+         do: {:ok, files, commit}
+  end
+
+  @impl true
   def tree_at(repo, commit) do
     dir = dir(repo)
 
@@ -171,6 +179,11 @@ defmodule Oneiroi.SimaQian.Repos.Local do
       _none ->
         {:error, Error.new(:sima_qian_repos_absent, :sima_qian_repos_local_blob_absent, sha: sha)}
     end
+  end
+
+  @impl true
+  def blob_hash(repo, sha, prefix) do
+    with {:ok, bytes} <- blob(repo, sha), do: {:ok, :crypto.hash(:sha256, [prefix, bytes])}
   end
 
   @impl true

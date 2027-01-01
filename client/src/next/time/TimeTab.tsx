@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { useQuery } from '@tanstack/react-query';
 import { monthPath, timeMonth, timePath, timeView, type TimeView } from '../state/sections';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
@@ -206,6 +207,7 @@ function Day({ day }: { day: string }) {
           {that.length === 0 && <p className={css.note}>No conversation this day.</p>}
           {that.map((s) => (
             <div key={s.key} className={css.row}>
+              <CopyCitation kind="transcript" target={s.key} />
               <span>
                 {s.title}
                 {s.locked ? ' · private' : ''}
