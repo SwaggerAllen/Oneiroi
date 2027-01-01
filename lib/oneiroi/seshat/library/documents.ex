@@ -30,6 +30,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.IndexWorker
   alias Oneiroi.Seshat.Library.PlatformMatter
+  alias Oneiroi.Seshat.Library.Publications
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.WorkFiles
@@ -288,10 +289,10 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end)
   end
 
-  # A file that came in outside a write (adopted as found, or moved to a
-  # path no publication names) holds no platform keys it did not earn
-  # there: they are dropped by a commit that is no new draft
-  # (seshat/library#20), the adoption or move itself as it was.
+  # A file that came in outside a write (adopted as found) holds no
+  # platform keys it did not earn there: they are dropped by a commit
+  # that is no new draft (seshat/library#20), the adoption itself as it
+  # was.
   defp unmatter(_resident_id, [], _actor, _why), do: :ok
 
   defp unmatter(resident_id, paths, actor, why) do
@@ -311,6 +312,47 @@ defmodule Oneiroi.Seshat.Library.Documents do
         )
 
         :ok
+    end
+  end
+
+  # A move carries the publication with the lineage (seshat/library#20):
+  # the file keeps the `published` key the platform wrote for the
+  # document's publication now, byte for byte as it travelled; any other
+  # platform key (one naming a commit not public now, a classification,
+  # which no library file earns) is dropped by a commit that is no new
+  # draft.
+  defp moved_matter(resident_id, to, content, actor) do
+    public = Publications.latest(resident_id, to)
+
+    kept? =
+      is_binary(public) and
+        match?(%{"commit" => ^public}, PlatformMatter.get(content, "published"))
+
+    clean = fn text ->
+      text = PlatformMatter.delete(text, "classification")
+      if kept?, do: text, else: PlatformMatter.delete(text, "published")
+    end
+
+    if clean.(content) == content do
+      :ok
+    else
+      case write_matter(
+             resident_id,
+             [{to, clean}],
+             actor,
+             "Moved: #{to}, the platform's front matter dropped"
+           ) do
+        {:ok, _written} ->
+          :ok
+
+        {:error, error} ->
+          Logger.warning(
+            "seshat: a moved file's platform front matter was not dropped",
+            [component: "seshat"] ++ Oneiroi.Error.metadata(error)
+          )
+
+          :ok
+      end
     end
   end
 
@@ -993,15 +1035,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
       # new path and drops the old (kumbukumbu#53), in the run the move
       # asks for (seshat/library#5).
       _asked = request_index(resident_id, [], true)
-
-      :ok =
-        unmatter(
-          resident_id,
-          matterless([{to, content}]),
-          actor,
-          "Moved: #{to}, the platform's front matter dropped"
-        )
-
+      :ok = moved_matter(resident_id, to, content, actor)
       {:ok, %{from: from, to: to, kind: to_kind.kind}}
     end
   end

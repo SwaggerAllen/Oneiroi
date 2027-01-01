@@ -332,4 +332,70 @@ defmodule Oneiroi.Seshat.PublishedMigrationTest do
     assert Seshat.published_latest(lily.id, a) == old
     assert {[%{note: "again"}], 1} = Seshat.published_list(lily.id, 0, 50)
   end
+
+  # A publish recorded before its event carried a lineage, as the old code
+  # appended it: no `lineage` in its data.
+  defp legacy_publish!(r, path, sha) do
+    stream = "library-" <> r.id
+
+    event = %EventStore.EventData{
+      event_type: "Elixir.Oneiroi.Seshat.Events.DocumentPublished",
+      data: %{
+        "id" => r.id,
+        "path" => path,
+        "commit" => sha,
+        "at" => DateTime.to_iso8601(Clock.now()),
+        "actor" => %{"id" => r.id, "kind" => "resident", "model" => nil},
+        "note" => "before lineages"
+      },
+      metadata: %{}
+    }
+
+    :ok = Oneiroi.EventStore.append_to_stream(stream, :any_version, [event])
+  end
+
+  test "a publish from before lineages, then a move: seeded and taken in by lineage, listed once at the new path",
+       ctx do
+    %{lily: lily, scarlett: scarlett} = ctx
+    {a, b} = {"writing/old.md", "writing/new.md"}
+    {:ok, _} = Seshat.write(lily.id, a, "Old words.\n", lily.actor)
+    sha = head(lily, a)
+    legacy_publish!(lily, a, sha)
+    {:ok, _} = Seshat.move(lily.id, a, b, lily.actor)
+
+    check = fn ->
+      assert [%{path: ^a, commit: ^sha, lineage: lineage, now: ^b}] = Seshat.published(lily.id)
+      assert is_binary(lineage)
+      assert {[%{path: ^b, commit: ^sha}], 1} = Seshat.published_list(lily.id, 0, 50)
+
+      for cite <- ["#{lily.slug}:#{a}", "#{lily.slug}:#{b}", "#{lily.slug}:#{a}@#{sha}"],
+          do:
+            assert(
+              {:ok, %{commit: ^sha, content: "Old words.\n"}} =
+                Seshat.household_read_published(scarlett.actor, cite)
+            )
+    end
+
+    # The seed gives it the lineage her path history held the path by then.
+    wipe_rows!([lily.id])
+    seed!()
+    check.()
+
+    # The repository's job, folding her stream again, gives it the same.
+    wipe_rows!([lily.id])
+    write_published!(lily, [line(a, sha, Clock.now(), lily.actor, "before lineages")])
+    :ok = PublishedMigration.migrate(lily.id)
+    check.()
+
+    # Its aggregate keys it by lineage too: unpublished by the new path,
+    # every citation of it is withdrawn.
+    assert {:ok, %{path: ^b, commit: ^sha}} = Seshat.unpublish(lily.id, b, nil, lily.actor)
+
+    for cite <- ["#{lily.slug}:#{a}", "#{lily.slug}:#{b}", "#{lily.slug}:#{a}@#{sha}"],
+        do: assert({:error, _} = Seshat.household_read_published(scarlett.actor, cite))
+
+    wipe_rows!([lily.id])
+    seed!()
+    assert {[], 0} = Seshat.published_list(lily.id, 0, 50)
+  end
 end

@@ -421,12 +421,16 @@ defmodule Oneiroi.Seshat.Citations.Binding do
   end
 
   defp published_row(row, owner) do
-    published = Enum.filter(library().published(owner), &(&1.path == row.path))
+    published = library().published(owner)
 
     held? =
       case decode(row.binding) do
         {:bound, lineage} ->
-          Enum.any?(published, fn p ->
+          # At the cited path, or anywhere the lineage was published
+          # before a move brought it there (seshat/library#20).
+          published
+          |> Enum.filter(&(&1.path == row.path or &1[:lineage] == lineage))
+          |> Enum.any?(fn p ->
             pin_matches?(row[:pin], p.commit) and
               PathHistory.lineage_at(owner, p.path, p.commit) == {:ok, lineage}
           end)

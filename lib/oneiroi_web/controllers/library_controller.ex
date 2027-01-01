@@ -353,7 +353,7 @@ defmodule OneiroiWeb.LibraryController do
 
   operation(:published,
     summary:
-      "The files published in this resident's repository now (seshat/library#22), newest publication first: `{items: [{path, commit, at, by, note}], total}`, `limit` (at most 200) from `offset`",
+      "The documents published in this resident's repository now (seshat/library#22), newest publication first, each once at the path it holds now: `{items: [{path, commit, at, by, note}], total}`, `limit` (at most 200) from `offset`",
     parameters: [
       id: [in: :path, type: :string],
       offset: [in: :query, type: :integer],
@@ -366,7 +366,8 @@ defmodule OneiroiWeb.LibraryController do
     offset = max(int(params["offset"], 0), 0)
     limit = int(params["limit"], 50) |> max(1) |> min(200)
     {rows, total} = Seshat.published_list(id, offset, limit)
-    json(conn, %{items: rows, total: total})
+    items = Enum.map(rows, &Map.take(&1, [:path, :commit, :at, :by, :note]))
+    json(conn, %{items: items, total: total})
   end
 
   defp int(nil, default), do: default

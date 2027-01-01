@@ -1035,9 +1035,13 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     path = Ref.document_path(c.kind, c.ref)
     published = library().published(owner.id)
 
+    # Bound, the binding's lineage; a citation read with no occurrence
+    # follows the lineage holding the path now, else the last one that
+    # held it (seshat#145), so a path her document moved from leads to it.
     lineage =
       case Binding.decode(c[:binding]) do
         {:bound, lineage} -> lineage
+        nil -> lineage_named(owner, path)
         _other -> nil
       end
 
@@ -1054,14 +1058,16 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
       e ->
         with {:ok, text} <- published_text(owner, e) do
+          now = now_of(e)
+
           notices =
             []
-            |> add(e.path != path, followed(path, e.path))
+            |> add(now != path, followed(path, now))
             |> add(anchor_missing?(c[:anchor], text), notice(:anchor_not_found))
 
           ok(
-            title(e.path, text),
-            opens(c.slug, kind_of(e.path), e.path, commit: e.commit),
+            title(now, text),
+            opens(c.slug, kind_of(now), now, commit: e.commit),
             notices
           )
         end
@@ -1069,9 +1075,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   end
 
   defp housemate_pinned(owner, c, path, lineage, pin, published, opts) do
-    with %{} = cited <-
-           Enum.find(published, &(&1.path == path and String.starts_with?(&1.commit, pin))) ||
-             :unpublished,
+    with %{} = cited <- pinned_row(owner, path, lineage, pin, published),
          {:ok, then} <- published_text(owner, cited) do
       latest = latest_of(owner, path, lineage || lineage_of(owner, path, cited.commit), published)
       {now_path, now_text} = published_now(owner, latest, path, then)
@@ -1094,16 +1098,42 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
     end
   end
 
+  # The published commit a pin names: at the cited path, or of the cited
+  # lineage at a path it held before a move brought it there.
+  defp pinned_row(owner, path, lineage, pin, published) do
+    Enum.find(published, &(&1.path == path and String.starts_with?(&1.commit, pin))) ||
+      (lineage &&
+         Enum.find(
+           published,
+           &(String.starts_with?(&1.commit, pin) and row_lineage(owner, &1) == lineage)
+         )) ||
+      :unpublished
+  end
+
   # Her latest published words of the lineage, or the cited ones when
   # none later can be read.
   defp published_now(_owner, nil, path, then), do: {path, then}
 
   defp published_now(owner, latest, path, then) do
     case published_text(owner, latest) do
-      {:ok, text} -> {latest.path, text}
+      {:ok, text} -> {now_of(latest), text}
       _none -> {path, then}
     end
   end
+
+  # Where a published row's document is now; where its commit holds it
+  # when the row does not say.
+  defp now_of(e), do: e[:now] || e.path
+
+  # The lineage a path names with no occurrence: held now, else the last.
+  defp lineage_named(owner, path) do
+    case PathHistory.rows(owner.id, path) do
+      [] -> nil
+      rows -> List.last(rows).lineage
+    end
+  end
+
+  defp row_lineage(owner, e), do: e[:lineage] || lineage_of(owner, e.path, e.commit)
 
   defp housemate_at(c, path, commit, text, notices, content),
     do:
@@ -1118,7 +1148,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
   defp latest_of(owner, _path, lineage, published) do
     published
     |> Enum.reverse()
-    |> Enum.find(&(lineage_of(owner, &1.path, &1.commit) == lineage))
+    |> Enum.find(&(row_lineage(owner, &1) == lineage))
   end
 
   defp lineage_of(owner, path, commit) do

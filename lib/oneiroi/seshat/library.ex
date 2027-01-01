@@ -614,13 +614,21 @@ defmodule Oneiroi.Seshat.Library do
   @doc "A file's words without the platform's front-matter keys (`PlatformMatter.strip/1`)."
   defexport(platform_matter_strip(text), span: false, do: PlatformMatter.strip(text))
 
-  @doc "Every commit public in the resident's repository, oldest first: `%{path, commit, at, by, note}`, from the publications' rows (seshat/library#20)."
+  @doc "Every commit public in the resident's repository, oldest first: `%{path, commit, at, by, note, lineage, now}`, `path` where the commit holds the file, `now` where its document is, from the publications' rows (seshat/library#20)."
   defexport(published_all(resident_id), do: Published.all(resident_id))
 
-  @doc "The commit of `path` public last, or nil."
+  @doc "The commit public last of the document `path` names (its lineage's, seshat#145), or nil."
   defexport(published_latest(resident_id, path), do: Published.latest(resident_id, path))
 
-  @doc "Her files published now, newest first, one a path, `limit` from `offset`: `{rows, total}` (seshat/library#22)."
+  @doc "The publication public last of the document `path` names: `%{path, commit, now, ...}`, `path` where the commit holds it and `now` where the document is; or nil."
+  defexport(published_latest_row(resident_id, path),
+    do: Published.latest_row(resident_id, path)
+  )
+
+  @doc "The public commits of the document `path` names, oldest first, as `published_all/1` gives them."
+  defexport(published_of(resident_id, path), do: Published.of(resident_id, path))
+
+  @doc "Her documents published now, newest first, one a document at the path it holds now, `limit` from `offset`: `{rows, total}` (seshat/library#22)."
   defexport(published_list(resident_id, offset, limit),
     do: Published.list(resident_id, offset, limit)
   )
@@ -635,7 +643,7 @@ defmodule Oneiroi.Seshat.Library do
     do: Published.publish(resident_id, path, commit, note, actor)
   )
 
-  @doc "Unpublishes `path` (seshat/library#21): none of its commits is her housemates' to read; answers the commit public last."
+  @doc "Unpublishes the document `path` names, following its lineage from a path it moved from (seshat/library#21): none of its commits is her housemates' to read; answers the path it holds now and the commit public last."
   defexport(published_unpublish(resident_id, path, note, actor),
     do: Published.unpublish(resident_id, path, note, actor)
   )

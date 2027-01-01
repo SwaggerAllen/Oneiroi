@@ -55,7 +55,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
       for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
     end)
 
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett}
+    {:ok, andrew: andrew, witness: witness, lily: lily, scarlett: scarlett}
   end
 
   defp run(name, args, r),
@@ -426,7 +426,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
     assert answer =~ "Copied from #{source}", answer
   end
 
-  test "a file made, adopted or moved holds no platform key it typed or carried; an author's own stays",
+  test "a file made or adopted holds no platform key it typed or carried; an author's own stays",
        ctx do
     id = ctx.lily.id
 
@@ -454,20 +454,262 @@ defmodule Oneiroi.Seshat.PublishingTest do
     {:ok, _} = Seshat.adopt(id, "writing/found.md", ctx.lily.actor)
     assert Repos.text({:resident, id}, "writing/found.md") == "---\ntitle: Mine\n---\n\nWords.\n"
 
-    # Moved, a publication's front matter stays with the path it names.
-    assert run("document_write", %{path: "writing/m.md", content: "Moved words.\n"}, ctx.lily) =~
-             "writing/m.md"
-
-    {:ok, published} = Seshat.publish(id, "writing/m.md", nil, nil, ctx.lily.actor)
-    assert %{marked: :written} = published
-    assert PlatformMatter.get(Repos.text({:resident, id}, "writing/m.md"), "published")
-    {:ok, _} = Seshat.move(id, "writing/m.md", "writing/n.md", ctx.lily.actor)
-    assert Repos.text({:resident, id}, "writing/n.md") == "Moved words.\n"
-    refute Seshat.published_latest(id, "writing/n.md")
-
     # A later write of the cleaned file brings nothing back.
     {:ok, _} = Seshat.write(id, "writing/found.md", "More words.\n", ctx.lily.actor)
     assert Repos.text({:resident, id}, "writing/found.md") == "More words.\n"
+  end
+
+  # ---- a move carries the publication with the lineage (seshat/library#20) ----
+
+  defp publish_and_move(ctx, from, to, words) do
+    assert run("document_write", %{path: from, content: words}, ctx.lily) =~ from
+    {:ok, %{commit: c1}} = Seshat.publish(ctx.lily.id, from, nil, "for all", ctx.lily.actor)
+    before = Repos.text({:resident, ctx.lily.id}, from)
+    {:ok, _} = Seshat.move(ctx.lily.id, from, to, ctx.lily.actor)
+    [moved] = drafts(ctx.lily, to)
+    {c1, moved, before}
+  end
+
+  defp readable?(reader, cite),
+    do: match?({:ok, _}, Seshat.household_read_published(reader, cite))
+
+  defp witness_list(ctx) do
+    OneiroiWeb.ConnCase.login(ctx.witness)
+    |> Phoenix.ConnTest.dispatch(
+      OneiroiWeb.Endpoint,
+      :get,
+      "/v1/residents/#{ctx.lily.id}/library/published"
+    )
+    |> Phoenix.ConnTest.json_response(200)
+  end
+
+  defp rows(r) do
+    Scope.resident(r.id, fn ->
+      {Repo.all(from(p in Oneiroi.Seshat.Store.Publication, where: p.resident_id == ^r.id)),
+       Repo.all(from(u in Oneiroi.Seshat.Store.Unpublication, where: u.resident_id == ^r.id))}
+    end)
+  end
+
+  test "a moved published file is published at its new path, at the same commit, its old path the move's pointer",
+       ctx do
+    id = ctx.lily.id
+    {m, n} = {"writing/m.md", "writing/n.md"}
+    {c1, moved, before} = publish_and_move(ctx, m, n, "Moved words.\n")
+    short = String.slice(c1, 0, 12)
+
+    # The bytes travel unchanged, its published front matter with them:
+    # no commit but the move's own.
+    assert Repos.text({:resident, id}, n) == before
+
+    assert %{"commit" => ^c1, "note" => "for all"} =
+             PlatformMatter.get(Repos.text({:resident, id}, n), "published")
+
+    {:ok, [last | _]} = SimaQian.repo_log({:resident, id}, nil, 1)
+    assert String.starts_with?(moved, last.sha)
+
+    # Published at the new path, at the same commit; the old path names it
+    # too, as the move's pointer.
+    assert Seshat.published_latest(id, n) == c1
+    assert Seshat.published_latest(id, m) == c1
+    assert [%{path: ^m, commit: ^c1, now: ^n}] = Seshat.published(id)
+
+    # Listed once, at its current path, never at the old one: her list, the
+    # verb surface and the witness's route.
+    assert {[%{path: ^n, commit: ^c1, note: "for all"}], 1} = Seshat.published_list(id, 0, 50)
+    listed = verb("list", %{kind: "published"}, ctx.lily)
+    assert listed =~ "- #{n} @ #{short}"
+    refute listed =~ m
+    assert %{"items" => [%{"path" => ^n, "commit" => ^c1}], "total" => 1} = witness_list(ctx)
+
+    # A housemate's citation of the old path, unpinned or at the published
+    # commit, follows the lineage and opens the same published words,
+    # through the household read and through citation resolution.
+    for cite <- ["#{ctx.lily.slug}:#{m}", "#{ctx.lily.slug}:#{m}@#{short}"] do
+      assert {:ok, %{commit: ^c1, path: ^n, content: "Moved words.\n"}} =
+               Seshat.household_read_published(ctx.scarlett.actor, cite)
+
+      read = run("household_read", %{path: cite}, ctx.scarlett)
+      assert read =~ "Moved words."
+      refute read =~ "published: {"
+
+      assert {:ok, %{opens: %{commit: ^c1, path: ^n}}} =
+               Seshat.follow(ctx.scarlett.actor, cite, [])
+    end
+
+    for cite <- ["#{ctx.lily.slug}:#{n}", "#{ctx.lily.slug}:#{n}@#{short}"] do
+      assert {:ok, %{commit: ^c1}} = Seshat.household_read_published(ctx.scarlett.actor, cite)
+      assert {:ok, %{opens: %{commit: ^c1}}} = Seshat.follow(ctx.scarlett.actor, cite, [])
+    end
+
+    # Nothing that is not published opens: the move's own commit, at
+    # either path.
+    for cite <- ["#{ctx.lily.slug}:#{m}@#{moved}", "#{ctx.lily.slug}:#{n}@#{moved}"] do
+      refute readable?(ctx.scarlett.actor, cite)
+
+      assert {:unresolved, %{reason: :not_published}} =
+               Seshat.follow(ctx.scarlett.actor, cite, [])
+    end
+
+    # Her later writes keep the publication's front matter, as at any path.
+    {:ok, _} = Seshat.write(id, n, "Moved words, then more.\n", ctx.lily.actor)
+    assert %{"commit" => ^c1} = PlatformMatter.get(Repos.text({:resident, id}, n), "published")
+
+    assert {:ok, %{content: "Moved words.\n"}} =
+             Seshat.household_read_published(ctx.scarlett.actor, "#{ctx.lily.slug}:#{m}")
+  end
+
+  test "unpublished after a move, it is withdrawn everywhere; unpublished by its old path, the lineage is followed",
+       ctx do
+    id = ctx.lily.id
+    {m, n} = {"writing/um.md", "writing/un.md"}
+    {c1, _moved, _before} = publish_and_move(ctx, m, n, "Taken back.\n")
+    slug = ctx.lily.slug
+    short = String.slice(c1, 0, 12)
+
+    withdrawn = fn commits ->
+      cites =
+        ["#{slug}:#{m}", "#{slug}:#{n}"] ++
+          for c <- commits, p <- [m, n], do: "#{slug}:#{p}@#{String.slice(c, 0, 12)}"
+
+      for cite <- cites do
+        refute readable?(ctx.scarlett.actor, cite), cite
+
+        assert {:unresolved, %{reason: :not_published}} =
+                 Seshat.follow(ctx.scarlett.actor, cite, [])
+      end
+
+      refute Seshat.published_latest(id, n)
+      refute Seshat.published_latest(id, m)
+      assert {[], 0} = Seshat.published_list(id, 0, 50)
+      assert %{"items" => [], "total" => 0} = witness_list(ctx)
+      refute PlatformMatter.get(Repos.text({:resident, id}, n), "published")
+    end
+
+    # By its new path: every path and every commit.
+    assert {:ok, %{path: ^n, commit: ^c1}} = Seshat.unpublish(id, n, nil, ctx.lily.actor)
+    withdrawn.([c1])
+
+    assert {:error, %{kind: :seshat_unpublish_not_published}} =
+             Seshat.unpublish(id, m, nil, ctx.lily.actor)
+
+    # Published again (the draft from before the move, at the path it held
+    # then), then unpublished by the old path: followed to the same result.
+    assert {:ok, %{path: ^n, commit: ^c1}} = Seshat.publish(id, n, c1, "again", ctx.lily.actor)
+    assert readable?(ctx.scarlett.actor, "#{slug}:#{m}@#{short}")
+    assert readable?(ctx.scarlett.actor, "#{slug}:#{n}")
+    {:ok, _} = Seshat.write(id, n, "Taken back, second.\n", ctx.lily.actor)
+    {:ok, %{commit: c2}} = Seshat.publish(id, n, nil, nil, ctx.lily.actor)
+
+    assert {:ok, %{path: ^n, commit: ^c2}} =
+             Seshat.unpublish(id, m, "from the old", ctx.lily.actor)
+
+    withdrawn.([c1, c2])
+  end
+
+  test "after a move only a draft after the one published is published", ctx do
+    id = ctx.lily.id
+    {m, n} = {"writing/pm.md", "writing/pn.md"}
+    {c1, moved, _before} = publish_and_move(ctx, m, n, "Before the move.\n")
+
+    # The move's commit is the draft already published: her latest, or
+    # named, is refused; so is the published draft by its own sha.
+    for commit <- [nil, moved, c1],
+        do:
+          assert(
+            {:error, %{kind: :seshat_publish_already}} =
+              Seshat.publish(id, n, commit, nil, ctx.lily.actor)
+          )
+
+    assert Seshat.published_draft_of(id, n, moved) == c1
+    assert Seshat.published_draft_of(id, n, nil) == c1
+
+    # A draft written after the move is after it.
+    {:ok, _} = Seshat.write(id, n, "After the move.\n", ctx.lily.actor)
+    {:ok, %{path: ^n, commit: c2}} = Seshat.publish(id, n, nil, "later", ctx.lily.actor)
+    assert c2 != c1
+    assert {[%{path: ^n, commit: ^c2, note: "later"}], 1} = Seshat.published_list(id, 0, 50)
+
+    assert {:ok, %{commit: ^c2, content: "After the move.\n"}} =
+             Seshat.household_read_published(ctx.scarlett.actor, "#{ctx.lily.slug}:#{m}")
+
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(id, n, c1, nil, ctx.lily.actor)
+  end
+
+  test "a file never published moves unpublished, with nothing new in any table; a platform line it did not earn is dropped",
+       ctx do
+    id = ctx.lily.id
+    {:ok, _} = Seshat.write(id, "writing/p.md", "Private.\n", ctx.lily.actor)
+    {:ok, _} = Seshat.write(id, "writing/keep.md", "Kept.\n", ctx.lily.actor)
+    {:ok, _} = Seshat.publish(id, "writing/keep.md", nil, nil, ctx.lily.actor)
+    tables = rows(ctx.lily)
+
+    {:ok, _} = Seshat.move(id, "writing/p.md", "writing/q.md", ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/q.md") == "Private.\n"
+    assert length(drafts(ctx.lily, "writing/q.md")) == 1
+    assert rows(ctx.lily) == tables
+    refute Seshat.published_latest(id, "writing/q.md")
+    refute Seshat.published_latest(id, "writing/p.md")
+    assert {[%{path: "writing/keep.md"}], 1} = Seshat.published_list(id, 0, 50)
+
+    for p <- ["writing/p.md", "writing/q.md"],
+        do: refute(readable?(ctx.scarlett.actor, "#{ctx.lily.slug}:#{p}"))
+
+    # A published line the platform never wrote for this document (typed
+    # into the file by hand) does not travel: dropped by a commit of its
+    # own, her words kept.
+    typed = ~s(---\npublished: {"commit":"0123456789abcdef","by":"resident:x"}\n---\nHand.\n)
+    {:ok, _text, blob} = SimaQian.repo_read({:resident, id}, "writing/q.md")
+
+    {:ok, _} =
+      SimaQian.repo_write(
+        {:resident, id},
+        [{:put, "writing/q.md", typed, blob}],
+        "By hand",
+        SimaQian.repo_author(ctx.lily.actor)
+      )
+
+    # A file edited by hand is written before it moves (seshat#39).
+    {:ok, _} = Seshat.write(id, "writing/q.md", typed, ctx.lily.actor)
+    assert PlatformMatter.get(Repos.text({:resident, id}, "writing/q.md"), "published")
+    {:ok, _} = Seshat.move(id, "writing/q.md", "writing/r.md", ctx.lily.actor)
+    assert Repos.text({:resident, id}, "writing/r.md") == "Hand.\n"
+    assert rows(ctx.lily) == tables
+  end
+
+  # The work kind's base check (sunna/queue#39) reads her words: a publish
+  # since the base wrote only the platform's front matter, so a run's
+  # write over that base is no "base moved".
+  test "a run's write over a base a publish came after is not refused as the base moved", ctx do
+    id = ctx.lily.id
+    path = "work/k/state.md"
+    text = "---\nprogress: none\n---\nThe task's state.\n"
+    {:ok, _} = Seshat.Library.documents_write(id, path, text, Actor.platform(), core: true)
+    {:ok, [%{sha: base} | _]} = SimaQian.repo_log({:resident, id}, path, 1)
+    {:ok, %{marked: :written}} = Seshat.publish(id, path, nil, nil, ctx.lily.actor)
+    {:ok, [%{sha: marker} | _]} = SimaQian.repo_log({:resident, id}, path, 1)
+    assert marker != base
+
+    run = %{
+      run_id: "run-1",
+      root: "work/k/",
+      task_folder: "work/k/",
+      files: %{path => %{fields: ["progress"]}}
+    }
+
+    assert {:ok, _} =
+             Seshat.write(
+               id,
+               path,
+               String.replace(text, "progress: none", "progress: one"),
+               ctx.lily.actor,
+               plugin_run: run,
+               base: base
+             )
+
+    # Her words moved since that base now: refused, naming the newer commit.
+    assert {:error, %{kind: :seshat_work_base_moved}} =
+             Seshat.write(id, path, text, ctx.lily.actor, plugin_run: run, base: base)
   end
 
   test "a journal day's citation is pinned at its draft, a publication's commit none", ctx do

@@ -20,6 +20,8 @@ defmodule Oneiroi.Seshat.Library.PublishedMigration do
   require Logger
 
   alias Oneiroi.Actor
+  alias Oneiroi.Seshat.Citations
+  alias Oneiroi.Seshat.Citations.Lineages
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Events
   alias Oneiroi.Seshat.Library.Documents
@@ -82,18 +84,30 @@ defmodule Oneiroi.Seshat.Library.PublishedMigration do
     end
   end
 
+  # Her publishes and unpublishes, each given the lineage (seshat#144)
+  # holding its path at that point of her stream where it carries none,
+  # as the aggregate keys it: the fold over every event, the rebuild's.
   defp stream(resident_id) do
     case Commanded.EventStore.stream_forward(@app, Router.__stream_prefix__() <> resident_id) do
       {:error, _none} ->
         []
 
       events ->
-        for %{data: data, event_number: n} <- events,
-            match?(%Events.DocumentPublished{}, data) or
-              match?(%Events.DocumentUnpublished{}, data),
-            do: {data, n}
+        {kept, _lineages} =
+          Enum.flat_map_reduce(events, %Lineages{}, fn %{data: data, event_number: n}, f ->
+            {placed(data, f, n), elem(Citations.lineages_step(f, data), 0)}
+          end)
+
+        kept
     end
   end
+
+  defp placed(%Events.DocumentPublished{lineage: nil} = e, f, n),
+    do: [{%{e | lineage: Citations.lineages_at(f, e.path)}, n}]
+
+  defp placed(%Events.DocumentPublished{} = e, _f, n), do: [{e, n}]
+  defp placed(%Events.DocumentUnpublished{} = e, _f, n), do: [{e, n}]
+  defp placed(_other, _f, _n), do: []
 
   # A line her stream does not record: recorded now as the platform's
   # publish of that commit at the line's instant, its publisher named in

@@ -38,6 +38,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   alias Oneiroi.Seshat.Commands
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library.Aggregate
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Library.Publications
@@ -58,10 +59,11 @@ defmodule Oneiroi.Seshat.Library.Published do
   (the publication stands; the file says nothing of it yet).
   """
   def publish(resident_id, path, commit, note, %Actor{} = actor) do
-    with {:ok, %{path: path, commit: sha}} <- check(resident_id, path, commit, actor),
+    with {:ok, %{path: path, commit: sha} = draft} <- check(resident_id, path, commit, actor),
          at = Clock.now(),
          note = note(note),
-         {:ok, late} <- recorded(dispatch_publish(resident_id, path, sha, note, at, actor)) do
+         {:ok, late} <-
+           recorded(dispatch_publish(resident_id, path, draft.held_at, sha, note, at, actor)) do
       {:ok,
        %{
          path: path,
@@ -73,26 +75,35 @@ defmodule Oneiroi.Seshat.Library.Published do
   end
 
   @doc """
-  Unpublishes `path`: every commit of it published stops being her
-  housemates' to read, and the file's `published:` front matter is
-  removed. Answers `%{path, commit}`, the commit that was public last,
-  with `recorded_late` and `marked` as a publish's.
+  Unpublishes the document `path` names: every commit of it published,
+  at any path it has had, stops being her housemates' to read, and the
+  file's `published:` front matter is removed. A path the document moved
+  from names it too, as a citation of it does (seshat#145): the unpublish
+  follows the lineage to where it is now. Answers `%{path, commit}`, the
+  path it holds now and the commit that was public last, with
+  `recorded_late` and `marked` as a publish's.
   """
   def unpublish(resident_id, path, note, %Actor{} = actor) do
     with {:ok, path} <- Kinds.normalize(resident_id, to_string(path)),
          :ok <- may_publish(resident_id, path, actor),
-         {:ok, %{commit: sha}} <- current(resident_id, path),
+         {:ok, %{commit: sha}, lineage} <- current(resident_id, path),
+         now = Publications.now(resident_id, lineage) || path,
+         :ok <- may_publish(resident_id, now, actor),
          {:ok, late} <-
-           recorded(dispatch_unpublish(resident_id, path, unpublish_note(note), actor)) do
+           recorded(dispatch_unpublish(resident_id, now, lineage, unpublish_note(note), actor)) do
       {:ok,
-       %{path: path, commit: sha, recorded_late: late, marked: unmark(resident_id, path, actor)}}
+       %{path: now, commit: sha, recorded_late: late, marked: unmark(resident_id, now, actor)}}
     end
   end
 
+  # The document's publication, on the stream's own record: the lineage
+  # holding the path, or the one that last held it.
   defp current(resident_id, path) do
-    case Map.get(state(resident_id).publications, path) do
+    lineage = Publications.lineage_for(resident_id, path)
+
+    case Aggregate.publication(state(resident_id), path, lineage) do
       %{commit: _} = p ->
-        {:ok, p}
+        {:ok, p, lineage}
 
       nil ->
         {:error,
@@ -112,21 +123,28 @@ defmodule Oneiroi.Seshat.Library.Published do
 
     with {:ok, path} <- Kinds.normalize(resident_id, to_string(path)),
          :ok <- may_publish(resident_id, path, actor),
-         {:ok, history} <- history(repo, path),
+         {:ok, history} <- history(resident_id, path),
          {:ok, i} <- named(history, commit, path),
          {:ok, d} <- draft_index(repo, history, i),
          :ok <- after_public(repo, history, d, public_commit(resident_id, path), path) do
-      {:ok, %{path: path, commit: Enum.at(history, d).commit}}
+      draft = Enum.at(history, d)
+      {:ok, %{path: path, commit: draft.commit, held_at: Map.get(draft, :path, path)}}
     end
   end
 
   @doc "Every public commit in the resident's repository, oldest first: `%{path, commit, at, by, note}`, from the rows."
   def all(resident_id), do: Publications.public(resident_id)
 
-  @doc "The commit of `path` public last, or nil, from the rows."
+  @doc "The commit public last of the document `path` names (its lineage's, seshat#145), or nil, from the rows."
   def latest(resident_id, path), do: Publications.latest(resident_id, path)
 
-  @doc "Her files published now, newest first, one a path, `limit` from `offset`, and how many there are."
+  @doc "The publication public last of the document `path` names, `%{path, commit, now, ...}`, `path` where the commit holds it, or nil."
+  def latest_row(resident_id, path), do: Publications.latest_row(resident_id, path)
+
+  @doc "The public commits of the document `path` names, oldest first, as `all/1` gives them."
+  def of(resident_id, path), do: Publications.of(resident_id, path)
+
+  @doc "Her documents published now, newest first, one a document at the path it holds now, `limit` from `offset`, and how many there are."
   def list(resident_id, offset, limit), do: Publications.current(resident_id, offset, limit)
 
   @doc """
@@ -139,7 +157,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   def draft_of(resident_id, path, commit) do
     repo = {:resident, resident_id}
 
-    with {:ok, history} <- history(repo, path),
+    with {:ok, history} <- history(resident_id, path),
          i when is_integer(i) <- index_of(history, commit),
          {:ok, d} <- draft_index(repo, history, i) do
       Enum.at(history, d).commit
@@ -174,7 +192,7 @@ defmodule Oneiroi.Seshat.Library.Published do
   def head_draft(resident_id, path) do
     repo = {:resident, resident_id}
 
-    with {:ok, history} <- history(repo, path),
+    with {:ok, history} <- history(resident_id, path),
          {:ok, sha} when is_binary(sha) <- content_commit(repo, history),
          do: {:ok, sha}
   end
@@ -224,16 +242,58 @@ defmodule Oneiroi.Seshat.Library.Published do
 
   # ---- which draft ----
 
-  # The commits that changed the file, newest first, each with its blob.
-  defp history(repo, path) do
+  # The commits that changed the file, newest first, each with its blob,
+  # across the document's moves (seshat#144): where a move brought it to
+  # `path`, its history goes on at the path it came from, before the move
+  # (the bytes travelled unchanged, seshat#39), so a draft published
+  # there is the draft here and only a later one is after it.
+  defp history(resident_id, path) do
+    repo = {:resident, resident_id}
+
     case SimaQian.repo_history(repo, path, @drafts) do
       {:ok, [_ | _] = history} ->
-        {:ok, history}
+        {:ok, moved_history(resident_id, repo, path, history)}
 
       _none ->
         {:error, Error.new(:seshat_no_such_document, :seshat_publish_no_drafts, path: path)}
     end
   end
+
+  defp moved_history(resident_id, repo, path, history) do
+    case Publications.moves_in(resident_id, Publications.lineage_for(resident_id, path), path) do
+      [] -> history
+      moves -> held(history) ++ came_from(repo, moves, oldest(held(history)))
+    end
+  end
+
+  # Each earlier path, newest move first: its commits from before the
+  # move (the move's own commit, at the old path, the file's removal),
+  # as far back as its lineage held it there.
+  defp came_from(_repo, [], _arrived), do: []
+  defp came_from(_repo, _moves, nil), do: []
+
+  defp came_from(repo, [from | rest], arrived) do
+    case SimaQian.repo_history(repo, from, @drafts) do
+      {:ok, there} ->
+        before =
+          there
+          |> Enum.drop_while(&(&1.commit != arrived))
+          |> Enum.drop(1)
+          |> held()
+          |> Enum.map(&Map.put(&1, :path, from))
+
+        before ++ came_from(repo, rest, oldest(before))
+
+      _unread ->
+        []
+    end
+  end
+
+  # The newest run of commits holding the file, up to one that removed it.
+  defp held(history), do: Enum.take_while(history, &is_binary(&1[:blob]))
+
+  defp oldest([]), do: nil
+  defp oldest(history), do: List.last(history).commit
 
   defp named(history, commit, path) when is_binary(commit) and byte_size(commit) >= 7 do
     prefix = String.downcase(commit)
@@ -312,19 +372,14 @@ defmodule Oneiroi.Seshat.Library.Published do
        )}
 
   defp public_commit(resident_id, path) do
-    case Map.get(state(resident_id).publications, path) do
+    case Aggregate.publication(state(resident_id), path) do
       %{commit: sha} -> sha
       nil -> nil
     end
   end
 
   defp state(resident_id),
-    do:
-      Commanded.aggregate_state(
-        @app,
-        Module.concat([Oneiroi, Seshat, Library, Aggregate]),
-        Router.__stream_prefix__() <> resident_id
-      )
+    do: Commanded.aggregate_state(@app, Aggregate, Router.__stream_prefix__() <> resident_id)
 
   defp note(note) do
     case note |> to_string() |> String.trim() do
@@ -342,7 +397,7 @@ defmodule Oneiroi.Seshat.Library.Published do
 
   # ---- the record ----
 
-  defp dispatch_publish(resident_id, path, sha, note, at, actor),
+  defp dispatch_publish(resident_id, path, held_at, sha, note, at, actor),
     do:
       Router.dispatch_sited(%Commands.PublishDocument{
         actor: actor,
@@ -350,16 +405,18 @@ defmodule Oneiroi.Seshat.Library.Published do
         id: resident_id,
         path: path,
         commit: sha,
+        commit_path: if(held_at != path, do: held_at),
         note: note
       })
 
-  defp dispatch_unpublish(resident_id, path, note, actor),
+  defp dispatch_unpublish(resident_id, path, lineage, note, actor),
     do:
       Router.dispatch_sited(%Commands.UnpublishDocument{
         actor: actor,
         at: Clock.now(),
         id: resident_id,
         path: path,
+        lineage: lineage,
         note: note
       })
 
