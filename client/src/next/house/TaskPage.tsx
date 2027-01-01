@@ -104,16 +104,18 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
 }
 
 /**
- * A task's page, in the mock's order (client#52): the header with its
- * links, the blockers, what is open now, the layers as a compact list,
- * the task's controls, then everything else it carries (the questions
- * beside its steps, merge facts, what waits on it, coder facts), its
- * history, its resets, Reset, Drop and Archive. Every action on it is
- * the server's list's (client#53). On load focus lands on the Now
- * panel's heading when the viewer has an action there, else on the
- * title.
+ * A task's page, in the mock's order (client#85): the header with its
+ * links (History among them on a house task), the blockers, what is open
+ * now, the layers as a compact list, the task's controls, then everything
+ * else it carries (the questions beside its steps, merge facts, what
+ * waits on it, coder facts), on a house task the card with the note and
+ * live runs, on a succession's its History card, its resets, Reset, Drop
+ * and Archive. Every action on it is the server's list's (client#53). On
+ * load focus lands on the Now panel's heading when the viewer has an
+ * action there, else on the title.
  */
 export function TaskPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
+  const { space } = useQueueSpace();
   const nav = useWorkNav();
   const page = useTaskPage(number);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -135,6 +137,9 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const awaiting = elsewhere.filter((a) => a.awaiting_merge);
   const coder = elsewhere.filter(hasCoderFacts);
   const below = byStep.length > 0 || !!merge || waitingTasks.length > 0 || awaiting.length > 0 || coder.length > 0;
+  const running = layers.flat().filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'));
+  // A house queue task's history is read in its thread (client#85); a succession's keeps its card.
+  const house = space.kind === 'house';
   return (
     <>
       <WorkBack parent="" />
@@ -146,7 +151,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         <h2 className={css.heading}>Layers</h2>
         <LayerList layers={layers} open={task.status === 'open' ? task.open_layer : null} names={names} onOpen={(id) => nav(workPath.activity(task.number, id))} />
       </section>
-      <TaskControls page={p} overview={overview} />
+      <TaskControls page={p} overview={overview} noteElsewhere={house} />
       {below && (
         <section className={css.card} aria-label="Beside the steps">
           {/* Questions beside their asking steps, by citation, never as rows in the layers (sunna#197); a removed step's kept under its id. */}
@@ -190,16 +195,17 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
           ))}
         </section>
       )}
-      <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
-        <summary className={css.heading}>History · {history.length}</summary>
-        <History rows={history} names={names} />
-        {layers
-          .flat()
-          .filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'))
-          .map((a) => (
+      {house ? (
+        <NoteAndRuns page={p} running={running} names={names} />
+      ) : (
+        <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
+          <summary className={css.heading}>History · {history.length}</summary>
+          <History rows={history} names={names} />
+          {running.map((a) => (
             <RunNow key={a.act_id} a={a} names={names} />
           ))}
-      </details>
+        </details>
+      )}
       <Resets resets={p.resets ?? []} names={names} />
       {(actionOf(list, 'reset') || actionOf(list, 'reset_documents')) && <ResetTask task={task.number} own={task.template} templates={overview.templates} reset={actionOf(list, 'reset')} resetDocuments={actionOf(list, 'reset_documents')} />}
       <DropArchive page={p} />
@@ -208,13 +214,14 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
 }
 
 /**
- * The task's header (client#52): number, project and status; the title;
+ * The task's header (client#85): number, project and status; the title;
  * the owner; labels and priority; the outcome clamped to two lines with
  * Show more, which holds the lineage and template lines; the closed note
  * or a check-in's start notes; and the links row.
  */
 function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; names: Names; overview: QueueOverview; titleRef: Ref<HTMLHeadingElement> }) {
   const { task, history } = page;
+  const { space } = useQueueSpace();
   const [more, setMore] = useState(false);
   // A task a schedule opened has no backlog place (sunna/work#9): read from what opened it, never from its project or its steps (sunna/checkins#9).
   const scheduled = task.schedule != null;
@@ -261,13 +268,13 @@ function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; 
               {line.note}
             </p>
           ))}
-      <TaskLinks number={task.number} counts={page.counts} />
+      <TaskLinks thread={space.kind === 'house' ? page.thread : undefined} number={task.number} counts={page.counts} />
     </header>
   );
 }
 
 /**
- * The blockers (client#52): the questionable mark first, with its answer
+ * The blockers (client#85): the questionable mark first, with its answer
  * moves for whoever the list allows, then a line for each task it waits
  * on with its reason, Stop waiting on each the list offers, opening its
  * own reason field.
@@ -326,7 +333,7 @@ function WaitLine({ task, t, stop }: { task: number; t: QueueTaskWait; stop?: Qu
   );
 }
 
-/** The controls row's actions, in its order, with their words (client#52). */
+/** The controls row's actions, in its order, with their words (client#85). */
 const CONTROLS: [action: string, label: string][] = [
   ['new_activity', 'New activity'],
   ['wait', 'Waits…'],
@@ -338,12 +345,13 @@ const CONTROLS: [action: string, label: string][] = [
 ];
 
 /**
- * The controls row (client#52): New activity, Waits…, Labels…, Mark
+ * The controls row (client#85): New activity, Waits…, Labels…, Mark
  * questionable, Waive all my reviews or Unwaive all my reviews, Note…,
  * each only as the list allows, forms opening in a sheet; a press's
- * result shows under the row.
+ * result shows under the row. On a house task Note… is not here: it is
+ * offered once, in the card under the layers.
  */
-function TaskControls({ page, overview }: { page: QueueTaskPage; overview: QueueOverview }) {
+function TaskControls({ page, overview, noteElsewhere }: { page: QueueTaskPage; overview: QueueOverview; noteElsewhere: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
@@ -357,7 +365,7 @@ function TaskControls({ page, overview }: { page: QueueTaskPage; overview: Queue
         <p className={css.note}>{NO_ACTIONS}</p>
       </section>
     );
-  const shown = CONTROLS.flatMap(([name, label]) => list.filter((x) => x.action === name).map((x) => ({ x, label })));
+  const shown = CONTROLS.filter(([name]) => !(noteElsewhere && name === 'note')).flatMap(([name, label]) => list.filter((x) => x.action === name).map((x) => ({ x, label })));
   if (shown.length === 0) return null;
   const reasons = reasonLines(`controls-${task}`, shown.map((s) => s.x));
   const direct = (name: string, work: () => Promise<string>) => {
@@ -392,6 +400,39 @@ function TaskControls({ page, overview }: { page: QueueTaskPage; overview: Queue
         </Sheet>
       )}
       <Said said={act.said} />
+    </section>
+  );
+}
+
+/**
+ * A house task's note and live runs (client#85), in one small card
+ * under the layers where its History card was: the note-only move
+ * (sunna#159) as the list offers it, held with its reasons when
+ * disabled, and each active resident step's live run lines. The note is
+ * never in the thread's composer.
+ */
+function NoteAndRuns({ page, running, names }: { page: QueueTaskPage; running: QueueActivity[]; names: Names }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const task = page.task.number;
+  const note = actionOf(taskList(page), 'note');
+  if (!note && running.length === 0) return null;
+  const reasons = reasonLines(`note-${task}`, note ? [note] : []);
+  return (
+    <section className={css.card} aria-label="Task note and live runs">
+      {note?.enabled && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task, n).then(() => `Noted on task #${task}.`), QUEUE)} />}
+      {note && !note.enabled && (
+        <>
+          <div className={w.moveRow}>
+            <ActionButton a={note} label="Note…" describedBy={reasons.of(note)} onPress={() => {}} />
+          </div>
+          <Reasons lines={reasons.lines} />
+        </>
+      )}
+      <Said said={act.said} />
+      {running.map((a) => (
+        <RunNow key={a.act_id} a={a} names={names} />
+      ))}
     </section>
   );
 }
@@ -468,18 +509,19 @@ function DropArchive({ page }: { page: QueueTaskPage }) {
 }
 
 /**
- * The task's three links (client#36), each opening its Work tab filtered
+ * The task's links (client#85), each opening its Work tab filtered
  * to the task: Chat with the viewer's unread in the task's threads,
  * Questions with its open questions, Records plain. Records replaces the
  * Documents card, its moves there (client#35).
  */
-export function TaskLinks({ number, counts }: { number: number; counts?: { chat_unread: number; open_questions: number } }) {
+export function TaskLinks({ number, counts, thread }: { number: number; thread?: string; counts?: { chat_unread: number; open_questions: number } }) {
   const nav = useWorkNav();
   const links = [
     { label: 'Chat', path: workPath.chat(null, { task: number }), count: counts?.chat_unread ? `${counts.chat_unread} unread` : null },
     { label: 'Questions', path: workPath.questions({ task: number }), count: counts?.open_questions ? `${counts.open_questions} open` : null },
     { label: 'Records', path: workPath.records({ task: number }), count: null },
   ];
+  if (thread) links.push({ label: 'History', path: workPath.chat(thread, { task: number, events: 1 }), count: null });
   return (
     <nav className={w.linksRow} aria-label="The task in Work">
       {links.map((l) => (
@@ -531,7 +573,7 @@ const blank = (open: number): Fields => ({ type: '', assignee: '', artifact: '',
 
 /**
  * One activity (the queue mocks' Activity): where it stands, with the
- * same Now block the task's page shows, from the same list (client#52,
+ * same Now block the task's page shows, from the same list (client#85,
  * client#53), then what it is, edited while it is pending and saved
  * through the task's layer edit (sunna#85) with the rest of the task as
  * it stands, for whoever the list lets add activities. Its name is the

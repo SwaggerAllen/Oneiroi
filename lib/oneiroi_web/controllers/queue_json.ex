@@ -1450,7 +1450,7 @@ defmodule OneiroiWeb.QueueJSON do
           additionalProperties: false,
           required: [:chat_unread, :open_questions],
           description:
-            "What the task's links carry (client#36): the caller's unread in its threads, and its open questions.",
+            "What the task's links carry (client#85): the caller's unread in its threads, and its open questions.",
           properties: %{
             chat_unread: %Schema{type: :integer},
             open_questions: %Schema{type: :integer}
@@ -1491,7 +1491,12 @@ defmodule OneiroiWeb.QueueJSON do
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
-        history: history_lines()
+        history:
+          history_lines(%{
+            id: %Schema{type: :integer},
+            event_number: %Schema{type: :integer, nullable: true},
+            ordinal: %Schema{type: :integer, nullable: true}
+          })
       }
     }
   end
@@ -1570,25 +1575,30 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
-  defp history_lines,
-    do: %Schema{
+  defp history_lines(identity \\ %{}) do
+    fields = %{
+      act_id: %Schema{type: :string, nullable: true},
+      what: %Schema{type: :string},
+      outcome: %Schema{type: :string, nullable: true},
+      pin: %Schema{type: :string, nullable: true},
+      note: %Schema{type: :string, nullable: true},
+      actor_kind: %Schema{type: :string},
+      actor_id: %Schema{type: :string, nullable: true},
+      at: %Schema{type: :string, format: :"date-time"}
+    }
+
+    properties = Map.merge(fields, identity)
+
+    %Schema{
       type: :array,
       items: %Schema{
         type: :object,
         additionalProperties: false,
-        required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
-        properties: %{
-          act_id: %Schema{type: :string, nullable: true},
-          what: %Schema{type: :string},
-          outcome: %Schema{type: :string, nullable: true},
-          pin: %Schema{type: :string, nullable: true},
-          note: %Schema{type: :string, nullable: true},
-          actor_kind: %Schema{type: :string},
-          actor_id: %Schema{type: :string, nullable: true},
-          at: %Schema{type: :string, format: :"date-time"}
-        }
+        required: Map.keys(properties),
+        properties: properties
       }
     }
+  end
 
   defp merge do
     %Schema{

@@ -19,7 +19,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { PostReacts } from './PostReacts';
-import { reactsOn, type PostRef } from './houseReacts';
+import { reactsOn, replyNumber, type PostRef } from './houseReacts';
 import { LoadFailed } from '../ui/parts';
 
 /**
@@ -283,10 +283,6 @@ function Body({ space, doc, path, accountId, house, work, onJump }: { space: Spa
   const reactable = house && doc.thread_kind === 'house' && !!accountId;
   const canReact = (p: HousePost) => reactable && !quiet(p) && !!p.meta.by_id && p.meta.by_id !== accountId;
   const reactsUnder = (p: HousePost, post: PostRef) => <PostReacts thread={path} post={post} reacts={reactsOn(doc.reacts, post)} canReact={canReact(p)} />;
-  const replyNumber = (r: HousePost) => {
-    const n = Number(r.meta.reply);
-    return Number.isInteger(n) && n > 0 ? n : null;
-  };
   const replies = doc.replies ?? [];
   // The first unread: the trunk when the whole thread is new, else the
   // first reply by someone else after the mark.
@@ -355,34 +351,32 @@ function Body({ space, doc, path, accountId, house, work, onJump }: { space: Spa
         <div key={r.path}>
           {space.kind === 'house' && <SpaceCopy space={space} kind="thread" target={replyNumber(r) ? threadId(doc.path) + '/' + replyNumber(r) : null} pin={doc.commit} />}
           {fresh === r.path && <New at={start} />}
-          {byKind(r) === 'link' ? (
-            <LinkLine r={r} onJump={onJump} />
-          ) : r.meta.draft === 'changed' || byKind(r) === 'platform' ? (
-            <p id={anchor(r.path)} className={chat.system}>
-              {r.body.trim()}
-            </p>
-          ) : mine(r) ? (
-            <div className={chat.mine}>
-              {r.body.trim()}
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span className={chat.meta}>
-                <span>{r.meta.by}</span>
-                <span>{when(r.meta.at)}</span>
-                {after(r.meta.at, since) && <span className={css.pill}>new</span>}
-                {r.meta.vote && <span>votes {r.meta.vote}</span>}
-                {r.meta.in_reply_to && <span>answering #{r.meta.in_reply_to}</span>}
-                {earlier(r) && <span>on an earlier draft</span>}
-              </span>
-              <Words body={r.body} />
-              {byKind(r) === 'resident' && <UseCitations citations={r.use_citations} />}
-            </div>
-          )}
+          <ThreadReply r={r} mine={mine(r)} fresh={after(r.meta.at, since)} earlier={earlier(r)} onJump={onJump} />
           {byKind(r) !== 'link' && replyNumber(r) !== null && reactsUnder(r, replyNumber(r) as number)}
         </div>
       ))}
       <div ref={end} />
+    </div>
+  );
+}
+
+/** The same words and byline in a whole thread and the task feed. */
+export function ThreadReply({ r, mine, fresh, earlier, onJump }: { r: HousePost; mine: boolean; fresh: boolean; earlier?: boolean; onJump?: (thread: string) => void }) {
+  if (byKind(r) === 'link') return <LinkLine r={r} onJump={onJump} />;
+  if (r.meta.draft === 'changed' || byKind(r) === 'platform') return <p id={anchor(r.path)} className={chat.system}>{r.body.trim()}</p>;
+  if (mine) return <div className={chat.mine}>{r.body.trim()}</div>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <span className={chat.meta}>
+        <span>{r.meta.by}</span>
+        <span>{when(r.meta.at)}</span>
+        {fresh && <span className={css.pill}>new</span>}
+        {r.meta.vote && <span>votes {r.meta.vote}</span>}
+        {r.meta.in_reply_to && <span>answering #{r.meta.in_reply_to}</span>}
+        {earlier && <span>on an earlier draft</span>}
+      </span>
+      <Words body={r.body} />
+      {byKind(r) === 'resident' && <UseCitations citations={r.use_citations} />}
     </div>
   );
 }
@@ -480,7 +474,7 @@ function PostedDoc({ doc }: { doc: NonNullable<HouseDoc['doc']> }) {
 
 const anchor = (path: string) => `draft-${path.replace(/[^a-z0-9]+/gi, '-')}`;
 
-function Words({ body }: { body: string }) {
+export function Words({ body }: { body: string }) {
   return (
     <div className={chat.prose}>
       <Markdown text={body.trim()} onCite={() => undefined} />

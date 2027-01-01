@@ -504,7 +504,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
   (sunna#147, nil while open), what it waits on and the tasks waiting on
   it (sunna#144), its questions in asking order, each beside its asking
   step and never in the layers (sunna#197), and how many are open
-  (client#36). Nil when none, and for a number no task could have, larger
+  (client#85). Nil when none, and for a number no task could have, larger
   than a task's number column holds (seshat/turns#4): the words of a post
   name such numbers, and the lookup would fail after the post was saved.
   """
@@ -529,7 +529,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             Repo.all(
               from(h in S.History,
                 where: h.household_id == ^household_id and h.task == ^number,
-                order_by: [h.at, h.id]
+                order_by: [h.at, h.event_number, h.ordinal, h.id]
               )
             )
 
@@ -571,7 +571,7 @@ defmodule Oneiroi.Sunna.Queue.Reads do
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
             waiting_tasks: waiting_tasks,
             # Its questions, each on its asking step, in asking order
-            # (sunna#197), and how many are open (client#36).
+            # (sunna#197), and how many are open (client#85).
             questions: Enum.map(questions, &question_view/1),
             open_questions: Enum.count(questions, &(&1.status == "open")),
             # What each activity's plugin suggests after it, advice only:

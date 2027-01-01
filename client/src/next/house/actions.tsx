@@ -75,7 +75,7 @@ export function MoveConsequences({ a }: { a: QueueAction }) {
   );
 }
 
-/** A form opened in a sheet under the row it was opened from (client#52). */
+/** A form opened in a sheet under the row it was opened from (client#85). */
 export function Sheet({ label, children, onClose }: { label: string; children: ReactNode; onClose: () => void }) {
   return (
     <div role="dialog" aria-label={label} className={w.formSheet}>

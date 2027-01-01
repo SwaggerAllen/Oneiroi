@@ -88,7 +88,7 @@ export const CoderStepDelegated: Story = { parameters: on({ ...queueApi, queueTa
 export const CoderStepLimited: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }), render: (a) => <ActivityPage {...a} actId="1.3" /> };
 export const CoderStepsNarrow: Story = { parameters: on({ ...queueApi, queueTask: coderTaskPage }, 'narrow'), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 
-// The task page above the fold (task #198, client#52, client#53): the mock's order, and each page's actions the server's list for its viewer.
+// The task page above the fold (task #198, client#85, client#53): the mock's order, and each page's actions the server's list for its viewer.
 const as = (me: string, page: QueueTaskPage, width?: 'narrow'): Story => ({ args: { overview: overviewAs(me), number: page.task.number }, parameters: on({ ...queueApi, queue: overviewAs(me), queueTask: page }, width) });
 const asActivity = (me: string, page: QueueTaskPage, actId: string): Story => ({ ...as(me, page), render: (a) => <ActivityPage {...a} actId={actId} /> });
 

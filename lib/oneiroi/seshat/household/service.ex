@@ -58,7 +58,8 @@ defmodule Oneiroi.Seshat.Household.Service do
   - `Household.TaskThreads`: a task's one thread, its platform lines and
     its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
-    `unread/1`, `mark_seen/3`.
+    `unread/1`, `work_unread/1`, `unreads/1`, `mark_seen/3`. Work also
+    reports marks for opened threads with nothing unread (seshat/household#23).
   - `Household.Mentions`: `mute/3`, `mutes/1`, `named_in/2`,
     `mentions_of/3`, `watch/3`.
   - `Household.Contract`: `propose_contract/4`, `sign_contract/1`,
@@ -436,13 +437,15 @@ defmodule Oneiroi.Seshat.Household.Service do
   @doc """
   A witness's unread under Work (seshat#128): the members' posts in the
   task threads and work document threads after the witness's mark, in
-  the shape of `unread/1`; never a platform line or a link line.
+  the shape of `unread/1`. Platform and link lines never count. Work's
+  `seen` covers every thread with unread posts and every thread with its
+  own mark, using the later of that mark and Work's baseline (seshat/household#23).
   """
   defdelegate work_unread(actor), to: Rounds
 
   @doc """
   The house's unread and Work's in one answer, `{:ok, %{house: unread,
-  work: unread}}`, each in the shape of `unread/1`, from one read of the
+  work: unread}}`, as in `unread/1` and `work_unread/1`, from one read of the
   house (seshat#96, #128).
   """
   defdelegate unreads(actor), to: Rounds

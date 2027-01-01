@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -22,6 +22,7 @@ import { TriageView } from './Triage';
 import { PostReacts } from './PostReacts';
 import { QuestionsBeside } from './Questions';
 import { ActivityPage, TaskPage } from './TaskPage';
+import { TaskThread } from './TaskThread';
 import { Threads, ThreadView } from './Threads';
 import { WorkChat } from './WorkChat';
 import { WorkRecords } from './WorkRecords';
@@ -176,10 +177,14 @@ it('9. Clipboard refused', async () => {
 });
 
 it('10. No kind, no control', async () => {
-  show(<TaskPage number={1} names={{}} overview={overview} />);
-  const history = await screen.findByText(/History · 2/);
-  fireEvent.click(history);
-  expect(history.closest('details')?.querySelector('[aria-label^="Copy citation"]')).toBeNull();
+  // A house task's history is read in its thread (client#85): no event row there has a control.
+  show(<TaskThread overview={overview} task={1} path="threads/work-task-1" events onJump={() => undefined} />, {
+    householdRead: { path: 'threads/work-task-1', title: '', content: '', commit: head, replies: [] },
+    unread: { residents: [], house: null },
+  });
+  const rows = within(await screen.findByRole('feed')).getAllByRole('article');
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(row.querySelector('[aria-label^="Copy citation"]')).toBeNull();
   cleanup();
   show(<PostReacts thread="threads/test" post="trunk" canReact reacts={[{ number: 1, post: 'trunk', glyph: '🌿', by: 'Andrew', by_id: 'a1', at: '2026-12-10T09:05:00Z' }]} />);
   expect(controls()).toHaveLength(0);
@@ -289,7 +294,7 @@ it('18. No false success', async () => {
     </>,
     {
       queueBacklog: { ...backlog, entries: [{ kind: 'task', number: 196, open: true, top: true }], finished: [] },
-      // Its one layer the open one, so the layer list shows its step line (client#52).
+      // Its one layer the open one, so the layer list shows its step line (client#85).
       queueTask: { ...taskPage, task: { ...taskPage.task, open_layer: 0 }, layers: [[activity(0, { act_id: '196.' })]] },
       householdRead: { ...weekDoc, path, commit: head },
     },

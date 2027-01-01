@@ -126,6 +126,10 @@ kept by the client, so a thread opens at the same place on every device;
 it is read before opening marks the thread, or the client would only
 ever see its own newest mark.
 
+## #23
+
+Without the opening mark, old posts outside the window can hold back the read mark for a new post the viewer has just seen (client#83).
+
 ## seshat#99
 Possession and ownership in two vocabularies (the witness's "the
 workspace owns that draft", Scarlett's "possession, not ownership") are

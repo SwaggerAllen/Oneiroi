@@ -63,7 +63,7 @@ export function WaitingOnInput({ task, names }: { task: QueueTask; names: Names 
 }
 
 /**
- * The task's classification in its header (client#52): its priority,
+ * The task's classification in its header (client#85): its priority,
  * labels and batch rule, the priority's control and Restore. The mark
  * stands first among the blockers (MarkBlocker); Labels… and Mark
  * questionable are in the controls row. Restore and the priority's control are
@@ -167,7 +167,7 @@ export function MarkMoves({ page, overview: q, only, onDone }: { page: QueueTask
   </div>;
 }
 
-/** The questionable mark, first among the blockers (client#52): its question, marker, answerer, concerns, referral and merges, and its answer moves for whoever the list allows. */
+/** The questionable mark, first among the blockers (client#85): its question, marker, answerer, concerns, referral and merges, and its answer moves for whoever the list allows. */
 export function MarkBlocker({ page, overview, names }: { page: QueueTaskPage; overview: QueueOverview; names: Names }) {
   const m = page.task.mark;
   if (!m) return null;
@@ -177,7 +177,7 @@ export function MarkBlocker({ page, overview, names }: { page: QueueTaskPage; ov
   </div>;
 }
 
-/** Labels… (client#52): each house label added or removed, for whoever the list allows. */
+/** Labels… (client#85): each house label added or removed, for whoever the list allows. */
 export function LabelsForm({ page, overview: q }: { page: QueueTaskPage; overview: QueueOverview }) {
   const {api,key} = useQueueSpace();
   const act = useAction(key);

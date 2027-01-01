@@ -39,7 +39,7 @@ function activityAdditions(names?: string[], by?: string | null) {
 }
 
 /**
- * The state lines the activity's page shows (client#52): hand-off or slot
+ * The state lines the activity's page shows (client#85): hand-off or slot
  * wait, scheduling hold, surface additions, release words, coder facts,
  * approval, waiver, merge wait, merge gate, no pull request, reason or
  * note. Information only: what may be done is the list's.
@@ -174,7 +174,7 @@ export function DocLink({ a, list, prefix }: { a: QueueActivity; list: QueueActi
 }
 
 /**
- * A step's buttons (client#52, client#53): exactly the list's actions, in
+ * A step's buttons (client#85, client#53): exactly the list's actions, in
  * the mock's order, the primary one last, the rest under More moves
  * opened in place; the reasons under them; each form in place under the
  * row it was opened from. `flat` puts every action in the row, as the
@@ -320,7 +320,7 @@ export function StepButtons({ page, a, list, names, overview, prefix, flat = fal
 }
 
 /**
- * One block of the Now panel, for a step of the open layer (client#52):
+ * One block of the Now panel, for a step of the open layer (client#85):
  * its head line ("Now: 1.2 Review · Andrew · ready") with the document it
  * works on and its pin, the state lines, and the list's buttons; a viewer
  * the list gives nothing on another's step reads "1.2 is Lily's" with
@@ -385,7 +385,7 @@ export function NowBlock({ page, a, names, overview, head = true, openStep = tru
 }
 
 /**
- * The Now panel (client#52): a block for each step of the open layer, the
+ * The Now panel (client#85): a block for each step of the open layer, the
  * viewer's own first, then in layer order. With no open layer, one line
  * saying so, then the last layer's steps the list gives the viewer moves
  * on (Reopen…, Move to its own layer), each enabled or disabled as it

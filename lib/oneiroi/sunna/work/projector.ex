@@ -19,9 +19,18 @@ defmodule Oneiroi.Sunna.Work.Projector do
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Store.HistoryReplay
   alias Oneiroi.Sunna.Store.Queue
   alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.Work.Rest
+
+  @doc "Operator replay of this writer's history for a household (sunna/queue#50)."
+  def replay_history(h) do
+    if Oneiroi.Gaia.household_members(h) == [],
+      do: raise(ArgumentError, "a house queue is required")
+
+    HistoryReplay.run(h, :work, &(not match?(%Events.Restream.Copied{}, &1.data)), &handle/2)
+  end
 
   # A house queue activity's run on her line (sunna#86, #163): counted in
   # the day's runs at its claim, its own row among her live runs.
@@ -97,7 +106,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
   # Her task session (sunna#188): its row, and its claim's one-line
   # receipt in the task's history, hers, beside every other receipt the
   # witness reads there. Nothing goes to her chat.
-  fold(%Events.WorkSessionOpened{} = e, _metadata, fn multi ->
+  fold(%Events.WorkSessionOpened{} = e, metadata, fn multi ->
     multi
     |> Multi.insert(
       :work_session,
@@ -112,7 +121,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
       on_conflict: :nothing,
       conflict_target: [:resident_id, :session_key]
     )
-    |> session_receipt(e, e.act, "session claimed", nil)
+    |> session_receipt(e, metadata.event_number, e.act, "session claimed", nil)
   end)
 
   # A turn in the session ended (sunna/work#4): its instant, the latest
@@ -132,7 +141,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
 
   # Released at the task's close (sunna#188): the row kept, ended, and the
   # release's receipt in the task's history.
-  fold(%Events.WorkSessionReleased{} = e, _metadata, fn multi ->
+  fold(%Events.WorkSessionReleased{} = e, metadata, fn multi ->
     multi
     |> Multi.update_all(
       :work_session,
@@ -142,7 +151,7 @@ defmodule Oneiroi.Sunna.Work.Projector do
       ),
       set: [released_at: e.at, released_reason: e.reason]
     )
-    |> session_receipt(e, nil, "session released", e.reason)
+    |> session_receipt(e, metadata.event_number, nil, "session released", e.reason)
   end)
 
   # A turn begun (brain#119): the run shows where it is.
@@ -478,8 +487,10 @@ defmodule Oneiroi.Sunna.Work.Projector do
   end
 
   # A session's receipt in the task's history (sunna#188), as hers.
-  defp session_receipt(multi, e, act, what, note) do
+  defp session_receipt(multi, e, number, act, what, note) do
     Multi.insert(multi, {:history, what}, %Queue.History{
+      event_number: number,
+      ordinal: 0,
       household_id: e.space,
       act_id: act,
       task: e.task,

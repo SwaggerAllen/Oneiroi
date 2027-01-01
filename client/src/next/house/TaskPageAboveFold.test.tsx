@@ -51,7 +51,7 @@ import {
 import { ActivityPage, TaskPage } from './TaskPage';
 import * as w from './work.css';
 
-// Task #198 (client#52, client#53): the task's page above the fold, and
+// Task #198 (client#85, client#53): the task's page above the fold, and
 // every action on it, the activity's page, a question's page and the
 // document screen's review controls, the server's list for the viewer.
 // The screen's examples, by number (screen:next-house, *Task page above
@@ -121,19 +121,22 @@ function shown(el: HTMLElement) {
 
 const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-describe('the task page above the fold (client#52, client#53)', () => {
+describe('the task page above the fold (client#85, client#53)', () => {
   it('example 1: a task with a blocker reads title, links, blocker, Now, layers, controls; the links appear once', async () => {
     taskAs(LILY, holderReadyPage);
     const title = await screen.findByRole('heading', { level: 1, name: 'On rivers' });
     const links = screen.getByRole('navigation', { name: 'The task in Work' });
-    const order = [title, links, screen.getByRole('region', { name: 'Blockers' }), screen.getByRole('region', { name: 'Now' }), screen.getByRole('region', { name: 'Layers' }), screen.getByRole('region', { name: 'Controls' })];
+    // On a house task its one task control, Note…, is offered once, in the card under the layers (client#85), so the controls row has nothing to show.
+    const order = [title, links, screen.getByRole('region', { name: 'Blockers' }), screen.getByRole('region', { name: 'Now' }), screen.getByRole('region', { name: 'Layers' }), screen.getByRole('region', { name: 'Task note and live runs' })];
     order.slice(1).forEach((el, i) => expect(before(order[i], el)).toBe(true));
+    expect(screen.queryByRole('region', { name: 'Controls' })).toBeNull();
     expect(screen.getAllByRole('navigation', { name: 'The task in Work' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: /^Chat/ })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: /^Records/ })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: /^Questions/ })).toHaveLength(1);
-    // The history, the resets, Reset, Drop and Archive come after the controls.
-    expect(before(screen.getByRole('region', { name: 'Controls' }), screen.getByText(/^History ·/))).toBe(true);
+    expect(screen.getAllByRole('link', { name: /^History/ })).toHaveLength(1);
+    // A house task has no History card: its history is read in its thread.
+    expect(screen.queryByText(/^History ·/)).toBeNull();
   });
 
   it('example 2: her ready step has Take; pressing it makes the step active on the page, and Finish… becomes the primary', async () => {

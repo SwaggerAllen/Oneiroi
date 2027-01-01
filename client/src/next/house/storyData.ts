@@ -446,8 +446,8 @@ export const taskPage: QueueTaskPage = {
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
   history: [
-    { act_id: '1.1', what: 'done', outcome: 'done', pin: 'abc1234', note: 'First full draft.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
-    { act_id: null, what: 'opened', outcome: null, pin: null, note: null, actor_kind: 'witness', actor_id: 'a1', at: '2026-11-20T10:00:00Z' },
+    { id: 1, event_number: 1, ordinal: 0, act_id: '1.1', what: 'done', outcome: 'done', pin: 'abc1234', note: 'First full draft.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
+    { id: 2, event_number: 2, ordinal: 0, act_id: null, what: 'opened', outcome: null, pin: null, note: null, actor_kind: 'witness', actor_id: 'a1', at: '2026-11-20T10:00:00Z' },
   ],
 };
 
@@ -462,9 +462,9 @@ export const waivedTaskPage: QueueTaskPage = {
     [activity(2, { act_id: '1.3', name: 'PR review', type: 'review', assignee: 'resident:r2', status: 'active', view: 'active', action: 'merge', destination: 'staging', artifact: 'github:pr/201', merge_gate: 'Waiting on CI: 2 pending, 0 failed.' })],
   ],
   history: [
-    { act_id: '1.3', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI: 2 pending, 0 failed.', actor_kind: 'platform', actor_id: null, at: '2026-11-29T12:00:00Z' },
-    { act_id: '1.2', what: 'waived', outcome: 'waived', pin: null, note: 'Waived under the standing waiver from 1.1.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T11:00:00Z' },
-    { act_id: '1.1', what: 'standing waiver', outcome: 'resident:r1', pin: null, note: 'Lily waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
+    { id: 3, event_number: 3, ordinal: 0, act_id: '1.3', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI: 2 pending, 0 failed.', actor_kind: 'platform', actor_id: null, at: '2026-11-29T12:00:00Z' },
+    { id: 4, event_number: 4, ordinal: 0, act_id: '1.2', what: 'waived', outcome: 'waived', pin: null, note: 'Waived under the standing waiver from 1.1.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T11:00:00Z' },
+    { id: 5, event_number: 5, ordinal: 0, act_id: '1.1', what: 'standing waiver', outcome: 'resident:r1', pin: null, note: 'Lily waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
     ...taskPage.history,
   ],
 };
@@ -559,7 +559,7 @@ export const agreement = {
   ],
 } as unknown as Agreement;
 
-// ---- Work's tabs (task #50, client#33 to #36) ----
+// ---- Work's tabs (task #50, client#33 to #35, client#85) ----
 
 /** A question (sunna#197), by default task #1's first beside 1.2, open, to Andrew, with its lean. */
 export const question = (extra: Partial<QueueQuestionListed> = {}): QueueQuestionListed => ({
@@ -656,11 +656,11 @@ export const taskThread: HouseDoc = {
   content: '',
   trunk: { path: 'threads/work-task-1/trunk.md', meta: { by: 'the platform', posted_at: '2026-11-20T10:00:00Z', thread_kind: 'task', task: '1' }, body: 'Task #1, On rivers, opened.' },
   replies: [
-    { path: 'threads/work-task-1/replies/0001-platform.md', meta: { by: 'the platform', by_kind: 'platform', at: '2026-11-29T10:00:00Z' }, by_kind: 'platform', body: '1.1 Draft finished at abc1234.' },
-    { path: 'threads/work-task-1/replies/0002-lily.md', meta: { by: 'Lily', by_kind: 'resident', at: '2026-11-29T10:20:00Z' }, by_kind: 'resident', body: 'The draft is up; the middle section is the one I am least sure of.' },
+    { path: 'threads/work-task-1/replies/0001-platform.md', meta: { reply: '1', by: 'the platform', by_kind: 'platform', at: '2026-11-29T10:00:00Z' }, by_kind: 'platform', body: '1.1 Draft finished at abc1234.' },
+    { path: 'threads/work-task-1/replies/0002-lily.md', meta: { reply: '2', by: 'Lily', by_kind: 'resident', at: '2026-11-29T10:20:00Z' }, by_kind: 'resident', body: 'The draft is up; the middle section is the one I am least sure of.' },
     {
       path: 'threads/work-task-1/replies/0003-link.md',
-      meta: { by: 'the platform', by_kind: 'link', at: '2026-11-29T10:30:00Z' },
+      meta: { reply: '3', by: 'the platform', by_kind: 'link', at: '2026-11-29T10:30:00Z' },
       by_kind: 'link',
       link: { thread: 'threads/work-doc-1-rivers', reply: 2, doc: 'lily:doc/essays/rivers.md', author: 'Scarlett', first_words: 'The second river reads as a' },
       body: 'Scarlett in lily:doc/essays/rivers.md: The second river reads as a…',
@@ -763,7 +763,7 @@ export const taskThreadWithWorker: HouseDoc = {
   ...taskThread,
   replies: [
     ...(taskThread.replies ?? []),
-    { path: 'threads/work-task-1/replies/0004-coder.md', meta: { by: "Lily's coder", by_kind: 'resident', at: '2026-11-29T11:30:00Z' }, by_kind: 'resident', body: 'The middle section moved to the lake at 1.2; the build follows the pin.' },
+    { path: 'threads/work-task-1/replies/0004-coder.md', meta: { reply: '4', by: "Lily's coder", by_kind: 'resident', at: '2026-11-29T11:30:00Z' }, by_kind: 'resident', body: 'The middle section moved to the lake at 1.2; the build follows the pin.' },
   ],
 };
 
@@ -806,7 +806,7 @@ export const records: QueueRecords = {
   ],
 };
 
-/** The task page with its counts (client#36). */
+/** The task page with its counts (client#85). */
 export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unread: 1, open_questions: 2 }, thread: 'threads/work-task-1' };
 
 /** Task #1 with its questions (sunna#197): beside 1.1 and 1.2, and one kept under the removed 1.9. */
@@ -1066,8 +1066,8 @@ export const resolveTaskPage: QueueTaskPage = {
   layers: resolveLayers(),
   merge: { latest: rerunFact, facts: [conflictFact, rerunFact], bounces: 1, escalated: false, escalation: null, range_diff: null },
   history: [
-    { act_id: '1.2', what: 'checks re-run', outcome: null, pin: '2222222bbbb', note: rerunFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T11:00:00Z' },
-    { act_id: '1.2', what: 'returned', outcome: 'conflict', pin: '1111111aaaa', note: conflictFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T09:00:00Z' },
+    { id: 6, event_number: 6, ordinal: 0, act_id: '1.2', what: 'checks re-run', outcome: null, pin: '2222222bbbb', note: rerunFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T11:00:00Z' },
+    { id: 7, event_number: 7, ordinal: 0, act_id: '1.2', what: 'returned', outcome: 'conflict', pin: '1111111aaaa', note: conflictFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T09:00:00Z' },
     ...taskPage.history,
   ],
 };
@@ -1135,10 +1135,10 @@ export const resetTaskPage: QueueTaskPage = {
   // Its open question, withdrawn by the platform, kept under the removed 1.2 and still citable (sunna#197, #206).
   questions: [question({ citation: '1.2/q1', asks: '1.2', answerer: 'resident:r2', decision: 'Which base?', status: 'withdrawn', closed_by: 'platform', closed_at: '2026-12-10T12:00:00Z', note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', removed: true })],
   history: [
-    { act_id: null, what: 'reset', outcome: 'documents', pin: null, note: 'Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236, lily:design/x.md. Cancelled: 1.2 (coder:r1). Withdrawn by the platform: 1.2/q1 (resident:r2). Reason: onto current flow.', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
-    { act_id: '1.2', what: 'cancelled', outcome: null, pin: null, note: 'Cancelled by the document reset of 2026-12-10 (onto current flow).', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
-    { act_id: '1.2', what: '1.2/q1 withdrawn', outcome: null, pin: null, note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', actor_kind: 'platform', actor_id: null, at: '2026-12-10T12:00:00Z' },
-    { act_id: null, what: 'document detached', outcome: null, pin: null, note: PR, actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { id: 8, event_number: 8, ordinal: 0, act_id: null, what: 'reset', outcome: 'documents', pin: null, note: 'Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236, lily:design/x.md. Cancelled: 1.2 (coder:r1). Withdrawn by the platform: 1.2/q1 (resident:r2). Reason: onto current flow.', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { id: 9, event_number: 9, ordinal: 0, act_id: '1.2', what: 'cancelled', outcome: null, pin: null, note: 'Cancelled by the document reset of 2026-12-10 (onto current flow).', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { id: 10, event_number: 10, ordinal: 0, act_id: '1.2', what: '1.2/q1 withdrawn', outcome: null, pin: null, note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', actor_kind: 'platform', actor_id: null, at: '2026-12-10T12:00:00Z' },
+    { id: 11, event_number: 11, ordinal: 0, act_id: null, what: 'document detached', outcome: null, pin: null, note: PR, actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
     ...resolveTaskPage.history,
   ],
 };
@@ -1311,7 +1311,7 @@ export const triageApi: ApiMocks = {
   queueTask: (n: number) => (n === 196 ? page196 : { ...taskPage, task: triageTasks.find((t) => t.number === n) ?? taskPage.task, waits_on: [], waiting_tasks: [] }),
 };
 
-// ---- The task page above the fold (task #198, client#52, client#53) ----
+// ---- The task page above the fold (task #198, client#85, client#53) ----
 // Each page's actions are its list as the server gives it to that viewer
 // (sunna/queue#22): enabled, or disabled with every reason that holds.
 

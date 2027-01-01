@@ -8,6 +8,7 @@ import { Backlog } from './Backlog';
 import { DocumentScreen } from './DocumentScreen';
 import { isPrCitation, mergeWait, prReviewsAfter, prStored, returnTargets, wantsPr } from './queueText';
 import { can, cannot, closeWaits, question } from './storyData';
+import { TaskThread } from './TaskThread';
 import { ActivityPage, TaskPage } from './TaskPage';
 
 // Task #12, 2026-12-04: 12.7, the PR review, named the design document,
@@ -391,9 +392,9 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       waits_on: [],
       waiting_tasks: [],
       history: [
-        { act_id: '12.7', what: 'waived', outcome: 'waived', pin: null, note: 'Waived without a note.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T10:00:00Z' },
-        { act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
-        { act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
+        { id: 1, event_number: 1, ordinal: 0, act_id: '12.7', what: 'waived', outcome: 'waived', pin: null, note: 'Waived without a note.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T10:00:00Z' },
+        { id: 2, event_number: 2, ordinal: 0, act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
+        { id: 3, event_number: 3, ordinal: 0, act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
       ],
       counts: { chat_unread: 0, open_questions: 0 },
       questions: [],
@@ -406,9 +407,14 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       merge: null,
     } as QueueTaskPage);
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
-    expect(await screen.findByText(/12\.7 waived · Lily: Waived without a note\./)).toBeTruthy();
-    expect(screen.getByText(/12\.3 standing waiver for Lily · Lily: She waives/)).toBeTruthy();
-    expect(screen.getByText(/12\.8 auto-merge held \(ci pending\) · platform: Waiting on CI\./)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^layer 2 of 2, review, you, waived: 12\.7 PR review$/ }).textContent).toContain('waived');
+    expect((await screen.findByRole('button', { name: /^layer 2 of 2, review, you, waived: 12\.7 PR review$/ })).textContent).toContain('waived');
+    cleanup();
+    vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'threads/work-task-12', title: '', content: '' });
+    vi.spyOn(api, 'unread').mockResolvedValue({ residents: [], house: null });
+    withQueries(<TaskThread task={12} path="threads/work-task-12" overview={overview} events onJump={() => undefined} />);
+    const feed = await screen.findByRole('feed');
+    expect(feed.textContent).toContain('12.7 waived · Lily: Waived without a note.');
+    expect(feed.textContent).toContain('12.3 standing waiver for Lily · Lily: She waives');
+    expect(feed.textContent).toContain('12.8 auto-merge held (ci pending) · platform: Waiting on CI.');
   });
 });

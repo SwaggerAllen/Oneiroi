@@ -574,7 +574,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   end
 
   defp log(repo, e, batch, what, details) do
-    repo.insert!(%S.History{
+    row = %S.History{
       household_id: e.id,
       batch: batch,
       what: what,
@@ -583,7 +583,9 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
       at: e.at,
       actor_kind: to_string(e.actor.kind),
       actor_id: e.actor.id
-    })
+    }
+
+    repo.insert!(S.History.numbered(row))
   end
 
   # Ranking needs only the numbers and places of the outer entries.
@@ -654,7 +656,7 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
   defp who(e), do: "#{e.actor.kind}:#{e.actor.id}"
 
   defp history(repo, e, n, what, note) do
-    repo.insert!(%S.History{
+    row = %S.History{
       household_id: e.id,
       task: n,
       what: what,
@@ -662,7 +664,9 @@ defmodule Oneiroi.Sunna.Backlog.BoardProjection do
       at: e.at,
       actor_kind: to_string(e.actor.kind),
       actor_id: e.actor.id
-    })
+    }
+
+    repo.insert!(S.History.numbered(row))
   end
 
   defp update_batch(repo, h, n, set),

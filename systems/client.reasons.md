@@ -176,6 +176,8 @@ A citation of a private but promotable document is closed to the others until th
 
 The page put what the viewer could do one page down, under the activity, and the links to the task's threads, records and questions in the middle; the mock puts the links in the header and what is open now above the layers, so the first screen answers what this task is, what stops it and what can be done now. The links reach the tabs rather than copying them, and the Records link replaces the Documents card it duplicated, as before. The activity's page keeps its layout, and shares the task page's action block so the two never disagree.
 
+Text until PR #510.
+
 ## #53
 
 The client's own rules about who may act had drifted from the server's, offering presses the server refused and hiding ones it allows. Showing the server's list, and nothing when there is none, makes the client a view of one rule; a fallback of its own would bring the second rule back exactly when the read failed. A disabled action stays reachable so a keyboard or screen-reader user hears why, and a required field is the one judgment left to the client because it is about what is typed, not about who may act.
@@ -224,3 +226,20 @@ The examples are what the build is tested against, numbered so each review can f
 
 ## #75
 The client's chips and its copy control read the grammar the client and server share, so the folder form joins it on both sides at once. Calling a qualified folder short would disable its control despite its complete address.
+## #80
+A task's record was split: what happened in the History card on the task's page, oldest first at the bottom, and what people said in its thread, so the latest event meant scrolling on one page and the conversation was on another. One stream, newest first, shows the latest at once. It stays a view because the record is the event log and the thread's file; a copy would be a second record that could drift. The order is a preference kept on the device because it is how one person reads on one screen, and nothing about the task; the filter is not kept because a History link that left a viewer on Events only would hide every later post from them.
+
+## #81
+Many of the platform's lines say what a history row already says, so the merged stream would show them twice; but a line hidden without proof would hide something the viewer never sees. A number both sides already hold proves the duplicate without comparing words or times, which repeat. Everything not proved stays, so the worst case is the duplication this replaces, never a loss.
+
+## #82
+Two reads merged on a screen that refreshes need an order that cannot depend on when each read arrived, or entries would jump and pages would repeat or skip. A key made from what the entries are, and paging by that key rather than by position, keeps both. A late entry placed silently under the viewer's eyes is easy to miss, so it is said. Thirty is enough for a phone's screen and a few scrolls; the reads are whole today, so the window costs nothing on the server.
+
+## #83
+Opening a thread marked everything read; with a window and an events filter, that would mark posts read that were never shown, and a count would vanish for posts nobody saw. Marking only up to the oldest post not drawn keeps the count honest. With every counted post drawn, the mark is the newest thread entry's instant and never a history row's: the mark is the thread's, and a row newer than the thread's last entry would carry it past a post stamped earlier that had not arrived yet, which would then count as read unseen. An event is the platform's and never unread, but a reader coming back wants to see what changed, so a pill shows it without touching any count. An event can be new even when every post has been read, so the opening mark is the viewer's own for every opened thread; keeping it also stops old posts outside the window from holding back the mark when a new post arrives and is drawn.
+
+## #84
+Matching hides lines on the strength of the history read; with that read missing, hiding anything would be hiding on no proof. Saying what is missing, and never showing an empty state for a failure, keeps a failed read from looking like a quiet task. A thread that could not be read cannot be marked read, since nothing in it was shown.
+
+## #85
+The mock puts the links in the header and what is open now above the layers, so the first screen answers what this task is, what stops it and what can be done now. The links reach the tabs rather than copying them, and the Records link replaces the Documents card it duplicated. The activity's page keeps its layout, and shares the task page's action block so the two never disagree. With the history in the thread, the card would be a second place to read it. The History link reaches the thread on its events, as the card was the place to look for them. The card also held the note and the live run lines, and both stay on the page in one small card under the layers: a note is a queue move, never a reply, and the run lines say what is running now, beside the layers they belong to. The note is offered in that card only, so a page with a row of controls does not offer the same move twice. The activity's page, and a removed step's, show one step's rows, which the task's stream does not single out, so they keep their History. A succession's queue has no task threads to read it in.

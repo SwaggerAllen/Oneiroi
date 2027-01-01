@@ -104,7 +104,7 @@ export function handoffLine(a: QueueActivity, names: Names): string | null {
   return a.handed_off ? `${hers} has handed it over; it waits on her coder to take it.` : `Waiting on ${hers} to hand it to her coder, in a run of her work line.`;
 }
 
-/** Why nothing is open, in a line (client#52). */
+/** Why nothing is open, in a line (client#85). */
 export function nothingOpen(task: QueueTaskPage['task']): string {
   if (task.archived_at) return 'Nothing is open: the task is archived';
   if (task.status === 'dropped') return 'Nothing is open: the task is dropped';
@@ -118,7 +118,7 @@ export function hasNowAction(page: QueueTaskPage): boolean {
   return open.some((a) => (page.actions?.steps[a.act_id] ?? []).length > 0);
 }
 
-/** How many layers show after the open one before the rest fold (client#52). */
+/** How many layers show after the open one before the rest fold (client#85). */
 export const LAYERS_AFTER_OPEN = 4;
 
 /** A run of layer numbers: "10", or "1–4". */

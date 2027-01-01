@@ -227,7 +227,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:task_page,
     summary:
-      "One task's page (§2.4): the task, its layers of activities in order, what waits on it, its history, and the counts its links carry (client#36)",
+      "One task's page (§2.4): the task, its layers of activities in order, what waits on it, its history, and the counts its links carry (client#85)",
     parameters: [number: [in: :path, type: :integer]],
     responses: [
       ok:
@@ -315,7 +315,7 @@ defmodule OneiroiWeb.QueueController do
   end
 
   # The viewer's unread in a task's thread and its work document
-  # threads (client#36); 0 where the house has no threads to read.
+  # threads (client#85); 0 where the house has no threads to read.
   defp chat_unread(conn, number) do
     case Seshat.household_work_threads(actor(conn), %{task: number}) do
       {:ok, %{tasks: tasks}} ->
@@ -1648,7 +1648,11 @@ defmodule OneiroiWeb.QueueController do
   end
 
   defp history(h),
-    do: Map.take(h, [:act_id, :what, :outcome, :pin, :note, :actor_kind, :actor_id, :at])
+    do:
+      Map.take(
+        h,
+        ~w(id event_number ordinal act_id what outcome pin note actor_kind actor_id at)a
+      )
 
   # An adjacent task's source (sunna#156): the task and activity it was
   # found in.

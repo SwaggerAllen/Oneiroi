@@ -6,7 +6,7 @@ import { QueueCopy } from './SpaceCopy';
 import * as w from './work.css';
 
 /**
- * The layers as the mock's compact list (client#52): one line a layer,
+ * The layers as the mock's compact list (client#85): one line a layer,
  * or one a step where a layer has several; the open layer bold; the open
  * layer and the four after it shown, the rest folded into one line with
  * show N; the finished layers before the open one folded into one line
