@@ -19,7 +19,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 import { PostReacts } from './PostReacts';
-import { reactsOn, type PostRef } from './houseReacts';
+import { reactsOn, replyNumber, type PostRef } from './houseReacts';
 import { LoadFailed } from '../ui/parts';
 
 /**
@@ -283,10 +283,6 @@ function Body({ space, doc, path, accountId, house, work, onJump }: { space: Spa
   const reactable = house && doc.thread_kind === 'house' && !!accountId;
   const canReact = (p: HousePost) => reactable && !quiet(p) && !!p.meta.by_id && p.meta.by_id !== accountId;
   const reactsUnder = (p: HousePost, post: PostRef) => <PostReacts thread={path} post={post} reacts={reactsOn(doc.reacts, post)} canReact={canReact(p)} />;
-  const replyNumber = (r: HousePost) => {
-    const n = Number(r.meta.reply);
-    return Number.isInteger(n) && n > 0 ? n : null;
-  };
   const replies = doc.replies ?? [];
   // The first unread: the trunk when the whole thread is new, else the
   // first reply by someone else after the mark.

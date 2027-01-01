@@ -9,6 +9,10 @@ import { thread, when, WORK_THREADS } from './keys';
 import { useQueueSpace } from './queueSpace';
 import { historyLine, pin, type Names } from './queueText';
 import { after, arrivals, isMine, isNew, readMark, streamWindow, taskStream, type Entry, type Filter } from './taskStream';
+import { threadId } from '../shell/copy';
+import { HOUSE_SPACE } from './space';
+import { SpaceCopy } from './SpaceCopy';
+import { replyNumber } from './houseReacts';
 import { ThreadReply, Words } from './Threads';
 import * as css from './threads.css';
 import * as w from './work.css';
@@ -117,8 +121,15 @@ export function TaskThread({ overview, task, path, events, onJump }: Props) {
   const names = { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' };
   const older = remaining > 0 && <button type="button" className={button} onClick={() => setView({ ...view, oldest: next })}>Load older ({remaining})</button>;
 
+  // Copy citation (client#70 to #72): the whole thread in the header and each reply on its row, at the commit of the thread read in hand; with none held, no control.
+  const held = doc.data;
   return (
     <>
+      {held && (
+        <div>
+          <SpaceCopy header space={HOUSE_SPACE} kind="thread" target={threadId(held.path)} pin={held.commit} />
+        </div>
+      )}
       <div className={w.segmented} role="group" aria-label="Task thread">
         {(Object.keys(filters) as Filter[]).map((f) => (
           <button type="button" className={button} key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{filters[f]}</button>
@@ -148,7 +159,7 @@ export function TaskThread({ overview, task, path, events, onJump }: Props) {
             <div role="feed" aria-label="Task entries" className={css.feed}>
               {drawn.map((entry) => (
                 <article className={css.article} key={entry.id} id={entry.id} tabIndex={-1}>
-                  <Item entry={entry} names={names} since={since ?? null} me={overview.me} onJump={onJump} />
+                  <Item entry={entry} names={names} since={since ?? null} me={overview.me} onJump={onJump} thread={held ? { id: threadId(held.path), commit: held.commit } : null} />
                 </article>
               ))}
             </div>
@@ -176,7 +187,8 @@ function Changes({ changes, go }: { changes: ReturnType<typeof arrivals>; go: (e
   );
 }
 
-function Item({ entry, names, since, me, onJump }: { entry: Entry; names: Names; since: string | null; me: string; onJump: Props['onJump'] }) {
+/** A history event has no copy control (client#70); the trunk has none of its own, as in the house's threads. */
+function Item({ entry, names, since, me, onJump, thread }: { entry: Entry; names: Names; since: string | null; me: string; onJump: Props['onJump']; thread: { id: string; commit?: string | null } | null }) {
   const pill = isNew(entry, since) && <span className={css.pill}>new</span>;
   if (entry.kind === 'history') {
     const h = entry.row;
@@ -193,8 +205,10 @@ function Item({ entry, names, since, me, onJump }: { entry: Entry; names: Names;
   }
   const post = entry.post;
   if (entry.kind === 'trunk') return <Words body={post.body} />;
+  const n = replyNumber(post);
   return (
     <>
+      {thread && <SpaceCopy space={HOUSE_SPACE} kind="thread" target={n ? `${thread.id}/${n}` : null} pin={thread.commit} />}
       <ThreadReply r={post} mine={isMine(post, me)} fresh={after(entry.at, since)} onJump={onJump} />
       {pill && <div className={chat.system}>{pill}</div>}
     </>

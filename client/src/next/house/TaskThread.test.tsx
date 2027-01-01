@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type HouseDoc, type HousePost } from '../../api/client';
+import { me } from '../../stories/data';
 import { fail, installApi, PENDING, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { useDrafts } from '../state/drafts';
@@ -12,7 +14,7 @@ import { startAt } from '../state/testing';
 import { HOUSE, thread } from './keys';
 import { QueueSpaceContext } from './queueSpace';
 import type { QueueAction } from '../../api/types';
-import { activity, cannot, overview, queueApi, taskPage, twoRuns } from './storyData';
+import { activity, cannot, overview, queueApi, shelf, taskPage, twoRuns } from './storyData';
 import { TaskPage } from './TaskPage';
 
 window.matchMedia ??= (query: string) =>
@@ -419,3 +421,56 @@ describe("The task's thread with its history (client#80 to #85)", () => {
   });
 });
 
+describe("Copy citation in the task's thread (client#70 to #72, client#85)", () => {
+  const house = 'house/strut@home.example:';
+  const named = { me: { ...me, server: 'home.example' }, householdShelf: { ...shelf, slug: 'strut' } };
+  const copyOf = (text: string) => screen.findByRole('button', { name: `Copy citation ${text}` });
+  const threadControls = () => screen.queryAllByRole('button', { name: /^Copy citation .*thread\/work-task-1/ });
+
+  it('the header and each reply copy the pinned strings, an event row and the trunk have none, and a refreshed read moves the pin', async () => {
+    const user = userEvent.setup();
+    const draft = { ...post(2), meta: { ...post(2).meta, by_kind: 'platform', line: 'draft:plans/a.md@abc1234' }, body: 'Draft line' };
+    const link = { ...post(3), meta: { ...post(3).meta, by_kind: 'link' }, body: 'Lily in the plan: first words' };
+    const { queries } = mount({ ...named, queueTask: page(event(9)), householdRead: { ...doc(post(1), draft, link), trunk: { path: `${path}/trunk`, meta: { posted_at: at(0) }, body: 'The trunk' } } });
+    const whole = `${house}thread/work-task-1@0123456`;
+    await user.click(await copyOf(whole));
+    expect(await navigator.clipboard.readText()).toBe(whole);
+    for (const [n, words] of [[1, 'Post 1'], [2, 'Draft line'], [3, 'first words']] as const) {
+      const text = `${house}thread/work-task-1/${n}@0123456`;
+      const control = await copyOf(text);
+      // On its own row, outside the row's words.
+      const row = articles().find((a) => a.textContent?.includes(words))!;
+      expect(row.contains(control)).toBe(true);
+      expect(control.closest('[aria-live]')).toBeNull();
+      await user.click(control);
+      expect(await navigator.clipboard.readText()).toBe(text);
+    }
+    const eventRow = articles().find((a) => a.textContent?.includes('Decision 9'))!;
+    expect(within(eventRow).queryByRole('button', { name: /^Copy citation/ })).toBeNull();
+    const trunk = articles().find((a) => a.textContent?.includes('The trunk'))!;
+    expect(within(trunk).queryByRole('button', { name: /^Copy citation/ })).toBeNull();
+    expect(threadControls()).toHaveLength(4);
+    // One header control under every filter.
+    click('Events only');
+    expect(await copyOf(whole)).toBeTruthy();
+    // The unmatched draft line stays among the events, with its control; the event row has none.
+    expect(threadControls().map((c) => c.getAttribute('aria-label'))).toEqual([`Copy citation ${whole}`, `Copy citation ${house}thread/work-task-1/2@0123456`]);
+    click('Posts only');
+    expect(await copyOf(whole)).toBeTruthy();
+    click('All');
+    act(() => queries.setQueryData(thread(path), { ...doc(post(1)), commit: 'fedcba9' }));
+    await copyOf(`${house}thread/work-task-1@fedcba9`);
+    expect(await copyOf(`${house}thread/work-task-1/1@fedcba9`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `Copy citation ${whole}` })).toBeNull();
+  });
+
+  it('shows no control with no thread read in hand: a thread not opened yet, or a failed first read', async () => {
+    mount({ ...named, householdRead: fail(404), queueTask: page(event(1)) });
+    await screen.findByRole('feed');
+    expect(screen.queryAllByRole('button', { name: /^Copy citation/ })).toHaveLength(0);
+    cleanup();
+    mount({ ...named, householdRead: fail(500), queueTask: page(event(1)) });
+    await screen.findByText(/The thread couldn't be read/);
+    expect(screen.queryAllByRole('button', { name: /^Copy citation/ })).toHaveLength(0);
+  });
+});
