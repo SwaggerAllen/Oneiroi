@@ -769,6 +769,36 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
     end
   end
 
+  # sunna/queue#22 against sunna/queue#55 to #60: a wait holds what the
+  # platform offers and does, never a person's move, so no reason the
+  # list gives for any viewer names the task waited on.
+  describe "a waiting task's list" do
+    for name <- [
+          "waits on a task",
+          "wait set late on a started step",
+          "close held by a wait",
+          "completion held by a wait",
+          "completion held by a wait, marked"
+        ] do
+      test "gives no reason that is the wait, on #{name}", c do
+        n = Map.fetch!(fixtures(), unquote(name)).(c)
+        on = ~r/(?<![\w.])##{c.spare}\b/
+
+        said =
+          for {who, actor} <- viewers(c),
+              list = Sunna.queue_actions(c.h, n, actor),
+              entries = list.task ++ Enum.flat_map(list.steps, &elem(&1, 1)),
+              %{reasons: reasons, action: action} <- entries,
+              %{words: words} <- reasons,
+              Regex.match?(on, words),
+              do: {who, action, words}
+
+        assert said == []
+        assert "stop_waiting" in names(Sunna.queue_actions(c.h, n, c.w).task)
+      end
+    end
+  end
+
   # ---- the examples by number, and the five refusals ----
 
   defp entry(list, action, on \\ nil), do: Enum.find(list, &(&1.action == action and &1.on == on))
