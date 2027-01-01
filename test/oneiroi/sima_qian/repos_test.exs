@@ -171,6 +171,26 @@ defmodule Oneiroi.SimaQian.ReposTest do
              Repos.Adapter.one_commit("fffffff", [a, b])
   end
 
+  test "the adapters implement every callback forwarded by repository probes" do
+    for adapter <- [Repos.Local, Repos.Gitea] do
+      assert Repos.Adapter.behaviour_info(:callbacks) -- adapter.__info__(:functions) == []
+    end
+  end
+
+  test "a local snapshot names the commit whose tree it returns, even with edits on disk" do
+    repo = {:household, Ecto.UUID.generate()}
+    dir = Repos.Local.dir(repo)
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    assert Repos.snapshot_with_head(repo) == {:ok, %{}, nil}
+    assert {:ok, commit} = Repos.write(repo, [{:create, "note.md", "First"}], "Note", @lily)
+    File.write!(Path.join(dir, "note.md"), "Uncommitted")
+    assert {:ok, %{"note.md" => sha}, ^commit} = Repos.snapshot_with_head(repo)
+    assert {:ok, "First"} = Repos.blob(repo, sha)
+    assert {:ok, digest} = Repos.blob_hash(repo, sha, "prefix")
+    assert digest == :crypto.hash(:sha256, "prefixFirst")
+  end
+
   test "the local adapter holds every condition", ctx do
     contract({:household, ctx.household})
   end

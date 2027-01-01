@@ -1,8 +1,9 @@
+import { documentParts } from '../copy';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../../api/client';
 import { residentKey } from '../../state/keys';
-import { form, docShort, type Who } from './reads';
+import { form, type Who } from './reads';
 import { useServerName } from '../serverName';
 import { proposalAddress, proposalWords } from './promote';
 import * as css from './picker.css';
@@ -85,7 +86,7 @@ export function ProposeFromReach({ owner, path, pin = null }: { owner: Who; path
   if (!doc || doc.reach !== 'promotable') return null;
   const commit = pin ?? doc.commit;
   if (!commit) return null;
-  const formed = form(docShort(owner.slug, path), commit, server);
+  const formed = form({ scope: owner.slug, ...documentParts(path) }, commit, server);
   if (!('ok' in formed)) return null;
   return <ProposePromotion owner={owner} title={path} citation={formed.ok} commit={commit} />;
 }

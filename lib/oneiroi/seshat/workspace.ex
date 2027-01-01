@@ -193,6 +193,11 @@ defmodule Oneiroi.Seshat.Workspace do
         when result: term()
   defexport(reading(actor, space, fun), do: Core.reading(actor, space, fun))
 
+  @doc "A thread list holds its projected head through the read (seshat/household#9)."
+  @spec reading_list(Actor.t(), space(), (Space.t() -> result)) :: result | refusal()
+        when result: term()
+  defexport(reading_list(actor, space, fun), do: Core.reading_list(actor, space, fun))
+
   @doc "The contract's read as one transaction (seshat#166, seshat#172): by membership alone, the charter's read-off surface."
   @spec reading_contract(Actor.t(), (Space.t() -> result)) :: result | refusal()
         when result: term()
@@ -207,6 +212,11 @@ defmodule Oneiroi.Seshat.Workspace do
   @doc "The space's files as they stand, for a reader, by its workspace or its household's id: never provisioned and never written (seshat#165); an imported space's path map read only when asked (seshat#166)."
   @spec read_view(Space.t() | String.t()) :: {:ok, view()} | refusal()
   defexport(read_view(workspace), do: Core.read_view(workspace))
+
+  @doc "Read a thread list and its commit from the same workspace revision (seshat/household#9)."
+  @spec at_head(Space.t(), (map(), String.t() | nil -> result)) :: result | {:error, term()}
+        when result: term()
+  defexport(at_head(w, read), do: Files.at_head(w, read))
 
   @doc "The space provisioned, for a writer, by its workspace or its household's id: its kind's descriptor and `CONTRACT.md` (or `WORKSPACE.md`) written when missing or changed, then its files (seshat#165)."
   @spec provision_for_write(Space.t() | String.t()) :: {:ok, view()} | refusal()
@@ -470,8 +480,8 @@ defmodule Oneiroi.Seshat.Workspace do
     do: StepThreads.write(workspace_id, step, entry)
   )
 
-  @doc "The entries of a step's thread, oldest first, read from the thread itself (seshat#125): each `%{seq, number, kind, event, party, to_party, withheld, by, text, at}`, `seq` and `number` its reply's number. A platform line is `event`; an earlier remark, pass or turn its own kind (`withheld` for an old turn whose words were kept out); a reply since is a `remark`, or a `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the workspace or the thread is not there."
-  @spec step_thread_entries(String.t(), String.t()) :: [map()]
+  @doc "A step's thread (seshat#125, janus/workspace#4) with its path, commit and entries oldest first, each numbered by its reply. Answers `%{entries: []}` when the workspace or the thread is absent."
+  @spec step_thread_entries(String.t(), String.t()) :: map()
   defexport(step_thread_entries(workspace_id, step), do: StepThreads.entries(workspace_id, step))
 
   # ---- a house's units (Workspace.HouseUnits, seshat/household#5) ----

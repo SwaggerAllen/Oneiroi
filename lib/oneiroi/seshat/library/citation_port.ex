@@ -14,6 +14,9 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   def message_sections(text), do: MessageSections.parse(text)
 
   @impl true
+  defdelegate last_changed(resident_id, path), to: Documents
+
+  @impl true
   def published(resident_id), do: Published.all(resident_id)
 
   @impl true

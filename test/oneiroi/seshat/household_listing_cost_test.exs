@@ -212,6 +212,7 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
 
     # As it was: newest reply first, the replies counted, the documents
     # after the threads.
+    assert shelf.commit == Gitea.head(ctx.files)
     assert shelf.total == @threads + @documents
     assert length(shelf.threads) == @threads
     [first | _] = shelf.threads
@@ -228,6 +229,9 @@ defmodule Oneiroi.Seshat.HouseholdListingCostTest do
     # Warm, and nothing written since: the head asked for, the tree not.
     Agent.update(ctx.state, &%{&1 | reads: 0, trees: 0})
     assert {:ok, ^shelf} = Seshat.household_shelf(ctx.witness, 0)
+    assert {:ok, snapshot, commit} = Oneiroi.SimaQian.repo_snapshot_with_head(ctx.w.repo)
+    assert commit == shelf.commit
+    assert snapshot[first.path <> "/trunk.md"]
     assert %{reads: 0, trees: 0} = Agent.get(ctx.state, &Map.take(&1, [:reads, :trees]))
   end
 

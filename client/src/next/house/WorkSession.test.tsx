@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, RequestFailed } from '../../api/client';
-import { installApi, type ApiMocks } from '../../stories/mockApi';
+import { me } from '../../stories/data';
+import { fail, PENDING, installApi, type ApiMocks } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { Sessions } from '../chat/Sessions';
 import { schedule, session } from '../chat/storyData';
@@ -57,13 +58,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it.each([
+  { residents: PENDING, description: /Reading residents…/ },
+  { residents: fail(403, 'List unavailable'), description: /Couldn't read residents.*List unavailable/ },
+] as const)('16. Work chat residents read $description', async ({ residents, description }) => {
+  mount('#/work/chat/session/1/r1', { residents, me: { ...me, server: 'home.example' }, transcriptPage: workTranscript, queueTask: taskPageQuestions });
+  const controls = await screen.findAllByRole('button', { name: 'Copy citation', description });
+  for (const control of controls) expect(control.getAttribute('aria-disabled')).toBe('true');
+  expect(screen.queryByTitle("This id isn't a valid citation")).toBeNull();
+});
+
 describe("a task's sessions in Work's Chat (client#180)", () => {
   it('lists, after the task\'s thread, one entry for each resident on the task, then its worker', async () => {
     const householdTaskSessions = vi.fn((task: number) => (task === 1 ? taskSessions : { residents: [], worker: null }));
     mount('#/work/chat', { householdTaskSessions });
     const one = await screen.findByRole('region', { name: 'Task #1 threads' });
     await within(one).findByRole('button', { name: 'Lily' });
-    const names = within(one).getAllByRole('button').map((b) => b.textContent);
+    const copies = within(one).getAllByRole('button', { name: /^Copy citation/ });
+    expect(copies).toHaveLength(2);
+    for (const copy of copies) expect(copy.closest('li')?.querySelectorAll('button')).toHaveLength(2);
+    const names = within(one).getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.textContent);
     expect(names).toEqual(["The task's thread", 'Lily', 'Scarlett', "Lily's coder", 'lily:doc/essays/rivers.md']);
     expect(householdTaskSessions).toHaveBeenCalledWith(1);
     // Scarlett's is listed, its words private.

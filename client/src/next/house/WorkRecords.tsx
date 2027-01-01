@@ -1,3 +1,4 @@
+import { SlotCopy } from './SpaceCopy';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -131,6 +132,7 @@ function RecordRow({ task, r, moves, documents, layers }: { task: number; r: Que
           {unpinned(r.operative.citation)}
           {pin ? ` @${short(pin)}` : ''}
         </a>
+        <SlotCopy target={r.target} pin={pin} />
         <span className={w.meta}>{r.operative.why}</span>
         {r.superseded.length > 0 && (
           <button type="button" className={css.quiet} style={{ alignSelf: 'flex-start' }} aria-expanded={earlier} onClick={() => setEarlier(!earlier)}>
@@ -141,6 +143,7 @@ function RecordRow({ task, r, moves, documents, layers }: { task: number; r: Que
           <ul className={w.docs} aria-label="Earlier pins">
             {r.superseded.map((s) => (
               <li key={`${s.citation}@${s.pin}`} className={w.docPath}>
+                <SlotCopy target={r.target} pin={s.pin} />
                 <a className={css.linkButton} href={citationHref({ kind: 'work' }, { doc: s.citation }) ?? undefined}>
                   {unpinned(s.citation)} @{short(s.pin)}
                 </a>{' '}

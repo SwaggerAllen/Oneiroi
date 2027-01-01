@@ -74,7 +74,7 @@ defmodule OneiroiWeb.PluginsRouteTest do
     assert_schema(body, "RoutesData", OneiroiWeb.ApiSpec.spec())
   end
 
-  test "one of her threads, on a document, read whole in its schema", ctx do
+  test "Copy citation 24 — Her own thread (server)", ctx do
     witness = Actor.new(:witness, ctx.account_id)
     lily = Actor.new(:resident, ctx.id)
     {:ok, _} = Oneiroi.Seshat.write(ctx.id, "design/on.md", "A note.", lily)
@@ -88,12 +88,21 @@ defmodule OneiroiWeb.PluginsRouteTest do
 
     {:ok, _} = Oneiroi.Seshat.thread_reply(lily, ctx.id, thread, %{"content" => "Answered."})
 
+    {:ok, _} = Oneiroi.Seshat.thread_reply(witness, ctx.id, thread, %{"content" => "Again."})
+
     body =
       ctx.conn
       |> get("/v1/residents/#{ctx.id}/threads/read", %{path: thread})
       |> json_response(200)
 
-    assert %{"trunk" => _, "replies" => [_], "doc" => %{"present" => true}} = body
+    refute Map.has_key?(body, "commit")
+
+    assert %{
+             "trunk" => _,
+             "replies" => [%{"number" => 1}, %{"number" => 2}],
+             "doc" => %{"present" => true}
+           } = body
+
     assert_schema(body, "ResidentThread", OneiroiWeb.ApiSpec.spec())
   end
 end

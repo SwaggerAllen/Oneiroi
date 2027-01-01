@@ -344,3 +344,13 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **"+" beside the message box** opens the picker over her workspace (client#47, client#50). Insert calls the box's draft setter once; Enter to send, Shift+Enter and the touch behaviour stay as they are, and nothing is sent until the box sends.
 - **The peek's Propose promotion** (client#51): opening a sent citation of a resident's document that reads `promotable`, her witness sees **Propose promotion** in the peek.
 - **Chips naming this server** link as their short form does, in the conversation, the peek's markdown and the letters shown in Chat (client#46).
+
+## Copy citation
+
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
+
+- **Conversation**: each turn row copies `transcript/<session>/<turn>` from its turn id, unpinned; a row holding only its sequence is disabled, "This turn has no id loaded; reload". A turn posted as a thread reply copies its turn.
+- **Sessions**: each row copies `transcript/<session>`.
+- **The navigator**: each bookmark row in Places copies its bookmark; scene bands have none (no citation kind).
+- **The peek**: as screen:next-records' peek.
+- **None:** citation chips (the string is already in the text), tool calls, what she was given and traversal lines (other things' citations).

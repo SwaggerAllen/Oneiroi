@@ -114,3 +114,9 @@ Not built:
 Built. The picker itself is screen:next-shell's (client#47 to client#51).
 
 - **"+" beside the letter** opens the picker over her workspace (client#47, client#50); Insert calls the letter's draft setter once.
+
+## Copy citation
+
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
+
+- Each letter row copies `letter/<n>`, each outside message row `message/<n>`, each drafted reply row `reply_draft/<n>`, in Mail and in chat's Mail; the bell's reply panel copies its reply in its header. All unpinned.

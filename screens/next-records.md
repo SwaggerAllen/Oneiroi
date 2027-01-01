@@ -351,3 +351,13 @@ Built. The picker itself is screen:next-shell's (client#47 to client#51).
 - **No "+" on a memory report's exact words, its correction or its account**: the exact words must match the version shown, the correction says exactly what the record should read, and the account is the platform's to read and carries no citation.
 - **Propose promotion on the viewer** (client#51): when a citation opens one of her documents here and it reads `promotable`, her witness sees **Propose promotion** under the document's title; the page's address carries no pin, so the letter names the commit the reach read answers.
 - **Chips naming this server** link as their short form does (client#46).
+
+## Copy citation
+
+Built in PR #511 (client#70 to #75). See screen:next-shell for coverage and examples.
+
+- **The viewer** (`doc/<path>`): its header copies her document, a root document, a journal or scenes day file, or an outside copy (`external/web/`, `external/doc/`), at the commit its read answers, shown beside the control. For an outside copy that commit is her repository's, at which the shown copy stood; the upstream commit in its frontmatter is never copied.
+- **History**: each version row copies the document at that row's commit; a row with none is disabled, "This version isn't committed yet".
+- **Nouns**: a noun's page copies its noun in its header, and each alias, statement part, quoted candidate and observation shown on it its own, unpinned; each row of the noun list and of the goals list copies its noun.
+- **The peek** (`cite/<kind>/<ref>`): The document body shows the current words (client#38). For a pinned citation the header says `Cited at <pin>` and copies the original target at that pin. Otherwise it says `Showing <commit>` and copies the target at the commit the follow opened (seshat/citations#4). A record copies unpinned.
+- **None:** the tree's rows (a listing holds no commit; the viewer each opens has the control), a memory report's rows (they name a subject, whose own view has one), and a noun's backlinks and history rows (other things' citations).

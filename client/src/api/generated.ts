@@ -162,7 +162,7 @@ export interface CheckinPart {
   label: string;
 }
 
-/** One citation followed for the signed-in reader (seshat#146, #147): resolved, its label, its notices and where it opens now (`opens`: the scope as cited, the kind, the path and, for code or the pinned read, the commit; a transcript's session and turn; a source's key; a record's or pull request's ref; a letter's, task's or decision's number, a step's id, a question's citation and the question an old alias names, apsu#70); `content` the bytes at the pin when the pinned read was asked, or the record a letter, queue or decision target reads as; unresolved, the reason by name and its words (seshat#152), a hidden target reading exactly as an absent one. `reason` is null for the few words the closed list does not name. */
+/** One citation followed for the signed-in reader (seshat#146, #147): resolved, its label, its notices and where it opens now (`opens`: the scope as cited, the kind, the path and, for a versioned target, the commit opened; a transcript's session and turn; a source's key; a record's or pull request's ref; a letter's, task's or decision's number, a step's id, a question's citation and the question an old alias names, apsu#70); `content` the bytes at the pin when the pinned read was asked, or the record a letter, queue or decision target reads as; unresolved, the reason by name and its words (seshat#152), a hidden target reading exactly as an absent one. `reason` is null for the few words the closed list does not name. */
 export interface CitationFollow {
   citation: string;
   content: string | null;
@@ -1293,6 +1293,8 @@ export interface QueueActivity {
   action: string | null;
   approved_pin: string | null;
   artifact: string | null;
+  /** The stored citation's target, independent of its pin. */
+  artifact_target?: { kind: string; ref: string; scope: string; } | null;
   /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
   asks: string | null;
   assignee: string;
@@ -1753,7 +1755,7 @@ export interface QueueRangeDiff {
 
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
-  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; priority?: number | null; title: string; })[];
+  tasks: ({ earlier?: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[]; groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; target?: { kind: string; ref: string; scope: string; } | null; })[]; })[]; labels?: string[]; mark?: { answerer: string; at: string; concerns: ({ at: string; by: string; concern: string; })[]; marker: string; merges: ({ base?: string | null; pr?: string; sha?: string; })[]; question: string; referral?: { by?: string; note?: string; outcome?: string | null; recommendation?: string; } | null; } | null; may_move: boolean; number: number; owner: string; priority?: number | null; title: string; })[];
 }
 
 /** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
@@ -2904,6 +2906,8 @@ export interface ThreadEntry {
 export interface ThreadPost {
   body: string;
   meta: Record<string, string>;
+  /** The reply number, counted from 1. Absent on the trunk. */
+  number?: number | null;
   use_citations?: string[];
 }
 
@@ -3296,6 +3300,7 @@ export interface WorkThreadTask {
 
 /** Work's threads (seshat#128): each house queue task with its one thread and its work document threads. */
 export interface WorkThreads {
+  commit: string | null;
   tasks: WorkThreadTask[];
 }
 

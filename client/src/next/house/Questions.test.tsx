@@ -287,7 +287,7 @@ describe('the task page shows questions beside their steps, never in the layers 
     expect(workLayers([[activity(0)], [activity(1), row]]).map((l) => l.map((a) => a.act_id))).toEqual([['1.1'], ['1.2']]);
     mount('#/work/task/1', { queueTask: { ...taskPageQuestions, layers: [[activity(0)], [activity(1), row]] } });
     const layers = await screen.findByRole('list', { name: 'Layers' });
-    expect(within(layers).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Draft, draft, done', 'Review, review, ready']);
+    expect(within(layers).getAllByRole('button', { name: /^(?!Copy citation)/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Draft, draft, done', 'Review, review, ready']);
   });
 });
 

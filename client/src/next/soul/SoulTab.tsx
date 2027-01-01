@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
@@ -177,6 +178,7 @@ function Root() {
             <div key={b.number} className={css.pin}>
               <span className={css.pinNumber}>#{b.number}</span>
               <span>{b.line}</span>
+              <CopyCitation kind="bookmark" target={b.number} />
             </div>
           ))}
           {row('Her bookmarks, and what she sees every turn', 'memory')}
