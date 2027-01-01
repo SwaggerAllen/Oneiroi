@@ -105,6 +105,15 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   # a unit row carrying its file's classification, or a legacy acts file
   # not yet migrated. A list holds the head for its transaction.
   def read_state(w, mode) do
+    query = state_query(w)
+
+    # Hold the head for the list's transaction. Concurrent readers can
+    # share it, but a projection cannot advance it between list queries.
+    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
+    platform(fn -> Repo.one(query) || {false, nil, nil} end)
+  end
+
+  defp state_query(w) do
     {kind, id} = space(w)
 
     acts =
@@ -121,16 +130,10 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         select: 1
       )
 
-    query =
-      from(s in HouseSpace,
-        where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-        select: {true, exists(acts) or exists(classified), s.head_sha}
-      )
-
-    # Hold the head for the list's transaction. Concurrent readers can
-    # share it, but a projection cannot advance it between list queries.
-    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
-    platform(fn -> Repo.one(query) || {false, nil, nil} end)
+    from(s in HouseSpace,
+      where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
+      select: {true, exists(acts) or exists(classified), s.head_sha}
+    )
   end
 
   @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#25)."
