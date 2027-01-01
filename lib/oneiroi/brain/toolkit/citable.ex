@@ -72,6 +72,7 @@ defmodule Oneiroi.Brain.Toolkit.Citable do
     {"document", "edit"} => [name: ~w(path)],
     {"document", "move"} => [name: ~w(from to)],
     {"document", "publish"} => [name: ~w(commit path), note: ~w(note)],
+    {"document", "unpublish"} => [name: ~w(path), note: ~w(note)],
     {"document", "remove"} => [name: ~w(path)],
     {"document", "write"} => [citable: ~w(content), source: ~w(from), name: ~w(base path)],
     {"habit", "cite"} => [statement: ~w(intention resume stance), name: ~w(turn)],

@@ -115,13 +115,14 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   defp book(from),
     do: {:error, Error.new(:seshat_book_private, :seshat_household_source_book, path: from)}
 
-  # Today's `from` (seshat#84), byte for byte: her file at its head, its
-  # last commit recorded.
+  # Today's `from` (seshat#84), byte for byte: her file at its head, the
+  # draft it is recorded (a publication's front-matter commit is none,
+  # seshat/library#20, so a housemate opens the source at the draft).
   defp bare(%Actor{id: id}, path) do
     repo = {:resident, id}
 
     with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
-         {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1),
+         {:ok, commit} <- library().head_draft(id, path),
          {:ok, r} <- AgathosDaimon.fetch(id) do
       {_meta, body} = Words.front_matter(text)
 
@@ -226,7 +227,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
   end
 
   # At its pin, the pinned read's bytes; unpinned, her file at its head
-  # and the commit that last wrote it.
+  # and the draft it is (seshat/library#20).
   defp own_text(_own, _path, pin, %{content: text}) when is_binary(pin) and is_binary(text),
     do: {:ok, text, pin, pin}
 
@@ -234,7 +235,7 @@ defmodule Oneiroi.Seshat.Citations.CopySource do
     repo = {:resident, own.id}
 
     with {:ok, text, _blob} <- SimaQian.repo_read(repo, path),
-         {:ok, [%{commit: commit} | _]} <- SimaQian.repo_history(repo, path, 1) do
+         {:ok, commit} <- library().head_draft(own.id, path) do
       {:ok, text, Words.short_sha(commit), commit}
     else
       _absent -> refuse(path, Reasons.words(:no_such_document))

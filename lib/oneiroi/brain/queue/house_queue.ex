@@ -735,11 +735,14 @@ defmodule Oneiroi.Brain.Queue.HouseQueue do
 
   defp same_file?(_resident_id, _path, nil, _head), do: false
 
+  # Her words the same at both: the platform's front matter (a
+  # publication, seshat/library#20) is no part of them.
   defp same_file?(resident_id, path, claimed, head) do
     at_claim = SimaQian.repo_text_at({:resident, resident_id}, claimed, path)
+    at_head = SimaQian.repo_text_at({:resident, resident_id}, head, path)
 
-    is_binary(at_claim) and
-      at_claim == SimaQian.repo_text_at({:resident, resident_id}, head, path)
+    is_binary(at_claim) and is_binary(at_head) and
+      Seshat.platform_matter_strip(at_claim) == Seshat.platform_matter_strip(at_head)
   end
 
   defp short(sha), do: String.slice(to_string(sha), 0, 12)

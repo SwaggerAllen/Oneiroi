@@ -12,7 +12,9 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     commit to the path (seshat#116); one naming another workspace, or
     read in the house's queue, has no head here;
   - `<resident>:<kind>/<path>`: that member resident's repository's last
-    commit to `<kind>/<path>` (`.md` added when it has no extension);
+    commit to `<kind>/<path>` (`.md` added when it has no extension), as
+    the draft it is: a publication's front-matter commit is none
+    (seshat/library#20);
   - a pull request of the platform's own repository
     (`https://github.com/<owner>/<repo>/pull/<n>`): its head commit,
     read through the pull requests port (sunna#113), so a merge is
@@ -250,7 +252,13 @@ defmodule Oneiroi.Brain.Queue.QueueHeads do
     with [slug, rest] <- String.split(citation, ":", parts: 2),
          id when is_binary(id) <- resident_by_slug(household_id, slug),
          {:ok, [%{sha: sha} | _]} <- SimaQian.repo_log({:resident, id}, path(rest), 1) do
-      sha
+      # Her draft at that commit: a publication's front-matter commit is
+      # no new draft (seshat/library#20), so it moves no review's head.
+      # Kept at the log's own length, so a pin compares as it did.
+      case Seshat.published_draft_of(id, path(rest), sha) do
+        draft when is_binary(draft) -> String.slice(draft, 0, String.length(sha))
+        _ -> sha
+      end
     else
       _ -> nil
     end

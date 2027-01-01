@@ -35,11 +35,12 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   alias Oneiroi.Seshat.Journal.SceneCommands.WriteScene
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.IndexWorker
-  alias Oneiroi.Seshat.Library.PublishedWorker
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Store.JournalEntry
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay
   alias Oneiroi.SimaQian.Household
+  alias Oneiroi.SimaQian.Repos, as: Repositories
   alias Oneiroi.SimaQian.Repos.Cache
 
   @day "2026-10-26"
@@ -771,14 +772,14 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     assert row(ctx, path).hash == Documents.hash("# Old\n\nWords.")
   end
 
-  # ---- 2.3 and 2.4: a publish (seshat/library#7) ----
+  # ---- 2.3 and 2.4: a publish (seshat/library#20, #21) ----
 
-  defp published_lines(ctx) do
-    case Oneiroi.SimaQian.repo_read({:resident, ctx.id}, "PUBLISHED.md") do
-      {:ok, text, _} -> text |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "- "))
-      _absent -> []
-    end
-  end
+  defp marked(ctx, path),
+    do:
+      PlatformMatter.get(
+        Repositories.text({:resident, ctx.id}, path),
+        "published"
+      )
 
   defp publish_events(ctx) do
     case Commanded.EventStore.stream_forward(Oneiroi.Commanded, "library-" <> ctx.id) do
@@ -796,7 +797,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     sha
   end
 
-  test "35: a publish whose line fails is answered recorded and pending, and its job writes the line once",
+  test "35: a publish whose front matter fails is answered published, the rows holding it",
        ctx do
     path = "writing/shown.md"
     # Written in her turn, so its words may reach the house (kumbukumbu#83).
@@ -804,102 +805,81 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
              path
 
     {:ok, [%{commit: sha} | _]} = Oneiroi.SimaQian.repo_history({:resident, ctx.id}, path, 1)
-    faulty({:refused_path, "PUBLISHED.md"})
+    faulty({:refused_path, path})
 
     answer =
       capture_log(fn -> Process.put(:answer, tool(ctx, "document_publish", %{path: path})) end)
       |> then(fn log ->
-        assert log =~ "was not written"
+        assert log =~ "front matter was not written"
         Process.get(:answer)
       end)
 
-    assert answer =~ "Recorded: #{path} @ #{String.slice(sha, 0, 12)} is published."
-    assert answer =~ "isn't written yet, so your housemates can't read it"
-    refute answer =~ ~r/^Published/
+    assert answer =~ "Published #{path} at #{String.slice(sha, 0, 12)}"
+    assert answer =~ "Its front matter could not be written yet; the publication stands"
     healthy()
-    refute Seshat.published_latest(ctx.id, path)
-    assert [%{args: args}] = all_enqueued(worker: PublishedWorker)
-    assert :ok = perform_job(PublishedWorker, args)
     assert Seshat.published_latest(ctx.id, path) == sha
-    {:ok, head} = Oneiroi.SimaQian.repo_head({:resident, ctx.id})
-    assert :ok = perform_job(PublishedWorker, args)
-    assert {:ok, ^head} = Oneiroi.SimaQian.repo_head({:resident, ctx.id})
-    assert [_one] = published_lines(ctx)
+    refute marked(ctx, path)
+    {:ok, [%{commit: ^sha} | _]} = Oneiroi.SimaQian.repo_history({:resident, ctx.id}, path, 1)
+    refute Repositories.text({:resident, ctx.id}, "PUBLISHED.md")
   end
 
-  test "36: a publish whose line landed and whose answer was lost is published, one line", ctx do
+  test "36: a publish whose front matter landed and whose answer was lost is published once",
+       ctx do
     path = "writing/shown.md"
     sha = draft(ctx, path, "# Shown\n\nFor the house.")
     faulty(:lands_then_drops)
 
     capture_log(fn ->
-      assert {:ok, %{commit: ^sha, pending: false}} =
+      assert {:ok, %{commit: ^sha}} =
                Seshat.publish(ctx.id, path, nil, "for the house", ctx.brain)
     end)
 
     healthy()
-    assert [_one] = published_lines(ctx)
-    assert :ok = perform_job(PublishedWorker, %{"resident_id" => ctx.id})
-    assert [_one] = published_lines(ctx)
+    assert %{"commit" => ^sha} = marked(ctx, path)
+    assert publish_events(ctx) == 1
+
+    # The marker that landed is no new draft: publishing again is refused.
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(ctx.id, path, nil, "again", ctx.brain)
+
+    assert publish_events(ctx) == 1
   end
 
-  test "37: a pending line written after a later draft's never moves the public draft back",
-       ctx do
+  test "37: an unpublish whose front matter can't be removed still withdraws the file", ctx do
     path = "writing/shown.md"
     a = draft(ctx, path, "# Shown\n\nA.")
-    faulty({:refused_path, "PUBLISHED.md"})
+    {:ok, %{commit: ^a}} = Seshat.publish(ctx.id, path, nil, "a", ctx.brain)
+    faulty({:refused_path, path})
 
     capture_log(fn ->
-      assert {:ok, %{commit: ^a, pending: true}} =
-               Seshat.publish(ctx.id, path, nil, "a", ctx.brain)
+      assert {:ok, %{marked: :not_written}} = Seshat.unpublish(ctx.id, path, "back", ctx.brain)
     end)
 
     healthy()
-    b = draft(ctx, path, "# Shown\n\nB.")
-    faulty({:refused_path, "PUBLISHED.md"})
+    refute Seshat.published_latest(ctx.id, path)
+    # The stale front matter counts for nothing: the rows say unpublished.
+    assert %{"commit" => ^a} = marked(ctx, path)
+    assert Seshat.published(ctx.id) == []
 
-    capture_log(fn ->
-      assert {:ok, %{commit: ^b, pending: true}} =
-               Seshat.publish(ctx.id, path, nil, "b", ctx.brain)
-    end)
-
-    healthy()
-    # B listed and A not, as a file written by a line's own write had it.
-    line = "- #{path} @ #{b} · 2026-12-31T00:00:00Z · resident:#{ctx.id} · b"
-
-    {:ok, _} =
-      Oneiroi.SimaQian.repo_write(
-        {:resident, ctx.id},
-        [{:put, "PUBLISHED.md", "# PUBLISHED\n\n" <> line <> "\n", nil}],
-        "B listed",
-        Oneiroi.SimaQian.repo_platform()
-      )
-
-    assert Seshat.published_latest(ctx.id, path) == b
-    assert :ok = perform_job(PublishedWorker, %{"resident_id" => ctx.id})
-    assert Seshat.published_latest(ctx.id, path) == b
-    assert [first, second] = published_lines(ctx)
-    assert first =~ a
-    assert second =~ b
+    # Published again, the front matter is the new publication's.
+    {:ok, %{commit: ^a}} = Seshat.publish(ctx.id, path, nil, "again", ctx.brain)
+    assert %{"commit" => ^a, "note" => "again"} = marked(ctx, path)
   end
 
-  test "38: a repeat while the line is pending records nothing, and an earlier draft is refused",
-       ctx do
+  test "38: a repeat records nothing, and an earlier draft is refused", ctx do
     path = "writing/shown.md"
     earlier = draft(ctx, path, "# Shown\n\nEarlier.")
     sha = draft(ctx, path, "# Shown\n\nLater.")
-    faulty({:refused_path, "PUBLISHED.md"})
 
-    capture_log(fn ->
-      assert {:ok, %{commit: ^sha, pending: true}} =
-               Seshat.publish(ctx.id, path, nil, "once", ctx.brain)
+    assert {:ok, %{commit: ^sha}} = Seshat.publish(ctx.id, path, nil, "once", ctx.brain)
 
-      assert {:ok, %{commit: ^sha, pending: true}} =
-               Seshat.publish(ctx.id, path, nil, "once", ctx.brain)
-    end)
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(ctx.id, path, nil, "once", ctx.brain)
+
+    assert {:error, %{kind: :seshat_publish_already}} =
+             Seshat.publish(ctx.id, path, sha, "once", ctx.brain)
 
     assert publish_events(ctx) == 1
-    healthy()
 
     assert {:error, %{kind: :seshat_publish_already}} =
              Seshat.publish(ctx.id, path, earlier, "back", ctx.brain)
@@ -907,13 +887,14 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     assert publish_events(ctx) == 1
   end
 
-  test "39: a publish whose PUBLISHED.md can't be read at its check is Not done, and nothing is recorded",
+  test "39: a publish whose drafts can't be read at its check is Not done, and nothing is recorded",
        ctx do
     path = "writing/shown.md"
     first = draft(ctx, path, "# Shown\n\nFirst.")
     {:ok, %{commit: ^first}} = Seshat.publish(ctx.id, path, nil, "first", ctx.brain)
     _second = draft(ctx, path, "# Shown\n\nSecond.")
-    faulty({:unreadable_path, "PUBLISHED.md"})
+    Cache.clear()
+    faulty(:unreadable_blob)
 
     assert {:error, %{kind: :sima_qian_gitea_unavailable} = e} =
              Seshat.publish(ctx.id, path, nil, "second", ctx.brain)
@@ -925,7 +906,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     assert Seshat.published_latest(ctx.id, path) == first
   end
 
-  test "40: a promote whose publication's line is pending still makes the house copy", ctx do
+  test "40: a promote whose publication's front matter fails still makes the house copy", ctx do
     {:ok, _} = Seshat.household_propose_contract(ctx.actor, "We share this house.", "founding")
     Fixtures.agreed!(ctx.id, ctx.actor.id)
     on_exit(fn -> File.rm_rf!(Household.dir(ctx.actor.id)) end)
@@ -934,7 +915,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     assert tool(ctx, "document_write", %{path: path, content: "# Shown\n\nFor the house.\n"}) =~
              path
 
-    faulty({:refused_path, "PUBLISHED.md"})
+    faulty({:refused_path, path})
 
     answer =
       capture_log(fn -> Process.put(:answer, tool(ctx, "household_promote", %{path: path})) end)
@@ -942,7 +923,8 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
 
     healthy()
     assert answer =~ "Promoted"
-    assert answer =~ "its line in PUBLISHED.md isn't written yet"
+    refute marked(ctx, path)
+    assert Seshat.published_latest(ctx.id, path)
   end
 
   # ---- 2.4: three answers ----

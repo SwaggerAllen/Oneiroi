@@ -29,6 +29,8 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.PlatformMatter
+  alias Oneiroi.Seshat.Library.Publications
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.WorkFiles
@@ -53,6 +55,9 @@ defmodule Oneiroi.Seshat.Library.Documents do
          :ok <- size_ok(content),
          {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
          {:ok, current} <- held_at(resident_id, files, path),
+         # The platform's own front matter (a publication,
+         # seshat/library#20) is the platform's: kept as it stands.
+         content = kept_matter(current, content, opts),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -176,6 +181,214 @@ defmodule Oneiroi.Seshat.Library.Documents do
     end)
   end
 
+  @doc """
+  The platform's own front-matter keys written into files as they stand
+  at the head (`Oneiroi.Seshat.Library.PlatformMatter`; a publication,
+  seshat/library#20): each `{path, fun}` gives the file's text to `fun`
+  and writes what it answers, recorded as a write by `actor` that keeps
+  the version before's turn and ledger, since the author's words are
+  unchanged (kumbukumbu#84, #134). A path not in the repository, or whose
+  text `fun` leaves as it is, is passed over. Every file goes in one
+  commit with `extra` (a removal), and the index runs after it. Answers
+  the paths written.
+  """
+  @spec write_matter(
+          String.t(),
+          [{String.t(), (String.t() -> String.t())}],
+          Actor.t(),
+          String.t(),
+          list()
+        ) ::
+          {:ok, %{paths: [String.t()]}} | {:error, term()}
+  def write_matter(resident_id, entries, %Actor{} = actor, message, extra \\ []) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
+         {:ok, planned} <- matter_planned(resident_id, files, entries),
+         :ok <- matter_recorded(resident_id, planned, actor) do
+      changes = for({path, _old, new, sha} <- planned, do: {:put, path, new, sha}) ++ extra
+      matter_committed(resident_id, planned, extra, changes, message, actor)
+    end
+  end
+
+  defp matter_committed(_resident_id, _planned, _extra, [], _message, _actor),
+    do: {:ok, %{paths: []}}
+
+  defp matter_committed(resident_id, planned, extra, changes, message, actor) do
+    written = for {path, _old, new, _sha} <- planned, do: {path, new}
+    removed = for {:delete, path, _base} <- extra, do: {path, nil}
+    before = Map.new(planned, fn {path, old, _new, _sha} -> {path, old} end)
+    before = Enum.reduce(removed, before, fn {path, _}, acc -> Map.put(acc, path, :held) end)
+
+    with {:ok, _} <-
+           committed(resident_id, changes, message, actor, written ++ removed, before, :other) do
+      _indexed = if written != [], do: after_commit(resident_id, written)
+      {:ok, %{paths: Enum.map(written, &elem(&1, 0))}}
+    end
+  end
+
+  defp matter_planned(resident_id, files, entries) do
+    Enum.reduce_while(entries, {:ok, []}, fn {path, fun}, {:ok, acc} ->
+      case held_at(resident_id, files, path) do
+        {:ok, nil} ->
+          {:cont, {:ok, acc}}
+
+        {:ok, old} ->
+          {:cont, {:ok, planned_one(path, old, fun.(old), files) ++ acc}}
+
+        failed ->
+          {:halt, failed}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      failed -> failed
+    end
+  end
+
+  defp planned_one(_path, old, old, _files), do: []
+  defp planned_one(path, old, new, files), do: [{path, old, new, Map.get(files, path)}]
+
+  defp matter_recorded(resident_id, planned, actor) do
+    Enum.reduce_while(planned, :ok, fn {path, old, new, _sha}, :ok ->
+      carried = carried(resident_id, path, old)
+
+      case recorded(
+             Router.dispatch_sited(%Commands.WriteDocument{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               path: path,
+               kind: Kinds.kind_of(resident_id, path).kind,
+               hash: hash(new),
+               bytes: byte_size(new),
+               note: nil,
+               session_key: carried.session_key,
+               turn_ref: carried.turn_ref,
+               ledger: carried.ledger
+             })
+           ) do
+        {:ok, _events} -> {:cont, :ok}
+        refused -> {:halt, refused}
+      end
+    end)
+  end
+
+  # A write keeps the platform's keys the file holds and never sets its
+  # own: a new file holds none, whatever its words typed (seshat/library#20);
+  # a copy by reference is its source's bytes (seshat#177).
+  defp kept_matter(current, content, opts) do
+    cond do
+      Keyword.get(opts, :source) -> content
+      current == nil -> PlatformMatter.strip(content)
+      true -> kept_from(current, content)
+    end
+  end
+
+  defp kept_from(current, content) do
+    Enum.reduce(PlatformMatter.keys(), PlatformMatter.strip(content), fn key, text ->
+      kept_key(text, key, PlatformMatter.get(current, key))
+    end)
+  end
+
+  # A file that came in outside a write (adopted as found) holds no
+  # platform keys it did not earn there: they are dropped by a commit
+  # that is no new draft (seshat/library#20), the adoption itself as it
+  # was.
+  defp unmatter(_resident_id, [], _actor, _why), do: :ok
+
+  defp unmatter(resident_id, paths, actor, why) do
+    case write_matter(
+           resident_id,
+           Enum.map(paths, &{&1, fn t -> PlatformMatter.strip(t) end}),
+           actor,
+           why
+         ) do
+      {:ok, _written} ->
+        :ok
+
+      {:error, error} ->
+        Logger.warning(
+          "seshat: a file's platform front matter was not dropped",
+          [component: "seshat"] ++ Oneiroi.Error.metadata(error)
+        )
+
+        :ok
+    end
+  end
+
+  # A move carries the publication with the lineage (seshat/library#20):
+  # the file keeps the `published` key the platform wrote for the
+  # document's publication now, byte for byte as it travelled; any other
+  # platform key (one naming a commit not public now, a classification,
+  # which no library file earns) is dropped by a commit that is no new
+  # draft.
+  defp moved_matter(resident_id, to, content, actor) do
+    public = Publications.latest(resident_id, to)
+
+    kept? =
+      is_binary(public) and
+        match?(%{"commit" => ^public}, PlatformMatter.get(content, "published"))
+
+    clean = fn text ->
+      text = PlatformMatter.delete(text, "classification")
+      if kept?, do: text, else: PlatformMatter.delete(text, "published")
+    end
+
+    if clean.(content) == content do
+      :ok
+    else
+      case write_matter(
+             resident_id,
+             [{to, clean}],
+             actor,
+             "Moved: #{to}, the platform's front matter dropped"
+           ) do
+        {:ok, _written} ->
+          :ok
+
+        {:error, error} ->
+          Logger.warning(
+            "seshat: a moved file's platform front matter was not dropped",
+            [component: "seshat"] ++ Oneiroi.Error.metadata(error)
+          )
+
+          :ok
+      end
+    end
+  end
+
+  defp matterless(paths_contents),
+    do: for({path, text} <- paths_contents, PlatformMatter.strip(text) != text, do: path)
+
+  defp kept_key(text, _key, nil), do: text
+  defp kept_key(text, key, value), do: PlatformMatter.put(text, key, value)
+
+  # The turn and ledger of the version holding `words`, as provenance
+  # reads it (kumbukumbu#101, #134): a written one's, its derived labels
+  # where they were derived again; an adopted one's, the common room;
+  # none known, none, as provenance has none for it either.
+  defp carried(resident_id, path, words) do
+    digest = hash(words)
+    versions = Scope.resident(resident_id, fn -> Tables.versions(path) end)
+
+    case Enum.find(versions, &(&1.act == "written" and &1.hash == digest)) do
+      %{} = v ->
+        id = "#{path}@#{digest}"
+
+        ledger =
+          case Oneiroi.Kumbukumbu.derived_labels(resident_id, "file", [id]) do
+            %{^id => labels} -> Oneiroi.Kumbukumbu.labels_ledger(labels)
+            _none -> v.ledger
+          end
+
+        %{session_key: v.session_key, turn_ref: v.turn_ref, ledger: ledger}
+
+      nil ->
+        if Enum.any?(versions, &(&1.act == "adopted" and &1.hash == digest)),
+          do: %{session_key: nil, turn_ref: nil, ledger: common_room_ledger()},
+          else: %{session_key: nil, turn_ref: nil, ledger: nil}
+    end
+  end
+
   @doc "Adopts a file found in the repository under a kind's folder, as it is; its row is brought up to date and an index run asked for."
 
   def adopt(resident_id, path, %Actor{} = actor) do
@@ -196,6 +409,15 @@ defmodule Oneiroi.Seshat.Library.Documents do
              })
            ) do
       indexed = after_commit(resident_id, [{path, content}])
+
+      :ok =
+        unmatter(
+          resident_id,
+          matterless([{path, content}]),
+          actor,
+          "Adopted: #{path}, the platform's front matter dropped"
+        )
+
       {:ok, %{path: path, kind: kind.kind, adopted: events != [], indexed: indexed}}
     end
   end
@@ -298,7 +520,12 @@ defmodule Oneiroi.Seshat.Library.Documents do
                bytes: byte_size(content)
              })
            ) do
-      :ok
+      unmatter(
+        resident_id,
+        matterless([{path, content}]),
+        actor,
+        "Adopted: #{path}, the platform's front matter dropped"
+      )
     else
       _refused -> :error
     end
@@ -808,6 +1035,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
       # new path and drops the old (kumbukumbu#53), in the run the move
       # asks for (seshat/library#5).
       _asked = request_index(resident_id, [], true)
+      :ok = moved_matter(resident_id, to, content, actor)
       {:ok, %{from: from, to: to, kind: to_kind.kind}}
     end
   end

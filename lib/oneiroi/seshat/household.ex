@@ -107,7 +107,11 @@ defmodule Oneiroi.Seshat.Household do
   def oban_queues,
     do: [
       # A household ballot closes at the instant its term ends (seshat#63).
-      {:seshat_household, []},
+      # And the houses' legacy acts files moved into their units' front
+      # matter (seshat/household#25), the sweep queuing each house that
+      # still holds one.
+      {:seshat_household,
+       cron: [{"7-59/10 * * * *", Oneiroi.Seshat.Household.ClassificationsMigrationWorker}]},
       # The house's passage vectors (seshat/household#4), one house's bounded pass
       # at a time, off the turn.
       {:seshat_house_index,
@@ -321,7 +325,10 @@ defmodule Oneiroi.Seshat.Household do
     do: Service.propose_contract(actor, prose, note, bundle)
   )
 
-  @doc "The housemates who have published a draft at `path` (seshat#85), as `<slug>:<path>` citations: what a read of her own file at the same path names, so a same-path draft of a housemate's is never silently shadowed by her own (Lily's letter #1182, 2026-11-18)."
+  @doc "Her house copy of a path, made by a promotion, as its path in the house; none when there is none (seshat/library#21)."
+  defexport(copies_of(actor, path), do: Service.copies_of(actor, path))
+
+  @doc "The housemates who have published a draft at `path` (seshat/library#20), as `<slug>:<path>` citations: what a read of her own file at the same path names, so a same-path draft of a housemate's is never silently shadowed by her own (Lily's letter #1182, 2026-11-18)."
   defexport(published_by_housemates(actor, path),
     do: Service.published_by_housemates(actor, path)
   )
@@ -369,7 +376,7 @@ defmodule Oneiroi.Seshat.Household do
   @doc "What a house citation names, read as it stood at its commit (gaia#44, sima-qian#61), for a member of that house. A house that is not the reader's says so: one she has left opens from her clone of it at leaving, which is not built yet."
   defexport(read_cited(actor, cite, opts), do: Service.read_cited(actor, cite, opts))
 
-  @doc "A housemate's published draft, read by its citation, `<slug>:<path>` or `<slug>:<path>@<commit>` (seshat#85): it resolves against her repository, the source, never the reader's; at the draft published last, or at a commit named, when that commit is published. What is not published is not the house's to read: the protocol is to ask her."
+  @doc "A housemate's published draft, read by its citation, `<slug>:<path>` or `<slug>:<path>@<commit>` (seshat/library#20): it resolves against her repository, the source, never the reader's; at the draft published last, or at a commit named, when that commit is published. What is not published is not the house's to read: the protocol is to ask her."
   defexport(read_published(actor, cite), do: Service.read_published(actor, cite))
 
   @doc "The household's files as they stand, for a reader: never provisioned and never written (seshat#165). The repository is made with the thread kind's descriptor in `threads/` and the contract rendered at the root by its first write, and kept rendered by the handler on Gaia's membership and signature events, never by a read."

@@ -1,7 +1,10 @@
 defmodule Oneiroi.Seshat.Household.Housemates do
   @moduledoc """
-  A housemate's published drafts (seshat#85): one read by its
-  `<slug>:<path>` citation, and which housemates have published a path.
+  A housemate's published drafts (seshat/library#20): one read by its
+  `<slug>:<path>` citation, and which housemates have published a path,
+  both from the publications' rows. The words read are the author's: the
+  platform's front matter (the publication itself) is left out. A path
+  she has unpublished reads as unpublished (seshat/library#21).
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -21,20 +24,25 @@ defmodule Oneiroi.Seshat.Household.Housemates do
     with {:ok, w} <- Workspace.participate(actor),
          {:ok, slug, path, commit} <- housemate_cite(cite),
          {:ok, owner} <- housemate(w.members, slug, cite),
-         {:ok, sha} <- public_at(owner.id, path, commit, cite),
+         {:ok, %{commit: sha} = p} <- public_at(owner.id, path, commit, cite),
          {:ok, files} <- SimaQian.repo_snapshot_at({:resident, owner.id}, sha),
          text when is_binary(text) <-
-           SimaQian.repo_at({:resident, owner.id}, files, path) || unpublished(cite) do
+           SimaQian.repo_at({:resident, owner.id}, files, p.path) || unpublished(cite) do
+      # Read where the commit holds it, named where the document is now:
+      # a path it moved from is the move's pointer (seshat#145).
+      now = p.now || p.path
+
       {:ok,
        %{
-         path: path,
+         path: now,
          kind: "published",
          owner: owner.name,
          commit: sha,
          latest: Library.published_latest(owner.id, path),
-         title: Path.basename(path, ".md"),
-         content: text,
-         cited_as: Ref.housemate(slug, path, Words.short_sha(sha)),
+         title: Path.basename(now, ".md"),
+         content: Library.platform_matter_strip(text),
+         cited_as: Ref.housemate(slug, now, Words.short_sha(sha)),
+         followed_from: if(now != path, do: path),
          since: nil
        }}
     end
@@ -89,20 +97,19 @@ defmodule Oneiroi.Seshat.Household.Housemates do
     if found, do: {:ok, found}, else: unpublished(cite)
   end
 
+  # The document the path names, followed by its lineage (seshat#145):
+  # its latest public commit, or the one pinned when that is public.
   defp public_at(owner_id, path, nil, cite) do
-    case Library.published_latest(owner_id, path) do
+    case Library.published_latest_row(owner_id, path) do
       nil -> unpublished(cite)
-      sha -> {:ok, sha}
+      p -> {:ok, p}
     end
   end
 
   defp public_at(owner_id, path, commit, cite) do
-    case Enum.find(
-           Library.published_all(owner_id),
-           &(&1.path == path and String.starts_with?(&1.commit, commit))
-         ) do
+    case Enum.find(Library.published_of(owner_id, path), &String.starts_with?(&1.commit, commit)) do
       nil -> unpublished(cite)
-      p -> {:ok, p.commit}
+      p -> {:ok, p}
     end
   end
 

@@ -52,7 +52,15 @@ defmodule Oneiroi.Seshat.Commands do
   end
 
   defmodule PublishDocument do
-    use Oneiroi.Command, fields: [:id, :path, :commit, :note]
+    # `commit_path`: where `commit` holds the document, when a move has
+    # taken it to `path` since (seshat/library#20); nil, `path`.
+    use Oneiroi.Command, fields: [:id, :path, :commit, :commit_path, :note]
+  end
+
+  defmodule UnpublishDocument do
+    # `lineage`: the document's, when `path` holds it no longer (a path
+    # it moved from or was removed from, seshat/library#21).
+    use Oneiroi.Command, fields: [:id, :path, :lineage, :note]
   end
 
   defmodule PublishPiece do

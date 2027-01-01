@@ -48,6 +48,7 @@ defmodule Oneiroi.Seshat.Library do
   alias Oneiroi.Seshat.Library.PassageSplitter
   alias Oneiroi.Seshat.Library.Pastes
   alias Oneiroi.Seshat.Library.PieceReviews
+  alias Oneiroi.Seshat.Library.PlatformMatter
   alias Oneiroi.Seshat.Library.PluginFiles
   alias Oneiroi.Seshat.Library.Published
   alias Oneiroi.Seshat.Library.Router
@@ -155,7 +156,10 @@ defmodule Oneiroi.Seshat.Library do
       Oneiroi.Seshat.Library.Projectors.Theme,
       # Her noun history's rows (seshat/library#2): eventual, from the log's
       # current end; a book before it comes by its import.
-      Oneiroi.Seshat.Library.Projectors.NounHistory
+      Oneiroi.Seshat.Library.Projectors.NounHistory,
+      # Her publications' rows (seshat/library#20): eventual, from the log's
+      # current end; what was published before it, seeded by its migration.
+      Oneiroi.Seshat.Library.Projectors.Publications
     ]
 
   @doc false
@@ -165,7 +169,10 @@ defmodule Oneiroi.Seshat.Library do
   def oban_queues,
     do: [
       # The index run a write asks for (seshat/library#5).
-      {:seshat_index, []},
+      # PUBLISHED.md's migration into its files' front matter
+      # (seshat/library#23): the sweep queues each repository still
+      # holding the file.
+      {:seshat_index, cron: [{"7-59/10 * * * *", Oneiroi.Seshat.Library.PublishedWorker}]},
       {:seshat_nouns,
        concurrency: 1,
        cron: [
@@ -586,13 +593,47 @@ defmodule Oneiroi.Seshat.Library do
     do: PluginFiles.remove(resident_id, key, actor)
   )
 
-  @doc "Every draft published in the resident's repository, oldest first: `%{path, commit, at, by, note}`, read from `PUBLISHED.md`."
+  @doc "Sets or replaces one of the platform's front-matter keys in a file's text, the rest kept byte for byte (`PlatformMatter.put/3`)."
+  defexport(platform_matter_put(text, key, value),
+    span: false,
+    do: PlatformMatter.put(text, key, value)
+  )
+
+  @doc "Removes one of the platform's front-matter keys (`PlatformMatter.delete/2`)."
+  defexport(platform_matter_delete(text, key), span: false, do: PlatformMatter.delete(text, key))
+
+  @doc "One of the platform's front-matter keys' value, or nil (`PlatformMatter.get/2`)."
+  defexport(platform_matter_get(text, key), span: false, do: PlatformMatter.get(text, key))
+
+  @doc "The commit that last changed a file's words in a path's history, the platform's front matter stripped (`Published.content_commit/2`)."
+  @spec published_content_commit(term(), [map()]) :: {:ok, String.t() | nil} | {:error, term()}
+  defexport(published_content_commit(repo, history),
+    do: Published.content_commit(repo, history)
+  )
+
+  @doc "A file's words without the platform's front-matter keys (`PlatformMatter.strip/1`)."
+  defexport(platform_matter_strip(text), span: false, do: PlatformMatter.strip(text))
+
+  @doc "Every commit public in the resident's repository, oldest first: `%{path, commit, at, by, note, lineage, now}`, `path` where the commit holds the file, `now` where its document is, from the publications' rows (seshat/library#20)."
   defexport(published_all(resident_id), do: Published.all(resident_id))
 
-  @doc "The commit of `path` published last, or nil."
+  @doc "The commit public last of the document `path` names (its lineage's, seshat#145), or nil."
   defexport(published_latest(resident_id, path), do: Published.latest(resident_id, path))
 
-  @doc "Every check a publish of `path` at `commit` makes, writing nothing: `{:ok, %{path, commit}}`, the draft it would publish, or its refusal (seshat#85)."
+  @doc "The publication public last of the document `path` names: `%{path, commit, now, ...}`, `path` where the commit holds it and `now` where the document is; or nil."
+  defexport(published_latest_row(resident_id, path),
+    do: Published.latest_row(resident_id, path)
+  )
+
+  @doc "The public commits of the document `path` names, oldest first, as `published_all/1` gives them."
+  defexport(published_of(resident_id, path), do: Published.of(resident_id, path))
+
+  @doc "Her documents published now, newest first, one a document at the path it holds now, `limit` from `offset`: `{rows, total}` (seshat/library#22)."
+  defexport(published_list(resident_id, offset, limit),
+    do: Published.list(resident_id, offset, limit)
+  )
+
+  @doc "Every check a publish of `path` at `commit` makes, writing nothing: `{:ok, %{path, commit}}`, the draft it would publish, or its refusal (seshat/library#20)."
   defexport(published_check(resident_id, path, commit, actor),
     do: Published.check(resident_id, path, commit, actor)
   )
@@ -600,6 +641,16 @@ defmodule Oneiroi.Seshat.Library do
   @doc "Publishes `path` at `commit` (a full sha or a prefix of one) in the resident's repository, with `note`; answers the draft published."
   defexport(published_publish(resident_id, path, commit, note, actor),
     do: Published.publish(resident_id, path, commit, note, actor)
+  )
+
+  @doc "Unpublishes the document `path` names, following its lineage from a path it moved from (seshat/library#21): none of its commits is her housemates' to read; answers the path it holds now and the commit public last."
+  defexport(published_unpublish(resident_id, path, note, actor),
+    do: Published.unpublish(resident_id, path, note, actor)
+  )
+
+  @doc "The draft a commit of `path` is (seshat/library#20): a commit that changed only the platform's front matter is the draft before it; nil, her latest draft."
+  defexport(published_draft_of(resident_id, path, commit),
+    do: Published.draft_of(resident_id, path, commit)
   )
 
   @doc "Dispatches `command` and returns its events, or an error that names its site: the aggregate's refusal as it decided it, or the command bus's own failure as `failed/2` builds it (`Oneiroi.Router`)."

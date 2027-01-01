@@ -5,7 +5,13 @@ defmodule Oneiroi.Seshat.Library.Router do
     prefix: "library-",
     commands: "Oneiroi.Seshat.Commands",
     dispatching:
-      ~w(WriteDocument PublishDocument RegisterKeepsake ArchiveDocument MoveDocument ClassifyDocument ProposeClassification AnswerClassification RemoveDocument AdoptDocument PublishPiece OpenDiscussion NoteKeepsake DispatchOracle AskResearch AnswerResearch FailResearch CommissionExternal AskExternalFetch RecordExternalFetch FailExternalFetch AnswerOracle FailOracle AskDigest AnswerDigest FailDigest ImportBook ReadBookUnit UnreadBookUnit)
+      ~w(WriteDocument PublishDocument UnpublishDocument RegisterKeepsake ArchiveDocument MoveDocument ClassifyDocument ProposeClassification AnswerClassification RemoveDocument AdoptDocument PublishPiece OpenDiscussion NoteKeepsake DispatchOracle AskResearch AnswerResearch FailResearch CommissionExternal AskExternalFetch RecordExternalFetch FailExternalFetch AnswerOracle FailOracle AskDigest AnswerDigest FailDigest ImportBook ReadBookUnit UnreadBookUnit),
+    # A publish's or an unpublish's answer reads its publication row
+    # (seshat/library#20): waited for by name, never strong (apsu#41).
+    awaiting: [
+      {"PublishDocument", ["seshat_publications"]},
+      {"UnpublishDocument", ["seshat_publications"]}
+    ]
 
   alias Oneiroi.Seshat.Error
 

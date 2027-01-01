@@ -252,8 +252,19 @@ defmodule Oneiroi.Brain.Queue.HouseCopy do
     file = "#{id.slug}:#{id.path}"
     last = last_commit(resident_id, id.path, opts)
 
-    with {:ok, raw} <- head_of(finish_pin(a, acts, history), last, file) do
-      resolved(resident_id, raw, opts)
+    with {:ok, raw} <- head_of(finish_pin(a, acts, history), last, file),
+         {:ok, full} <- resolved(resident_id, raw, opts) do
+      {:ok, draft_of(resident_id, id.path, full, opts)}
+    end
+  end
+
+  # The draft the head is (seshat/library#20): a commit that only wrote
+  # the platform's front matter (a publication) is the draft before it,
+  # so a publish's own commit never reads as a draft the copy lacks.
+  defp draft_of(resident_id, path, sha, opts) do
+    case Keyword.get(opts, :draft_of) do
+      nil -> Seshat.published_draft_of(resident_id, path, sha) || sha
+      fun -> fun.(sha)
     end
   end
 
@@ -355,19 +366,26 @@ defmodule Oneiroi.Brain.Queue.HouseCopy do
 
   # A succession's copy is made at her repository's head and takes no
   # commit (seshat#117): it is refreshed only when her file's last
-  # commit is the draft head.
+  # commit is the draft head, a commit of the platform's front matter
+  # alone counting as the draft before it (seshat/library#20).
   defp succession_refresh(resident_id, id, head, opts) do
     last = last_commit(resident_id, id.path, opts)
 
     case last && resolve(resident_id, normalized(last) || "", opts) do
-      {:ok, ^head} ->
-        {:refresh, refresh(id, head)}
+      {:ok, full} ->
+        if draft_of(resident_id, id.path, full, opts) == head,
+          do: {:refresh, refresh(id, head)},
+          else: succession_blocked(id, head, last)
 
       _other ->
-        {:block,
-         "a succession copy cannot be made at her draft head #{short(head)}: her file #{id.slug}:#{id.path}'s last commit is #{last || "none"}; nothing was promoted"}
+        succession_blocked(id, head, last)
     end
   end
+
+  defp succession_blocked(id, head, last),
+    do:
+      {:block,
+       "a succession copy cannot be made at her draft head #{short(head)}: her file #{id.slug}:#{id.path}'s last commit is #{last || "none"}; nothing was promoted"}
 
   defp refresh(id, head),
     do: %{

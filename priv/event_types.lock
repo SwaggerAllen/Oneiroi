@@ -437,6 +437,7 @@ Elixir.Oneiroi.Seshat.Events.DocumentArchived Oneiroi.Seshat.Events.DocumentArch
 Elixir.Oneiroi.Seshat.Events.DocumentClassified Oneiroi.Seshat.Events.DocumentClassified
 Elixir.Oneiroi.Seshat.Events.DocumentMoved Oneiroi.Seshat.Events.DocumentMoved
 Elixir.Oneiroi.Seshat.Events.DocumentPublished Oneiroi.Seshat.Events.DocumentPublished
+Elixir.Oneiroi.Seshat.Events.DocumentUnpublished Oneiroi.Seshat.Events.DocumentUnpublished
 Elixir.Oneiroi.Seshat.Events.DocumentRemoved Oneiroi.Seshat.Events.DocumentRemoved
 Elixir.Oneiroi.Seshat.Events.DocumentWritten Oneiroi.Seshat.Events.DocumentWritten
 Elixir.Oneiroi.Seshat.Events.ExternalCommissioned Oneiroi.Seshat.Events.ExternalCommissioned

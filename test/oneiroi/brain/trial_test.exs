@@ -487,6 +487,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"household_post", %{title: "Herons", content: "Seen at the weir."}},
     {"household_edit", %{path: "design/herons.md", content: "Seen twice."}},
     {"document_publish", %{path: "writing/herons.md", note: "for the house"}},
+    {"document_unpublish", %{path: "writing/herons.md", note: "not yet"}},
     {"household_mute", %{muted: true}},
     {"household_reply", %{thread: "threads/2026-10-26-herons", content: "And again."}},
     # Her taking a read back (seshat#127): answered, never run.

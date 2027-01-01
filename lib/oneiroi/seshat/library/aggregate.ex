@@ -32,10 +32,19 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     digests: %{},
     # Books (seshat#98): slug => %{identifier, units}.
     books: %{},
-    # The drafts published (seshat#85), newest first, each as its event
-    # has it: PUBLISHED.md's lines are written from these, so a line not
-    # written yet is still a publication (seshat/library#7).
-    publishes: []
+    # Each document's current publication (seshat/library#20), by its
+    # lineage (seshat#144), so a move carries it: lineage => %{path,
+    # commit, at, actor, note}, `path` the one the commit holds it at,
+    # the latest publish of it, gone once it is unpublished
+    # (seshat/library#21). `{:path, path}` stands for a lineage where
+    # none is known. What a publish's checks and an unpublish read, on
+    # the stream's own record, never the read copy.
+    publications: %{},
+    # Each document's last unpublish instant (seshat/library#21), by
+    # lineage as above, carried across a move: a publish older than it,
+    # one carried late from PUBLISHED.md (seshat/library#23), is
+    # withdrawn by it and moves nothing, as the tables read it.
+    unpublished: %{}
   ]
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -256,17 +265,42 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
     end
   end
 
-  # A draft published (seshat#85): the document must be in the library;
+  # A draft published (seshat/library#20): the document must be in the library;
   # which commits are its drafts, and which come after the one public,
   # the repository answers before the command is sent.
-  def execute(%__MODULE__{documents: documents}, %Commands.PublishDocument{} = c) do
+  # Unpublished (seshat/library#21): only a document published now, the
+  # one its path holds, or the lineage named when the path holds it no
+  # longer; the commit public last and the lineage go on the event.
+  def execute(%__MODULE__{} = l, %Commands.UnpublishDocument{} = c) do
+    key = publication_key(l, c.path, c.lineage)
+
+    case Map.get(l.publications, key) do
+      %{commit: commit} ->
+        %Events.DocumentUnpublished{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          path: c.path,
+          commit: commit,
+          lineage: lineage_of_key(key),
+          note: c.note
+        }
+
+      nil ->
+        {:error,
+         Error.new(:seshat_unpublish_not_published, :seshat_unpublish_not_published, path: c.path)}
+    end
+  end
+
+  def execute(%__MODULE__{documents: documents} = l, %Commands.PublishDocument{} = c) do
     if Map.has_key?(documents, c.path),
       do: %Events.DocumentPublished{
         actor: c.actor,
         at: c.at,
         id: c.id,
-        path: c.path,
+        path: c.commit_path || c.path,
         commit: c.commit,
+        lineage: Citations.lineages_at(l.lineages, c.path),
         note: c.note
       },
       else:
@@ -890,9 +924,28 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
   def apply(%__MODULE__{} = l, %Events.PiecePublished{} = e),
     do: %{l | documents: Map.update!(l.documents, e.path, &%{&1 | url: e.url})}
 
+  # The latest publish of a path is its publication; one carried late
+  # from an older record (its instant before the current one's) is a
+  # publication of an older commit and moves nothing.
+  # Keyed by the lineage published, the event's or, for one recorded
+  # before events carried it, the one holding the path at that point of
+  # the stream: a move re-keys nothing, the publication is the lineage's.
   def apply(%__MODULE__{} = l, %Events.DocumentPublished{} = e) do
-    publish = %{path: e.path, commit: e.commit, at: e.at, actor: e.actor, note: e.note}
-    %{l | publishes: [publish | l.publishes]}
+    key = event_key(l, e.path, e.lineage)
+
+    if withdrawn?(Map.get(l.unpublished, key), e.at),
+      do: l,
+      else: published(l, key, e)
+  end
+
+  def apply(%__MODULE__{} = l, %Events.DocumentUnpublished{} = e) do
+    key = event_key(l, e.path, e.lineage)
+
+    %{
+      l
+      | publications: Map.delete(l.publications, key),
+        unpublished: Map.put(l.unpublished, key, e.at)
+    }
   end
 
   def apply(%__MODULE__{} = l, %Events.DiscussionOpened{} = e),
@@ -936,4 +989,57 @@ defmodule Oneiroi.Seshat.Library.Aggregate do
 
   # Commissioning a source is a dyad act (seshat#46): either party.
   defp party?(%{kind: kind}), do: kind in [:resident, :witness]
+
+  defp published(l, key, e) do
+    publish = %{path: e.path, commit: e.commit, at: e.at, actor: e.actor, note: e.note}
+
+    case Map.get(l.publications, key) do
+      %{at: at} when not is_nil(at) and not is_nil(e.at) ->
+        if DateTime.compare(instant(e.at), instant(at)) == :lt,
+          do: l,
+          else: %{l | publications: Map.put(l.publications, key, publish)}
+
+      _none ->
+        %{l | publications: Map.put(l.publications, key, publish)}
+    end
+  end
+
+  @doc """
+  The document's current publication (seshat/library#20): the one the
+  lineage holding `path` has, or `lineage`'s when the path holds none
+  now (one it moved from), else nil. `%{path, commit, at, actor, note}`,
+  `path` where the commit holds it.
+  """
+  def publication(%__MODULE__{} = l, path, lineage \\ nil),
+    do: Map.get(l.publications, publication_key(l, path, lineage))
+
+  # A publication's key: the lineage at the path now, else the one named,
+  # else the path itself, where no lineage is known.
+  defp publication_key(l, path, lineage),
+    do: Citations.lineages_at(l.lineages, path) || lineage || {:path, path}
+
+  # An event's: the lineage it names, else the one at its path then.
+  defp event_key(_l, _path, lineage) when is_binary(lineage), do: lineage
+  defp event_key(l, path, _none), do: Citations.lineages_at(l.lineages, path) || {:path, path}
+
+  defp lineage_of_key({:path, _path}), do: nil
+  defp lineage_of_key(lineage), do: lineage
+
+  # A publish whose instant is before the path's last unpublish: one
+  # carried late, withdrawn already. One at the same instant came after
+  # it on the stream, and stands.
+  defp withdrawn?(nil, _at), do: false
+  defp withdrawn?(_unpublished, nil), do: false
+
+  defp withdrawn?(unpublished, at),
+    do: DateTime.compare(instant(at), instant(unpublished)) == :lt
+
+  defp instant(%DateTime{} = at), do: at
+
+  defp instant(at) when is_binary(at) do
+    case DateTime.from_iso8601(at) do
+      {:ok, dt, _} -> dt
+      _ -> ~U[1970-01-01 00:00:00Z]
+    end
+  end
 end

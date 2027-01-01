@@ -239,7 +239,7 @@ defmodule Oneiroi.Seshat.Household.Service do
 
   @doc """
   A housemate's published draft, read by its citation, `<slug>:<path>`
-  or `<slug>:<path>@<commit>` (seshat#85): it resolves against her
+  or `<slug>:<path>@<commit>` (seshat/library#20): it resolves against her
   repository, the source, never the reader's; at the draft published
   last, or at a commit named, when that commit is published. What is not
   published is not the house's to read: the protocol is to ask her.
@@ -247,7 +247,7 @@ defmodule Oneiroi.Seshat.Household.Service do
   defdelegate read_published(actor, cite), to: Housemates
 
   @doc """
-  The housemates who have published a draft at `path` (seshat#85), as
+  The housemates who have published a draft at `path` (seshat/library#20), as
   `<slug>:<path>` citations: what a read of her own file at the same path
   names, so a same-path draft of a housemate's is never silently
   shadowed by her own (Lily's letter #1182, 2026-11-18).
@@ -307,6 +307,9 @@ defmodule Oneiroi.Seshat.Household.Service do
 
   @doc "A resident unpromotes a copy (seshat#99): no longer current, never refreshed until promoted again; its words and provenance stay."
   defdelegate unpromote(actor, name), to: Promotions
+
+  @doc "Her house copy of a path, made by a promotion (seshat/library#21)."
+  defdelegate copies_of(actor, path), to: Promotions
 
   @doc false
   defdelegate reach(resident_id, paths), to: Oneiroi.Seshat.Household.Reach

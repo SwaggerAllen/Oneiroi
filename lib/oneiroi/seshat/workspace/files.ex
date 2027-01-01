@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Library
   alias Oneiroi.Seshat.Store.HouseCommit
   alias Oneiroi.Seshat.Store.HouseFile
   alias Oneiroi.Seshat.Store.HousePost
@@ -401,21 +402,73 @@ defmodule Oneiroi.Seshat.Workspace.Files do
         _ -> nil
       end
 
-    for path <- Map.keys(files(view)),
-        Words.post_path?(path) or MapSet.member?(documents, path),
-        into: %{} do
-      # An empty history uses the import's fallback pin. An error cannot
-      # establish provenance and must leave the unit unresolved.
+    paths =
+      for path <- Map.keys(files(view)),
+          Words.post_path?(path) or MapSet.member?(documents, path),
+          do: path
+
+    stored = stored_commits(view, paths)
+
+    for path <- paths, into: %{} do
+      # An empty history uses the import's fallback pin. An error, or a
+      # walk that cannot see the words' last change, cannot establish
+      # provenance and must leave the unit unresolved.
       revision =
-        case SimaQian.repo_history(view.repo, path, 1) do
-          {:ok, [%{commit: sha} | _]} -> sha
-          {:ok, []} -> head
-          _ -> nil
+        case Map.fetch(stored, path) do
+          {:ok, sha} -> sha
+          :error -> walked_commit(view.repo, path, head)
         end
 
       {path, revision}
     end
   end
+
+  defp walked_commit(repo, path, head) do
+    case content_commit(repo, path) do
+      {:ok, sha} when is_binary(sha) -> sha
+      {:ok, nil} -> head
+      _unknown -> nil
+    end
+  end
+
+  @doc false
+  # The files' last commits the space's rows hold for the blobs the view
+  # has (seshat/workspace#3): each recorded with its commit, a write
+  # that only changed its platform front matter keeping the commit
+  # before, so they are the authoritative revision for a space not yet
+  # imported and for its import; a path whose row holds another blob, or
+  # none, is not answered.
+  def stored_commits(_view, []), do: %{}
+
+  def stored_commits(%{repo: {kind, id}} = view, paths) when kind in [:household, :workspace] do
+    space = row_space(kind)
+    blobs = files(view)
+
+    posts =
+      from(p in HousePost,
+        left_join: c in HouseCommit,
+        on: c.space_id == p.space_id and c.space_kind == p.space_kind and c.seq == p.seq,
+        where: p.space_kind == ^space and p.space_id == ^id and p.path in ^paths,
+        select: {p.path, p.blob_sha, coalesce(p.last_commit, c.sha)}
+      )
+
+    rows =
+      from(f in HouseFile,
+        where: f.space_kind == ^space and f.space_id == ^id and f.path in ^paths,
+        select: {f.path, f.blob_sha, f.last_commit},
+        union_all: ^posts
+      )
+
+    rows
+    |> then(&Scope.platform(fn -> Repo.all(&1) end))
+    |> Enum.filter(fn {path, blob, rev} -> is_binary(rev) and blobs[path] == blob end)
+    |> Map.new(fn {path, _blob, rev} -> {path, rev} end)
+  end
+
+  def stored_commits(_view, _paths), do: %{}
+
+  defp row_space(:household), do: "household"
+  defp row_space(:workspace), do: "workspace"
 
   # The commit that last changed a document: its draft. An imported
   # space's from its file's row.
@@ -433,9 +486,48 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   end
 
   def doc_commit(view, path) do
-    case SimaQian.repo_history(view.repo, path, 1) do
-      {:ok, [%{commit: sha} | _]} -> sha
-      _none -> nil
+    case stored_commits(view, [path]) do
+      %{^path => sha} -> sha
+      _none -> walked_commit(view.repo, path, nil)
+    end
+  end
+
+  # The subject of a commit that only classifies units, for a person
+  # reading the history; nothing reads it to tell such a commit apart.
+  @classification "Classify house unit"
+  @unit_key "classification"
+
+  @doc false
+  def classification_subject, do: @classification
+
+  # How far back a history read looks past commits that changed only a
+  # file's platform front matter: a first read of 20, then one of 50,
+  # Gitea's page of commits. A walk that reaches the end of a read that
+  # may not be the whole history answers unknown, never the oldest commit
+  # it saw, which could be newer than the words' last change.
+  @lookbacks [20, 50]
+
+  @doc false
+  # The commit that last changed a file's words, read off its history:
+  # the walk a publication's draft is read by, past every commit whose
+  # words, the platform's front matter stripped, are its parent's
+  # (seshat/workspace#3). `{:ok, nil}` for a file with no history,
+  # an error when the walk cannot see the words' last change.
+  def content_commit(repo, path), do: content_commit(repo, path, @lookbacks)
+
+  defp content_commit(_repo, path, []),
+    do:
+      {:error,
+       Error.new(:seshat_house_revision_unknown, :seshat_house_revision_unknown, path: path)}
+
+  defp content_commit(repo, path, [limit | more]) do
+    with {:ok, history} <- SimaQian.repo_history(repo, path, limit),
+         {:ok, sha} <- Library.published_content_commit(repo, history) do
+      # The walk stops at a change it saw, or at the read's oldest commit:
+      # that one is the answer only when the read holds the whole history.
+      if is_binary(sha) and length(history) >= limit and sha == List.last(history).commit,
+        do: content_commit(repo, path, more),
+        else: {:ok, sha}
     end
   end
 
@@ -688,18 +780,65 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   # moves the space's head back. What it changed of identity (seshat#143,
   # #144) is recorded once it has landed: lineages, the path history,
   # copies and occurrences.
-  def commit(view, changes, message, by) do
+  #
+  # `keep` names paths whose revision the commit does not move, each with
+  # the revision it keeps: a write that only classifies a unit
+  # (seshat/workspace#3).
+  def commit(view, changes, message, by, keep \\ %{}) do
+    changes = carry_classification(view, changes)
+
     with :ok <- unsealed(view.repo, changes),
          :ok <- HouseCommits.bounded(view.repo, changes),
          parent = HouseCommits.parent(view.repo),
          {:ok, sha} = written <- SimaQian.repo_write(view.repo, changes, message, by) do
-      :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent)
+      :ok = HouseCommits.record(view.repo, changes, sha, message, by, parent, keep)
 
       if is_binary(sha),
         do: Citations.house_identity_record(view.repo, view.files, changes, sha, by)
 
       announce(view.repo, changes)
       written
+    end
+  end
+
+  # A unit's classification is kept by every write to its file
+  # (seshat/household#25): a write that brings none carries the one its
+  # base held, the blob the writer read and the write is put over, so a
+  # rewrite never drops a restriction (seshat/household#2's inheritance)
+  # and never takes up one made since it read: a base no longer current
+  # is refused by the write itself, carrying what it read. Only a
+  # house's or a succession workspace's files carry one.
+  defp carry_classification(%{repo: {kind, _}} = view, changes)
+       when kind in [:household, :workspace] do
+    Enum.map(changes, fn
+      {:put, path, text, base} = change when is_binary(base) ->
+        text = IO.iodata_to_binary(text)
+
+        with nil <- Library.platform_matter_get(text, @unit_key),
+             "" <> before <- base_text(view, path, base),
+             %{} = held <- Library.platform_matter_get(before, @unit_key) do
+          {:put, path, Library.platform_matter_put(text, @unit_key, held), base}
+        else
+          _own_or_none -> change
+        end
+
+      change ->
+        change
+    end)
+  end
+
+  defp carry_classification(_view, changes), do: changes
+
+  # The file's text at the blob a write names as its base: the rows' for
+  # an imported space (a blob's sha names its bytes), else the
+  # repository's.
+  defp base_text(%{model: _w} = view, path, base),
+    do: file(Map.put(view, :files, %{path => base}), path)
+
+  defp base_text(view, _path, base) do
+    case SimaQian.repo_blob(view.repo, base) do
+      {:ok, bytes} -> bytes
+      _gone -> nil
     end
   end
 

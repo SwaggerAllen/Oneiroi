@@ -24,7 +24,7 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
     excluded = Map.keys(Mapping.excluded())
     kept = Mapping.succession_kept()
 
-    assert length(keys) == 285
+    assert length(keys) == 287
     assert Enum.reject(keys, &(&1 in mapped or &1 in excluded or &1 in kept)) == []
     assert Enum.reject(MapSet.to_list(mapped), &(&1 in keys)) == []
     assert length(kept) == 22
@@ -1259,6 +1259,17 @@ defmodule Oneiroi.Brain.VerbsMappingTest do
 
     assert refused_words("withdraw", %{"target" => "246.1/q1", "note" => "x"}) =~
              ~s{withdraw(target: "question/246.1/q1", …)}
+
+    # withdraw takes a library path too (an unpublish, seshat/library#21):
+    # the bare text is neither guessed, and library: names the file.
+    assert refused_words("withdraw", %{"target" => "246.1/q1", "note" => "x"}) =~
+             ~s{withdraw(target: "library:246.1/q1", …)}
+
+    assert {:ok, %{key: "document_unpublish"}, %{"path" => "246.1/q1"}} =
+             Verbs.translate("withdraw", %{"target" => "library:246.1/q1"})
+
+    assert {:ok, %{key: "document_unpublish"}, %{"path" => "writing/a.md"}} =
+             Verbs.translate("withdraw", %{"target" => "writing/a.md"})
 
     assert refused_words("decide", %{"target" => "54.8", "outcome" => "approve"}) =~
              ~s{decide(target: "step/54.8", …)}

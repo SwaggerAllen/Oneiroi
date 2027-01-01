@@ -246,6 +246,17 @@ defmodule Oneiroi.Seshat.Workspace do
     do: Files.commit(view, changes, message, by)
   )
 
+  @doc "`commit/4`, each path in `keep` keeping the revision named there: a write that only classifies a unit (seshat/workspace#3)."
+  @spec commit(view(), [tuple()], String.t(), map(), %{String.t() => String.t()}) ::
+          {:ok, String.t() | nil} | refusal()
+  defexport(commit(view, changes, message, by, keep),
+    do: Files.commit(view, changes, message, by, keep)
+  )
+
+  @doc "The subject a commit that only classifies units is written with, for a reader of the history; nothing reads it to tell such a commit apart (seshat/workspace#3)."
+  @spec classification_subject() :: String.t()
+  defexport(classification_subject(), span: false, do: Files.classification_subject())
+
   @doc "Whether the space answers from its rows (seshat#162)."
   @spec imported?(Space.t()) :: boolean()
   defexport(imported?(w), do: Files.imported?(w))
@@ -486,11 +497,22 @@ defmodule Oneiroi.Seshat.Workspace do
 
   # ---- a house's units (Workspace.HouseUnits, seshat/household#5) ----
 
-  @doc "The units of a house from its classification acts, shelf documents and house threads, in unit order, uncited."
+  @doc "The units of a house from its shelf documents and house threads, each classified by its own file's front matter (a legacy acts file standing in until it is migrated), in unit order, uncited."
   @spec house_units_build(String.t(), [map()], [map()], [map()]) :: [map()]
   defexport(house_units_build(house, acts, docs, threads),
     do: HouseUnits.units(house, acts, docs, threads)
   )
+
+  @doc "What a classification act leaves in its unit's front matter (seshat/household#25)."
+  @spec house_unit_classification(map()) :: map()
+  defexport(house_unit_classification(act),
+    span: false,
+    do: HouseUnits.classification_of(act)
+  )
+
+  @doc "The houses whose rows still hold a legacy acts file, its migration owed (seshat/household#25)."
+  @spec house_legacy_acts() :: [String.t()]
+  defexport(house_legacy_acts(), do: Model.legacy_acts_houses())
 
   @doc "A unit with its citation under the house's name and its ledger reference."
   @spec house_unit_cite(map(), String.t() | nil) :: map()

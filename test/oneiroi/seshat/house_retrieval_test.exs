@@ -586,7 +586,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     reply = Enum.find(rows(c), &(&1.kind == "reply"))
     assert reply.domains == ["closed", "common-room"]
-    assert List.last(reply.history)["turn"] == "common-turn"
+    assert reply.classification["turn"] == "common-turn"
     # In her recall with its inherited labels: they decide only its leaving.
     candidate = Enum.find(ambient(c), &(&1.citation == reply.citation))
     assert Enum.any?(candidate.labels, &(&1["domain"] == "closed"))
@@ -596,14 +596,19 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
   test "13 attributed classification and edit", c do
     assert {:error, _} = Units.classify(c.a, row(c).citation, ["pool"], "classify", "not mine")
     r = classify(c)
-    [act] = r.history
+    act = r.classification
 
-    assert act["actor"] == c.id and act["revision"] == r.revision and
+    assert act["by"] == c.id and act["of"] == r.revision and
              act["reason"] == "own inputs"
 
     assert [hit] = ambient(c)
     assert hit.citation == r.citation
     assert {:ok, _} = Units.classify(c.a, r.citation, ["closed"], "restrict", "immediate")
+    # The restriction keeps the source pin: same revision, same citation.
+    restricted = row(c)
+    assert restricted.revision == r.revision and restricted.citation == r.citation
+    assert restricted.classification["of"] == r.revision
+    assert restricted.domains == ["pool", "closed"]
     write(c, [{r.path, "ordinary edit", %{}}])
     next = classify(c)
     assert next.revision != r.revision and next.domains == ["pool", "closed"]
@@ -621,7 +626,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
 
     assert {:error, _} = bulk.(c.actor)
     assert {:error, _} = bulk.(c.a)
-    assert Enum.all?(rows(c), &(&1.history == []))
+    assert Enum.all?(rows(c), &is_nil(&1.classification))
     ballot(c, ["processor"], %{"bulk" => [c.a.id]})
     assert {:ok, [_, _]} = bulk.(c.a)
     assert length(ambient(c)) == 2
@@ -690,7 +695,7 @@ defmodule Oneiroi.Seshat.HouseRetrievalTest do
     ballot(c, ["publication"])
     # The catalogue in force decides old words' leaving, with no new act.
     assert [_] = leaves(c, [row(c)], public())
-    assert row(c).history == r.history
+    assert row(c).classification == r.classification
   end
 
   test "14 an unclassified unit is read, recalled, embedded and found by meaning", c do

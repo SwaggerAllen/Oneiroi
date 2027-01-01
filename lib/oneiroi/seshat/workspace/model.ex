@@ -31,6 +31,7 @@ defmodule Oneiroi.Seshat.Workspace.Model do
   alias Oneiroi.Seshat.Store.HouseReactsRev
   alias Oneiroi.Seshat.Store.HouseSpace
   alias Oneiroi.Seshat.Store.HouseThread
+  alias Oneiroi.Seshat.Store.HouseUnit
   alias Oneiroi.Seshat.Words
   alias Oneiroi.Seshat.Workspace.Space
 
@@ -99,8 +100,20 @@ defmodule Oneiroi.Seshat.Workspace.Model do
 
   # ---- the reads (frozen, C0) ----
 
-  # Read the head and classification history in the same statement as the import.
+  # Whether the space is imported, whether any classification act is
+  # recorded in it (seshat/household#25), and its head, in one statement:
+  # a unit row carrying its file's classification, or a legacy acts file
+  # not yet migrated. A list holds the head for its transaction.
   def read_state(w, mode) do
+    query = state_query(w)
+
+    # Hold the head for the list's transaction. Concurrent readers can
+    # share it, but a projection cannot advance it between list queries.
+    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
+    platform(fn -> Repo.one(query) || {false, nil, nil} end)
+  end
+
+  defp state_query(w) do
     {kind, id} = space(w)
 
     acts =
@@ -109,16 +122,31 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         select: 1
       )
 
-    query =
-      from(s in HouseSpace,
-        where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-        select: {true, exists(acts), s.head_sha}
+    classified =
+      from(u in HouseUnit,
+        where:
+          u.space_kind == ^kind and u.space_id == ^id and
+            fragment("jsonb_typeof(?->'classification') = 'object'", u.fields),
+        select: 1
       )
 
-    # Hold the head for the list's transaction. Concurrent readers can
-    # share it, but a projection cannot advance it between list queries.
-    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
-    platform(fn -> Repo.one(query) || {false, nil, nil} end)
+    from(s in HouseSpace,
+      where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
+      select: {true, exists(acts) or exists(classified), s.head_sha}
+    )
+  end
+
+  @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#25)."
+  @spec legacy_acts_houses() :: [String.t()]
+  def legacy_acts_houses do
+    platform(fn ->
+      Repo.all(
+        from(f in HouseFile,
+          where: f.space_kind == "household" and f.path == "CLASSIFICATIONS.json",
+          select: f.space_id
+        )
+      )
+    end)
   end
 
   @doc "Whether the space's import has folded (seshat#163); until then it is read the old way."

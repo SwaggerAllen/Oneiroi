@@ -97,11 +97,28 @@ defmodule Oneiroi.Seshat.Events do
   end
 
   defmodule DocumentPublished do
-    # A draft made public to the household (seshat#85): the file at one
-    # commit, recorded in the repository the file is in, by whoever
-    # published it, with why. Per commit, never per file: a later draft
-    # is public only when it too is published.
-    use Oneiroi.Event, version: 1, fields: [:id, :path, :commit], decision: true
+    # A draft made public to the household (seshat/library#20): the file at one
+    # commit, recorded on the library stream of the repository's resident,
+    # by whoever published it, with why. Per commit, never per file: a later draft
+    # is public only when it too is published. Version 2 adds the
+    # lineage published (seshat#144), nil before: a move carries the
+    # publication with it (seshat/library#20).
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :path, :commit, :lineage],
+      added: [:lineage],
+      decision: true
+  end
+
+  defmodule DocumentUnpublished do
+    # A published file taken back from the household (seshat/library#21):
+    # every commit of the document published until now stops being readable by
+    # her housemates; `commit` is the one that was public last. A later
+    # publish makes a draft public again. House copies a promotion made
+    # are a separate act and stay. `lineage` is the document's
+    # (seshat#144): the withdrawal follows it across moves, `path` where
+    # it stood when taken back.
+    use Oneiroi.Event, version: 1, fields: [:id, :path, :commit, :lineage], decision: true
   end
 
   defmodule PiecePublished do
