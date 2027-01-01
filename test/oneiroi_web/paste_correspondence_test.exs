@@ -381,6 +381,23 @@ defmodule OneiroiWeb.PasteCorrespondenceTest do
     end
   end
 
+  test "two adds stay after a hand-written note beyond the last message", ctx do
+    start(ctx)
+    edited = words(ctx) <> "\n---\n\nMy note"
+    edit(ctx, edited)
+
+    for {text, count} <- [{"Second.", 2}, {"Third.", 3}] do
+      before = words(ctx)
+      assert %{"placement" => placement} = add(ctx, %{text: text})
+      assert placement == %{"at" => "end"}
+      entries = sections(words(ctx))
+      assert length(entries) == count
+      assert List.last(entries) =~ text
+      newline = if count == 2, do: "\n", else: ""
+      assert words(ctx) == before <> newline <> List.last(entries)
+    end
+  end
+
   test "the route matches the named OpenAPI request, answer and refusal", ctx do
     her_kind(ctx)
     spec = OneiroiWeb.ApiSpec.spec()

@@ -72,7 +72,8 @@ defmodule Oneiroi.Seshat.Library.MessageSections do
 
   defp tail(content, offset), do: binary_part(content, offset, byte_size(content) - offset)
   defp boundary?(@separator <> _), do: true
-  defp boundary?(rest), do: Regex.match?(~r/\A[ \t\r\n]*\z/, rest)
+  defp boundary?(rest), do: whitespace?(rest)
+  defp whitespace?(rest), do: Regex.match?(~r/\A[ \t\r\n]*\z/, rest)
 
   # A legacy body, unlike a message body, ends at the next recognized boundary.
   defp close_legacy([%{stop: nil} = last | rest], stop), do: [%{last | stop: stop} | rest]
@@ -194,7 +195,12 @@ defmodule Oneiroi.Seshat.Library.MessageSections do
     end
   end
 
-  defp at_end(_content, %{section: %{}, stop: stop}), do: {stop, "", position([])}
+  defp at_end(content, %{section: %{}, stop: stop}) do
+    if whitespace?(tail(content, stop)),
+      do: {stop, "", position([])},
+      else: append(content, position([]))
+  end
+
   defp at_end(content, _other), do: append(content, position([]))
 
   defp append(content, placement) do
