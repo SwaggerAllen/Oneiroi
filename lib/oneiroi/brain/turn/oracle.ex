@@ -486,7 +486,7 @@ defmodule Oneiroi.Brain.Turn.Oracle do
   # diagnosis and not one word (Lily's letter #21).
   defp describe(%{meaning: meaning, remedy: remedy, details: details}) when is_binary(meaning) do
     carried = Enum.map_join(details, ", ", fn {k, v} -> "#{k}: #{v}" end)
-    meaning <> if(carried == "", do: "", else: " (#{carried})") <> ". " <> remedy
+    meaning <> if(carried == "", do: "", else: " (#{carried})") <> ". " <> (remedy || "")
   end
 
   defp describe(%{kind: kind}), do: Atom.to_string(kind)

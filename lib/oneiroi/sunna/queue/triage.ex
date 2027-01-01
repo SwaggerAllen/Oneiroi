@@ -69,6 +69,14 @@ defmodule Oneiroi.Sunna.Queue.Triage do
     end)
   end
 
+  @doc """
+  What a priority change on task `n` is decided with: whether it is live
+  (a task in triage takes a priority as a live one does, sunna/queue#20)
+  and the priority it has. The task page's one check reads it too
+  (sunna/queue#22).
+  """
+  def priority_context(h, n), do: priority_context(h, n, live(h), %{})
+
   # What the household's decision is told beside a priority: whether the
   # task is live, a task in triage taking one as a live one does
   # (sunna/queue#20), and its priority before.

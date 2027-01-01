@@ -239,8 +239,19 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
              context(ctx, pr, "#{n}.2")
 
     assert %{"kind" => "awaiting_merge", "words" => "Approved · waiting for " <> _} = state
-    assert ctl["approve"]["kind"] == "awaiting_merge"
+    # Approving it again, at the head the push made, is the route's to take
+    # (sunna#118): the one check holds no approval (sunna/queue#22); a
+    # waiver of it is left out, so it holds as it stands.
+    assert ctl["approve"] == nil
     assert ctl["waive"]["kind"] == "awaiting_merge"
+
+    assert %{"ok" => true} =
+             move(ctx, n, "#{n}.2", "decide", %{
+               outcome: "approved",
+               note: "again",
+               pin: "cccc2222dddd"
+             })
+             |> json_response(200)
   end
 
   test "sunna/queue#3: one naming another's review, a decided one or a review of another document answers no review with its hold",
@@ -347,6 +358,20 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
              context(ctx, ctx.other, "#{m}.1")
 
     assert s["words"] == "task waits on ##{blocker}"
+
+    # The wait is said, never a hold (198.8/q2's lean): the decide route
+    # takes a review of a waiting task by hand (sunna/queue#8), and the
+    # controls are its one check's (sunna/queue#22).
+    held = context(ctx, ctx.other, "#{m}.1")["binding"]["controls"]
+    assert held["approve"] == nil and held["waive"] == nil
+
+    assert %{"ok" => true} =
+             move(ctx, m, "#{m}.1", "decide", %{
+               outcome: "approved",
+               note: "fine",
+               pin: last(ctx, @other)
+             })
+             |> json_response(200)
   end
 
   test "sunna/queue#3: an open question on a ready review holds every control and names the question, where the waiting view alone counts it ready",
@@ -367,7 +392,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
       assert %{"kind" => "question_open", "questions" => [^q], "words" => words} =
                b["controls"][move]
 
-      assert words == "waits on #{q}"
+      assert words =~ "#{n}.1 waits for #{q}"
     end
 
     # The waiting view's first group counts it ready: no decision predicate.
@@ -435,7 +460,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     n = task!(ctx, [[review(ctx, "https://example.com/essay")]])
     ctl = context(ctx, "https://example.com/essay", "#{n}.1")["binding"]["controls"]
     assert %{"kind" => "no_return", "words" => words} = ctl["changes"]
-    assert words =~ "nowhere to return"
+    assert words =~ "it can go back to nothing"
     assert ctl["declined"]["kind"] == "no_return"
 
     # The route refuses the same.
@@ -730,14 +755,17 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     words = "#{m}.2 after #{m}.1 has finished or been decided"
     moved = ["#{m}.2"]
 
-    assert %{"kind" => "moved_on", "words" => ^words, "moved" => ^moved} =
+    # The hold is the unwaive's own refusal, in its words (sunna/queue#27).
+    assert %{"kind" => "moved_on", "words" => said, "moved" => ^moved} =
              context(ctx, ctx.plan, "#{m}.1")["binding"]["controls"]["unwaive"]
 
-    assert [%{"controls" => %{"unwaive" => %{"kind" => "moved_on", "words" => ^words}}}] =
+    assert String.starts_with?(said, words <> ": ")
+
+    assert [%{"controls" => %{"unwaive" => %{"kind" => "moved_on", "words" => ^said}}}] =
              Enum.filter(entries(ctx), &(&1["task"] == m))
 
     # The route refuses the same move, by the same rule.
-    assert %{"error" => %{"kind" => "sunna_queue_not_ready"}} =
+    assert %{"error" => %{"kind" => "sunna_queue_waiver_moved_on", "meaning" => ^said}} =
              move(ctx, m, "#{m}.1", "unwaive", %{}) |> json_response(422)
 
     assert %{"binding" => %{"state" => %{"kind" => "waived"}}} = context(ctx, ctx.plan, "#{m}.1")
@@ -770,7 +798,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
 
     assert moved == ["#{k}.2"]
 
-    assert %{"error" => %{"kind" => "sunna_queue_not_ready"}} =
+    assert %{"error" => %{"kind" => "sunna_queue_waiver_moved_on"}} =
              move(ctx, k, "#{k}.1", "unwaive", %{}) |> json_response(422)
   end
 
@@ -779,13 +807,16 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     n = task!(ctx, [[draft(ctx, ctx.plan)], [review(ctx, ctx.plan)]])
     :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{}, ctx.lily_actor)
     {:ok, _} = Sunna.queue_action(ctx.h, "mark", %{"task" => n, "question" => "Why?"}, ctx.andrew)
-    words = "Questionable — #{ctx.me} asked Why?"
+    words = "Questionable — Andrew asked Why?"
 
     b = context(ctx, ctx.plan, "#{n}.2")["binding"]
     assert %{"kind" => "marked", "words" => ^words} = b["state"]
 
-    for move <- ~w(approve changes declined waive),
-        do: assert(%{"kind" => "marked", "words" => ^words} = b["controls"][move])
+    # Each control's hold is its own refusal, in its words (sunna/queue#44).
+    for move <- ~w(approve changes declined waive) do
+      assert %{"kind" => "marked", "words" => said} = b["controls"][move]
+      assert String.starts_with?(said, words <> ": ")
+    end
 
     assert b["controls"]["unwaive"]["kind"] == "not_waived"
 
@@ -1021,7 +1052,9 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert [%{"slot" => "pr", "revision" => nil, "hold" => h, "opens" => %{"kind" => "activity"}}] =
              Enum.filter(all, &(&1["task"] == slot))
 
-    assert h == %{"kind" => "no_artifact", "words" => "nothing attached yet (pr)", "slot" => "pr"}
+    # The hold is the approval's own refusal (sunna/queue#22), in its words.
+    assert %{"kind" => "no_artifact", "slot" => "pr", "site" => "sunna_queue_decide_slot"} = h
+    assert h["words"] =~ "open slot"
 
     # The entry's holds are the document screen's for the same activity.
     for e <- all, e["artifact"] && not String.starts_with?(e["artifact"], "slot:") do

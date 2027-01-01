@@ -343,6 +343,8 @@ Text until PR #483.
 ## #3
 A document can be under several reviews at once, at different revisions and authorizing different things, so a citation alone cannot say which decision a screen is making; the first open review of a document is a guess, and a guess is how one review is decided in another's name. Naming the activity and refusing to fall back keeps one decision to one activity, one revision, one destination and one action. The revision comes from the activity's own artifact because that is what its decision will be checked against; a review read ahead still reads its own words. Readability is said apart from the head because a head the queue can read is not always content the screen can show, and a screen that claims a revision it never displayed would have the reviewer attest to words she was not shown. The holds are read from the same evidence the decision checks, rather than from the waiting view's count, because that count answers a different question and misses holds the route enforces; the route stays the authority because a read is always older than the send. A hold the route has and the read lacks offers a control that can only be refused, so each refusal of the three moves is either read or named as left to the route, and a hold that mirrors a route rule is read by that rule itself, since a second copy of it drifts. The ones left are those the read cannot know before the send (the note's words, the head at the moment of sending) or that need state the queue's read does not carry (owed folded work, approvals of an old outcome), and the route's words say them when they happen.
 
+Text until PR #489.
+
 ## #4
 The witness asked to reach a review assigned to him from the backlog in one tap rather than three. Computing the entries on the server keeps the states and their words in one place, beside the holds the document screen reads, so the card and the screen cannot disagree. Held entries are shown because a held review saying why it is held is more use than one that silently disappears, and reading ahead is legitimate; narrowed views show them because an entry only navigates.
 
@@ -417,6 +419,8 @@ A done pass cannot draw again and a done reply cannot run again, so a return tha
 
 The check-in's refusal of a reopen was the one rule a single kind of step held alone; stated as a plugin's return rule it serves any step whose work cannot be done twice. The rest of sunna#116 is unchanged.
 
+Text until PR #489.
+
 ## #34
 
 Enabling makes something possible and does nothing else, so a household can turn a plugin on without its gates, templates or schedules moving under it. Preconditions are shown rather than hidden so the witness sees what is missing. Disabling refuses while anything depends on the plugin because a task or a schedule left pointing at a disabled plugin would have no rules at all.
@@ -455,6 +459,34 @@ The examples sit with the rules so the build is tested against the cases the pro
 
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.
+
+## #22
+
+The client kept a second set of rules about who may act and when, written apart from the server's, and the two drifted both ways: it offered moves to every viewer that the server then refused, and hid moves the server allows on purpose. A rule held in two places is two rules. One check that the command runs and the read reports makes the buttons and the refusals the same rule by construction, and keeps the server the authority: the list is a view, so a press is checked again and a stale page is refused rather than trusted. Leaving out what the caller can never do, while showing disabled what she cannot do yet, separates what is not hers from what is waiting on something she can see. The test over every fixture, action and viewer is what holds the two together, since reading both sides can miss a disagreement that a table of cases will not.
+
+## #23
+
+A review's end is its decision (approve, ask for changes, decline, waive), and each of those says what happens to the work; a failed review says none of that and was reachable only because the fail move lacked the exclusion the finish move has. Block covers a review that cannot be decided now. The work line's fail is kept because a stopped run must end its activity whatever it is (sunna#109).
+
+## #24
+
+An assign to the present holder changed nothing a person meant to change, yet it recorded a move and cleared a Claude Code step's hand-off and its conversation, so a slip undid a resident's hand-off.
+
+## #25
+
+Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
+
+## #47
+
+Two paths put a finished step back to waiting, its Reopen and a review's return, and they answered differently for the same step: a check-in reply skipped in a task opened by hand, with a review after it, had its Reopen refused as a run that could not be read (its reopen went to the retry, which found no run), while the document screen offered the review's return and the return reopened it. sunna/checkins#7 already said a done or skipped reply refuses a reopen, so the return was the wrong one and the Reopen right for the wrong reason. Asked once, by the plugin's return rule, before any run is read, both paths refuse in the same words or allow together. The retry still names the run that finished the step after those words where it can read one (sunna/checkins#3, example 18); the return, decided on the task's state alone, says the words without it.
+
+## #45
+
+Appending the kind's general meaning after a reason that had already said what applies made the reader's words recite the rulebook, or another rule entirely: an assign to the step's own holder read as a malformed queue entry, a refused finish of a check-in reply as a release waiting on main, and the out-of-runs refusal as its whole decision with its citations. A named part given as the whole reason has said what applies; the kind's meaning is for a refusal that names only a part. Reading it off the punctuation was tried and failed: a mark's question ends in a question mark and names only the mark, whose meaning the reader still needs.
+
+## #44
+
+The holds of sunna/queue#3 were a second copy of the decide route's rules, read from the same evidence, and a second copy drifts: its task-wait hold refused a decision the route takes by hand (sunna/queue#8), and its merge-wait hold refused a second approval the route takes at a pushed head (sunna#118). Read from the one check the route runs (sunna/queue#22), each control holds exactly what a press would be refused, in the words the refusal would give, so the screen, the card and the task's pages cannot disagree. The two holds kept as the read's own are facts the check cannot see: whether the platform reads a revision at all, and a standing waiver that acts later.
 
 ## #51
 The witness found the card's review menu wrong: a held review, a future one and one waiting on its merge all showed as something to review, and the menu made him choose among them. What he wants on the card is a single button that is there only while something is his to submit, and that lands on the screen where it is submitted. Whether a review can be submitted is the decide route's question, so the server answers it from the same holds the document screen reads for that activity, rather than the client guessing from states; and it answers it only where there is a screen to submit it on, because a button that lands where the approval cannot be made is the same fault in another place. A pull request or external page has no bound screen that can display it, and the one place the client already takes such a review is the unbound document screen its activity page opens, so the flag counts that screen for those; a house or member document the screen cannot display at its revision is left out, since approving words nobody could read there is what the binding exists to prevent. The entries themselves stay as they were, held ones included, so the document screen's holds and the card can still be compared one to one.

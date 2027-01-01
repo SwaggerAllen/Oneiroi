@@ -355,7 +355,7 @@ describe('client#41: the screen bound to one review activity', () => {
   });
 });
 
-describe('client#182: a review read only on its own page, bound', () => {
+describe('client#184: a review read only on its own page, bound', () => {
   const PR = 'github/o/r:pr/321';
   it('reads no document, says the revision, and approves that activity at it', async () => {
     const b = binding({ readable: false, own_page: true, unreadable: `${PR} is not read on the document screen: open it on its own page` });

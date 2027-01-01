@@ -408,6 +408,8 @@ export interface DocumentContext {
   /** Where a refusal of the review this context answers (the named one's, else `review`) may go (sunna/queue#32), by the decide route's own check; null with no review */
   returns: ReviewReturns | null;
   review: QueueCard | null;
+  /** The caller's actions on the open review (sunna/queue#22, client#53), from the one check its decision runs; absent or null, the review controls show none and say so. */
+  review_actions?: QueueAction[] | null;
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
   tasks: QueueTaskRef[];
@@ -1258,6 +1260,29 @@ export interface ProfileEntry {
   sites: string[];
 }
 
+/** One action the caller may take (sunna/queue#22): enabled when the command would be accepted now; else every reason that holds, the questionable mark first, then an open question, then the state, each the refusal the command gives, in its words. An action the caller could never take there is absent. */
+export interface QueueAction {
+  /** On a step: take, finish, fail, block, skip, reopen, assign, hand_off, own_layer, attach_pr, approve, changes, declined, waive, unwaive, runs_back, withdraw_close. On a question: answer, route, withdraw, supersede. On the task: new_activity, wait, stop_waiting, labels, mark, mark_concern, mark_proceed, mark_revise, mark_drop, mark_refer, mark_withdraw, waive_all, unwaive_all, note, reset, reset_documents, drop, archive. */
+  action: string;
+  enabled: boolean;
+  /** It ends a listening step's listen (sunna#216). */
+  ends_listen: boolean;
+  /** The inputs the command needs: note, reason, assignee, artifact, answer, task, question, labels, outcome. */
+  needs: string[];
+  /** Stop waiting: the task it stops waiting on. */
+  on?: number | null;
+  reasons: ({ kind: string; site: string; words: string; })[];
+  /** The later steps it sends back to waiting (sunna#116, sunna#131), by id. */
+  returns: string[];
+}
+
+/** The caller's actions on one task (sunna/queue#22): the task's own, each step's by its id and each question's by its citation. */
+export interface QueueActions {
+  questions: Record<string, QueueAction[]>;
+  steps: Record<string, QueueAction[]>;
+  task: QueueAction[];
+}
+
 /** One activity of a task, as its row holds it, with whether its type is gated. */
 export interface QueueActivity {
   act_id: string;
@@ -1840,6 +1865,8 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
+  /** What the caller may do on the task, its steps and its questions (sunna/queue#22), each action from the one check its command runs; absent or null, the page shows no actions and says so (client#53). */
+  actions?: QueueActions | null;
   /** What the task's links carry (client#36): the caller's unread in its threads, and its open questions. */
   counts: { chat_unread: number; open_questions: number; };
   /** Each step whose artifact is a folder citation, by its act id: the folder's listing at its pin, path, title and bytes (A45). */
@@ -2158,7 +2185,7 @@ export interface ReviewEntry {
 export interface ReviewHold {
   artifact?: string | null;
   gated?: string[];
-  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'return_refused' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on';
+  kind: 'not_a_review' | 'not_yours' | 'no_such_activity' | 'artifact_mismatch' | 'task_closed' | 'awaiting_merge' | 'waived' | 'decided' | 'skipped' | 'blocked' | 'failed' | 'in_triage' | 'task_waits' | 'layer_to_open' | 'question_open' | 'no_artifact' | 'pr_required' | 'no_revision' | 'no_return' | 'return_refused' | 'waived_ahead' | 'gated' | 'not_waived' | 'marked' | 'moved_on' | 'owed_before' | 'refused' | 'not_here' | 'no_actions';
   layer?: number;
   /** the later activities that finished or were decided past it */
   moved?: string[];
@@ -2166,6 +2193,8 @@ export interface ReviewHold {
   outcome?: string;
   questions?: string[];
   reason?: string | null;
+  /** the refusal's site, when the hold is the one check's (sunna/queue#22): the same the action list and a refused press name */
+  site?: string;
   slot?: string;
   tasks?: number[];
   waits_on?: string[];

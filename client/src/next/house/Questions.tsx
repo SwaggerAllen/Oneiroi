@@ -4,6 +4,7 @@ import type { QueueQuestion } from '../../api/types';
 import { Field, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { lineageLines, type Names, questionLine } from './queueText';
+import { ConfirmButton } from './actions';
 
 type Member = { assignee: string; name: string; kind: string };
 
@@ -99,9 +100,7 @@ export function AnswerQuestion({
       <TextArea cite label="Your answer" value={answer} onChange={(e) => onAnswerChange(e.target.value)} />
       <p className={css.meta}>The decision, and the maintained documents it changes, or that it changes none. It goes onto the asking step's record, and the step may close on it.</p>
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={busy || !answer.trim()} onClick={() => onAnswer(answer.trim())}>
-          Answer
-        </button>
+        <ConfirmButton label="Answer" missing={answer.trim() ? null : 'answer'} saving={busy} onPress={() => onAnswer(answer.trim())} />
       </div>
       {onPass && witnesses.length > 0 && <PassQuestion witnesses={witnesses} busy={busy} onPass={onPass} />}
     </div>
@@ -131,17 +130,16 @@ function PassQuestion({ witnesses, busy, onPass }: { witnesses: Member[]; busy: 
       )}
       <TextArea cite label="Why it is his decision, and what you recommend" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
-        <button
-          type="button"
-          className={css.secondary}
-          disabled={busy || !note.trim()}
-          onClick={() => {
+        <ConfirmButton
+          primary={false}
+          label={`Pass to ${chosen.name}`}
+          missing={note.trim() ? null : 'note'}
+          saving={busy}
+          onPress={() => {
             onPass(chosen.assignee, note.trim());
             setNote('');
           }}
-        >
-          Pass to {chosen.name}
-        </button>
+        />
       </div>
     </div>
   );
@@ -210,20 +208,19 @@ export function AskQuestion({
       <Field label="Subject (a document's citation, optional)" value={subject} onChange={(e) => setSubject(e.target.value)} />
       <Field label="Discussion (a thread's citation, optional)" value={discussion} onChange={(e) => setDiscussion(e.target.value)} />
       <div className={css.row}>
-        <button
-          type="button"
-          className={css.secondary}
-          disabled={busy || !answerer || !decision.trim() || !lean.trim()}
-          onClick={() => {
+        <ConfirmButton
+          primary={false}
+          label={superseding ? 'Ask instead' : 'Ask'}
+          missing={!answerer ? 'answerer' : !decision.trim() ? 'decision' : !lean.trim() ? 'lean' : null}
+          saving={busy}
+          onPress={() => {
             onAsk({ answerer, decision: decision.trim(), lean: lean.trim(), ...(subject.trim() ? { subject: subject.trim() } : {}), ...(discussion.trim() ? { discussion: discussion.trim() } : {}) });
             setDecision('');
             setLean('');
             setSubject('');
             setDiscussion('');
           }}
-        >
-          {superseding ? 'Ask instead' : 'Ask'}
-        </button>
+        />
         {onCancel && (
           <button type="button" className={css.quiet} onClick={onCancel}>
             Cancel
@@ -242,9 +239,7 @@ export function WithdrawQuestion({ busy, onWithdraw }: { busy: boolean; onWithdr
       <TextArea cite label="Why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} />
       <p className={css.meta}>The lean stands as the decision on the record, the note saying so.</p>
       <div className={css.row}>
-        <button type="button" className={css.secondary} disabled={busy || !note.trim()} onClick={() => onWithdraw(note.trim())}>
-          Withdraw
-        </button>
+        <ConfirmButton primary={false} label="Withdraw" missing={note.trim() ? null : 'note'} saving={busy} onPress={() => onWithdraw(note.trim())} />
       </div>
     </div>
   );
@@ -261,17 +256,16 @@ export function NoteTask({ busy, onNote }: { busy: boolean; onNote: (note: strin
     <div className={css.column} aria-label="Note on the task">
       <TextArea cite label="A note on the task (it moves nothing)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
-        <button
-          type="button"
-          className={css.secondary}
-          disabled={busy || !note.trim()}
-          onClick={() => {
+        <ConfirmButton
+          primary={false}
+          label="Add the note"
+          missing={note.trim() ? null : 'note'}
+          saving={busy}
+          onPress={() => {
             onNote(note.trim());
             setNote('');
           }}
-        >
-          Add the note
-        </button>
+        />
       </div>
     </div>
   );

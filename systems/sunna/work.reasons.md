@@ -205,6 +205,8 @@ Nothing ran on the old queue any more: the one household had cut over, so retiri
 
 ## sunna#106
 A spent activity passed by silently looked, from the queue, like an activity that was fine and a line that had stopped: the reason lived on a settings page nobody opened, and the give-back with it. A block is what the queue already says when a step cannot go on, and it says why where the step is shown; the give-back belongs on the same screen, next to the step it frees. Blocking also lets the line go on to the next thing, where a held line stopped everything for one activity.
+Text until PR #489.
+
 
 ## sunna#109
 A stop is a person ending something; the record of it belongs where the work is read, and the decision to start again belongs to a person too. A rest that only a retired list could clear was a rest nothing could clear, so it is cleared by an act of its own, on the bell where the witness already looks. Who stopped stays off the house's record: her safe word is hers to use with no reason owed, and the house needs only to know the step stopped.
@@ -346,6 +348,13 @@ The witness wanted to ask a resident about her work on a task where she does it,
 ## #6
 A session's find is a find like any other, so it lands in triage and holds the session's own step. A session within its scope is planned work of hers, so it may decide triage there; it may not decide what its firing conversation filed, or firing a session would be a way round the second look. A fold writes the source, so the source must be in scope too. A session's scope is the list of objects it may write, frozen at fire; a fold writes the source's outcome and its owing step, so the source is a target, while the waits it moves and the batch an accept joins are consequences of deciding the task, not writes of their own. A frozen list naming tasks by number is what makes the scope checkable at the tool boundary.
 
+## #7
+
+A spent activity passed by silently looked, from the queue, like an activity that was fine and a line that had stopped: the reason lived on a settings page nobody opened, and the give-back with it. A block is what the queue already says when a step cannot go on, and it says why where the step is shown; the give-back belongs on the same screen, next to the step it frees. Blocking also lets the line go on to the next thing, where a held line stopped everything for one activity. A reopen starts the run count over (sunna#134), so a reopen of a step blocked for running out did what the give-back is for, and the resident who spent the runs could give them back to herself; refusing the reopen there leaves the give-back the only way, the witness's, as the cap intends. A move to its own layer did the same as that reopen, so it is held to the same rule. A skip followed by a reopen, work sent back to waiting by a move on earlier work, and a changed outcome are each a deliberate choice about the work, made where it shows, rather than the cap passed by; they are left open.
+
+## #8
+
+A give-back with nothing to give back records a decision that changed nothing, and a screen offering it says there is something to undo when there is not.
 ## #9
 
 A task with no backlog place has no line to start it, and starting steps by what they are would teach the scheduler the kinds of activity. Starting by who holds them keeps the scheduler blind to plugins.
