@@ -74,7 +74,13 @@ export const ATaskResetAsAResident: Story = { parameters: at('task/1', t56(resol
 export const Chat: Story = { parameters: at('chat') };
 export const ChatOneTask: Story = { parameters: at('chat?task=1') };
 export const ChatUnreadOnly: Story = { parameters: at('chat?unread=1') };
-export const ChatATaskThread: Story = { parameters: at('chat/threads/work-task-1') };
+const taskThreadPath = 'chat/threads/work-task-1';
+export const ChatATaskThread: Story = { parameters: at(taskThreadPath) };
+export const TaskHistoryNarrow: Story = { parameters: at(`${taskThreadPath}?task=1&events=1`, queueApi, 'narrow') };
+export const TaskHistoryPending: Story = { parameters: at(taskThreadPath, { ...queueApi, queueTask: PENDING, householdRead: PENDING }) };
+export const TaskHistoryMissing: Story = { parameters: at(taskThreadPath, { ...queueApi, queueTask: fail() }) };
+export const TaskThreadMissing: Story = { parameters: at(taskThreadPath, { ...queueApi, householdRead: fail() }) };
+export const TaskHistoryAndThreadMissing: Story = { parameters: at(taskThreadPath, { ...queueApi, queueTask: fail(), householdRead: fail() }) };
 // A round running in the task's thread (seshat/turns#2): the line over the composer, and the witness's stop.
 export const ChatATaskThreadRound: Story = { parameters: at('chat/threads/work-task-1', { ...queueApi, householdTaskRounds: taskThreadRound }) };
 export const ChatNarrow: Story = { parameters: at('chat', queueApi, 'narrow') };

@@ -1,3 +1,5 @@
+import { CopyCitation } from '../shell/CopyCitation';
+import { documentParts } from '../shell/copy';
 import { BookmarkRevocations } from './BookmarkRevocations';
 import { ProposeFromReach } from '../shell/picker/ProposePromotion';
 import { useSubject } from '../state/resident';
@@ -82,12 +84,27 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
     enabled: citation.kind === 'bookmark',
   });
 
+  // A pin cites the original path. Without one, a move opens the
+  // document at its present path and the follow supplies its commit.
+  const opens = followed.data?.opens;
+  const wholeThread = citation.kind === 'thread' && !citation.ref.includes('/');
+  const individualRow = opens?.kind === 'state' || ((opens?.kind === 'journal' || opens?.kind === 'scenes') && !!opens.ref);
+  const pin = citation.kind === 'thread' ? null : citation.pin ?? opens?.commit;
+  const parts = cited && citation.kind !== 'thread'
+    ? documentParts(citation.pin ? cited : path ?? cited)
+    : { kind: citation.kind, target: opens?.turn && opens.session ? `${opens.session}/${opens.turn}` : citation.ref };
   return (
     <>
       <div className={css.top}>
         <span className={css.path}>
           {citation.kind}/{citation.ref}
         </span>
+        {followed.data?.resolved && !wholeThread && !individualRow && (
+          <span>
+            {pin && <span className={css.path}>{citation.pin ? 'Cited at' : 'Showing'} {pin.slice(0, 12)} </span>}
+            <CopyCitation header scope={citation.slug} {...parts} pin={pin} />
+          </span>
+        )}
         <button type="button" className={css.close} aria-label="Close" onClick={onClose}>
           ×
         </button>

@@ -1,3 +1,5 @@
+import { CopyCitation } from '../shell/CopyCitation';
+import { documentParts } from '../shell/copy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type DocumentVersion } from '../../api/client';
@@ -27,6 +29,16 @@ export function History({ residentId, path, onBack }: { residentId: string; path
   const { name } = useSubject();
   const qc = useQueryClient();
   const versions = useQuery({ queryKey: recordsKey(residentId, 'versions', path), queryFn: () => api.versions(residentId, path) });
+  // The repository stores an outside file as Markdown even when the
+  // source is, for instance, a .ts file. Only its own key distinguishes
+  // that case from a source already named .ts.md.
+  const outside = path.startsWith('external/doc/');
+  const source = useQuery({
+    queryKey: recordsKey(residentId, 'doc', path, 'full'),
+    queryFn: () => api.documentRead(residentId, path),
+    enabled: outside,
+  });
+  const parts = outside && !source.data ? { kind: 'doc', target: null } : documentParts(path, source.data?.content);
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const current = versions.data?.current ?? null;
@@ -90,6 +102,7 @@ export function History({ residentId, path, onBack }: { residentId: string; path
                 </span>
                 <span className={css.meta}>{v.at ? new Date(v.at).toLocaleString() : v.committed_at ? new Date(v.committed_at).toLocaleString() : ''}</span>
               </button>
+              <CopyCitation history {...parts} pin={v.commit} />
               {v.note && <p className={css.note}>{v.note}</p>}
               {open === v.version && (
                 <div className={css.versionBody}>

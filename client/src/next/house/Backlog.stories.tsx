@@ -4,7 +4,7 @@ import { PENDING, fail } from '../../stories/mockApi';
 import type { QueueSortPreview } from '../../api/types';
 import { DependencySort } from './DependencySort';
 import { Backlog } from './Backlog';
-import { backlog, cards, overview, reviewEntries, waitingOverview } from './storyData';
+import { backlog, blockedOverview, cards, overview, reviewEntries, waitingOverview } from './storyData';
 
 // The backlog: the house's batches in order, for everyone or one person.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -24,6 +24,8 @@ export const Everyone: Story = { parameters };
 export const WaitingOnInput: Story = { args: { overview: waitingOverview }, parameters };
 /** Filtered to Waiting on input (client#61): the tasks the server says wait on someone. */
 export const FilteredToWaitingOnInput: Story = { args: { overview: { ...waitingOverview, tasks: [...waitingOverview.tasks.slice(0, 1), ...overview.tasks.slice(1)], waiting_on_input: { count: 1, tasks: [1] } }, status: 'input' }, parameters };
+/** Waits on other tasks on each card (client#90): a step going on, a review's approval held, a completion held with a stuck step beside it. */
+export const Blocked: Story = { args: { overview: blockedOverview }, parameters };
 export const Mine: Story = { args: { whose: 'witness:a1' }, parameters };
 export const NarrowedToLily: Story = { args: { whose: 'resident:r1' }, parameters };
 export const AsAResident: Story = { args: { overview: { ...overview, me: 'resident:r1' } }, parameters };
@@ -31,7 +33,7 @@ export const Empty: Story = { args: { cards: [] }, parameters: env({ subject: HO
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: PENDING } }) };
 export const Error: Story = { parameters: env({ subject: HOUSE, api: { queueBacklog: fail(500, 'The backlog could not be read.') } }) };
 export const Narrow: Story = { parameters: env({ subject: HOUSE, api, width: 'narrow' }) };
-// The viewer's one Review button on each card (client#182): on #1 its one submittable review; on #2 the first of two submittable, the held and merge-waiting entries giving none; on #3 its pull request's, to the page its activity page's Review it opens, the one before it waiting on a question.
+// The viewer's one Review button on each card (client#184): on #1 its one submittable review; on #2 the first of two submittable, the held and merge-waiting entries giving none; on #3 its pull request's, to the page its activity page's Review › opens, the one before it waiting on a question.
 export const WithReviews: Story = { parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };
 export const WithReviewsNarrow: Story = { parameters: env({ subject: HOUSE, width: 'narrow', api: { ...api, queueReviewEntries: reviewEntries } }) };
 export const WithReviewsNarrowedToLily: Story = { args: { whose: 'resident:r1' }, parameters: env({ subject: HOUSE, api: { ...api, queueReviewEntries: reviewEntries } }) };

@@ -1,27 +1,33 @@
+import { QueueCopy, SlotCopy } from './SpaceCopy';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { api } from '../../api/client';
-import { TaskClassification } from './Classification';
-import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage, QueueTaskWait } from '../../api/types';
+import { MarkBlocker, MarkMoves, LabelsForm, TaskClassification } from './Classification';
+import type { QueueAction, QueueActivity, QueueEditEntry, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { PluginFacts, StepSettings, TaskGates } from './Gates';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, PR_SPELLINGS, prStored, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
-import { OwnLayerMove, ReopenFinished } from './OwnLayer';
-import { AttachPr, MergeWaiting } from './AttachPr';
-import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
+import { actName, historyLine, removedBy, showsRangeDiff, runNowLine, runsHolding, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, nameOf, since, rearranged, TYPES, type DrawnLayer, type Names, askerWords, decisionWords, historyOfQuestion, isQuestionCitation, leanWords, lineageLines, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
+import { MergeWaiting } from './AttachPr';
+import { AnswerQuestion, AskQuestion, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { mayStopWaiting, WaitBanner } from './WaitBanner';
 import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
 import { surfaceAdditionLabel, surfaceAdditionNames } from '../state/surfaceAdditions';
+import { ActionButton, ConfirmButton, MoveConsequences, Reasons, Sheet } from './actions';
+import { actionOf, firstMissing, hasNowAction, NO_ACTIONS, questionList, reasonLines, stepList, taskList, useOpenAction } from './actionList';
+import { HolderOptions, NowBlock, NowPanel } from './NowBlock';
+import { LayerList } from './TaskLayers';
 
+export { HolderOptions } from './NowBlock';
 
 // A question is no activity (sunna#197): any question row an older server sends is kept out of the layers, and its questions come from `questions`.
 const asRead = (p: QueueTaskPage): QueueTaskPage => ({ ...p, layers: workLayers(p.layers), questions: p.questions ?? [] });
@@ -99,105 +105,88 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
 }
 
 /**
- * A task's page (the queue mocks' Task): its documents first (each with
- * its role, an empty slot "not yet", and Add a document), then its
- * layers drawn, where it came from, and New activity; what waits on it,
- * its history, and Drop.
+ * A task's page, in the mock's order (client#85): the header with its
+ * links (History among them on a house task), the blockers, what is open
+ * now, the layers as a compact list, the task's controls, then everything
+ * else it carries (the questions beside its steps, merge facts, what
+ * waits on it, coder facts), on a house task the card with the note and
+ * live runs, on a succession's its History card, its resets, Reset, Drop
+ * and Archive. Every action on it is the server's list's (client#53). On
+ * load focus lands on the Now panel's heading when the viewer has an
+ * action there, else on the title.
  */
 export function TaskPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
-  const { key: QUEUE, api: qa, space } = useQueueSpace();
+  const { space } = useQueueSpace();
   const nav = useWorkNav();
   const page = useTaskPage(number);
-  const act = useAct();
-  const [note, setNote] = useDraft(draftKey('work', 'task', number, 'note'));
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const nowRef = useRef<HTMLHeadingElement>(null);
+  const focused = useRef<number | null>(null);
+  useEffect(() => {
+    if (!page.data || focused.current === number) return;
+    focused.current = number;
+    (hasNowAction(page.data) ? nowRef.current : titleRef.current)?.focus();
+  }, [page.data, number]);
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
-  const { task, layers, waits_on: waitsOn, waiting_tasks: waitingTasks, history }: QueueTaskPage = page.data;
-  const mine = task.owner === overview.me || overview.me.startsWith('witness:');
-  // A task a schedule opened has no backlog place (sunna/work#9): read from what opened it, never from its project or its steps (sunna/checkins#9).
-  const openedBy = task.schedule;
-  const scheduled = openedBy !== null;
-  const mayEdit = task.status === 'open' && mine;
-  const mayArchive = mine && !task.archived_at;
-  // The reset buttons (sunna#205, #206): a witness's alone, on the house's queue, while the task is open.
-  const mayReset = !scheduled && task.status === 'open' && overview.me.startsWith('witness:') && space.kind === 'house';
-  const merge = page.data.merge ?? null;
+  const p: QueueTaskPage = page.data;
+  const { task, layers, waiting_tasks: waitingTasks, history } = p;
+  const list = taskList(p);
+  const merge = p.merge ?? null;
+  const byStep = questionsByStep(layers, p.questions);
+  // The open layer's steps say their merge wait and coder facts in their Now blocks; the rest are said here.
+  const elsewhere = layers.filter((_, i) => task.status !== 'open' || i !== task.open_layer).flat();
+  const awaiting = elsewhere.filter((a) => a.awaiting_merge);
+  const coder = elsewhere.filter(hasCoderFacts);
+  const below = byStep.length > 0 || !!merge || waitingTasks.length > 0 || awaiting.length > 0 || coder.length > 0;
+  const running = layers.flat().filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'));
+  // A house queue task's history is read in its thread (client#85); a succession's keeps its card.
+  const house = space.kind === 'house';
   return (
     <>
       <WorkBack parent="" />
-      <span className={w.meta}>
-        #{task.number} · {task.project}
-        {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
-      </span>
-      <h1 className={w.pageTitle}>{task.title}</h1>
-      {!scheduled && <TaskClassification key={number} page={page.data} overview={overview} names={names} />}
-      {scheduled && history.filter((line) => line.what === 'check-in start' && line.note?.includes('end unrecorded')).map((line) => (
-        <p key={line.act_id} className={css.text}>{line.note}</p>
-      ))}
-      {/* What happened to it, each note from its own event (sunna#147). */}
-      {task.closed && <p className={css.text}>{task.closed}</p>}
-      <p className={css.text}>{task.outcome}</p>
-      <p className={css.meta}>
-        Owner {nameOf(names, task.owner)} · {fromLine(task)}
-        {/* The version it was opened from or reset onto (sunna#90, #205). */}
-        {task.template && task.template_version != null ? `, version ${task.template_version}` : ''}
-      </p>
-      {openedBy && <ScheduleLine task={task} />}
-      <Lineage page={page.data} />
-      <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit && !scheduled} />
-      <TaskLinks number={task.number} counts={page.data.counts} />
-      {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
-      {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
-        <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
-      )}
-      {task.status === 'open' && <TaskGates number={task.number} page={page.data} names={names} overview={overview} />}
+      <TaskHeader page={p} names={names} overview={overview} titleRef={titleRef} />
+      <Blockers page={p} names={names} overview={overview} />
+      <NowPanel page={p} names={names} overview={overview} headingRef={nowRef} />
+      {task.status === 'open' && <TaskGates number={task.number} page={p} names={names} overview={overview} />}
       <section className={css.card} aria-label="Layers">
-        <div className={w.top}>
-          <h2 className={css.heading}>Layers</h2>
-          {mayEdit && !scheduled && (
-            <button type="button" className={css.secondary} onClick={() => nav(workPath.newActivity(task.number))}>
-              New activity
-            </button>
+        <h2 className={css.heading}>Layers</h2>
+        <LayerList layers={layers} open={task.status === 'open' ? task.open_layer : null} names={names} onOpen={(id) => nav(workPath.activity(task.number, id))} />
+      </section>
+      <TaskControls page={p} overview={overview} noteElsewhere={house} />
+      {below && (
+        <section className={css.card} aria-label="Beside the steps">
+          {/* Questions beside their asking steps, by citation, never as rows in the layers (sunna#197); a removed step's kept under its id. */}
+          {byStep.map((g) => {
+            const step = layers.flat().find((a) => a.act_id === g.step);
+            return (
+              <QuestionsBeside
+                key={g.step}
+                questions={g.questions}
+                names={names}
+                removed={g.removed}
+                title={`Questions beside ${g.step}${step ? ` · ${actName(step)}` : ''}`}
+                href={(q) => questionHref(task.number, q)}
+              />
+            );
+          })}
+          {/* The latest return, refusal or re-run beside resolve-conflicts, the bounce count and an escalation (sunna#201 to #204). */}
+          {merge && <MergeFacts merge={merge} layers={layers} questions={p.questions} task={task.number} />}
+          {waitingTasks.length > 0 && (
+            <p className={css.meta}>
+              Tasks waiting on this: {waitingTasks.map((t) => `#${t.number} ${t.title}${t.reason ? ` (${t.reason})` : ''}`).join('; ')}
+            </p>
           )}
-        </div>
-        <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
-        {/* Questions beside their asking steps, by citation, never as rows in the layers (sunna#197); a removed step's kept under its id. */}
-        {questionsByStep(layers, page.data.questions).map((g) => {
-          const step = layers.flat().find((a) => a.act_id === g.step);
-          return (
-            <QuestionsBeside
-              key={g.step}
-              questions={g.questions}
-              names={names}
-              removed={g.removed}
-              title={`Questions beside ${g.step}${step ? ` · ${actName(step)}` : ''}`}
-              href={(q) => questionHref(task.number, q)}
-            />
-          );
-        })}
-        {/* The latest return, refusal or re-run beside resolve-conflicts, the bounce count and an escalation (sunna#201 to #204). */}
-        {merge && <MergeFacts merge={merge} layers={layers} questions={page.data.questions} task={task.number} />}
-        {waitingTasks.length > 0 && (
-          <p className={css.meta}>
-            Tasks waiting on this: {waitingTasks.map((t) => `#${t.number} ${t.title}${t.reason ? ` (${t.reason})` : ''}`).join('; ')}
-          </p>
-        )}
-        {/* An approved merge's review waiting (sunna#118, #140), said here, with the attach when it can't see what it waits for. */}
-        {layers
-          .flat()
-          .filter((a) => a.awaiting_merge)
-          .map((a) => (
+          {/* An approved merge's review waiting (sunna#118, #140), said here, with the attach when the list offers it. */}
+          {awaiting.map((a) => (
             <div key={a.act_id} aria-label={`${actName(a)} waiting on its merge`}>
               <span className={w.meta}>
                 {a.act_id} · {actName(a)}
               </span>
-              <MergeWaiting task={task.number} a={a} names={names} />
+              <MergeWaiting task={task.number} a={a} names={names} attach={!!actionOf(stepList(p, a.act_id), 'attach_pr')?.enabled} />
             </div>
           ))}
-        {/* Each step's coder facts (sunna#218, #219): where its handoff stands, a limit's block by its source turn, and each delegated run. */}
-        {layers
-          .flat()
-          .filter(hasCoderFacts)
-          .map((a) => (
+          {/* Each step's coder facts (sunna#218, #219): where its handoff stands, a limit's block by its source turn, and each delegated run. */}
+          {coder.map((a) => (
             <div key={`coder-${a.act_id}`} aria-label={`${actName(a)}: her coder`}>
               <span className={w.meta}>
                 {a.act_id} · {actName(a)}
@@ -205,54 +194,339 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
               <CoderStep a={a} />
             </div>
           ))}
-      </section>
-      <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
-        <summary className={css.heading}>History · {history.length}</summary>
-        <History rows={history} names={names} />
-        {/* A note-only move (sunna#159): the owner's or a witness's, moving nothing. */}
-        {mayEdit && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task.number, n).then(() => `Noted on task #${task.number}.`), QUEUE)} />}
-        {layers
-          .flat()
-          .filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'))
-          .map((a) => (
+        </section>
+      )}
+      {house ? (
+        <NoteAndRuns page={p} running={running} names={names} />
+      ) : (
+        <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
+          <summary className={css.heading}>History · {history.length}</summary>
+          <History rows={history} names={names} />
+          {running.map((a) => (
             <RunNow key={a.act_id} a={a} names={names} />
           ))}
-      </details>
-      <Resets resets={page.data.resets ?? []} names={names} />
-      {mayReset && <ResetTask task={task.number} own={task.template} templates={overview.templates} />}
-      {mayArchive && (!scheduled || mayEdit) && (
-        <div className={css.row}>
-          <Field label={scheduled ? 'Why it is dropped' : mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
-          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => (setNote(''), `Task #${task.number} dropped.`)), QUEUE)} />}
-          {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
-          {!scheduled && <Confirm
-            label="Archive"
-            confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
-            disabled={act.busy || !note.trim()}
-            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => (setNote(''), `Task #${task.number} archived.`)), QUEUE)}
-          />}
-        </div>
+        </details>
       )}
-      <Said said={act.said} />
+      <Resets resets={p.resets ?? []} names={names} />
+      {(actionOf(list, 'reset') || actionOf(list, 'reset_documents')) && <ResetTask task={task.number} own={task.template} templates={overview.templates} reset={actionOf(list, 'reset')} resetDocuments={actionOf(list, 'reset_documents')} />}
+      <DropArchive page={p} />
     </>
   );
 }
 
 /**
- * The task's three links (client#36), each opening its Work tab filtered
+ * The task's header (client#85): number, project and status; the title;
+ * the owner; labels and priority; the outcome clamped to two lines with
+ * Show more, which holds the lineage and template lines; the closed note
+ * or a check-in's start notes; and the links row.
+ */
+function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; names: Names; overview: QueueOverview; titleRef: Ref<HTMLHeadingElement> }) {
+  const { task, history } = page;
+  const { space } = useQueueSpace();
+  const [more, setMore] = useState(false);
+  // A task a schedule opened has no backlog place (sunna/work#9): read from what opened it, never from its project or its steps (sunna/checkins#9).
+  const scheduled = task.schedule != null;
+  const lineage = lineageLines(page);
+  return (
+    <header className={css.column} aria-label="The task">
+      <span className={w.meta}>
+        #{task.number} · {task.project} · {task.archived_at ? 'archived' : task.status}
+      </span>
+      <h1 className={w.pageTitle} ref={titleRef} tabIndex={-1}>
+        {task.title}
+      </h1>
+      <QueueCopy header kind="task" target={task.number} />
+      <span className={css.meta}>Owner {nameOf(names, task.owner)}</span>
+      {task.schedule && <ScheduleLine task={task} />}
+      {!scheduled && <TaskClassification key={task.number} page={page} overview={overview} names={names} />}
+      <p className={more ? css.text : `${css.text} ${w.clamped}`}>{task.outcome}</p>
+      <div>
+        <button type="button" className={css.linkButton} aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? 'Show less' : 'Show more'}
+        </button>
+      </div>
+      {more && (
+        <div className={css.column} aria-label="Lineage">
+          {lineage.map((l) => (
+            <p key={l} className={css.meta}>
+              {l}
+            </p>
+          ))}
+          <p className={css.meta}>
+            {fromLine(task)}
+            {/* The version it was opened from or reset onto (sunna#90, #205). */}
+            {task.template && task.template_version != null ? `, version ${task.template_version}` : ''}
+          </p>
+        </div>
+      )}
+      {/* What happened to it, each note from its own event (sunna#147). */}
+      {task.closed && <p className={css.text}>{task.closed}</p>}
+      {scheduled &&
+        history
+          .filter((line) => line.what === 'check-in start' && line.note?.includes('end unrecorded'))
+          .map((line, i) => (
+            <p key={`${line.act_id}-${i}`} className={css.text}>
+              {line.note}
+            </p>
+          ))}
+      <TaskLinks thread={space.kind === 'house' ? page.thread : undefined} number={task.number} counts={page.counts} />
+    </header>
+  );
+}
+
+/**
+ * The blockers (client#85): the questionable mark first, with its answer
+ * moves for whoever the list allows, then a line for each task it waits
+ * on with its reason, Stop waiting on each the list offers, opening its
+ * own reason field.
+ */
+function Blockers({ page, names, overview }: { page: QueueTaskPage; names: Names; overview: QueueOverview }) {
+  const { task, waits_on: waitsOn } = page;
+  if (!task.mark && waitsOn.length === 0 && !task.blocked) return null;
+  return (
+    <section className={css.card} aria-label="Blockers">
+      <h2 className={css.heading}>Blockers</h2>
+      <MarkBlocker page={page} overview={overview} names={names} />
+      {/* What its waits are doing (client#90), between the mark and the waits it names; Stop waiting stays on each wait's line. */}
+      <WaitBanner task={task} />
+      {waitsOn.map((t) => (
+        <WaitLine key={t.number} task={task.number} t={t} stop={actionOf(taskList(page), 'stop_waiting', t.number)} />
+      ))}
+    </section>
+  );
+}
+
+/** One task it waits on (sunna#144): the line, and Stop waiting with its own reason field when the list offers it. */
+function WaitLine({ task, t, stop }: { task: number; t: QueueTaskWait; stop?: QueueAction }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useDraft(draftKey('work', 'task', task, 'unwait', t.number));
+  const prefix = `unwait-${task}-${t.number}`;
+  const reasons = reasonLines(prefix, stop ? [stop] : []);
+  return (
+    <div className={css.column} aria-label={`Waits on task #${t.number}`}>
+      <div className={w.moveRow}>
+        <span className={css.text}>
+          Waits on task #{t.number} {t.title}
+          {t.reason ? `: ${t.reason}` : ''}
+        </span>
+        {stop && <ActionButton a={stop} label="Stop waiting" describedBy={reasons.of(stop)} expanded={open} onPress={() => setOpen(!open)} />}
+      </div>
+      <Reasons lines={reasons.lines} />
+      {stop?.enabled && open && (
+        <div className={css.column}>
+          <TextArea cite label="Why it no longer waits" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <MoveConsequences a={stop} />
+          <div className={w.moveRow}>
+            <ConfirmButton
+              label="Stop waiting"
+              saving={act.busy}
+              missing={firstMissing(stop.needs, { note: reason, reason })}
+              onPress={() => void act.run(() => qa.queueTaskUnwait(task, t.number, reason.trim()).then(() => (setReason(''), setOpen(false), `Task #${task} no longer waits on task #${t.number}.`)), QUEUE)}
+            />
+            <button type="button" className={css.quiet} onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      <Said said={act.said} />
+    </div>
+  );
+}
+
+/** The controls row's actions, in its order, with their words (client#85). */
+const CONTROLS: [action: string, label: string][] = [
+  ['new_activity', 'New activity'],
+  ['wait', 'Waits…'],
+  ['labels', 'Labels…'],
+  ['mark', 'Mark questionable'],
+  ['waive_all', 'Waive all my reviews'],
+  ['unwaive_all', 'Unwaive all my reviews'],
+  ['note', 'Note…'],
+];
+
+/**
+ * The controls row (client#85): New activity, Waits…, Labels…, Mark
+ * questionable, Waive all my reviews or Unwaive all my reviews, Note…,
+ * each only as the list allows, forms opening in a sheet; a press's
+ * result shows under the row. On a house task Note… is not here: it is
+ * offered once, in the card under the layers.
+ */
+function TaskControls({ page, overview, noteElsewhere }: { page: QueueTaskPage; overview: QueueOverview; noteElsewhere: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const nav = useWorkNav();
+  const act = useAct();
+  const sheet = useOpenAction();
+  const [pressing, setPressing] = useState<string | null>(null);
+  const list = taskList(page);
+  const task = page.task.number;
+  if (!list)
+    return (
+      <section className={css.card} aria-label="Controls">
+        <p className={css.note}>{NO_ACTIONS}</p>
+      </section>
+    );
+  const shown = CONTROLS.filter(([name]) => !(noteElsewhere && name === 'note')).flatMap(([name, label]) => list.filter((x) => x.action === name).map((x) => ({ x, label })));
+  if (shown.length === 0) return null;
+  const reasons = reasonLines(`controls-${task}`, shown.map((s) => s.x));
+  const direct = (name: string, work: () => Promise<string>) => {
+    setPressing(name);
+    void act.run(work, QUEUE).finally(() => setPressing(null));
+  };
+  const press = (x: QueueAction) => {
+    if (x.action === 'new_activity') return nav(workPath.newActivity(task));
+    if (x.action === 'waive_all') return direct(x.action, () => qa.queueStandWaiver(task).then(() => 'Your reviews on this task are waived, now and as each becomes ready.'));
+    if (x.action === 'unwaive_all')
+      return direct(x.action, () => qa.queueWithdrawWaiver(task).then(() => 'Your later reviews on this task are no longer waived; those already waived stay waived, each unwaived on its own page.'));
+    sheet.toggle(x.action);
+  };
+  const opened = shown.find((s) => s.x.action === sheet.open && s.x.enabled);
+  return (
+    <section className={css.card} aria-label="Controls">
+      <div className={w.moveRow}>
+        {shown.map(({ x, label }) => (
+          <ActionButton key={x.action} a={x} label={label} describedBy={reasons.of(x)} saving={act.busy && pressing === x.action} expanded={['wait', 'labels', 'mark', 'note'].includes(x.action) ? sheet.open === x.action : undefined} onPress={() => press(x)} />
+        ))}
+      </div>
+      <Reasons lines={reasons.lines} />
+      {opened && (
+        <Sheet label={opened.label.replace('…', '')} onClose={sheet.close}>
+          {opened.x.action === 'wait' && <WaitForm page={page} overview={overview} a={opened.x} onDone={sheet.close} />}
+          {opened.x.action === 'labels' && <LabelsForm page={page} overview={overview} />}
+          {opened.x.action === 'mark' && <MarkMoves page={page} overview={overview} only={['mark']} onDone={sheet.close} />}
+          {opened.x.action === 'note' && (
+            /* A note-only move (sunna#159): moving nothing. */
+            <NoteTask busy={act.busy} onNote={(n) => direct('note', () => qa.queueNote(task, n).then(() => (sheet.close(), `Noted on task #${task}.`)))} />
+          )}
+        </Sheet>
+      )}
+      <Said said={act.said} />
+    </section>
+  );
+}
+
+/**
+ * A house task's note and live runs (client#85), in one small card
+ * under the layers where its History card was: the note-only move
+ * (sunna#159) as the list offers it, held with its reasons when
+ * disabled, and each active resident step's live run lines. The note is
+ * never in the thread's composer.
+ */
+function NoteAndRuns({ page, running, names }: { page: QueueTaskPage; running: QueueActivity[]; names: Names }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const task = page.task.number;
+  const note = actionOf(taskList(page), 'note');
+  if (!note && running.length === 0) return null;
+  const reasons = reasonLines(`note-${task}`, note ? [note] : []);
+  return (
+    <section className={css.card} aria-label="Task note and live runs">
+      {note?.enabled && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task, n).then(() => `Noted on task #${task}.`), QUEUE)} />}
+      {note && !note.enabled && (
+        <>
+          <div className={w.moveRow}>
+            <ActionButton a={note} label="Note…" describedBy={reasons.of(note)} onPress={() => {}} />
+          </div>
+          <Reasons lines={reasons.lines} />
+        </>
+      )}
+      <Said said={act.said} />
+      {running.map((a) => (
+        <RunNow key={a.act_id} a={a} names={names} />
+      ))}
+    </section>
+  );
+}
+
+/** Waits… (sunna#144): today's add-wait form, in a sheet. */
+function WaitForm({ page, overview, a, onDone }: { page: QueueTaskPage; overview: QueueOverview; a: QueueAction; onDone: () => void }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const task = page.task.number;
+  const [on, setOn] = useDraft(draftKey('work', 'task', task, 'waits-on'));
+  const [reason, setReason] = useDraft(draftKey('work', 'task', task, 'wait-reason'));
+  const choices = overview.tasks.filter((t) => t.number !== task && t.status === 'open' && !page.waits_on.some((x) => x.number === t.number));
+  return (
+    <div className={css.column}>
+      <Select label="Wait on task" value={on} onChange={setOn}>
+        <option value="">Choose a task</option>
+        {choices.map((t) => (
+          <option key={t.number} value={String(t.number)}>
+            #{t.number} {t.title}
+          </option>
+        ))}
+      </Select>
+      <TextArea cite label="Why it waits" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <MoveConsequences a={a} />
+      <div className={w.moveRow}>
+        <ConfirmButton
+          label="Wait on it"
+          saving={act.busy}
+          missing={firstMissing(['task', ...a.needs], { task: on, reason, note: reason })}
+          onPress={() => void act.run(() => qa.queueTaskWait(task, Number(on), reason.trim()).then(() => (setOn(''), setReason(''), onDone(), `Task #${task} waits on task #${on}.`)), QUEUE)}
+        />
+      </div>
+      <Said said={act.said} />
+    </div>
+  );
+}
+
+/** Drop and Archive, last (sunna#120): each for whoever the list allows, with the reason both take. */
+function DropArchive({ page }: { page: QueueTaskPage }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const { task } = page;
+  const [note, setNote] = useDraft(draftKey('work', 'task', task.number, 'note'));
+  const list = taskList(page);
+  const drop = actionOf(list, 'drop');
+  const archive = actionOf(list, 'archive');
+  if (!drop && !archive) return null;
+  const reasons = reasonLines(`close-${task.number}`, [drop, archive].filter((x): x is QueueAction => !!x));
+  const missing = (x: QueueAction) => firstMissing(x.needs, { note, reason: note });
+  const confirm = (x: QueueAction, label: string, words: string, work: () => Promise<string>) =>
+    x.enabled ? (
+      <Confirm label={missing(x) ? `${label}: say why first` : act.busy ? 'Saving…' : label} confirm={words} disabled={act.busy || !!missing(x)} onConfirm={() => void act.run(work, QUEUE)} />
+    ) : (
+      <ActionButton a={x} label={label} quiet describedBy={reasons.of(x)} onPress={() => {}} />
+    );
+  return (
+    <section className={css.card} aria-label="Drop or archive">
+      <Field label={drop && archive ? 'Why it is dropped or archived' : drop ? 'Why it is dropped' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className={w.moveRow}>
+        {drop && confirm(drop, 'Drop the task', 'Drop it? What waits on it is released.', () => qa.queueDrop(task.number, note).then(() => (setNote(''), `Task #${task.number} dropped.`)))}
+        {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
+        {archive &&
+          confirm(
+            archive,
+            'Archive',
+            task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.',
+            () => qa.queueArchive(task.number, note).then(() => (setNote(''), `Task #${task.number} archived.`)),
+          )}
+      </div>
+      <Reasons lines={reasons.lines} />
+      <Said said={act.said} />
+    </section>
+  );
+}
+
+/**
+ * The task's links (client#85), each opening its Work tab filtered
  * to the task: Chat with the viewer's unread in the task's threads,
  * Questions with its open questions, Records plain. Records replaces the
  * Documents card, its moves there (client#35).
  */
-export function TaskLinks({ number, counts }: { number: number; counts?: { chat_unread: number; open_questions: number } }) {
+export function TaskLinks({ number, counts, thread }: { number: number; thread?: string; counts?: { chat_unread: number; open_questions: number } }) {
   const nav = useWorkNav();
   const links = [
     { label: 'Chat', path: workPath.chat(null, { task: number }), count: counts?.chat_unread ? `${counts.chat_unread} unread` : null },
     { label: 'Questions', path: workPath.questions({ task: number }), count: counts?.open_questions ? `${counts.open_questions} open` : null },
     { label: 'Records', path: workPath.records({ task: number }), count: null },
   ];
+  if (thread) links.push({ label: 'History', path: workPath.chat(thread, { task: number, events: 1 }), count: null });
   return (
-    <nav className={w.chips} aria-label="The task in Work">
+    <nav className={w.linksRow} aria-label="The task in Work">
       {links.map((l) => (
         <a
           key={l.label}
@@ -284,21 +558,6 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
   );
 }
 
-/** Everyone an activity can be held by (holderChoices): an implement only by an attached coder (sunna#117). The holder it has now stays listed. */
-export function HolderOptions({ overview, names, type, current }: { overview: QueueOverview; names: Names; type?: string; current?: string }) {
-  const choices = holderChoices(overview.members, type);
-  const kept = current && !choices.some((c) => c.value === current) ? [{ value: current, label: nameOf(names, current) }] : [];
-  return (
-    <>
-      {[...kept, ...choices].map((c) => (
-        <option key={c.value} value={c.value}>
-          {c.label}
-        </option>
-      ))}
-    </>
-  );
-}
-
 type Fields = { type: string; assignee: string; artifact: string; destination: string; action: string; optional: boolean; throwback: string; layer: number; surfaceAdditions: string };
 
 const fieldsOf = (a: QueueActivity, layer: number): Fields => ({
@@ -316,17 +575,15 @@ const fieldsOf = (a: QueueActivity, layer: number): Fields => ({
 const blank = (open: number): Fields => ({ type: '', assignee: '', artifact: '', destination: '', action: '', optional: false, throwback: '', layer: open, surfaceAdditions: '' });
 
 /**
- * One activity (the queue mocks' Activity): where it stands and the
- * moves it allows (a review held by you opens on its document: Review
- * it), then what it is, edited while it is pending and saved through the
- * task's layer edit (sunna#85) with the rest of the task as it stands.
- * Its name is the template's and is not changed here.
+ * One activity (the queue mocks' Activity): where it stands, with the
+ * same Now block the task's page shows, from the same list (client#85,
+ * client#53), then what it is, edited while it is pending and saved
+ * through the task's layer edit (sunna#85) with the rest of the task as
+ * it stands, for whoever the list lets add activities. Its name is the
+ * template's and is not changed here.
  */
 export function ActivityPage({ number, actId, names, overview }: { number: number; actId: string; names: Names; overview: QueueOverview }) {
-  const nav = useWorkNav();
   const page = useTaskPage(number);
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const ask = useAct();
   // The moves' line lives here, so a move refused on a step a reset removed stays said once the page reads it gone (sunna#206).
   const moving = useAct();
   // A suggested review's link opens the gate sheet here (sunna/queue#29).
@@ -341,12 +598,10 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   // A question's own page, by its citation or an old question activity's id (sunna#197).
   if (!a || isQuestionCitation(actId)) return <QuestionPage number={number} id={actId} page={page.data} names={names} overview={overview} />;
   const beside = questionsBeside(questions, a.act_id);
-  const held = openQuestionsOn(questions, a.act_id);
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
-  // Still waiting, under her standing waiver on the task (sunna#184): waived when it becomes ready.
-  const waivedAhead = a.type === 'review' && a.view === 'waiting' && !a.waived_by && (page.data.waivers ?? []).includes(a.assignee);
-  const mayEdit = task.status === 'open' && (task.owner === overview.me || overview.me.startsWith('witness:'));
+  // The layer edit is the list's: whoever it lets add an activity edits one (client#53).
+  const mayEdit = !!actionOf(taskList(page.data), 'new_activity')?.enabled;
   return (
     <>
       <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
@@ -357,71 +612,38 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {glyph(a.type)} {a.type}
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
+      <QueueCopy header kind="step" target={a.act_id} />
+      {/* The task's waits, the same banner as its page and its card (client#90), Stop waiting on the task's page. */}
+      <WaitBanner task={task} stopWaiting={mayStopWaiting(task, overview.me)} />
+      {a.artifact && isPrCitation(a.artifact) && (
+        <div className={css.row}>
+          <span className={w.meta}>{a.artifact}</span>
+          <SlotCopy target={a.artifact_target} />
+        </div>
+      )}
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {a.view === 'ready' && mine ? 'Ready for you' : `${a.view[0].toUpperCase()}${a.view.slice(1)}`}
-          <span className={css.meta}> · {nameOf(names, a.assignee)}{a.ready_at && live ? ` · ready ${since(a.ready_at)} ago` : ''}</span>
+          <span className={css.meta}>
+            {' '}
+            · {nameOf(names, a.assignee)}
+            {a.ready_at && live ? ` · ready ${since(a.ready_at)} ago` : ''}
+          </span>
         </p>
-        {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
-        {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
+        <NowBlock page={page.data} a={a} names={names} overview={overview} head={false} openStep={false} act={moving} />
         {/* Its plugin, and what the plugin suggests as advice (sunna/queue#27, #29). */}
         <PluginFacts a={a} onGates={task.status === 'open' ? () => setGates(true) : undefined} />
-        {a.surface_additions?.length ? <p className={css.note}>{activityAdditions(a.surface_additions, a.surface_additions_by)}</p> : null}
-        {/* Its binding to her coder's conversation, a limit's block and its delegated runs (sunna#218, #219). */}
-        <CoderStep a={a} />
-        {/* Its close waits on its own open questions (sunna#197): Finish, Skip, Promote and decisions are held, naming each. */}
-        {heldByQuestions(held, names) && <p className={css.refused}>{heldByQuestions(held, names)}</p>}
-        {a.type === 'review' && a.artifact && !a.artifact.startsWith('slot:') && (
-          <p className={css.note}>
-            Approving authorizes {a.artifact}
-            {pin(a.approved_pin ?? a.pin)}
-            {a.action ? ` for ${a.action}` : ''}
-            {a.destination ? ` to ${a.destination}` : ''}. {a.awaiting_merge ? (isPrCitation(a.artifact) ? (a.waived_by ? 'Waived: it is done when the pull request merges.' : 'Approved: it is done when the pull request merges at that revision.') : '') : a.action === 'merge' ? 'Approving waits for the merge on GitHub, and is done when it merges at the revision approved.' : 'If it changes after you approve, this opens again.'}
-          </p>
-        )}
-        {/* A waiver approves nothing (sunna#180): said as a waiver, apart from the merge it may wait on. */}
-        {waivedLine(a, names) && !a.awaiting_merge && <p className={css.note}>{waivedLine(a, names)}.</p>}
-        {a.awaiting_merge && a.waived_from && <p className={css.note}>{waivedLine(a, names)}.</p>}
-        <MergeWaiting task={number} a={a} names={names} />
-        {/* Why the platform has not merged its pull request yet (sunna#182). */}
-        {mergeGate(a) && <p className={css.note}>{mergeGate(a)}</p>}
-        {/* A merge's review that names no pull request is refused an approval (sunna#140): said before anyone tries. */}
-        {!a.awaiting_merge && wantsPr(a) && <p className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR (More moves).</p>}
-        {(a.reason || a.note) && <p className={css.meta}>{a.reason ?? a.note}</p>}
-        {a.type === 'review' && live && mine && a.artifact && !a.artifact.startsWith('slot:') && (
-          <div>
-            <button type="button" className={css.primary} onClick={() => nav(workPath.reviewIt(a.artifact as string, a.act_id))}>
-              Review it
-            </button>
-          </div>
-        )}
-        {/* Her own review, waived from here, ahead too, and taken back (sunna#180, #181, #184); approving stays on its document's screen. */}
-        {a.type === 'review' && mine && task.status === 'open' && (a.waived_by || waivedAhead) ? (
-          <UnwaiveReview task={number} a={a} ahead={waivedAhead} />
-        ) : (
-          a.type === 'review' && mine && task.status === 'open' && (live || a.view === 'waiting') && !a.awaiting_merge && !a.approved_pin && <WaiveReview task={number} a={a} ahead={a.view === 'waiting'} held={held.length > 0} />
-        )}
         {/* Resolve-conflicts shows the merge pass's latest beside it (sunna#204). */}
         {a.type === 'resolve-conflicts' && merge && <MergeFacts merge={merge} layers={layers} questions={questions} task={number} all={false} />}
-        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} held={held.length > 0} act={moving} />
       </section>
       <StepSettings a={a} />
       {gates && <TaskGates number={number} page={page.data} names={names} overview={overview} startOpen />}
       {/* After a return, the as-built and PR reviews judge by the resolution range-diff (sunna#202). */}
       {merge?.range_diff && showsRangeDiff(layers, a) && <RangeDiff diff={merge.range_diff} />}
-      {/* Questions beside it, by citation, and asking one (sunna#197). */}
-      {(beside.length > 0 || mayAsk(a, task, overview.me)) && (
+      {/* Questions beside it, by citation (sunna#197); asking one is the list's, in the block above. */}
+      {beside.length > 0 && (
         <section className={css.card} aria-label="Questions">
           <QuestionsBeside questions={beside} names={names} href={(q) => questionHref(number, q)} />
-          {mayAsk(a, task, overview.me) && (
-            <AskQuestion
-              members={overview.members}
-              preferred={preferredAnswerer(a.assignee, task.owner, overview.members)}
-              busy={ask.busy}
-              onAsk={(asked) => void ask.run(() => qa.askQuestion(number, { asks: a.act_id, ...asked }).then((r) => `Asked as ${r.citation}, beside ${a.act_id}.`), QUEUE)}
-            />
-          )}
-          <Said said={ask.said} />
         </section>
       )}
       {mayEdit && !task.schedule && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
@@ -444,9 +666,11 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { m
  * never had one), its subject and discussion where given, its status, and
  * its answer, withdrawal or successor. Its answerer answers in its box; a
  * resident answerer may pass it to a witness (sunna#178). More moves holds
- * only Withdraw and Supersede, for its asker, the task's owner or a
- * witness: no Finish, Skip, Reopen or Own layer, since a question is no
- * activity and nothing reopens it.
+ * only Withdraw and Supersede: no Finish, Skip, Reopen or Own layer, since
+ * a question is no activity and nothing reopens it. Each move is the
+ * server's list's (client#53): Answer, Pass it on, Withdraw and Supersede
+ * show as it gives them, disabled with its reasons, and with no list the
+ * page shows none and says so.
  */
 export function QuestionPage({ number, id, page, names, overview }: { number: number; id: string; page: QueueTaskPage; names: Names; overview: QueueOverview }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
@@ -462,8 +686,13 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
   const { task, layers, history } = page;
   const step = layers.flat().find((a) => a.act_id === q.asks);
   const open = q.status === 'open';
-  const mine = q.answerer === overview.me;
-  const mayClose = open && mayCloseQuestion(q, task.owner, overview.me);
+  const list = questionList(page, q.citation);
+  const answerAct = actionOf(list, 'answer');
+  const route = actionOf(list, 'route');
+  const withdraw = actionOf(list, 'withdraw');
+  const supersede = actionOf(list, 'supersede');
+  const closing = [withdraw, supersede].filter((x): x is QueueAction => !!x);
+  const reasons = reasonLines(`question-${q.citation.replace(/[^A-Za-z0-9-]/g, '-')}`, [answerAct, route, withdraw, supersede].filter((x): x is QueueAction => !!x));
   const link = (cite: string) => questionHref(number, { ...q, citation: cite });
   return (
     <>
@@ -479,6 +708,7 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
       </span>
       <span className={w.typeWord}>{glyph('question')} question</span>
       <h1 className={w.pageTitle}>{decisionWords(q)}</h1>
+      <QueueCopy header kind="question" target={q.citation} />
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {STATUS_WORD[q.status]}
@@ -546,31 +776,36 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
             </p>
           </div>
         )}
+        {open && list === null && <p className={css.note}>{NO_ACTIONS}</p>}
+        {open && answerAct && !answerAct.enabled && <ActionButton a={answerAct} label="Answer" primary describedBy={reasons.of(answerAct)} onPress={() => {}} />}
+        {open && route && !route.enabled && <ActionButton a={route} label="Pass it to a witness" describedBy={reasons.of(route)} onPress={() => {}} />}
         {open && (
           <AnswerQuestion
             answerer={nameOf(names, q.answerer)}
-            mine={mine}
+            mine={!!answerAct?.enabled}
             busy={act.busy}
             answer={answer}
             onAnswerChange={setAnswer}
             onAnswer={(text) => void act.run(() => qa.answerQuestion(number, q.citation, text).then(() => (setAnswer(''), `${q.citation} is answered; ${q.asks} may close on it.`)), QUEUE)}
             // A resident answerer passes it to a witness (sunna#178); he sees her note.
-            witnesses={q.answerer.startsWith('resident:') ? overview.members.filter((m) => m.kind === 'witness') : []}
+            witnesses={route?.enabled ? overview.members.filter((m) => m.kind === 'witness') : []}
             onPass={(witness, note) => void act.run(() => qa.routeQuestion(number, q.citation, witness, note).then(() => `${q.citation} is with ${nameOf(names, witness)} now.`), QUEUE)}
             routed={q.routed ? { by: nameOf(names, q.routed.from), note: q.routed.note } : null}
           />
         )}
-        {mayClose && (
+        {closing.length > 0 && (
           <div className={css.row}>
             <button type="button" className={css.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
               {more ? 'Fewer moves' : 'More moves'}
             </button>
           </div>
         )}
-        {mayClose && more && (
+        {closing.length > 0 && more && (
           <div className={css.column} aria-label="More moves">
-            <WithdrawQuestion busy={act.busy} onWithdraw={(note) => void act.run(() => qa.withdrawQuestion(number, q.citation, note).then(() => `${q.citation} is withdrawn.`), QUEUE)} />
-            {superseding ? (
+            {withdraw && !withdraw.enabled && <ActionButton a={withdraw} label="Withdraw…" describedBy={reasons.of(withdraw)} onPress={() => {}} />}
+            {supersede && !supersede.enabled && <ActionButton a={supersede} label="Supersede…" describedBy={reasons.of(supersede)} onPress={() => {}} />}
+            {withdraw?.enabled && <WithdrawQuestion busy={act.busy} onWithdraw={(note) => void act.run(() => qa.withdrawQuestion(number, q.citation, note).then(() => `${q.citation} is withdrawn.`), QUEUE)} />}
+            {supersede?.enabled && (superseding ? (
               <AskQuestion
                 members={overview.members}
                 superseding={q.citation}
@@ -590,9 +825,10 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
                   Supersede…
                 </button>
               </div>
-            )}
+            ))}
           </div>
         )}
+        <Reasons lines={reasons.lines} />
         <Said said={act.said} />
       </section>
       <section className={css.card} aria-label="History">
@@ -791,238 +1027,6 @@ export function NewActivityPage({ number, names, overview }: { number: number; n
 }
 
 /**
- * The moves an activity allows (sunna#80): take, finish, failed, block,
- * reopen, skip, assign, and for the owner and a witness a move to its own
- * layer (sunna#131); a review's decision is on its document's screen.
- */
-/** Whether the viewer may take a ready step (sunna#80): its holder, anyone for an unknown one, her own coder's, or the owner or a witness. */
-function mayTake(a: QueueActivity, me: string, ownerOrWitness: boolean): boolean {
-  return ownerOrWitness || a.assignee === me || a.assignee === 'unknown' || (me.startsWith('resident:') && a.assignee === `coder:${me.slice('resident:'.length)}`);
-}
-
-/**
- * What the task waits on (sunna#144), each with its reason, and for its
- * owner or a witness the wait set or removed: while it waits, its steps
- * not yet started are offered to no line; anyone may still move them.
- */
-function TaskWaits({ task, waitsOn, overview, mayWait }: { task: number; waitsOn: QueueTaskWait[]; overview: QueueOverview; mayWait: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const act = useAct();
-  const [on, setOn] = useDraft(draftKey('work', 'task', task, 'waits-on'));
-  const [reason, setReason] = useDraft(draftKey('work', 'task', task, 'wait-reason'));
-  if (waitsOn.length === 0 && !mayWait) return null;
-  const choices = overview.tasks.filter((t) => t.number !== task && t.status === 'open' && !waitsOn.some((w) => w.number === t.number));
-  return (
-    <section className={css.card} aria-label="Waits on">
-      <h2 className={css.heading}>Waits on</h2>
-      {waitsOn.length === 0 && <p className={css.note}>No other task: its steps are offered as the backlog orders them.</p>}
-      {waitsOn.map((t) => (
-        <div key={t.number} className={css.row}>
-          <span className={css.text}>
-            Waits on task #{t.number} {t.title}
-            {t.reason ? `: ${t.reason}` : ''}
-          </span>
-          {mayWait && (
-            <button type="button" className={css.secondary} disabled={act.busy || !reason.trim()} onClick={() => void act.run(() => qa.queueTaskUnwait(task, t.number, reason).then(() => (setReason(''), `Task #${task} no longer waits on task #${t.number}.`)), QUEUE)}>
-              Stop waiting
-            </button>
-          )}
-        </div>
-      ))}
-      {mayWait && (
-        <div className={css.column}>
-          <Select label="Wait on task" value={on} onChange={setOn}>
-            <option value="">Choose a task</option>
-            {choices.map((t) => (
-              <option key={t.number} value={String(t.number)}>
-                #{t.number} {t.title}
-              </option>
-            ))}
-          </Select>
-          <TextArea cite label="Why it waits, or why it no longer does" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <div className={css.row}>
-            <button type="button" className={css.secondary} disabled={act.busy || !on || !reason.trim()} onClick={() => void act.run(() => qa.queueTaskWait(task, Number(on), reason).then(() => (setOn(''), setReason(''), `Task #${task} waits on task #${on}.`)), QUEUE)}>
-              Wait on it
-            </button>
-          </div>
-        </div>
-      )}
-      <Said said={act.said} />
-    </section>
-  );
-}
-
-/** Where a coder's step stands between its resident and it (sunna#117), or null. */
-function handoffLine(a: QueueActivity, names: Names): string | null {
-  if (!a.assignee.startsWith('coder:') || a.view !== 'ready') return null;
-  const hers = nameOf(names, `resident:${a.assignee.slice('coder:'.length)}`);
-  // Past its class's cap it waits for a slot: no handoff until one frees (sunna#215).
-  if (a.slot_wait) {
-    const holders = a.slot_wait.holders ?? [];
-    const occupied = holders.length ? ` Steps holding slots in this queue: ${holders.join(', ')}.` : '';
-    return `${a.slot_wait.words[0].toUpperCase()}${a.slot_wait.words.slice(1)}. ${hers}'s line hands it over once a ${a.slot_wait.class} slot frees.${occupied}`;
-  }
-  if (a.scheduling_hold) return a.scheduling_hold;
-  return a.handed_off ? `${hers} has handed it over; it waits on her coder to take it.` : `Waiting on ${hers} to hand it to her coder, in a run of her work line.`;
-}
-
-function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = false, act }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean; held?: boolean; act: ReturnType<typeof useAct> }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  // A move's note is a draft by its step (client#31); its form opens on one.
-  const [note, setNote] = useDraft(draftKey('work', 'move', task, a.act_id));
-  const [open, setOpen] = useState(note !== '');
-  const [assignee, setAssignee] = useState(a.assignee);
-  // An implement's finish carries its PR to the merge reviews after it that name none (sunna#141); a draft like the note (client#31).
-  const [result, setResult] = useDraft(draftKey('work', 'move', task, a.act_id, 'result'));
-  const carriesTo = a.type === 'implement' ? prReviewsAfter(layers, a.act_id) : [];
-  // A move that went through clears its note (client#31).
-  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) =>
-    void act.run(
-      () =>
-        qa.queueMove(task, a.act_id, m, fields).then(() => {
-          setNote('');
-          setResult('');
-          return said;
-        }),
-      QUEUE,
-    );
-  const live = a.view === 'ready' || a.view === 'active';
-  const stuck = a.view === 'blocked' || a.view === 'failed';
-  const assign = () => move('assign', { assignee, note: note || undefined }, `${actName(a)} is ${nameOf(names, assignee)}'s.`);
-  // Her coder's step waits on her handoff (sunna#117); a witness may
-  // hand it over for her.
-  const awaitsHandoff = a.assignee.startsWith('coder:') && a.view === 'ready' && !a.handed_off;
-  // A check-in's steps take the ordinary moves (sunna/checkins#9): no buttons of their own.
-  const ownLayer = mayReopen && <OwnLayerMove layers={layers} actId={a.act_id} taskOpen={taskOpen} note={note} busy={act.busy} onMove={() => move('own_layer', { note }, `${actName(a)} is in a layer of its own.`)} />;
-  if (a.view === 'done' || a.view === 'skipped') {
-    // A finished step reopens while nothing after it has finished or been
-    // decided (sunna#116, #132); a skipped one may also move to a layer of
-    // its own (sunna#131, task #22).
-    if (!mayReopen) return null;
-    return (
-      <>
-        <div className={css.row}>
-          <button type="button" className={css.secondary} aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? 'Fewer moves' : 'Reopen…'}
-          </button>
-        </div>
-        {open && (
-          <div className={css.column}>
-            <TextArea cite label="Why" value={note} onChange={(e) => setNote(e.target.value)} />
-            <ReopenFinished layers={layers} actId={a.act_id} note={note} busy={act.busy} onReopen={() => move('reopen', { note }, `${actName(a)} is open again.`)} />
-            {ownLayer}
-          </div>
-        )}
-        <Said said={act.said} />
-      </>
-    );
-  }
-  return (
-    <>
-      <div className={css.row}>
-        {/* Another's step offers no take (sunna#148); the server's refusal stays the floor. */}
-        {a.view === 'ready' && a.type !== 'review' && mayTake(a, overview.me, mayReopen) && (
-          <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('take', {}, `${actName(a)} is yours, active.`)}>
-            Take
-          </button>
-        )}
-        <button type="button" className={css.secondary} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Fewer moves' : 'More moves'}
-        </button>
-      </div>
-      {open && (
-        <div className={css.column}>
-          <TextArea cite label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
-          {live && a.type !== 'review' && carriesTo.length > 0 && (
-            <div className={css.column}>
-              <Field label={`Its pull request, for ${carriesTo.join(', ')} (${PR_SPELLINGS})`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github/owner/repo:pr/179" />
-              <span className={css.meta}>
-                {result.trim() === ''
-                  ? `${carriesTo.join(', ')} reviews the merge and names no pull request yet: give it here, or attach it there later.`
-                  : isPrCitation(result.trim())
-                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}${prStored(result) && prStored(result) !== result.trim() ? `, stored as ${prStored(result)}` : ''}.`
-                    : `That is not a pull request: it finishes all the same, and ${carriesTo.join(', ')} will ask for the PR.`}
-              </span>
-            </div>
-          )}
-          {live && a.type !== 'review' && (
-            <div className={css.row}>
-              {a.type === 'promote-to-house' ? (
-                <span className={css.note}>A promotion finishes when it is promoted.</span>
-              ) : (
-                // Held while a question of its own is open (sunna#197), named above.
-                <button type="button" className={css.primary} disabled={act.busy || held} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
-                  Finish
-                </button>
-              )}
-              <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('fail', { reason: note }, `${actName(a)} failed; it keeps its place.`)}>
-                Failed
-              </button>
-            </div>
-          )}
-          {/* A block is a stuck step with its reason; a task waiting on a task is the task's own wait (sunna#144, #145). */}
-          {!stuck && (
-            <div className={css.row}>
-              <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('block', { reason: note }, `${actName(a)} is blocked.`)}>
-                Block
-              </button>
-            </div>
-          )}
-          {stuck && !outOfRuns(a) && (
-            <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('reopen', { note }, `${actName(a)} is open again.`)}>
-              Reopen
-            </button>
-          )}
-          {overview.me.startsWith('witness:') && a.assignee.startsWith('resident:') && (
-            <RunsBack residentId={a.assignee.slice('resident:'.length)} a={a} busy={act.busy} onGive={() => move('runs_back', { note: note || undefined }, `${actName(a)} has its runs back${outOfRuns(a) ? ' and is open again' : ''}.`)} />
-          )}
-          {/* The PR attached to a merge's review, or replaced (sunna#139): where a slot used to be filled. */}
-          {takesPr(a) && <AttachPr task={task} a={a} />}
-          {ownLayer}
-          <div className={css.row}>
-            <Confirm label="Skip" confirm="Skip it, with the note?" disabled={act.busy || held || !note.trim()} onConfirm={() => move('skip', { note }, `${actName(a)} skipped.`)} />
-            <Select label="Assign to" value={assignee} onChange={setAssignee}>
-              <HolderOptions overview={overview} names={names} type={a.type} current={a.assignee} />
-            </Select>
-            <button type="button" className={css.quiet} disabled={act.busy || assignee === a.assignee} onClick={assign}>
-              Assign
-            </button>
-          </div>
-          {awaitsHandoff && overview.me.startsWith('witness:') && (
-            <button type="button" className={css.secondary} disabled={act.busy} onClick={() => move('hand_off', { note: note || 'handed off by the witness' }, `${actName(a)} is with ${nameOf(names, a.assignee)} now.`)}>
-              Hand it over for her
-            </button>
-          )}
-        </div>
-      )}
-      <Said said={act.said} />
-    </>
-  );
-}
-
-/**
- * A resident's activity's runs (sunna#101, #106): how many it has had since
- * it last moved, and the witness's give-back, here on its task. One out of
- * runs is blocked, and giving them back opens it again.
- */
-function RunsBack({ residentId, a, busy, onGive }: { residentId: string; a: QueueActivity; busy: boolean; onGive: () => void }) {
-  const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId) });
-  const runs = line.data?.activity_runs?.find((r) => r.act === a.act_id)?.runs ?? 0;
-  const bound = line.data?.runs_an_activity ?? 20;
-  if (runs === 0 && !outOfRuns(a)) return null;
-  return (
-    <div className={css.row}>
-      <span className={css.note}>
-        {runs} of {bound} runs since it last moved{outOfRuns(a) ? '; out of runs, so blocked' : ''}.
-      </span>
-      <button type="button" className={css.secondary} disabled={busy} onClick={onGive}>
-        Give the runs back
-      </button>
-    </div>
-  );
-}
-
-/**
  * Where a resident's runs of this activity are now (brain#119; the witness,
  * 2026-11-25: "some kind of intermediate status report in history at the
  * bottom of the task page to see if something is hanging"): how long each
@@ -1049,95 +1053,6 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
     </>
   );
 }
-
-/**
- * Waive (sunna#180, #184): the review's holder lets it go without
- * approving anything, with a note if she has one, and her later reviews
- * on this task with it (sunna#181), always: there is no checkbox. A
- * review still waiting is waived ahead, when it becomes ready. Unwaive
- * takes it back. The approval, which names the revision it approves, is
- * on the document's screen.
- */
-function WaiveReview({ task, a, ahead, held = false }: { task: number; a: QueueActivity; ahead: boolean; held?: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const act = useAct();
-  const [note, setNote] = useDraft(draftKey('work', 'waive', task, a.act_id));
-  const waive = () =>
-    void act.run(
-      () =>
-        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: true }).then(() => {
-          setNote('');
-          return ahead ? `${actName(a)} is waived ahead: it goes when it becomes ready, and your later reviews on this task with it.` : `${actName(a)} is waived, and your later reviews on this task with it.`;
-        }),
-      QUEUE,
-    );
-  return (
-    <div className={css.column}>
-      <TextArea cite label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <div className={css.row}>
-        <button type="button" className={css.secondary} disabled={act.busy || held} onClick={waive}>
-          Waive
-        </button>
-        <span className={css.meta}>{ahead ? 'Waived when it becomes ready, with your later reviews on this task.' : 'Waives this and your later reviews on this task.'} A waiver approves nothing; you can unwaive it.</span>
-      </div>
-      <Said said={act.said} />
-    </div>
-  );
-}
-
-/**
- * Unwaive (sunna#184): her waiver taken back. A waived review opens
- * again for her to decide (refused, naming what, when later work has
- * finished on it); one waived ahead just waits with no waiver; either
- * way her later reviews on the task are no longer waived.
- */
-function UnwaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const act = useAct();
-  const unwaive = () =>
-    void act.run(() => qa.queueMove(task, a.act_id, 'unwaive', {}).then(() => (ahead ? `${actName(a)} is no longer waived ahead.` : `${actName(a)} is unwaived: it is yours to decide again.`)), QUEUE);
-  return (
-    <div className={css.column}>
-      <div className={css.row}>
-        <button type="button" className={css.secondary} disabled={act.busy} onClick={unwaive}>
-          Unwaive
-        </button>
-        <span className={css.meta}>{ahead ? 'Waived ahead: it is waived when it becomes ready.' : 'Waived.'} Unwaive takes it back, and stops waiving your later reviews on this task.</span>
-      </div>
-      <Said said={act.said} />
-    </div>
-  );
-}
-
-/**
- * Waive all my reviews (sunna#184): the viewer's standing waiver set from
- * the task, every review of theirs on it waived now or as it becomes
- * ready; held, Unwaive all withdraws it, leaving those already waived.
- */
-function WaiveMine({ task, standing }: { task: number; standing: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const act = useAct();
-  const toggle = () =>
-    void act.run(
-      () =>
-        standing
-          ? qa.queueWithdrawWaiver(task).then(() => 'Your later reviews on this task are no longer waived; those already waived stay waived, each unwaived on its own page.')
-          : qa.queueStandWaiver(task).then(() => 'Your reviews on this task are waived, now and as each becomes ready.'),
-      QUEUE,
-    );
-  return (
-    <section className={css.card} aria-label="Your reviews">
-      <div className={css.row}>
-        <button type="button" className={css.secondary} disabled={act.busy} onClick={toggle}>
-          {standing ? 'Unwaive all my reviews' : 'Waive all my reviews'}
-        </button>
-        <span className={css.meta}>{standing ? 'Your reviews on this task are waived as each becomes ready.' : 'Waives every review of yours on this task, now and as each becomes ready.'}</span>
-      </div>
-      <Said said={act.said} />
-    </section>
-  );
-}
-
 
 /**
  * What opened a scheduled task and when it ends (sunna/checkins#3,

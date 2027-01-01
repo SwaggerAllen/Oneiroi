@@ -177,6 +177,39 @@ defmodule Oneiroi.Sunna.PromoteCopyTest do
     assert %{artifact: ^copy_cite} = act(ctx, n, "#{n}.3")
   end
 
+  # sunna/queue#61 example 10 (sunna/queue#56): the mechanical promote
+  # reads the task's waits again before any copy: a wait set since holds
+  # it, no house commit made; her promote by hand stays hers.
+  test "61 example 10: a promote ready when the wait landed makes no copy; her hand promote still works",
+       ctx do
+    older = write!(ctx, "Revision two.")
+    promote!(ctx, older)
+    {:ok, [%{sha: house_commit} | _]} = SimaQian.repo_log({:household, ctx.h}, copy(ctx), 1)
+    newer = write!(ctx, "Revision four.")
+
+    n =
+      task!(ctx, [
+        [draft(ctx, cite(ctx))],
+        [promote(ctx, cite(ctx))],
+        [review(ctx, "#{cite(ctx)}@#{house_commit}")]
+      ])
+
+    b = task!(ctx, [[%{name: "D", type: "draft", assignee: "witness:#{ctx.andrew.id}"}]])
+    finish!(ctx, n, "#{n}.1", short(newer))
+    :ok = Sunna.queue_task_wait(ctx.h, n, b, "needs it", ctx.andrew)
+    _ = mechanical(ctx)
+
+    assert %{status: "pending", view: "ready"} = act(ctx, n, "#{n}.2")
+    assert sha_of(claimed(ctx)) == short(older)
+
+    assert {:ok, [%{sha: ^house_commit} | _]} =
+             SimaQian.repo_log({:household, ctx.h}, copy(ctx), 1)
+
+    # By her own hand: promoted, and the step is hers to finish.
+    promote!(ctx, newer)
+    assert sha_of(claimed(ctx)) == short(newer)
+  end
+
   test "example 2: a source at the head's 7-character prefix, the head written in 12: skipped, the note naming both",
        ctx do
     head = write!(ctx, "The words.")

@@ -336,7 +336,37 @@ export const sortOrders = style({
 });
 export const sortList = style({ margin: 0, paddingLeft: 24, overflowWrap: 'anywhere', font: `14px/22px ${font.ui}` });
 
-// A backlog card's one Review button (client#182): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
+
+// ---- The task page above the fold (client#85, client#53) ----
+
+/** A button the server's list holds: still focusable, read as disabled. */
+export const held = style({ opacity: 0.55, cursor: 'not-allowed' });
+/** A form opened from the controls row or a blocker, under the row it was opened from. */
+export const formSheet = style({ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, borderRadius: radius.s, border: `1px solid ${vars.color.border}`, background: vars.color.groundDeep, minWidth: 0 });
+/** The links row in the header: one line, scrolling sideways on a phone, never wrapping. */
+export const linksRow = style({ display: 'flex', flexWrap: 'nowrap', gap: 6, overflowX: 'auto', minWidth: 0, whiteSpace: 'nowrap', scrollbarWidth: 'thin' });
+/** A block's buttons: in a row; under 360px stacked full width, the primary one last as it is in the row. */
+export const moveRow = style({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+  '@media': { '(max-width: 359px)': { flexDirection: 'column', alignItems: 'stretch' } },
+});
+/** The outcome, clamped to two lines until Show more. */
+export const clamped = style({ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' });
+/** The Now panel's one block for a step of the open layer. */
+export const nowBlock = style({ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8, borderTop: `1px solid ${vars.color.border}`, minWidth: 0 });
+export const nowHead = style({ margin: 0, font: `600 15px/22px ${font.ui}`, color: vars.color.text, overflowWrap: 'anywhere' });
+/** The layers as a compact list: a line a layer, or a step where a layer has several. */
+export const layerList = style({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 });
+export const layerLine = style({ display: 'block', width: '100%', textAlign: 'start', padding: '4px 0', border: 'none', background: 'none', color: vars.color.text, font: `14px/20px ${font.ui}`, cursor: 'pointer', overflowWrap: 'anywhere' });
+export const layerLineOpen = style([layerLine, { fontWeight: 700 }]);
+export const layerFold = style([layerLine, { color: vars.color.textMuted }]);
+export const layerRow = style({ display: 'flex', alignItems: 'center', gap: 4 });
+
+// A backlog card's one Review button (client#184): beside the card's head, below it under 380 px; at least 44 px tall, a commit never wrapped.
 export const backlogCardHead = style({ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 export const reviewEntries = style({
   display: 'flex',

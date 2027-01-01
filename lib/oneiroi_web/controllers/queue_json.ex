@@ -23,6 +23,7 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueRecords" => records(),
       "QueueTask" => task(),
       "QueueInput" => input(),
+      "QueueWaitBanner" => wait_banner(),
       "QueueDocument" => document(),
       "QueueSpec" => spec(),
       "QueueOverview" => overview(),
@@ -33,6 +34,8 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueSortPreview" => sort_preview(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
+      "QueueAction" => action(),
+      "QueueActions" => actions(),
       "QueueTaskWait" => task_wait(),
       "QueueTaskRef" => task_ref(),
       "QueueMerge" => merge(),
@@ -388,7 +391,22 @@ defmodule OneiroiWeb.QueueJSON do
       type: :object,
       additionalProperties: false,
       required: Map.keys(props),
-      properties: props
+      properties: Map.put(props, :artifact_target, citation_target())
+    }
+  end
+
+  defp citation_target do
+    %Schema{
+      type: :object,
+      nullable: true,
+      additionalProperties: false,
+      description: "The stored citation's target, independent of its pin.",
+      required: [:scope, :kind, :ref],
+      properties: %{
+        scope: %Schema{type: :string},
+        kind: %Schema{type: :string},
+        ref: %Schema{type: :string}
+      }
     }
   end
 
@@ -542,10 +560,10 @@ defmodule OneiroiWeb.QueueJSON do
                 properties: %{citation: %Schema{type: :string}, answerer: %Schema{type: :string}}
               }
             },
-            spin_off: %Schema{
+            waits_on: %Schema{
               type: :array,
               description:
-                "The spin-offs its task waits on (sunna/queue#11), when it rests on those.",
+                "The tasks its task waits on, of either kind (sunna/queue#55), when it rests on those.",
               items: %Schema{type: :integer}
             }
           }
@@ -659,6 +677,7 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "Its slot's name, an attached role (`source`), `worked on`, or `review` in review evidence."
         },
+        target: citation_target(),
         operative: pin,
         superseded: %Schema{
           type: :array,
@@ -719,6 +738,59 @@ defmodule OneiroiWeb.QueueJSON do
                 }
               }
             }
+          }
+        }
+      }
+    }
+  end
+
+  defp wait_banner do
+    %Schema{
+      title: "QueueWaitBanner",
+      description:
+        "A waiting task's banner (client#90): what its waits hold now, in words the card and the pages show as they are.",
+      type: :object,
+      additionalProperties: false,
+      required: [:state, :words, :waits, :steps, :stuck],
+      properties: %{
+        state: %Schema{
+          type: :string,
+          enum: [
+            "unstarted",
+            "started",
+            "close_held",
+            "settled_outside",
+            "release_held",
+            "completion_held"
+          ]
+        },
+        words: %Schema{type: :string},
+        waits: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:number, :title, :spin_off],
+            properties: %{
+              number: %Schema{type: :integer},
+              title: %Schema{type: :string},
+              spin_off: %Schema{type: :boolean}
+            }
+          }
+        },
+        steps: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description: "The steps the words name."
+        },
+        stuck: %Schema{
+          type: :array,
+          description: "Each blocked or failed step, shown beside the banner and styled apart.",
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act, :words],
+            properties: %{act: %Schema{type: :string}, words: %Schema{type: :string}}
           }
         }
       }
@@ -837,6 +909,12 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "What it waits on from a person (sunna/queue#48), derived and never stored: empty when nothing.",
           items: ref("QueueInput")
+        },
+        blocked: %Schema{
+          allOf: [ref("QueueWaitBanner")],
+          nullable: true,
+          description:
+            "What its waits on other tasks are doing, in the server's words (client#90, sunna/queue#55): null when it waits on none."
         },
         batch: %Schema{type: :integer, nullable: true},
         batch_rule: %Schema{type: :string, nullable: true},
@@ -1352,6 +1430,12 @@ defmodule OneiroiWeb.QueueJSON do
       ],
       properties: %{
         task: ref("QueueTask"),
+        actions: %Schema{
+          allOf: [ref("QueueActions")],
+          nullable: true,
+          description:
+            "What the caller may do on the task, its steps and its questions (sunna/queue#22), each action from the one check its command runs; absent or null, the page shows no actions and says so (client#53)."
+        },
         folders: %Schema{
           type: :object,
           additionalProperties: %Schema{
@@ -1426,7 +1510,7 @@ defmodule OneiroiWeb.QueueJSON do
           additionalProperties: false,
           required: [:chat_unread, :open_questions],
           description:
-            "What the task's links carry (client#36): the caller's unread in its threads, and its open questions.",
+            "What the task's links carry (client#85): the caller's unread in its threads, and its open questions.",
           properties: %{
             chat_unread: %Schema{type: :integer},
             open_questions: %Schema{type: :integer}
@@ -1467,30 +1551,114 @@ defmodule OneiroiWeb.QueueJSON do
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
-        history: history_lines()
+        history:
+          history_lines(%{
+            id: %Schema{type: :integer},
+            event_number: %Schema{type: :integer, nullable: true},
+            ordinal: %Schema{type: :integer, nullable: true}
+          })
       }
     }
   end
 
-  defp history_lines,
-    do: %Schema{
+  defp action do
+    %Schema{
+      title: "QueueAction",
+      description:
+        "One action the caller may take (sunna/queue#22): enabled when the command would be accepted now; else every reason that holds, the questionable mark first, then an open question, then the state, each the refusal the command gives, in its words. An action the caller could never take there is absent.",
+      type: :object,
+      additionalProperties: false,
+      required: [:action, :enabled, :reasons, :needs, :returns, :ends_listen],
+      properties: %{
+        action: %Schema{
+          type: :string,
+          description:
+            "On a step: take, finish, fail, block, skip, reopen, assign, hand_off, own_layer, attach_pr, approve, changes, declined, waive, unwaive, runs_back, withdraw_close. On a question: answer, route, withdraw, supersede. On the task: new_activity, wait, stop_waiting, labels, mark, mark_concern, mark_proceed, mark_revise, mark_drop, mark_refer, mark_withdraw, waive_all, unwaive_all, note, reset, reset_documents, drop, archive."
+        },
+        enabled: %Schema{type: :boolean},
+        reasons: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:kind, :site, :words],
+            properties: %{
+              kind: %Schema{type: :string},
+              site: %Schema{type: :string},
+              words: %Schema{type: :string}
+            }
+          }
+        },
+        needs: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "The inputs the command needs: note, reason, assignee, artifact, answer, task, question, labels, outcome."
+        },
+        returns: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description: "The later steps it sends back to waiting (sunna#116, sunna#131), by id."
+        },
+        ends_listen: %Schema{
+          type: :boolean,
+          description: "It ends a listening step's listen (sunna#216)."
+        },
+        on: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "Stop waiting: the task it stops waiting on."
+        }
+      }
+    }
+  end
+
+  defp actions do
+    %Schema{
+      title: "QueueActions",
+      description:
+        "The caller's actions on one task (sunna/queue#22): the task's own, each step's by its id and each question's by its citation.",
+      type: :object,
+      additionalProperties: false,
+      required: [:task, :steps, :questions],
+      properties: %{
+        task: %Schema{type: :array, items: ref("QueueAction")},
+        steps: %Schema{
+          type: :object,
+          additionalProperties: %Schema{type: :array, items: ref("QueueAction")}
+        },
+        questions: %Schema{
+          type: :object,
+          additionalProperties: %Schema{type: :array, items: ref("QueueAction")}
+        }
+      }
+    }
+  end
+
+  defp history_lines(identity \\ %{}) do
+    fields = %{
+      act_id: %Schema{type: :string, nullable: true},
+      what: %Schema{type: :string},
+      outcome: %Schema{type: :string, nullable: true},
+      pin: %Schema{type: :string, nullable: true},
+      note: %Schema{type: :string, nullable: true},
+      actor_kind: %Schema{type: :string},
+      actor_id: %Schema{type: :string, nullable: true},
+      at: %Schema{type: :string, format: :"date-time"}
+    }
+
+    properties = Map.merge(fields, identity)
+
+    %Schema{
       type: :array,
       items: %Schema{
         type: :object,
         additionalProperties: false,
-        required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
-        properties: %{
-          act_id: %Schema{type: :string, nullable: true},
-          what: %Schema{type: :string},
-          outcome: %Schema{type: :string, nullable: true},
-          pin: %Schema{type: :string, nullable: true},
-          note: %Schema{type: :string, nullable: true},
-          actor_kind: %Schema{type: :string},
-          actor_id: %Schema{type: :string, nullable: true},
-          at: %Schema{type: :string, format: :"date-time"}
-        }
+        required: Map.keys(properties),
+        properties: properties
       }
     }
+  end
 
   defp merge do
     %Schema{

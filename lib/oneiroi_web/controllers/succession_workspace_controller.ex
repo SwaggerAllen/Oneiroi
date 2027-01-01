@@ -32,7 +32,7 @@ defmodule OneiroiWeb.SuccessionWorkspaceController do
 
   operation(:shelf,
     summary:
-      "The succession's workspace's shelf (seshat#118): its threads, last updated first, and its documents, C0's copies among them, fifty at a time from `from`",
+      "The succession's workspace's shelf (seshat#118): the workspace commit, its threads, last updated first, and its documents, C0's copies among them, fifty at a time from `from`",
     parameters: [id: @id, from: [in: :query, type: :integer]],
     responses: [ok: {"the shelf", "application/json", %Schema{type: :object}}]
   )
@@ -46,6 +46,19 @@ defmodule OneiroiWeb.SuccessionWorkspaceController do
 
     within(conn, id, &Seshat.household_shelf(actor(conn), from, space: &1))
   end
+
+  operation(:work_threads,
+    summary: "Work's list at this succession workspace's commit (seshat/household#9)",
+    parameters: [id: @id],
+    responses: [
+      ok:
+        {"the workspace's tasks and threads", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/WorkThreads"}}
+    ]
+  )
+
+  def work_threads(conn, %{"id" => id}),
+    do: within(conn, id, &Seshat.household_work_threads(actor(conn), %{space: &1}))
 
   operation(:read,
     summary:

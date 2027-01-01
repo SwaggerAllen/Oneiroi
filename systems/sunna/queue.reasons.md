@@ -343,6 +343,8 @@ Text until PR #483.
 ## #3
 A document can be under several reviews at once, at different revisions and authorizing different things, so a citation alone cannot say which decision a screen is making; the first open review of a document is a guess, and a guess is how one review is decided in another's name. Naming the activity and refusing to fall back keeps one decision to one activity, one revision, one destination and one action. The revision comes from the activity's own artifact because that is what its decision will be checked against; a review read ahead still reads its own words. Readability is said apart from the head because a head the queue can read is not always content the screen can show, and a screen that claims a revision it never displayed would have the reviewer attest to words she was not shown. The holds are read from the same evidence the decision checks, rather than from the waiting view's count, because that count answers a different question and misses holds the route enforces; the route stays the authority because a read is always older than the send. A hold the route has and the read lacks offers a control that can only be refused, so each refusal of the three moves is either read or named as left to the route, and a hold that mirrors a route rule is read by that rule itself, since a second copy of it drifts. The ones left are those the read cannot know before the send (the note's words, the head at the moment of sending) or that need state the queue's read does not carry (owed folded work, approvals of an old outcome), and the route's words say them when they happen.
 
+Text until PR #489.
+
 ## #4
 The witness asked to reach a review assigned to him from the backlog in one tap rather than three. Computing the entries on the server keeps the states and their words in one place, beside the holds the document screen reads, so the card and the screen cannot disagree. Held entries are shown because a held review saying why it is held is more use than one that silently disappears, and reading ahead is legitimate; narrowed views show them because an entry only navigates.
 
@@ -360,6 +362,8 @@ A question already holds a step's close while it is open; a find filed from a st
 ## #8
 Waits have to survive triage decisions or the work they guard can start early. A fold moves the folded task's work into the source, so whatever needed that work now needs the source; whatever the folded task needed, the source's folded work now needs. Siblings from one step may wait on each other before they are accepted because the step that found them often knows their order. Checking the moved waits together, and counting them from the moment of the fold, is what keeps a fold from making a loop that no single wait would.
 
+Text until PR #509.
+
 ## #9
 Some finds belong to the step that found them: the work is small, or it is the step's own outcome stated better. Folding returns it there with the decider's name on it, rather than spinning off a task that would be done before the source anyway. Only work steps take folded work because only they produce it; transfers and conflict resolutions are included because they must not widen scope on their own, and a fold is how a decider widens it on the record. The filing closes last and the fold completes on restart so that no waiter is released while the work has nowhere to be. A fold stopped partway is finished before its source closes, rather than refusing the close, so the source's owner is never stuck waiting for a restart, and the close then names the folded work it takes with it (sunna/queue#10).
 
@@ -368,6 +372,8 @@ A close made before a fold was made without the folded work, so it cannot stand.
 
 ## #11
 Sometimes the find is something the source cannot rightly go on without. An ordinary wait stops only new steps, and the merge pass does not read waits at all, so an approved pull request would merge past the spin-off. Holding the merge and the end makes the wait mean what it says, while letting a step under way finish keeps a draft that does not need the spin-off from stopping. The filer may set it because she holds the step and knows what it needs; the decider confirms or clears it. Setting it from the filing on, triage included, leaves no gap at the accept in which the next step could start.
+
+Text until PR #509.
 
 ## #12
 Triage is a second look, so the conversation that filed cannot give it, and a session it fires cannot either, or firing would be a way round. The witness decides by default; a resident's main conversation and her delegated sessions may decide because they are where she plans and arranges, while work runs, rounds, free time, check-ins and coders' conversations are where finds are made. A fold changes an outcome, which only a task's owner or a witness may do, so a resident folds only into her own. Accepting needs a batch, so a resident who may accept must be able to place a task in one.
@@ -417,6 +423,8 @@ A done pass cannot draw again and a done reply cannot run again, so a return tha
 
 The check-in's refusal of a reopen was the one rule a single kind of step held alone; stated as a plugin's return rule it serves any step whose work cannot be done twice. The rest of sunna#116 is unchanged.
 
+Text until PR #489.
+
 ## #34
 
 Enabling makes something possible and does nothing else, so a household can turn a plugin on without its gates, templates or schedules moving under it. Preconditions are shown rather than hidden so the witness sees what is missing. Disabling refuses while anything depends on the plugin because a task or a schedule left pointing at a disabled plugin would have no rules at all.
@@ -456,6 +464,34 @@ The examples sit with the rules so the build is tested against the cases the pro
 ## #26
 Residents now place tasks in hand batches and arrange the backlog by their own moves (sunna/backlog#5), so the accept is no longer the one move of hers that places a task in a batch; it is still the only way a task in triage reaches one, since triage exists so that nothing enters the backlog undecided. Everything else stands for sunna/queue#12's reasons.
 
+## #22
+
+The client kept a second set of rules about who may act and when, written apart from the server's, and the two drifted both ways: it offered moves to every viewer that the server then refused, and hid moves the server allows on purpose. A rule held in two places is two rules. One check that the command runs and the read reports makes the buttons and the refusals the same rule by construction, and keeps the server the authority: the list is a view, so a press is checked again and a stale page is refused rather than trusted. Leaving out what the caller can never do, while showing disabled what she cannot do yet, separates what is not hers from what is waiting on something she can see. The test over every fixture, action and viewer is what holds the two together, since reading both sides can miss a disagreement that a table of cases will not.
+
+## #23
+
+A review's end is its decision (approve, ask for changes, decline, waive), and each of those says what happens to the work; a failed review says none of that and was reachable only because the fail move lacked the exclusion the finish move has. Block covers a review that cannot be decided now. The work line's fail is kept because a stopped run must end its activity whatever it is (sunna#109).
+
+## #24
+
+An assign to the present holder changed nothing a person meant to change, yet it recorded a move and cleared a Claude Code step's hand-off and its conversation, so a slip undid a resident's hand-off.
+
+## #25
+
+Waive all with no review held set a standing waiver that waived nothing now and might waive a review assigned later without her having seen the task as a reviewer. Refusing it keeps the standing waiver something a reviewer sets.
+
+## #47
+
+Two paths put a finished step back to waiting, its Reopen and a review's return, and they answered differently for the same step: a check-in reply skipped in a task opened by hand, with a review after it, had its Reopen refused as a run that could not be read (its reopen went to the retry, which found no run), while the document screen offered the review's return and the return reopened it. sunna/checkins#7 already said a done or skipped reply refuses a reopen, so the return was the wrong one and the Reopen right for the wrong reason. Asked once, by the plugin's return rule, before any run is read, both paths refuse in the same words or allow together. The retry still names the run that finished the step after those words where it can read one (sunna/checkins#3, example 18); the return, decided on the task's state alone, says the words without it.
+
+## #45
+
+Appending the kind's general meaning after a reason that had already said what applies made the reader's words recite the rulebook, or another rule entirely: an assign to the step's own holder read as a malformed queue entry, a refused finish of a check-in reply as a release waiting on main, and the out-of-runs refusal as its whole decision with its citations. A named part given as the whole reason has said what applies; the kind's meaning is for a refusal that names only a part. Reading it off the punctuation was tried and failed: a mark's question ends in a question mark and names only the mark, whose meaning the reader still needs.
+
+## #44
+
+The holds of sunna/queue#3 were a second copy of the decide route's rules, read from the same evidence, and a second copy drifts: its task-wait hold refused a decision the route takes by hand (sunna/queue#55), and its merge-wait hold refused a second approval the route takes at a pushed head (sunna#118). Read from the one check the route runs (sunna/queue#22), each control holds exactly what a press would be refused, in the words the refusal would give, so the screen, the card and the task's pages cannot disagree. The two holds kept as the read's own are facts the check cannot see: whether the platform reads a revision at all, and a standing waiver that acts later.
+
 ## #51
 The witness found the card's review menu wrong: a held review, a future one and one waiting on its merge all showed as something to review, and the menu made him choose among them. What he wants on the card is a single button that is there only while something is his to submit, and that lands on the screen where it is submitted. Whether a review can be submitted is the decide route's question, so the server answers it from the same holds the document screen reads for that activity, rather than the client guessing from states; and it answers it only where there is a screen to submit it on, because a button that lands where the approval cannot be made is the same fault in another place. A pull request or external page has no bound screen that can display it, and the one place the client already takes such a review is the unbound document screen its activity page opens, so the flag counts that screen for those; a house or member document the screen cannot display at its revision is left out, since approving words nobody could read there is what the binding exists to prevent. The entries themselves stay as they were, held ones included, so the document screen's holds and the card can still be compared one to one.
 Text until PR #550.
@@ -465,3 +501,29 @@ The reasons for the card's one button stand (sunna/queue#51's); what changed is 
 
 ## #48
 The witness asked, on 2026-12-29, for a status on tasks waiting for questions or triage, so that it is obvious they need attention, and approved this rule on 2026-12-30. Every cause is already recorded (a rest, a held close, a mark, a spin-off wait and its triage), so a stored status would be a second record to keep in step with four others and would drift from them; one read deriving it each time keeps one account, and every surface reading that read keeps the card, the page and the count from disagreeing. A ready review and a working step with an open question are left out because they are work someone can do now, and calling them waiting would bury the tasks that truly cannot move. It adds nothing to the bell because the bell already reaches each answerer by name; what was missing was the task's own view of what holds it.
+
+## #49
+The view of a task's thread hides a platform line only when it can prove the line's event is already a row on the page (client#81). Times can tie and words repeat, so proof needs an identity both sides already hold: the log's number is the key the thread's lines are written under, and every subscription reads the same number for the same event. One event can write several rows on one task (two repointed steps, a batch left and joined), so the number alone is not a row's identity; the ordinal, counted the way the fold inserts, is, and replay keeps it. The row's database id cannot serve, since it does not survive a rebuild. The other history reads take times or a kind of row, so they gain nothing from the order the task page needs for ties.
+
+## #50
+A number inferred from a row's time or words would hide a line on a guess, which is exactly what the view refuses to do. Replaying the writers is the only way the same code gives an old row the number a new one gets. Following only the queue's streams would miss the run rows it writes from the work line's stream, and only the whole log gives a row the same number as its thread line. The history has two writers in two subscriptions, so the code itself answers that one replay cannot rebuild both; saying so keeps the session receipts from being assumed numbered when only the queue's replay ran. Replaying an existing projection is costly and can hold every strong dispatch (the 2026-12-02 outage), so it is never a side effect of a deploy, and a row no replay reaches costs only a line shown beside its row.
+## #55
+The rule in force already said a waiting task's steps are offered by nothing, and that stays the rule: a person may still move a step by hand, and the wait governs what the platform offers and what follows. What the rule lacked was holding the end. A wait on a spin-off already held the merge, the release and the completion, so the task could not ship past what it waited on; an ordinary wait held none of them, and a task with work under way could finish, merge, release its dependants and complete past the very task it was said to wait on. One rule for both kinds makes a wait mean the same thing whatever made it, and holding the end is what makes a late wait stall progress without refusing anyone's move. The notice goes once per holder per wait so that the people whose work just stopped advancing hear of it, and nobody else is woken.
+
+## #56
+A wait set after work started held less than one set first, because several of the platform's acts decided from what was ready and never read the wait again: the platform's start of its own steps and its skip of steps with nothing to do, the standing waivers and the release wait inside the completing pass, and the merge, which read only a spin-off's wait. Reading the wait at the moment of each act, never at the moment a step became ready, makes a late wait and an early one the same. Runs already under way are left alone because the rule never cancelled work. Gated acts the queue does not execute can only be held by instruction until their tools take a step; saying plainly that it is an instruction, not a lock, keeps anyone from relying on a guarantee that is not there.
+
+## #57
+Every automatic follow-on already passes one door after a move's events, so holding that door holds them all at once and leaves nothing to chase. A fact from outside is recorded because it happened: refusing to record a merge already on GitHub would leave the queue disagreeing with the repository, so the fact is kept and only what would follow from it waits. A release open before the wait keeps waiting because its dependants were already freed when it opened, and nothing should take that back.
+
+## #58
+Holding the completion separates the graph's being complete from the completion's being recorded, and the guards must agree on which they read or a task could be both over and open. A task imported whole can have every step done without a completion on its stream. Counting the steps alone while a mark holds the completion would refuse the very answer that frees it. Archive drops first, as for any open task, so that an archive never writes the very completion the wait is holding. The rollout count is owed because the house's rows were never read: how many old tasks carry a wait after completing is not known.
+
+## #59
+One reconciliation at the last clearing, in a fixed order, keeps what the wait held from being released piecemeal or twice. Held closes go first because they are the holders' own recorded decisions; the standing pass comes before the release and the completion because a waiver can open the next layer. The clearing takes effect at once even under a mark or owed work. Only what follows waits for the last hold, so neither order loses the completion or records it twice. A decision taken up stays its decider's because the clearing only lets it take effect; it decides nothing. The wait is named by the clearing itself, the command's first event, and by the take-up's line, so the other events don't repeat it.
+
+## #60
+The proposal counted the commands its router dispatched, and the router grew by eleven before the transfer. A list the suite reads from the router, failing on a command with no row, means a command added later is examined before it ships rather than found unclassified in production.
+
+## #61
+The examples are what the build is tested against, and most of them set the wait at a point where work was already under way, since that is the case that failed. A held close leaves a step open and cannot test how a task with every step done ends. A release already opened has freed its dependants, so the same example with an outside merge last tests what frees them at a drop.

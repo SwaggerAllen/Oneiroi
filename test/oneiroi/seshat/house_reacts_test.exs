@@ -341,7 +341,11 @@ defmodule Oneiroi.Seshat.HouseReactsTest do
 
       {:ok, shelf_after} = Seshat.household_shelf(ctx.andrew, 0)
       {:ok, unread_after} = Seshat.household_unread(ctx.andrew)
-      assert shelf_after == shelf_before
+      # A react commits to the house. The shelf names that new head
+      # (seshat/household#9), but every item and its position stay put.
+      assert shelf_after.commit == head(ctx)
+      refute shelf_after.commit == shelf_before.commit
+      assert Map.delete(shelf_after, :commit) == Map.delete(shelf_before, :commit)
       assert unread_after == unread_before
 
       {:ok, t} = Seshat.household_read(ctx.andrew, ctx.thread)

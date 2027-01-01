@@ -37,13 +37,14 @@ defmodule Oneiroi.Sunna.Rules.WorkDecision do
     do: {:held_close, act, held["why"] || held[:why]}
 
   def step_hold(%{mark: m}) when is_map(m),
-    do: {:questionable, "Questionable — #{m["marker"]} asked #{m["question"]}"}
+    do:
+      {:questionable, "Questionable — #{m["marker_name"] || m["marker"]} asked #{m["question"]}"}
 
   def step_hold(%{view: view, rest: %{questions: [_ | _] = open}})
       when view in ["ready", "active"],
       do: {:questions, open}
 
-  def step_hold(%{view: view, rest: %{spin_off: [task | _]}, act: act})
+  def step_hold(%{view: view, rest: %{waits_on: [task | _]}, act: act})
       when view in ["ready", "active"],
       do: {:task_waits, act, task}
 

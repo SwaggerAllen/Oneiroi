@@ -606,6 +606,45 @@ defmodule Oneiroi.Sunna.StepRunsTest do
     assert b.status != "skipped"
   end
 
+  # sunna/queue#61 example 9 (sunna/queue#56, #59): the layer opening
+  # while the task waits starts and skips nothing; once the last wait
+  # clears, the step runs' next pass skips the step with nothing to do and
+  # starts the platform's, as an opening layer does.
+  test "61 example 9: a platform step and one with nothing to do wait with the task, and run when the wait clears",
+       c do
+    other = open(c, "Other", [[%{name: "Do", type: "draft", assignee: "witness:" <> c.h}]])
+    draft = %{name: "Draft", type: "draft", assignee: "witness:" <> c.h}
+    # The suite's plugin has nothing to do in a task so titled.
+    skips = open(c, "[nothing]", [[draft], [pass(c)]])
+
+    starts =
+      open(c, "Platform", [[draft], [%{name: "Tidy", type: "test-platform", assignee: "unknown"}]])
+
+    for n <- [skips, starts] do
+      :ok = Sunna.queue_task_wait(c.h, n, other, "needs it", c.a)
+      first = act(c, n, 0).act_id
+      :ok = Sunna.queue_take(c.h, n, first, c.a)
+      :ok = Sunna.queue_finish(c.h, n, first, %{}, c.a)
+      :ok = StepRuns.advance(c.h, n)
+    end
+
+    :ok = StepRuns.tick(c.id)
+    assert %{status: "pending", view: "ready"} = act(c, skips, 1)
+    tidy = act(c, starts, 1)
+    assert %{status: "pending", view: "ready"} = tidy
+    assert StepRuns.latest(c.h, c.h, tidy.act_id) == nil
+
+    :ok = Sunna.queue_take(c.h, other, act(c, other).act_id, c.a)
+    :ok = Sunna.queue_finish(c.h, other, act(c, other).act_id, %{}, c.a)
+
+    for n <- [skips, starts],
+        do: assert([] = eventually(fn -> Queue.task(c.h, n).waits_on end, &(&1 == [])))
+
+    :ok = StepRuns.tick(c.id)
+    assert %{status: "skipped"} = act(c, skips, 1)
+    assert %{state: "claimed"} = StepRuns.latest(c.h, c.h, tidy.act_id)
+  end
+
   test "queue#37: a drop waits for every settlement, and runs it again safely", c do
     n = open(c, "Settle", [[pass(c)]])
     RunsPlugin.settle_fails(c.h, n, true)

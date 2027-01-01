@@ -57,6 +57,13 @@ defmodule OneiroiWeb.DocumentContextJSON do
         },
         tasks: %Schema{type: :array, items: ref("QueueTaskRef")},
         review: nullable_ref("QueueCard"),
+        review_actions: %Schema{
+          type: :array,
+          nullable: true,
+          items: ref("QueueAction"),
+          description:
+            "The caller's actions on the open review (sunna/queue#22, client#53), from the one check its decision runs; absent or null, the review controls show none and say so."
+        },
         binding: %Schema{
           allOf: [ref("ReviewBinding")],
           nullable: true,
@@ -131,7 +138,12 @@ defmodule OneiroiWeb.DocumentContextJSON do
         kind: %Schema{
           type: :string,
           enum:
-            ~w(not_a_review not_yours no_such_activity artifact_mismatch task_closed awaiting_merge waived decided skipped blocked failed in_triage task_waits layer_to_open question_open no_artifact pr_required no_revision no_return return_refused waived_ahead gated not_waived marked moved_on)
+            ~w(not_a_review not_yours no_such_activity artifact_mismatch task_closed awaiting_merge waived decided skipped blocked failed in_triage task_waits layer_to_open question_open no_artifact pr_required no_revision no_return return_refused waived_ahead gated not_waived marked moved_on owed_before refused not_here no_actions)
+        },
+        site: %Schema{
+          type: :string,
+          description:
+            "the refusal's site, when the hold is the one check's (sunna/queue#22): the same the action list and a refused press name"
         },
         words: %Schema{type: :string},
         outcome: %Schema{type: :string, description: "a decided review's outcome"},

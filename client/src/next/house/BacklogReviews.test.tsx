@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { QueueActivity, QueueCard, QueueOverview, QueueTask, ReviewEntry, ReviewHold } from '../../api/types';
 import { Backlog } from './Backlog';
-import { overview as storyOverview, resolveTaskPage } from './storyData';
+import { can, overview as storyOverview, resolveTaskPage, witnessTaskActions } from './storyData';
 import { ActivityPage } from './TaskPage';
 import { queueApi, queueKey, QueueSpaceContext } from './queueSpace';
 import { reviewWords } from './queueText';
@@ -13,7 +13,7 @@ import { workHref, workPath } from './workRoutes';
 // React Aria reads meta tags via CSS.escape, missing from jsdom.
 globalThis.CSS ??= { escape: (s: string) => s } as unknown as typeof CSS;
 
-// client#182 (sunna/queue#52): a backlog card carries at most one Review
+// client#184 (sunna/queue#52): a backlog card carries at most one Review
 // button, shown only when a review of the viewer's on it is hers to
 // submit now by the server's flag, and it opens the document screen at
 // that review's revision, bound to that activity: never a menu.
@@ -87,7 +87,7 @@ const noButton = () => {
   expect(screen.queryByRole('button', { name: /^Review/ })).toBeNull();
 };
 
-describe("client#182: a backlog card's one Review button, only for a review hers to submit now", () => {
+describe("client#184: a backlog card's one Review button, only for a review hers to submit now", () => {
   it('no entry: no Review button on the card', async () => {
     const read = show([]);
     await screen.findByText('Spec');
@@ -145,7 +145,7 @@ describe("client#182: a backlog card's one Review button, only for a review hers
     expect(links.map((l) => l.getAttribute('href'))).toEqual([docHref('1.4', B)]);
   });
 
-  it('a pull request review hers to submit: one button, to the very page its activity page\'s Review it opens, bound to that activity (client#182)', async () => {
+  it('a pull request review hers to submit: one button, to the very page its activity page\'s Review › opens, bound to that activity (client#184)', async () => {
     const pr = 'github/o/r:pr/321';
     show([entry('2.4', { artifact: pr, slot: 'pr', revision: B, readable: false, own_page: true, opens: { kind: 'pull_request', url: 'https://github.com/o/r/pull/321' } })]);
     const links = await screen.findAllByRole('link', { name: /^Review / });
@@ -168,17 +168,23 @@ describe("client#182: a backlog card's one Review button, only for a review hers
     expect(links[0].getAttribute('href')).toBe(workHref(workPath.doc(page, '2.4')));
   });
 
-  it("the card's button and the activity page's Review it land on the same page for a pull request review", async () => {
+  it("the card's button and the activity page's Review › land on the same page for a pull request review", async () => {
     const pr = 'github/o/r:pr/321';
     const me = storyOverview.me;
     const review = { ...resolveTaskPage.layers[0][0], act_id: '1.4', type: 'review', name: 'Review the PR', assignee: me, view: 'ready', status: 'pending', artifact: pr, action: null, awaiting_merge: false, approved_pin: null, waived_by: null } as QueueActivity;
-    vi.spyOn(api, 'queueTask').mockResolvedValue({ ...resolveTaskPage, layers: [[review]], questions: [] });
+    const decisions = [can('approve'), can('changes', { needs: ['note', 'return_to'] }), can('declined', { needs: ['note', 'return_to'] }), can('waive')];
+    vi.spyOn(api, 'queueTask').mockResolvedValue({
+      ...resolveTaskPage,
+      layers: [[review]],
+      questions: [],
+      actions: { task: witnessTaskActions(), steps: { [review.act_id]: decisions }, questions: {} },
+    });
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ActivityPage number={1} actId="1.4" names={{ [me]: 'you' }} overview={storyOverview} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Review it' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Review ›' }));
     const activityTarget = window.location.hash;
     cleanup();
     window.location.hash = '';

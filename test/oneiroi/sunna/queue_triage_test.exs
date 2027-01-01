@@ -419,28 +419,285 @@ defmodule Oneiroi.Sunna.QueueTriageTest do
     assert E.ActivityDone in kinds(events)
   end
 
-  test "80: a last close waits on the source's spin-off, and completes when the wait clears" do
-    layers = [[%{id: "196.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
-    s = fold([opened(196, layers: layers), opened(207)])
+  # sunna/queue#55, #58: every wait holds a last close alike, a spin-off's
+  # or an ordinary one, and the clearing takes it up and completes.
+  test "80: a last close waits on the task's wait, of either kind, and completes when the wait clears" do
+    for spin_off <- [true, false] do
+      layers = [[%{id: "196.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+      s = fold([opened(196, layers: layers), opened(207)])
+
+      {s, _} =
+        run!(
+          s,
+          cmd(C.SetTaskWait, %{
+            task: 196,
+            on: 207,
+            reason: "196 needs 207",
+            spin_off: spin_off,
+            waits: %{known: [196, 207], waits: %{}}
+          })
+        )
+
+      {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
+      {s, events} = run!(s, review("approved", %{act: "196.1", pin: "p"}))
+      assert [%E.CloseHeld{why: "wait"}] = events
+      {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 207, how: "done", note: nil}))
+      assert E.TaskCompleted in kinds(events)
+      assert s.acts["196.1"].status == "done"
+    end
+  end
+
+  # sunna/queue#59, #61: the last clearing's reconciliation, in the
+  # clearing's own command and as its actor: the held close first, then
+  # the standing waivers' pass, then the completion, once.
+  test "61: the reconciliation runs in order, as the clearing's actor, once" do
+    her = Actor.new(:resident, "r")
+
+    layers = [
+      [%{id: "300.1", name: "Review", type: "review", assignee: "witness:#{@h}"}],
+      [
+        %{id: "300.2", name: "Hers", type: "review", assignee: "resident:r"},
+        %{id: "300.3", name: "Last", type: "review", assignee: "witness:#{@h}"}
+      ]
+    ]
+
+    s = fold([opened(300, layers: layers), opened(301)])
+    {s, _} = run!(s, cmd(C.StandWaiver, %{task: 300, note: "all mine", actor: her}))
 
     {s, _} =
       run!(
         s,
         cmd(C.SetTaskWait, %{
-          task: 196,
-          on: 207,
-          reason: "196 needs 207",
-          spin_off: true,
-          waits: %{known: [196, 207], waits: %{}}
+          task: 300,
+          on: 301,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [300, 301], waits: %{}}
         })
       )
 
-    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 196, act: "196.1"}))
-    {s, events} = run!(s, review("approved", %{act: "196.1", pin: "p"}))
-    assert [%E.CloseHeld{why: "spin_off"}] = events
-    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 196, on: 207, how: "done", note: nil}))
-    assert E.TaskCompleted in kinds(events)
-    assert s.acts["196.1"].status == "done"
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 300, act: "300.1"}))
+    {s, events} = run!(s, review("approved", %{task: 300, act: "300.1", pin: "p"}))
+    # Recorded, the next layer open, her review not waived while it waits.
+    refute E.ReviewWaived in kinds(events)
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 300, act: "300.3"}))
+    # Approved, it ends nothing while her review is open: recorded.
+    {s, _} = run!(s, review("approved", %{task: 300, act: "300.3", pin: "p"}))
+
+    platform = Actor.platform()
+
+    {s, events} =
+      run!(
+        s,
+        cmd(C.ClearTaskWait, %{task: 300, on: 301, how: "done", note: nil, actor: platform})
+      )
+
+    k = kinds(events)
+    assert hd(k) == E.TaskWaitCleared
+    assert List.last(k) == E.TaskCompleted
+    assert Enum.count(k, &(&1 == E.TaskCompleted)) == 1
+    assert Enum.find_index(k, &(&1 == E.ReviewWaived)) < length(k) - 1
+    assert Enum.all?(events, &(&1.actor == platform))
+    assert s.acts["300.2"].waived_by == "resident:r"
+
+    # Nothing more: a second clearing writes nothing, and nothing completes twice.
+    {_s, again} = run(s, cmd(C.ClearTaskWait, %{task: 300, on: 301, how: "done", note: nil}))
+    refute is_list(again) and E.TaskCompleted in kinds(again)
+
+    # A held close: taken up first, then the completion.
+    one = [[%{id: "302.1", name: "Review", type: "review", assignee: "witness:#{@h}"}]]
+    s = fold([opened(302, layers: one), opened(303)])
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 302,
+          on: 303,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [302, 303], waits: %{}}
+        })
+      )
+
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 302, act: "302.1"}))
+
+    {s, [%E.CloseHeld{why: "wait"}]} =
+      run!(s, review("approved", %{task: 302, act: "302.1", pin: "p"}))
+
+    {_s, events} =
+      run!(
+        s,
+        cmd(C.ClearTaskWait, %{task: 302, on: 303, how: "done", note: nil, actor: platform})
+      )
+
+    k = kinds(events)
+    assert hd(k) == E.TaskWaitCleared
+    assert List.last(k) == E.TaskCompleted
+
+    assert Enum.find_index(k, &(&1 == E.HeldCloseEnded)) <
+             Enum.find_index(k, &(&1 == E.TaskCompleted))
+
+    assert Enum.count(k, &(&1 == E.TaskCompleted)) == 1
+
+    assert [%E.HeldCloseEnded{note: "Taken up: the wait on #303 cleared."}] =
+             Enum.filter(events, &match?(%E.HeldCloseEnded{}, &1))
+
+    # The decision taken up, and what it completes in its own pass, stay
+    # its decider's (sunna/queue#7); the clearing and the take-up are the
+    # clearing's.
+    {decided, rest} =
+      Enum.split_with(events, &(match?(%E.ReviewDecided{}, &1) or match?(%E.TaskCompleted{}, &1)))
+
+    assert Enum.all?(decided, &(&1.actor == witness()))
+    assert Enum.all?(rest, &(&1.actor == platform))
+  end
+
+  # sunna/queue#56: the platform's nothing-to-do skip reads the wait as it
+  # acts, in the aggregate itself, whatever its caller read.
+  test "56: the nothing-to-do skip skips nothing of a waiting task, and skips once it clears" do
+    s = fold([opened(310), opened(311)])
+
+    {s, _} =
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 310,
+          on: 311,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [310, 311], waits: %{}}
+        })
+      )
+
+    skip =
+      cmd(C.SkipNothingToDo, %{
+        actor: Actor.new(:job, "plugins"),
+        task: 310,
+        skips: [%{"act" => "310.1", "words" => "nothing today"}],
+        note: "Nothing to do"
+      })
+
+    assert {_s, []} = run(s, skip)
+
+    {s, _} = run!(s, cmd(C.ClearTaskWait, %{task: 310, on: 311, how: "done", note: nil}))
+    {_s, events} = run!(s, skip)
+    assert events != []
+  end
+
+  # sunna/queue#61 example 29 (sunna/queue#59): a standing waiver across a
+  # mark and a wait waives its review once, when the last of the two lifts,
+  # in either order.
+  test "61 example 29: a standing waiver across a mark and a wait waives once, whichever lifts last" do
+    her = Actor.new(:resident, "r")
+
+    layers = [
+      [%{id: "320.1", name: "Draft", type: "implement", assignee: "witness:#{@h}"}],
+      [
+        %{id: "320.2", name: "Hers", type: "review", assignee: "resident:r"},
+        %{id: "320.3", name: "Last", type: "review", assignee: "witness:#{@h}"}
+      ]
+    ]
+
+    mark = fn s, action, args ->
+      run!(s, %C.ChangeMark{
+        actor: witness(),
+        id: @h,
+        at: @at,
+        task: 320,
+        action: action,
+        args: args,
+        witness: "witness:#{@h}",
+        members: ["witness:#{@h}"]
+      })
+    end
+
+    wait = fn s ->
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 320,
+          on: 321,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [320, 321], waits: %{}}
+        })
+      )
+    end
+
+    clear = fn s ->
+      run!(s, cmd(C.ClearTaskWait, %{task: 320, on: 321, how: "done", note: nil}))
+    end
+
+    proceed = fn s -> mark.(s, "mark_answer", %{"answer" => "proceed", "note" => "yes"}) end
+    waived = fn events -> Enum.count(events, &match?(%E.ReviewWaived{act: "320.2"}, &1)) end
+
+    start = fn ->
+      s = fold([opened(320, layers: layers), opened(321)])
+      {s, _} = run!(s, cmd(C.StandWaiver, %{task: 320, note: "all mine", actor: her}))
+      {s, _} = wait.(s)
+      {s, _} = run!(s, cmd(C.TakeActivity, %{task: 320, act: "320.1"}))
+      {s, events} = run!(s, finish(320, "320.1"))
+      assert waived.(events) == 0
+      {s, _} = mark.(s, "mark", %{"question" => "Why?"})
+      s
+    end
+
+    # The wait clears first: the clearing only; the mark's answer waives.
+    s = start.()
+    {s, events} = clear.(s)
+    assert waived.(events) == 0
+    {s, events} = proceed.(s)
+    assert waived.(events) == 1
+    assert s.acts["320.2"].waived_by == "resident:r"
+
+    # The mark is answered first: nothing waived; the clearing waives, once.
+    s = start.()
+    {s, events} = proceed.(s)
+    assert waived.(events) == 0
+    {s, events} = clear.(s)
+    assert waived.(events) == 1
+    assert s.acts["320.2"].waived_by == "resident:r"
+  end
+
+  # sunna/queue#61 example 13 (sunna/queue#55): a run that can't go on
+  # without the task waited on ends unfinished and its step rests, on an
+  # ordinary wait as on a spin-off's; one clearing of two lifts nothing,
+  # the last lifts it.
+  test "61 example 13: a step whose run can't go on rests on any wait, lifted by the last clearing" do
+    s = fold([opened(330), opened(331), opened(332)])
+
+    set = fn s, on ->
+      run!(
+        s,
+        cmd(C.SetTaskWait, %{
+          task: 330,
+          on: on,
+          reason: "needs it",
+          spin_off: false,
+          waits: %{known: [330, 331, 332], waits: %{}}
+        })
+      )
+    end
+
+    {s, _} = set.(s, 331)
+    {s, _} = set.(s, 332)
+    {s, _} = run!(s, cmd(C.TakeActivity, %{task: 330, act: "330.1"}))
+
+    {s, [%E.StepRested{act: "330.1", questions: []}]} =
+      run!(s, cmd(C.RestStep, %{task: 330, act: "330.1", run: "run-1"}))
+
+    assert s.acts["330.1"].status == "active"
+
+    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 330, on: 331, how: "done", note: nil}))
+    refute Enum.any?(events, &match?(%E.RestLifted{}, &1))
+
+    {s, events} = run!(s, cmd(C.ClearTaskWait, %{task: 330, on: 332, how: "done", note: nil}))
+
+    assert [%E.RestLifted{act: "330.1", cause: "wait cleared"}] =
+             Enum.filter(events, &match?(%E.RestLifted{}, &1))
+
+    assert s.acts["330.1"].rested == nil
   end
 
   test "21: a waiver in front of a gated step is refused as before, naming it, and nothing is held" do

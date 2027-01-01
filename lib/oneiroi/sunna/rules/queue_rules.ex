@@ -94,6 +94,22 @@ defmodule Oneiroi.Sunna.Rules.QueueRules do
   """
   def pr_citation?(citation), do: Oneiroi.Ref.pull_request?(citation)
 
+  @out_of_runs "out of runs"
+
+  @doc """
+  The words the work line opens an out-of-runs block's reason with
+  (sunna/work#7): `out_of_runs?/1` reads them back.
+  """
+  def out_of_runs, do: @out_of_runs
+
+  @doc """
+  Whether a block's reason is the work line's for an activity out of runs
+  (sunna/work#7): the one reading the give-back, its reopen's refusal and
+  the run count's renewal share.
+  """
+  def out_of_runs?(reason) when is_binary(reason), do: String.starts_with?(reason, @out_of_runs)
+  def out_of_runs?(_reason), do: false
+
   @listen_kinds %{
     "research" => "research",
     "oracle" => "oracle question",

@@ -837,10 +837,16 @@ defmodule Oneiroi.Sunna.Queue.Household do
   # An arrangement's entries, read plainly: `%{"batch" => n, "tasks" =>
   # [n], "open" => bool}` or `%{"task" => n, "open" => bool}`.
   defp stale_backlog do
+    # Its reason says what to do; a malformed entry's remedy does not fit
+    # it (sunna/queue#45).
     {:error,
-     Error.new(:sunna_queue_invalid, :sunna_queue_stale_backlog,
-       named: "The backlog changed. Read the current order before trying again."
-     )}
+     %{
+       Error.new(:sunna_queue_invalid, :sunna_queue_stale_backlog,
+         named: "The backlog changed. Read the current order before trying again.",
+         whole: true
+       )
+       | remedy: nil
+     }}
   end
 
   defp arranged(s, entries) when is_list(entries) do

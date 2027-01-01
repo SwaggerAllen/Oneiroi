@@ -1,5 +1,6 @@
+import { buildCitation, documentParts, type Parts } from '../copy';
 import { api, RequestFailed, whyFailed, type HouseDoc, type HousePost } from '../../../api/client';
-import { canonical, parse, ROOT_KINDS, STORED, type Occurrence } from '../citation';
+import { parse, ROOT_KINDS, STORED } from '../citation';
 
 // The picker's one read (client#48): selecting a result reads its target
 // now, as the viewer, and the citation comes from that read's answer,
@@ -98,12 +99,10 @@ export function failed(e: unknown): Refused {
 }
 
 /** One citation from its parts: the grammar's canonical form, pinned at `pin`, with this server's name; or why not. */
-export function form(short: string, pin: string | null, server: string | null): { ok: string } | { error: string } {
-  const o = parse(short, STORED);
-  if (!o || o.malformed) return { error: WORDS.unsupported };
-  const c = canonical({ ...o, pin } as Occurrence, server);
+export function form(parts: Parts, pin: string | null, server: string | null): { ok: string } | { error: string } {
+  const c = buildCitation({ ...parts, pin }, server);
   if ('ok' in c) return c;
-  return { error: c.error === 'server_name_absent' ? WORDS.noServer : WORDS.unsupported };
+  return { error: !server ? WORDS.noServer : WORDS.unsupported };
 }
 
 const oneLine = (text: string | null | undefined, n = 80) => {
@@ -117,10 +116,10 @@ const excerptOf = (text: string | null | undefined) => {
 };
 
 /** A titled answer from a formed string: the string, or the refusal carrying the title so the preview still shows it. */
-function titled(short: string, pin: string | null, ctx: ReadContext, rest: Omit<Confirmed, 'ok' | 'citation'>): Read {
+function titled(parts: Parts, pin: string | null, ctx: ReadContext, rest: Omit<Confirmed, 'ok' | 'citation'>): Read {
   // No name because the account read failed is that failure, never "this server's name isn't set".
   if (!ctx.server && ctx.accountFailed !== undefined) return { ok: false, reason: `Couldn't read your account: ${whyFailed(ctx.accountFailed)}`, title: rest.title, notices: rest.notices, excerpt: rest.excerpt, unchecked: true };
-  const f = form(short, pin, ctx.server);
+  const f = form(parts, pin, ctx.server);
   if ('error' in f) return { ok: false, reason: f.error, title: rest.title, notices: rest.notices, excerpt: rest.excerpt };
   return { ok: true, citation: f.ok, ...rest };
 }
@@ -188,9 +187,9 @@ export async function readTarget(t: Target, ctx: ReadContext): Promise<Read> {
           // A reply's hit: the reply by its number from the replies of this one read, at its commit.
           const r = repliesOf(doc, checked.scope, checked.commit).find((x) => x.number === t.replyNo);
           if (!r) return { ok: false, reason: WORDS.replyGone, title: doc.title || t.title || t.path };
-          return titled(`${r.scope}:thread/${r.id}/${r.number}`, r.commit, ctx, { title: replyTitle(r), notices: [], excerpt: excerptOf(r.body) });
+          return titled({ scope: r.scope, kind: 'thread', target: `${r.id}/${r.number}` }, r.commit, ctx, { title: replyTitle(r), notices: [], excerpt: excerptOf(r.body) });
         }
-        return titled(`${checked.scope}:${checked.kind}/${checked.ref}`, checked.commit, ctx, {
+        return titled({ scope: checked.scope, kind: checked.kind, target: checked.ref }, checked.commit, ctx, {
           title: doc.title || t.title || `${checked.kind} ${checked.ref}`,
           notices: [],
           excerpt: excerptOf(doc.trunk?.body ?? doc.content),
@@ -198,7 +197,7 @@ export async function readTarget(t: Target, ctx: ReadContext): Promise<Read> {
       }
       case 'reply':
         // From the replies of the thread's one read, at its commit: no second read.
-        return titled(`${t.scope}:thread/${t.id}/${t.number}`, t.commit, ctx, { title: replyTitle(t), notices: [], excerpt: excerptOf(t.body) });
+        return titled({ scope: t.scope, kind: 'thread', target: `${t.id}/${t.number}` }, t.commit, ctx, { title: replyTitle(t), notices: [], excerpt: excerptOf(t.body) });
       case 'doc':
         return await readDocument(t, ctx);
       case 'record':
@@ -225,7 +224,7 @@ async function readDocument(t: Extract<Target, { kind: 'doc' }>, ctx: ReadContex
   const opened = f.opens?.commit ?? '';
   if (!opened || !(opened.startsWith(commit) || commit.startsWith(opened))) return { ok: false, reason: WORDS.unconfirmed, title: shown };
   const title = f.label || shown;
-  const read = titled(short, commit, ctx, { title, notices: f.notices.map((n) => n.words), excerpt: excerptOf(f.content), owner: t.owner, ...(t.reach ? { reach: t.reach } : {}) });
+  const read = titled({ scope: t.owner.slug, ...documentParts(t.path, f.content) }, commit, ctx, { title, notices: f.notices.map((n) => n.words), excerpt: excerptOf(f.content), owner: t.owner, ...(t.reach ? { reach: t.reach } : {}) });
   return read.ok ? { ...read, promote: { owner: t.owner, path: t.path, title, commit } } : read;
 }
 
@@ -247,7 +246,7 @@ async function readRecord(t: Extract<Target, { kind: 'record' }>, ctx: ReadConte
     title = f.label || t.title || '';
   }
   const words = t.type === 'letter' ? letterOf(f.content).words : f.content;
-  return titled(short, null, ctx, { title: title || `${t.type} ${t.ref}`, notices: f.notices.map((n) => n.words), excerpt: excerptOf(words) });
+  return titled({ scope: t.owner.slug, kind: t.type, target: t.ref }, null, ctx, { title: title || `${t.type} ${t.ref}`, notices: f.notices.map((n) => n.words), excerpt: excerptOf(words) });
 }
 
 // A task, step or question by number: one follow, its target the follow's own; a question's status from its read too.
@@ -296,7 +295,7 @@ async function readQueue(t: Extract<Target, { kind: 'queue' }>, ctx: ReadContext
     const of = lines[0]?.startsWith(`Question ${ref} on step `) ? (/ of task #\d+ (.+)$/.exec(lines[0])?.[1] ?? null) : null;
     title = [`${ref} ${decision}`.trim(), of ?? (await taskTitle()) ?? q?.title ?? null].filter(Boolean).join(' · ');
   }
-  return titled(`house/${ctx.house}:${type}/${ref}`, null, ctx, { title, notices, excerpt: excerptOf(f.content) });
+  return titled({ scope: `house/${ctx.house}`, kind: type, target: ref }, null, ctx, { title, notices, excerpt: excerptOf(f.content) });
 }
 
 /** A letter's follow content: its head line (`#3 from Lily, to Andrew, 2026-12-01 10:00 UTC:`), then its words; a sealed letter's head alone. */

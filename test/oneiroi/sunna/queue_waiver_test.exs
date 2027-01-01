@@ -393,6 +393,71 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
                run(s, %{settle | actor: andrew()})
     end
 
+    # sunna/queue#61 example 28 (sunna/queue#59): a merge a mark kept, on a
+    # task that also waits, settles at the mark's answer; what follows it
+    # happens once, when the last of the two lifts, in either order.
+    test "61 example 28: a mark and a wait: the merge settles at the answer, and the release waits on both, once" do
+      other = %{opened([[review("31.1", "witness:#{@h}")]]) | number: 31, slug: "other"}
+      {_e, s} = decide(fold(merge_task(), other), "30.1", scarlett(), "approved")
+      {_e, s} = decide(s, "30.2", andrew(), "waived")
+
+      wait = %C.SetTaskWait{
+        actor: andrew(),
+        at: @at,
+        id: @h,
+        task: 30,
+        on: 31,
+        reason: "needs it",
+        spin_off: false,
+        waits: %{known: [30, 31], waits: %{}}
+      }
+
+      clear = %C.ClearTaskWait{
+        actor: andrew(),
+        at: @at,
+        id: @h,
+        task: 30,
+        on: 31,
+        how: "done",
+        note: nil
+      }
+
+      settle = %C.SettleMerge{
+        actor: Actor.new(:job, "brain_merge_watch"),
+        at: @at,
+        id: @h,
+        task: 30,
+        act: "30.2",
+        sha: "abc0001",
+        base: "staging"
+      }
+
+      proceed = &mark_move(&1, "mark_answer", %{"answer" => "proceed", "note" => "yes"})
+      kinds = fn events -> Enum.map(events, & &1.__struct__) end
+
+      {_e, s} = run(s, wait)
+      {_e, s} = mark_move(s, "mark", %{"question" => "Why?"})
+      {[%E.MarkChanged{}], kept} = run(s, settle)
+
+      # The wait clears first: the clearing only; the answer settles the
+      # merge and opens the release, once.
+      {events, s1} = run(kept, clear)
+      assert kinds.(events) == [E.TaskWaitCleared]
+      {events, s1} = proceed.(s1)
+      assert Enum.count(events, &match?(%E.MergeSettled{}, &1)) == 1
+      assert Enum.count(events, &match?(%E.ReleaseAwaited{act: "30.3"}, &1)) == 1
+      assert s1.acts["30.2"].status == "done"
+
+      # The mark is answered first: the merge settles, the release waits on
+      # the wait; the clearing then opens it, once.
+      {events, s2} = proceed.(kept)
+      assert Enum.count(events, &match?(%E.MergeSettled{}, &1)) == 1
+      refute Enum.any?(events, &match?(%E.ReleaseAwaited{}, &1))
+      assert s2.acts["30.3"].status == "pending"
+      {events, _s2} = run(s2, clear)
+      assert Enum.count(events, &match?(%E.ReleaseAwaited{act: "30.3"}, &1)) == 1
+    end
+
     test "a held line is recorded once while it stays the same" do
       {_e, s} = decide(merge_task(), "30.1", scarlett(), "approved")
 

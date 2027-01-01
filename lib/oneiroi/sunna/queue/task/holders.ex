@@ -47,6 +47,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
          :ok <- unfinished(act),
          :ok <- may_assign(task, act, c.actor),
          :ok <- assignee_ok(act, c.assignee, c.builders),
+         :ok <- not_the_holder(act, c.assignee),
          :ok <-
            Rules.fault_ok(
              Rules.bound_fault([Map.put(act, :assignee, c.assignee)], c.bound),
@@ -116,6 +117,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
   # is not. A waiver may open the next layer, so completion is read after.
   defp waived_on_assign(_, %{mark: %{}}, _, _), do: []
 
+  # While the task waits it is assigned and not waived; the reconciliation
+  # waives it at the clear if it is still hers then (sunna/queue#57, #59).
+  defp waived_on_assign(_, %{waits_on: [_ | _]}, _, _), do: []
+
   defp waived_on_assign(s, task, act, c) do
     s = put_act(s, act.id, assignee: c.assignee)
     act = s.acts[act.id]
@@ -156,6 +161,20 @@ defmodule Oneiroi.Sunna.Queue.Task.Holders do
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_assign_not_yours)}
   end
+
+  # A step is never assigned to whoever already holds it (sunna/queue#24):
+  # nothing is recorded, and a Claude Code step's hand-off and the
+  # conversation it is bound to stand.
+  defp not_the_holder(%{assignee: holder}, holder),
+    do:
+      {:error,
+       Error.new(:sunna_queue_already_holder, :sunna_queue_assign_already_holder,
+         named: "It is already #{holder}'s.",
+         whole: true,
+         shown: %{holder: holder}
+       )}
+
+  defp not_the_holder(_act, _assignee), do: :ok
 
   defp assignee_ok(act, assignee, builders) do
     cond do

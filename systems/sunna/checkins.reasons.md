@@ -216,6 +216,10 @@ The tick read only the current local day's outcomes and the occurrence's due tim
 
 The free-time part printed still ahead for any slot with no outcome, so on the morning after an outage it called a slot lost overnight still ahead. A slot whose time has come with nothing recorded is not yet known lost (its first turn may still be running), so it is said as it is and never called missed. The line of misses since yesterday is what a morning check-in needs: last night's losses and today's are named once, wherever they would otherwise go unseen.
 
+## #14
+
+sunna/queue#47 says a finished step of a task a schedule opened reopens as any reopen does, and the build did not: the reopened step's next start read the run that had finished it and finished it again from that run, so a Reopen or a review's return was accepted and undone at once, nothing ran, and later steps lost their places. In a task a schedule opened the Reopen was refused outright, saying only a failed or blocked step could be retried. A run that takes no turn wakes nobody, so a new run after it keeps #5's promise that no step is run twice under one turn, and the thread step's opening, carried from the run it follows and idempotent by its path, makes the second run's result the first's room. The fence is unchanged for a run under a turn.
+
 ## #21
 
 A claim recorded late that is read as failed leaves the round claimed and never run, and its failure record then says so falsely; a late outcome read as failed is reported as a failure of a round that ran. The claim's event is on the log either way.

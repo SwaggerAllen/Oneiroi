@@ -22,7 +22,6 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
-  alias Oneiroi.Sunna.MergePass.AutoMerge
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.Rules
   alias Oneiroi.Sunna.Store.Queue, as: S
@@ -50,9 +49,9 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
   @doc """
   The eligible pull requests of a household, in the house queue's order,
   ties by the lowest task number (sunna#199): each `%{household, task,
-  act, pr, pins, bases, resolve}`, `pins` the heads the approvals of the
-  pull request in the merge's layer recorded and `bases` the bases they
-  were approved on.
+  act, pr, pins, bases, resolve, waits_cleared}`, `pins` the heads the
+  approvals in the merge's layer recorded and `bases` the bases they were
+  approved on. `waits_cleared` counts the task's recorded wait clearings.
   """
   @spec eligible(String.t()) :: [map()]
   def eligible(household_id) do
@@ -94,7 +93,8 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
         Rules.pr_citation?(a.artifact)
 
   defp candidate(household_id, number, review) do
-    with %{layers: layers, task: %{mark: nil}} <- Queue.task(household_id, number),
+    with %{layers: layers, history: history, task: %{mark: nil}} <-
+           Queue.task(household_id, number),
          i when is_integer(i) <-
            Enum.find_index(layers, &Enum.any?(&1, fn a -> a.act_id == review.act_id end)),
          earlier = layers |> Enum.take(i) |> List.flatten(),
@@ -102,8 +102,8 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
          rc when not is_nil(rc) <- Enum.find(earlier, &(&1.type == "resolve-conflicts")),
          true <- Enum.all?(earlier, &(&1.status in ["done", "skipped"])),
          true <- Enum.all?(own, &satisfied?(&1, review)),
-         # A source waiting on its spin-off is not merged (sunna/merge_pass#3).
-         [] <- AutoMerge.spin_offs(household_id, number) do
+         # A task waiting on any task is not merged (sunna/merge_pass#4).
+         [] <- Queue.waits_on(household_id, number) do
       approvals = for a <- own, a.artifact == review.artifact, approved?(a), do: a
 
       %{
@@ -112,6 +112,9 @@ defmodule Oneiroi.Sunna.MergePass.Pass do
         act: review.act_id,
         pr: review.artifact,
         resolve: rc.act_id,
+        # Only eligible tasks reach the watch. A clearing changes its
+        # fingerprint even if the whole wait fell between ticks (sunna/merge_pass#4).
+        waits_cleared: Enum.count(history, &(&1.what == "no longer waits")),
         pins: approvals |> Enum.map(& &1.approved_pin) |> Enum.uniq(),
         bases: approvals |> Enum.map(& &1.approved_base) |> Enum.reject(&is_nil/1) |> Enum.uniq()
       }

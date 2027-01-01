@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Session } from '../../api/types';
@@ -102,17 +103,14 @@ function SessionRow({ s, live, onOpen, href }: { s: Session; live?: boolean; onO
       </span>
     </>
   );
-  if (href && !onOpen)
-    return (
-      <a className={css.rowButton} href={href} style={{ textDecoration: 'none', color: 'inherit' }}>
-        {body}
-      </a>
-    );
-  return onOpen ? (
-    <button type="button" className={css.rowButton} onClick={onOpen}>
-      {body}
-    </button>
-  ) : (
-    <div className={css.row}>{body}</div>
+  return (
+    <div className={css.row}>
+      {href && !onOpen ? (
+        <a className={css.rowButton} href={href}>{body}</a>
+      ) : onOpen ? (
+        <button type="button" className={css.rowButton} onClick={onOpen}>{body}</button>
+      ) : body}
+      <CopyCitation kind="transcript" target={s.key} />
+    </div>
   );
 }

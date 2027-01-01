@@ -25,8 +25,11 @@ defmodule OneiroiWeb.HouseholdWorkJSON do
         "Work's threads (seshat#128): each house queue task with its one thread and its work document threads.",
       type: :object,
       additionalProperties: false,
-      required: [:tasks],
-      properties: %{tasks: %Schema{type: :array, items: ref("WorkThreadTask")}}
+      required: [:tasks, :commit],
+      properties: %{
+        commit: %Schema{type: :string, nullable: true},
+        tasks: %Schema{type: :array, items: ref("WorkThreadTask")}
+      }
     }
   end
 

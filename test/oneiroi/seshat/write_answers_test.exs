@@ -147,6 +147,8 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     @impl true
     defdelegate head(repo), to: Local
     @impl true
+    defdelegate tree_with_head(repo), to: Local
+    @impl true
     defdelegate tree_at(repo, commit), to: Local
     @impl true
     defdelegate resolve(repo, sha), to: Local

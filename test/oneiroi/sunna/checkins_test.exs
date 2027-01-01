@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
   alias Oneiroi.Seshat.Sheet.TurnWorker
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Checkins.Steps
+  alias Oneiroi.Sunna.Rules
 
   setup do
     Clock.Fake.put(~U[2026-12-10 06:00:00.000000Z])
@@ -29,7 +30,7 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     Fixtures.agreed!(r.id, w.id)
     Fake.reply("Good morning.", for: r.id)
     {:ok, _} = Sunna.set_checkin(r.id, "morning", "Morning", "07:00", a)
-    {:ok, id: r.id, h: w.id, a: a}
+    {:ok, id: r.id, h: w.id, a: a, account: w}
   end
 
   defp tick(c, seconds \\ 3600) do
@@ -316,6 +317,64 @@ defmodule Oneiroi.Sunna.CheckinsTest do
     assert run(c).number == 5
     perform(c)
     assert [%{status: "happened"}] = occurrences(c)
+  end
+
+  # screen:next-house's task page, example 18 (sunna/queue#22): a blocked
+  # reply step's moves are the list's, from the check its command runs: a
+  # witness has Reopen (the retry) and Skip, each with a note; its holder
+  # has Reopen too, her plugin giving her the retry (sunna/checkins#9);
+  # any other member has neither.
+  test "task page example 18: a blocked check-in step lists the retry for a witness and its holder",
+       c do
+    tick(c)
+    for _ <- 1..4, do: :ok = Steps.cut(run(c), "no main session")
+    r = run(c)
+    assert r.state == "blocked"
+    other = Actor.new(:resident, Fixtures.resident!(c.account).id)
+    her = Actor.new(:resident, c.id)
+    moves = fn actor -> Map.get(Sunna.queue_actions(c.h, r.task, actor).steps, r.act, []) end
+
+    witness = Map.new(moves.(c.a), &{&1.action, &1})
+    assert %{enabled: true, needs: ["note"]} = witness["reopen"]
+    assert %{enabled: true, needs: ["note"]} = witness["skip"]
+    assert %{enabled: true, needs: ["note"]} = Map.new(moves.(her), &{&1.action, &1})["reopen"]
+    refute Enum.any?(moves.(other), &(&1.action in ~w(reopen skip)))
+
+    # The commands agree: the other member's refused, hers taken.
+    assert {:error, _} = Sunna.queue_reopen(c.h, r.task, r.act, "again", other)
+    assert run(c).number == 4
+    assert :ok = Sunna.queue_reopen(c.h, r.task, r.act, "again", her)
+    assert run(c).number == 5
+  end
+
+  # S1 holds on a scheduled step too (sunna/work#7): one blocked for
+  # running out of runs is not retried by its reopen, from anyone, a
+  # witness included, and nothing is claimed.
+  test "a scheduled step blocked out of runs is not retried by a reopen (sunna/work#7)", c do
+    tick(c)
+    r = run(c)
+
+    :ok =
+      Sunna.queue_block(
+        c.h,
+        r.task,
+        r.act,
+        Rules.out_of_runs() <> ": 20 runs with nothing moving",
+        nil,
+        c.a
+      )
+
+    n = run(c).number
+
+    assert {:error, %{site: :sunna_queue_reopen_out_of_runs}} =
+             Sunna.queue_reopen(c.h, r.task, r.act, "again", c.a)
+
+    assert run(c).number == n
+
+    reopen =
+      Map.new(Sunna.queue_actions(c.h, r.task, c.a).steps[r.act], &{&1.action, &1})["reopen"]
+
+    refute reopen.enabled
   end
 
   test "A79: checkins#3 example 15: lost job before start is cut and retried", c do

@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -216,7 +217,7 @@ function TriageCard({
         <a className={w.cardTitle} href={workHref(workPath.task(e.number))}>
           {e.title}
         </a>
-        <span className={w.number}>#{e.number}</span>
+        <span className={w.number}>#{e.number}</span><QueueCopy kind="task" target={e.number} />
       </div>
       <span className={w.meta}>{filedLine(e, names)}</span>
       <span className={css.note}>{e.outcome}</span>

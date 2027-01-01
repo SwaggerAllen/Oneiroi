@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
   @moduledoc """
   What Work's tabs read off the house queue (task #50): the waiting
   view's two groups (sunna#191), Questions (client#34), Records by slot
-  with what is operative first (client#35), a task's counts (client#36)
+  with what is operative first (client#35), a task's counts (client#85)
   and the tasks a document is being worked on in (seshat#129).
   """
   # Sync: the queue's process manager is one process for the whole node.
@@ -197,7 +197,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
       assert [%{citation: ^q1, answered_at: %DateTime{}, answer: "Yes."}] =
                Sunna.queue_questions(ctx.h, %{answerer: ctx.his, status: ["answered"]})
 
-      # The task page counts its open questions (client#36).
+      # The task page counts its open questions (client#85).
       assert %{open_questions: 0} = Sunna.queue_task(ctx.h, b)
       assert %{open_questions: 1} = Sunna.queue_task(ctx.h, a)
     end

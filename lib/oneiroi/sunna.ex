@@ -1034,6 +1034,19 @@ defmodule Oneiroi.Sunna do
     do: MergePass.auto_merge_gate(household_id, task, act)
   )
 
+  @doc "What each waiting task's wait is doing, its banner's words from the server (client#90)."
+  @spec queue_wait_banners(String.t(), [integer()] | nil) :: %{integer() => map()}
+  defexport(queue_wait_banners(household_id, numbers \\ nil),
+    do: Queue.wait_banners(household_id, numbers)
+  )
+
+  @doc """
+  The tasks a task waits on now, of either kind, read as a platform act
+  reads them just before it acts (sunna/queue#56, sunna/merge_pass#4).
+  """
+  @spec queue_waits_on(String.t(), pos_integer()) :: [pos_integer()]
+  defexport(queue_waits_on(household_id, task), do: Queue.waits_on(household_id, task))
+
   @doc "Settles a merge's review into staging the platform merged (sunna#182)."
   @spec queue_settle_auto_merge(
           String.t(),
@@ -1484,6 +1497,24 @@ defmodule Oneiroi.Sunna do
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: Queue.task(household_id, number))
+
+  @doc """
+  What the caller may do on a task, its steps and its questions
+  (sunna/queue#22), from the one check each command runs: `page` the
+  task as `queue_task/2` read it, or its number; nil for no list.
+  """
+  @spec queue_actions(String.t(), map() | pos_integer(), Oneiroi.Actor.t()) :: map() | nil
+  defexport(queue_actions(household_id, page, actor),
+    do: Queue.actions(household_id, page, actor)
+  )
+
+  @doc "A refusal in the words a refused press shows and the action list gives (sunna/queue#22)."
+  @spec queue_refusal_words(struct()) :: String.t()
+  defexport(queue_refusal_words(error), span: false, do: Queue.refusal_words(error))
+
+  @doc "Words for a reader with each member's id said by her name, as a refusal says it (sunna/queue#22)."
+  @spec queue_said(String.t(), String.t()) :: String.t()
+  defexport(queue_said(household_id, text), do: Queue.said(household_id, text))
 
   @doc """
   One review activity read for `me` (sunna/queue#3): `{:ok, read}` when it

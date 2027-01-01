@@ -100,7 +100,7 @@ export function citationHref(screen: ScreenKind, cited: Cited, server: string | 
  */
 export function citationLink(screen: ScreenKind, citation: string, server: string | null = null): { href: string; external: boolean } | null {
   const o = parse(citation, STORED);
-  if (!o || o.malformed || (o.server && o.server !== server)) return null;
+  if (!o || o.malformed || o.kind === 'folder' || (o.server && o.server !== server)) return null;
   if (o.form === 'code' && screen.kind !== 'work') {
     const href = codeAddress(o);
     return href ? { href, external: true } : null;

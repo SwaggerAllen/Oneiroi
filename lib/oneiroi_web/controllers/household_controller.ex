@@ -16,7 +16,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:shelf,
     summary:
-      "The household's shelf: the contract's path, the threads newest first and the documents, fifty at a time from an offset",
+      "The household's shelf: the contract's path, the commit read, the threads newest first and the documents, fifty at a time from an offset",
     parameters: [from: [in: :query, type: :integer]],
     responses: [ok: {"the shelf", "application/json", %Schema{type: :object}}]
   )
@@ -576,7 +576,7 @@ defmodule OneiroiWeb.HouseholdController do
 
   operation(:work_threads,
     summary:
-      "Work's threads (seshat#128, #129): each house queue task with its one thread and its work document threads, their replies, last post and unread for this witness; by task, project, member (who) and unread=1",
+      "Work's threads (seshat#128, #129): the commit read and each queue task with its thread and its work document threads, their replies, last post and unread for this witness; by task, project, member (who) and unread=1",
     parameters: [
       task: [in: :query, type: :integer],
       project: [in: :query, type: :string],

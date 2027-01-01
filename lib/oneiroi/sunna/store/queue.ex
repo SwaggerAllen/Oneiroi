@@ -247,6 +247,8 @@ defmodule Oneiroi.Sunna.Store.Queue do
     use Ecto.Schema
     @primary_key {:id, :id, autogenerate: true}
     schema "sunna_queue_history" do
+      field(:event_number, :integer)
+      field(:ordinal, :integer)
       field(:batch, :integer)
       field(:details, :map)
       field(:household_id, :binary_id)
@@ -263,6 +265,27 @@ defmodule Oneiroi.Sunna.Store.Queue do
     end
 
     @type t :: %__MODULE__{}
+
+    # Queue and board insert inside the same fold, including nested
+    # Ecto.Multi.merge callbacks with separate changes maps. Count only
+    # when inserting, keeping the counter local to this invocation even
+    # on a failed fold or a retry (sunna/queue#49).
+    def with_event(number, fold) do
+      prior = Process.put(__MODULE__, {number, %{}})
+
+      try do
+        fold.()
+      after
+        if prior, do: Process.put(__MODULE__, prior), else: Process.delete(__MODULE__)
+      end
+    end
+
+    def numbered(%__MODULE__{task: task} = row) do
+      {number, counts} = Process.get(__MODULE__)
+      ordinal = Map.get(counts, task, 0)
+      Process.put(__MODULE__, {number, Map.put(counts, task, ordinal + 1)})
+      %{row | event_number: number, ordinal: ordinal}
+    end
   end
 
   defmodule Fact do

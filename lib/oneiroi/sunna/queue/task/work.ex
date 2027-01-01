@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Binding
   alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
@@ -76,6 +77,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   def execute(%{} = s, %C.TakeActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- ready(s, task, act),
+         :ok <- line_unwaited(task, c),
          :ok <- may_work(task, act, c.actor) do
       unless_lapsed(lapsed(s, task, act, c.head, c), fn -> taken_binding(act, c) end)
     end
@@ -117,34 +119,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # one act, the platform's alone, each step checked on the state the
   # skips before it leave, so a review is skipped only once the gated step
   # it guards is; nothing is recorded as approved.
+  # While the task waits the platform skips nothing (sunna/queue#56): read
+  # here, as the skip acts.
   def execute(%{} = s, %C.SkipNothingToDo{actor: %{kind: :job, id: "plugins"}} = c) do
-    c.skips
-    |> List.wrap()
-    |> Enum.reduce_while({s, []}, fn %{"act" => act, "words" => words}, {state, events} ->
-      with {:ok, task, a} <- activity(state, c.task, act),
-           :ok <- unfinished(a),
-           :ok <- not_guarding(state, task, a),
-           :ok <- close_waits(state, a) do
-        skipped = %E.ActivitySkipped{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          task: c.task,
-          act: act,
-          note: "Nothing to do: " <> words,
-          nothing_to_do: words
-        }
-
-        {:cont, {apply(state, skipped), events ++ [skipped]}}
-      else
-        refused -> {:halt, refused}
-      end
-    end)
-    |> case do
-      {_state, []} -> []
-      {_state, events} -> completing(s, events, c, &apply/2)
-      refused -> refused
-    end
+    if Acts.waiting?(s.tasks[c.task]), do: [], else: skip_each(s, c)
   end
 
   def execute(%{}, %C.SkipNothingToDo{}),
@@ -191,6 +169,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
 
   def execute(%{} = s, %C.FailActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- not_failed_review(act, c.actor),
          :ok <- live(s, task, act),
          :ok <- may_work(task, act, c.actor),
          :ok <- reason_ok(c.what) do
@@ -202,6 +181,36 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         act: c.act,
         what: String.trim(c.what)
       }
+    end
+  end
+
+  defp skip_each(s, c) do
+    c.skips
+    |> List.wrap()
+    |> Enum.reduce_while({s, []}, fn %{"act" => act, "words" => words}, {state, events} ->
+      with {:ok, task, a} <- activity(state, c.task, act),
+           :ok <- unfinished(a),
+           :ok <- not_guarding(state, task, a),
+           :ok <- close_waits(state, a) do
+        skipped = %E.ActivitySkipped{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act,
+          note: "Nothing to do: " <> words,
+          nothing_to_do: words
+        }
+
+        {:cont, {apply(state, skipped), events ++ [skipped]}}
+      else
+        refused -> {:halt, refused}
+      end
+    end)
+    |> case do
+      {_state, []} -> []
+      {_state, events} -> completing(s, events, c, &apply/2)
+      refused -> refused
     end
   end
 
@@ -229,8 +238,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     end
   end
 
-  def apply(%{} = s, %E.ActivityReopened{} = e),
-    do:
+  # A task it had completed opens again, its recorded completion
+  # cleared (sunna/queue#47, #58).
+  def apply(%{} = s, %E.ActivityReopened{} = e) do
+    s =
       put_act(s, e.act,
         status: "pending",
         waits_on: nil,
@@ -242,6 +253,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         waived_from: nil,
         nothing_to_do: nil
       )
+
+    case s.acts[e.act] do
+      %{task: n} when is_map_key(s.tasks, n) ->
+        %{s | tasks: Map.update!(s.tasks, n, &Map.put(&1, :completed, false))}
+
+      _none ->
+        s
+    end
+  end
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),
     do:
@@ -468,6 +488,26 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     end
   end
 
+  # The work line's claim reads the task's waits as it takes the step
+  # (sunna/queue#56): a wait landed since the line read it refuses the
+  # claim, naming it. A person's take is never refused for a wait.
+  defp line_unwaited(task, %C.TakeActivity{line: true}) do
+    case Acts.waits(task) do
+      [] ->
+        :ok
+
+      ons ->
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_take_task_waits,
+           waits: true,
+           named:
+             "task ##{task.number} waits on #{Enum.map_join(ons, ", ", &"##{&1}")}: the line claims none of its steps until that clears"
+         )}
+    end
+  end
+
+  defp line_unwaited(_task, _c), do: :ok
+
   # Stuck work (blocked or failed) reopens for whoever may work it. A
   # finished one (done or skipped) reopens for a witness or the task's
   # owner, and only while nothing after it has moved (sunna#116, the
@@ -489,17 +529,12 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   end
 
   # A done activity whose plugin refuses a reopen, or one skipped for
-  # having nothing to do, refuses it, saying why (sunna/queue#33).
+  # having nothing to do, refuses it, saying why (sunna/queue#33), by the
+  # one check a retry and a review's return ask too (sunna/queue#47).
   defp plugin_reopens(act) do
-    case Rules.gates_reopen_refused(act) do
-      nil ->
-        :ok
-
-      why ->
-        {:error,
-         Error.new(:sunna_queue_reopen_refused, :sunna_queue_reopen_plugin_refused,
-           named: "#{act.id} cannot be reopened: #{why}"
-         )}
+    case Rules.gates_reopen_refusal(act) do
+      nil -> :ok
+      refused -> {:error, refused}
     end
   end
 
@@ -543,19 +578,52 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # finishes it.
   defp not_release(act, actor) do
     if Rules.plugins_close(act) == :platform and actor.kind not in [:job, :platform],
-      do:
-        {:error,
-         Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
-           named: platform_words(act)
-         )},
+      do: {:error, advised(platform_refusal(act))},
       else: :ok
+  end
+
+  # Its reason says what to do, skip it with a note, so it carries no
+  # remedy of its kind's: the release's merge would not fit a check-in's
+  # step, and said after the reason it would say it twice (sunna/queue#45).
+  defp advised(e), do: %{e | remedy: nil}
+
+  # A review ends by its decision (sunna/queue#23): a person's Failed on
+  # one is refused, and Block stays open; the work line's own fail of a
+  # review whose run a stop ended stays (sunna#109, #165).
+  defp not_failed_review(%{type: "review"} = act, actor) do
+    if work_line?(actor),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_review_decides, :sunna_queue_fail_review,
+           named:
+             "#{act.id} is a review: a review ends by its decision, and is blocked when it cannot be decided"
+         )}
+  end
+
+  defp not_failed_review(_act, _actor), do: :ok
+
+  # A release's refusal is a release's; any other step the platform ends
+  # has a kind of its own, never the release's (sunna/queue#45).
+  defp platform_refusal(act) do
+    if Rules.plugins_key(act) == "queue.release",
+      do:
+        Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+          named: platform_words(act),
+          whole: true
+        ),
+      else:
+        Error.new(:sunna_queue_finish_by_platform, :sunna_queue_finish_by_platform_run,
+          named: platform_words(act),
+          whole: true
+        )
   end
 
   defp platform_words(act) do
     if Rules.plugins_key(act) == "queue.release",
       do:
-        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead",
-      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead"
+        "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead.",
+      else: "#{act.id} is finished by the platform as its run ends; skip it with a note instead."
   end
 
   # Scarlett's second guard: a promotion to the house is finished only by

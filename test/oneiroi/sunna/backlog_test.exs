@@ -821,6 +821,45 @@ defmodule Oneiroi.Sunna.BacklogTest do
     assert {:started, ^act} = Loop.check(c.id)
   end
 
+  test "5: ordinals restart per task and event, including board and queue writes together", c do
+    [a, b] = for s <- ~w(a b), do: c.open.(s)
+    [first, second] = for _ <- 1..2, do: ok(c, "batch_make", []).batch
+
+    for batch <- [first, second] do
+      :ok = Sunna.queue_arrange(c.h, [%{batch: batch, tasks: [a, b], open: true}], c.andrew)
+    end
+
+    ok(c, "batch_delete", batch: second, note: "ungroup")
+    left = "left batch #{first}"
+    joined = "joined batch #{second}"
+    deleted = "left batch #{second}"
+
+    numbers =
+      for task <- [a, b] do
+        assert [
+                 %{task: ^task, what: ^left, event_number: move, ordinal: 0},
+                 %{task: ^task, what: ^joined, event_number: move, ordinal: 1},
+                 %{task: ^task, what: ^deleted, event_number: removal, ordinal: 0}
+               ] = Enum.take(Sunna.queue_task(c.h, task).history, -3)
+
+        assert is_integer(move) and move < removal
+        {move, removal}
+      end
+
+    assert [one, one] = numbers
+
+    # A rule that claims a task as soon as it opens shares its event
+    # with the queue projector's opening receipt.
+    batch = rule(c, "project = p")
+    new_task = c.open.("new")
+    joined = "joined batch #{batch}"
+
+    assert [
+             %{what: "opened", event_number: n, ordinal: 0},
+             %{what: ^joined, event_number: n, ordinal: 1} | _
+           ] = Sunna.queue_task(c.h, new_task).history
+  end
+
   test "48: a deleted hand batch releases members in place and rules claim matches immediately",
        c do
     [a, b, d] = for s <- ~w(a b d), do: c.open.(s)

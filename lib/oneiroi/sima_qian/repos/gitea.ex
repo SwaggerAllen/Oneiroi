@@ -77,6 +77,16 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
     end
   end
 
+  @impl true
+  @doc "The cached tree and the branch head naming it, with one repository lookup."
+  def tree_with_head(repo) do
+    with {:ok, {inst, org, name} = located} <- Gitea.locate(repo),
+         {:ok, head} <- branch_head(inst, org, name),
+         {:ok, tree} <- if(head, do: cached_tree(located, head), else: {:ok, []}) do
+      {:ok, tree, head}
+    end
+  end
+
   defp cached_tree({inst, org, name}, commit) do
     key = {:tree, inst, org, name, commit}
 

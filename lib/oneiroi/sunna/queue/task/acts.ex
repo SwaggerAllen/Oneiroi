@@ -59,7 +59,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
       held_open?(task) ->
         events
 
-      task.status == "open" and Rules.graph_complete?(task, after_s.acts) ->
+      task.status == "open" and not completed?(task) and Rules.graph_complete?(task, after_s.acts) ->
         events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
 
       task.status == "open" ->
@@ -73,8 +73,19 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
     end
   end
 
-  defp held_open?(task),
+  @doc """
+  Whether a mark or owed folded work holds the task's follow-ons
+  (sunna#230, sunna/queue#10), apart from its waits.
+  """
+  @spec held_back?(map()) :: boolean()
+  def held_back?(task),
     do: is_map(Map.get(task, :mark)) or map_size(Map.get(task, :owes) || %{}) > 0
+
+  # A wait standing holds them too, whatever its kind and whenever it was
+  # set (sunna/queue#55, #57): the move's own events are recorded, and
+  # the reconciliation adds what follows once the last wait clears
+  # (sunna/queue#59).
+  defp held_open?(task), do: held_back?(task) or waiting?(task)
 
   # Her later reviews waived as they become ready, under her standing
   # waiver on the task (sunna#181): a waiver may open the next layer, so
@@ -137,6 +148,21 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
     if e.awaiting == true,
       do: put_act(s, e.act, [status: "active", awaiting_merge: true] ++ fields),
       else: put_act(s, e.act, [status: "done"] ++ fields)
+  end
+
+  @doc "Whether the task's open layer holds a release step still pending (sunna#161, sunna/queue#57)."
+  @spec release_pending?(map(), map()) :: boolean()
+  def release_pending?(s, task) do
+    case Rules.graph_open_layer(task, s.acts) do
+      nil ->
+        false
+
+      i ->
+        Enum.any?(
+          Enum.at(task.layers, i),
+          &match?(%{type: "release", status: "pending"}, s.acts[&1])
+        )
+    end
   end
 
   # The release steps pending in the open layer (sunna#161).
@@ -212,12 +238,55 @@ defmodule Oneiroi.Sunna.Queue.Task.Acts do
     |> Kernel.+(1)
   end
 
+  # ---- the waits (sunna/queue#55) ----
+
+  @doc "The tasks a task waits on now, of either kind (sunna/queue#55)."
+  @spec waits(map() | nil) :: [pos_integer()]
+  def waits(nil), do: []
+  def waits(task), do: List.wrap(Map.get(task, :waits_on))
+
+  @doc "Whether any wait stands on the task (sunna/queue#55)."
+  @spec waiting?(map() | nil) :: boolean()
+  def waiting?(task), do: waits(task) != []
+
+  @doc """
+  The words a hold for the task's waits says (sunna/queue#55): `#n`,
+  several together, a spin-off named as one (`its spin-off #n`).
+  """
+  @spec waits_words(map()) :: String.t()
+  def waits_words(task) do
+    spun = List.wrap(Map.get(task, :spin_waits))
+
+    Enum.map_join(waits(task), ", ", fn on ->
+      if on in spun, do: "its spin-off ##{on}", else: "##{on}"
+    end)
+  end
+
+  # ---- the completion (sunna/queue#58) ----
+
+  @doc """
+  Whether the task's completion is recorded (sunna/queue#58): folded from
+  its `TaskCompleted`, cleared by a reopen.
+  """
+  @spec completed?(map()) :: boolean()
+  def completed?(task), do: Map.get(task, :completed) == true
+
+  @doc """
+  A recorded completion stands even with a wait (sunna/queue#58).
+  A task imported whole can have a complete graph without a recorded
+  completion. The graph alone counts only when no wait, mark or owed
+  folded work holds the task open.
+  """
+  @spec over?(map(), map()) :: boolean()
+  def over?(s, task),
+    do: completed?(task) or (Rules.graph_complete?(task, s.acts) and not held_open?(task))
+
   @doc "The task, open and not yet complete, or the refusal."
   @spec open_task(map(), term()) :: {:ok, map()} | {:error, Error.t()}
   def open_task(s, n) do
     case s.tasks[n] do
       %{status: "open"} = task ->
-        if Rules.graph_complete?(task, s.acts),
+        if over?(s, task),
           do: {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_task_complete)},
           else: {:ok, task}
 

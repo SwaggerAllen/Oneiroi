@@ -11,7 +11,7 @@ defmodule Oneiroi.Ref.Grammar do
     server.
   - **Kinds.** After a slug, a kind of the table the caller passes (the
     record kinds, a letter and a letter to her next self among them,
-    the library's document kinds and her own); after `house/` and
+    the library's document kinds, her own and `folder`); after `house/` and
     `succession/`, `thread` or `doc`, or a queue's `task`, `step` or
     `question` (sunna#223); after `github/`, `pr`, `file` or a numbered
     `decision` (seshat#169). Any other word in the kind's place is plain
@@ -27,6 +27,9 @@ defmodule Oneiroi.Ref.Grammar do
     reply's positive number; a third component or a trailing `/` is
     malformed. Any other ref of those kinds is a malformed ref, never
     the nearest valid one.
+  - **A folder** (seshat/citations#5). Its path includes its closing
+    slash, before the pin if one is present. With the server named,
+    `folder/<path>/` is canonical even without an extension.
   - **A spec section's short form** (apsu#71). `spec §<n>`, with or
     without a space after the `§`, is a section of the platform's own
     repository's `design/oneiroi-spec.md`, read by the one pattern the
@@ -72,7 +75,7 @@ defmodule Oneiroi.Ref.Grammar do
   A leaf, like `Oneiroi.Ref`: it names no module outside itself.
   """
 
-  @version 5
+  @version 6
 
   # A house's and a succession's shelf (thread, doc) and its queue's
   # targets (sunna#223).
@@ -230,18 +233,42 @@ defmodule Oneiroi.Ref.Grammar do
 
   def ambiguous_number(_text), do: :ok
 
+  # The rule tables drive the parser and its shared examples (seshat/citations#7).
+  @exact_refs %{
+    "letter" => @one,
+    "self_letter" => @one,
+    "task" => @one,
+    "message" => @one,
+    "reply_draft" => @one,
+    "step" => @step,
+    "question" => @question,
+    "decision" => @decision_ref,
+    "section" => @section_ref,
+    "thread" => @thread_ref
+  }
+  @trailing %{"thread" => :reply, "folder" => :folder}
+  @spellings ~w(short canonical turn_anchor sequence legacy full address short_decision short_section short_task)a
+
+  @doc "Kinds with a rule of their own, including refs that consume a trailing slash."
+  @spec rule_kinds() :: [String.t()]
+  def rule_kinds,
+    do:
+      Enum.uniq(
+        Map.keys(@exact_refs) ++ Map.keys(@trailing) ++ @pinnable_records ++ ["transcript"]
+      )
+
+  @doc "The spellings the grammar distinguishes."
+  @spec spellings() :: [atom()]
+  def spellings, do: @spellings
+
   @doc "Whether `ref` is an exact ref of `kind` (apsu#70); a kind with no rule of its own takes any."
   @spec exact_ref?(String.t(), String.t()) :: boolean()
-  def exact_ref?(kind, ref)
-      when kind in ["letter", "self_letter", "task", "message", "reply_draft"],
-      do: Regex.match?(@one, ref)
-
-  def exact_ref?("step", ref), do: Regex.match?(@step, ref)
-  def exact_ref?("question", ref), do: Regex.match?(@question, ref)
-  def exact_ref?("decision", ref), do: Regex.match?(@decision_ref, ref)
-  def exact_ref?("section", ref), do: Regex.match?(@section_ref, ref)
-  def exact_ref?("thread", ref), do: Regex.match?(@thread_ref, ref)
-  def exact_ref?(_kind, _ref), do: true
+  def exact_ref?(kind, ref) do
+    case @exact_refs[kind] do
+      nil -> true
+      regex -> Regex.match?(regex, ref)
+    end
+  end
 
   @doc """
   The spec's section short form, `spec §<n>` (apsu#71): the one pattern
@@ -321,10 +348,18 @@ defmodule Oneiroi.Ref.Grammar do
 
   def parse(_text, _table, _opts), do: :error
 
+  defp trailing(occ, text, at, len) do
+    if byte_size(text) > at + len and binary_part(text, at + len, 1) == "/" and
+         is_map_key(@trailing, occ.kind) do
+      slash(@trailing[occ.kind], occ, text, at, len)
+    else
+      Map.merge(occ, %{string: binary_part(text, at, len), at: at})
+    end
+  end
+
   # A thread's ref followed by `/` (apsu#71): a reply ref with a trailing
   # `/` is malformed, never the thread or the reply before it.
-  defp trailing(%{kind: "thread"} = occ, text, at, len)
-       when byte_size(text) > at + len and binary_part(text, at + len, 1) == "/" do
+  defp slash(:reply, occ, text, at, len) do
     Map.merge(occ, %{
       string: binary_part(text, at, len + 1),
       at: at,
@@ -337,8 +372,7 @@ defmodule Oneiroi.Ref.Grammar do
 
   # A folder at a commit (seshat/citations#2): `<slug>:folder/<path>/@<commit>`,
   # the path's own `/` closing it before its pin.
-  defp trailing(%{kind: "folder"} = occ, text, at, len)
-       when byte_size(text) > at + len and binary_part(text, at + len, 1) == "/" do
+  defp slash(:folder, occ, text, at, len) do
     rest = binary_part(text, at + len + 1, byte_size(text) - at - len - 1)
 
     {pin_text, pin, malformed} =
@@ -356,13 +390,11 @@ defmodule Oneiroi.Ref.Grammar do
       at: at,
       ref: occ.ref <> "/",
       identity: "folder/" <> occ.ref <> "/",
+      spelling: server_spelling(occ),
       pin: pin,
       malformed: occ.malformed || malformed
     })
   end
-
-  defp trailing(occ, text, at, len),
-    do: Map.merge(occ, %{string: binary_part(text, at, len), at: at})
 
   # ---- one match ----
 

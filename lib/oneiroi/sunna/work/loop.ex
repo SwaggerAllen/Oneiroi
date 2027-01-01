@@ -59,6 +59,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
   alias Oneiroi.Sunna.Work.Brief
   alias Oneiroi.Sunna.Work.Consent
   alias Oneiroi.Sunna.Work.Gap
+  alias Oneiroi.Sunna.Work.Line
   alias Oneiroi.Sunna.Work.QueueGuidance
   alias Oneiroi.Sunna.Work.Rest
   alias Oneiroi.Sunna.Work.Sessions
@@ -90,8 +91,6 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # session; out of her hands, ended as moved by the session; or the turn
   # stopped by its own node for its lease, the run left to the check.
   @nothing_left ~w(sunna_work_run_ended sunna_work_turn_moved brain_turn_lease_lost)a
-  # What an activity blocked for its runs says (sunna#106).
-  @out_of_runs "out of runs"
 
   # The steps no work line runs (sunna#161). A question is no step at all
   # (sunna#197), so nothing runs one (sunna#265).
@@ -114,20 +113,60 @@ defmodule Oneiroi.Sunna.Work.Loop do
   out it is opened again, with the note. The holder's loop checks at once.
   """
   def runs_back(household_id, task, act, note, %Actor{} = actor) do
-    with {:ok, a} <- queue_activity(household_id, task, act),
-         {:ok, resident_id} <- resident_holder(a),
-         {:ok, _} <-
-           Commands.work_dispatch(%Commands.ResetActivityRuns{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             act: act,
-             note: note
-           }),
+    with {:ok, a, command} <- runs_back_ok(household_id, task, act, note, actor),
+         {:ok, _} <- Commands.work_dispatch(command),
          :ok <- reopen_spent(household_id, task, a, note, actor) do
-      worker().enqueue_check(resident_id)
+      worker().enqueue_check(command.id)
       :ok
     end
+  end
+
+  @doc """
+  The give-back's one check (sunna/queue#22, sunna/work#7, #8), run by
+  `runs_back/5` before it writes and by the task's read for its caller,
+  with nothing written: `:ok` or the refusal.
+  """
+  def runs_back_check(household_id, task, act, %Actor{} = actor) do
+    with {:ok, _a, _command} <- runs_back_ok(household_id, task, act, "check", actor), do: :ok
+  end
+
+  # The activity, held by a resident, given back by a witness (the line's
+  # own decision, run on no state), and with runs to give back: some
+  # counted since it last moved, or a block for running out (sunna/work#8).
+  defp runs_back_ok(household_id, task, act, note, actor) do
+    with {:ok, a} <- queue_activity(household_id, task, act),
+         {:ok, resident_id} <- resident_holder(a),
+         command = %Commands.ResetActivityRuns{
+           actor: actor,
+           at: Clock.now(),
+           id: resident_id,
+           act: act,
+           note: note
+         },
+         :ok <- line_decides(command),
+         :ok <- runs_to_give(resident_id, a) do
+      {:ok, a, command}
+    end
+  end
+
+  defp line_decides(command) do
+    case Line.execute(%Line{}, command) do
+      {:error, _} = refused -> refused
+      _events -> :ok
+    end
+  end
+
+  defp runs_to_give(resident_id, a) do
+    runs = Map.get(Scope.resident(resident_id, fn -> Store.work_activity_runs() end), a.act_id, 0)
+
+    if runs > 0 or (a.status == "blocked" and Rules.out_of_runs?(a.reason)),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_runs_not_given_back, :sunna_work_runs_back_none,
+           named:
+             "#{a.act_id} has no runs counted since it last moved and is not blocked for running out: there are no runs to give back"
+         )}
   end
 
   defp queue_activity(household_id, task, act) do
@@ -151,10 +190,12 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
   # Opened again only when running out is what blocked it: another block
   # is a person's, and theirs to clear.
+  # The give-back's own reopen, the one way a step blocked out of runs
+  # opens again (sunna/work#7).
   defp reopen_spent(household_id, task, %{status: "blocked", reason: reason} = a, note, actor)
        when is_binary(reason) do
-    if String.starts_with?(reason, @out_of_runs),
-      do: Queue.reopen(household_id, task, a.act_id, note, actor),
+    if Rules.out_of_runs?(reason),
+      do: Queue.reopen_given_back(household_id, task, a.act_id, note, actor),
       else: :ok
   end
 
@@ -1014,7 +1055,8 @@ defmodule Oneiroi.Sunna.Work.Loop do
         # regardless of batch").
         h
         |> Queue.activities(%{who: her(resident_id), views: ["ready", "active"]})
-        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion))
+        # A task waiting on another is promoted by nothing (sunna/queue#56).
+        |> Enum.filter(&(Rules.plugins_close(&1) == :promotion and &1.task_waits == []))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act in running_acts(resident_id, h)))
         |> Queue.queue_order()
         |> Map.fetch!(:scheduled)
@@ -1028,10 +1070,17 @@ defmodule Oneiroi.Sunna.Work.Loop do
   # One on a workspace's citation is the one decision's (sunna#214): a
   # house document passes itself (sunna#95), a house copy is skipped,
   # refreshed or blocked; one on her own document is promoted as before.
+  # Its task's waits read again before any copy is made or refreshed
+  # (sunna/queue#56): a wait set since holds it; her own promote by hand
+  # stays hers.
   defp mechanically(resident_id, card) do
-    case decided(resident_id, card) do
-      :own -> promote_own(resident_id, card)
-      done -> done
+    if Queue.waits_on(card.household, card.task) == [] do
+      case decided(resident_id, card) do
+        :own -> promote_own(resident_id, card)
+        done -> done
+      end
+    else
+      :waits
     end
   end
 
@@ -1262,7 +1311,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
       card.household,
       card.task,
       card.act,
-      "#{@out_of_runs}: #{bound} runs with nothing moving; your witness gives them back on its task",
+      "#{Rules.out_of_runs()}: #{bound} runs with nothing moving; your witness gives them back on its task",
       nil,
       Actor.new(:resident, resident_id)
     )
@@ -1484,6 +1533,7 @@ defmodule Oneiroi.Sunna.Work.Loop do
     her = Actor.new(:resident, resident_id)
 
     with {:ok, row} <- resident(resident_id),
+         :ok <- unwaited(card),
          :ok <- taken(card, her),
          {:ok, run_id, key} <- conversation(resident_id, row, card),
          {:ok, [_started]} <- claim(resident_id, card, run_id, key) do
@@ -1496,6 +1546,11 @@ defmodule Oneiroi.Sunna.Work.Loop do
 
       {:error, %{kind: :sunna_work_claim_runs_full}} ->
         :running
+
+      # A wait landed since the check read the card (sunna/queue#56):
+      # claimed for nothing; the line goes on to the next.
+      :waits ->
+        :next
 
       {:error, %{kind: :sunna_work_claim_household_full} = e} ->
         {:refused, {:household_full, Keyword.get(e.details, :household_max)}}
@@ -1667,14 +1722,38 @@ defmodule Oneiroi.Sunna.Work.Loop do
         private: Keyword.get(opts, :private, false)
       )
 
+  # The task's waits read as the claim acts, never as the card read them
+  # (sunna/queue#56): a ready step of a task set waiting since, and her
+  # coder's handoff of one, are claimed for nothing.
+  defp unwaited(%{view: "ready"} = card) do
+    if Queue.waits_on(card.household, card.task) == [], do: :ok, else: :waits
+  end
+
+  defp unwaited(_card), do: :ok
+
   # A ready activity is hers once her run starts; an active one already is.
-  # Her Claude Code's is handed off, never taken (sunna#117).
+  # Her Claude Code's is handed off, never taken (sunna#117). The line's
+  # take is refused by the task itself when a wait landed between this
+  # read and the take (sunna/queue#56).
   defp taken(%{view: "active"}, _her), do: :ok
 
   defp taken(card, her) do
     case Rules.assignee_parse(card.assignee) do
-      {:ok, %Assignee{kind: :coder}} -> :ok
-      _other -> Queue.take(card.household, card.task, card.act, her)
+      {:ok, %Assignee{kind: :coder}} ->
+        :ok
+
+      _other ->
+        line_take(card, her)
+    end
+  end
+
+  defp line_take(card, her) do
+    case Queue.take(card.household, card.task, card.act, her, line: true) do
+      {:error, %{details: details}} = refused ->
+        if Keyword.get(details, :waits) == true, do: :waits, else: refused
+
+      other ->
+        other
     end
   end
 

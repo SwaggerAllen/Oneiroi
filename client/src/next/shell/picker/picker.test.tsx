@@ -11,6 +11,7 @@ import { TextArea } from '../../settings/common';
 import { ProposeFromReach } from './ProposePromotion';
 import { loadRecent, remember } from './recent';
 import type { CiteScope } from './scope';
+import { buildCitation } from '../copy';
 import { Markdown } from '../../chat/Markdown';
 
 // The citation picker (client#46 to client#51), held to screen:next-shell's
@@ -67,9 +68,9 @@ const followNo = (reason: string, words: string, citation = '') => ({ citation, 
 // The follow's answers as the server gives them (test/oneiroi_web/citation_picker_follow_routes_test.exs pins each shape).
 const opensOf = (over: object = {}) => ({ act: null, commit: null, key: null, kind: 'document', number: null, path: null, question: null, ref: null, reply: null, respell: null, scope: null, section: null, session: null, turn: null, ...over });
 const queueOpens = (kind: 'task' | 'step' | 'question', number: number, over: object = {}) => opensOf({ kind, number, scope: 'house/strut', ...over });
-/** Her document's follow: pinned, the commit it opens and its words; unpinned, neither (Resolution.held/6). */
+/** Her document's follow: pinned, the commit it opens and its words. An unpinned read also names the commit it opened. */
 const herDocFollow = (c: string, pinned?: boolean, commit = A, path = 'design/rivers.md', label = 'On rivers', content = 'The river runs.') =>
-  pinned ? followOk(c, { label, content, opens: opensOf({ commit, path, scope: 'lily' }) }) : followOk(c, { label, content: null, opens: opensOf({ path, scope: 'lily' }) });
+  pinned ? followOk(c, { label, content, opens: opensOf({ commit, path, scope: 'lily' }) }) : followOk(c, { label, content: null, opens: opensOf({ commit, path, scope: 'lily' }) });
 /** A letter's follow: its label, then content as LetterTargets renders it, its head line and then its words. */
 const letterFollow = (n: number, words: string, at = '2026-12-01 10:00 UTC') => ({
   label: `letter #${n} (lily) from Lily, to Andrew, ${at}`,
@@ -193,11 +194,30 @@ describe('screen:next-shell, the citation picker', () => {
     typeIn('rivers');
     fireEvent.click(await option(/rivers/));
     expect((await preview()).textContent).toBe(`lily@${SRV}:design/rivers.md@${A}`);
+    expect(buildCitation({ scope: LILY.slug, kind: 'design', target: 'rivers.md', pin: A }, SRV)).toEqual({ ok: (await preview()).textContent });
+    expect(screen.queryByRole('button', { name: /^Copy citation/ })).toBeNull();
     expect(follow).toHaveBeenCalledWith('r1', `lily:design/rivers.md@${A}`, true);
     fireEvent.click(screen.getByRole('button', { name: 'Show the excerpt' }));
     expect(screen.getByText('The river runs.')).toBeTruthy();
     fireEvent.click(insertButton());
     expect(setter).toHaveBeenCalledWith('box', `lily@${SRV}:design/rivers.md@${A}`);
+  });
+
+  it("uses the key from the outside copy the pinned follow opened", async () => {
+    const path = 'external/doc/github/org/project/source.ts.md';
+    const content = '---\nkind: doc\nkey: github/org/project/source.ts\ncommit: 39597c9\n---\nThe source.';
+    mount(
+      base({
+        search: bySearchScope({ q: 'source', scope: 'everything', results: [{ type: 'document', ref: { path }, title: 'source', snippet: 'a hit', at: null, score: null }] }),
+        versions: docVersions(path, A) as never,
+        citationFollow: ((_id: string, c: string, pinned?: boolean) => herDocFollow(c, pinned, A, path, 'source', content)) as never,
+      }),
+      HER,
+    );
+    openPicker();
+    typeIn('source');
+    fireEvent.click(await option(/source/));
+    expect((await preview()).textContent).toBe(`lily@${SRV}:doc/github/org/project/source.ts@${A}`);
   });
 
   it('example 3: uncommitted, Insert disabled', async () => {

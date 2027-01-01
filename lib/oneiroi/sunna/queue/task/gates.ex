@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Guards
   alias Oneiroi.Sunna.Queue.Task.Triage
   alias Oneiroi.Sunna.Rules
@@ -528,7 +529,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Gates do
   defp open(s, n) do
     case s.tasks[n] do
       %{status: "open"} = task ->
-        if Rules.graph_complete?(task, s.acts),
+        if Acts.over?(s, task),
           do: {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_gate_task_complete)},
           else: {:ok, task}
 
