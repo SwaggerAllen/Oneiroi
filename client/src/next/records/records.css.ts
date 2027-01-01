@@ -270,3 +270,25 @@ export const diffLine = style({
     '&[data-op="del"]': { color: status.error, background: 'rgba(240, 90, 90, 0.08)' },
   },
 });
+
+export const addMessage = style({
+  position: 'sticky',
+  top: 0,
+  bottom: 0,
+  zIndex: 1,
+  padding: '12px 0',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  background: vars.color.ground,
+  overflowWrap: 'anywhere',
+});
+
+export const messageField = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
+  color: vars.color.text,
+  font: `500 14px ${font.ui}`,
+});

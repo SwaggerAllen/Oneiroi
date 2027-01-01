@@ -14,6 +14,7 @@ import * as reactCss from '../chat/reacts.css';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { BackBar } from './BackBar';
+import { Conversation } from './Conversation';
 import { proposedLine, whoseWords } from './classify';
 import { ProposeDomain } from './ProposeClass';
 import { Annotations, Correct } from './MemoryReports';
@@ -117,7 +118,7 @@ export function Viewer({
         {doc && <Annotations residentId={residentId} subject={path} />}
         {read.data && (
           <>
-            <Markdown text={read.data.content} onCite={onCite} breaks={path.startsWith('human-correspondence/')} />
+            {path.startsWith('human-correspondence/') ? <Conversation text={read.data.content} onCite={onCite} /> : <Markdown text={read.data.content} onCite={onCite} />}
             <UseCitations citations={read.data.use_citations} onCite={onCite} />
           </>
         )}

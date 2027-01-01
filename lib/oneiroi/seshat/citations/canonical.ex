@@ -40,6 +40,28 @@ defmodule Oneiroi.Seshat.Citations.Canonical do
   def form(occurrence), do: Ref.canonical(occurrence, server())
 
   @doc """
+  Citation input outside the supplied byte ranges (seshat/citations#25).
+  Blank whole sections before scanning so their Markdown cannot hide a
+  later citation. Offsets still refer to the original bytes, even when
+  a string to be respelled also appears inside a kept section.
+  """
+  def visible(text, []), do: text
+
+  def visible(text, ranges) do
+    {parts, last} =
+      Enum.map_reduce(ranges, 0, fn {start, stop}, cursor ->
+        {[
+           binary_part(text, cursor, start - cursor),
+           "\n",
+           :binary.copy("-", stop - start - 2),
+           "\n"
+         ], stop}
+      end)
+
+    IO.iodata_to_binary([parts, binary_part(text, last, byte_size(text) - last)])
+  end
+
+  @doc """
   `text` with each appearance `decide` answers `{:rewrite, new}` for
   respelled, every other byte kept: `{text, entries}`, each entry
   `%{old, new, line}` (the 1-based line it stood on). `decide` is given
@@ -47,9 +69,12 @@ defmodule Oneiroi.Seshat.Citations.Canonical do
   """
   @spec rewrite(String.t(), (map() -> {:rewrite, String.t()} | :keep)) ::
           {String.t(), [map()]}
-  def rewrite(text, decide) when is_binary(text) and is_function(decide, 1) do
+  def rewrite(text, decide), do: rewrite(text, text, decide)
+
+  @doc "Rewrite only the citations visible in the same-length scanning copy."
+  def rewrite(text, visible, decide) when byte_size(text) == byte_size(visible) do
     changes =
-      for span <- spans(text),
+      for span <- spans(visible),
           {:rewrite, new} <- [decide.(span)],
           new != span.string,
           do: {span, new}

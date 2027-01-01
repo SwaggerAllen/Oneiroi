@@ -226,6 +226,14 @@ The examples are what the build is tested against, numbered so each review can f
 
 ## #75
 The client's chips and its copy control read the grammar the client and server share, so the folder form joins it on both sides at once. Calling a qualified folder short would disable its control despite its complete address.
+
+## #190
+
+The form exists to enter a history one message at a time. A batch warning, not a refusal, because only the person entering it knows whether a text that looks like several messages is really one. One request at a time and one submission for a draft are what let the server promise that a retry never adds twice. Written keeps its last value after an add because the next message of a history is usually near the last one; From switches to the other party because a conversation alternates.
+
+## #191
+
+The marker and the added line's tags are for the parser and for plain-text readers of the file; shown literally, they would put a line of JSON above every message and markup around every added line. Hiding them only where the parser finds a real message section keeps what a reader sees honest: text that merely looks like a marker is someone's words and is shown.
 ## #80
 A task's record was split: what happened in the History card on the task's page, oldest first at the bottom, and what people said in its thread, so the latest event meant scrolling on one page and the conversation was on another. One stream, newest first, shows the latest at once. It stays a view because the record is the event log and the thread's file; a copy would be a second record that could drift. The order is a preference kept on the device because it is how one person reads on one screen, and nothing about the task; the filter is not kept because a History link that left a viewer on Events only would hide every later post from them.
 

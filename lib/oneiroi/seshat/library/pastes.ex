@@ -1,144 +1,156 @@
 defmodule Oneiroi.Seshat.Library.Pastes do
-  @moduledoc """
-  A conversation the witness has with another person, pasted into her
-  `human-correspondence/` folder (seshat#65): a new conversation is a new
-  document there, and a later paste into the same conversation is
-  appended to it under a dated heading (seshat#66). Either is the normal
-  document write, as the witness, with a note, so the version, the actor
-  and the index are the library's as for any other write.
-  """
+  @moduledoc "One message, recomputed against the revision it will replace (seshat/library#25 to #33)."
 
-  alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
-  alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.Leases
+  alias Oneiroi.Seshat.Library.MessageRequest
+  alias Oneiroi.Seshat.Library.MessageSections
+  alias Oneiroi.SimaQian
 
-  # Her kind, by the name she gave it (seshat#65): the platform does not
-  # define it and does not guess another folder when it is missing.
-  @folder "human-correspondence"
-  @with_max 200
-  @title_max 200
+  def paste(id, attrs, actor) do
+    with {:ok, target, message} <- MessageRequest.check(id, attrs, actor) do
+      witness = Gaia.witness_display_name(actor.id, %{})
 
-  @doc "The folder a pasted conversation lands in."
-  def folder, do: @folder
+      request = %{
+        id: id,
+        actor: actor,
+        path: target.path,
+        preamble: target.preamble,
+        message: Map.put(message, :witness, witness)
+      }
 
-  @doc """
-  Pastes a conversation. `%{"path" => p, "text" => t}` appends to the
-  conversation at `p`, under `human-correspondence/`; `%{"with" => who,
-  "title" => title, "text" => t}` starts a new one, its path made from
-  the title (or from whom it is with), never over a document already
-  there. `{:ok, %{path, kind, created, changed, indexed}}`.
-  """
-  def paste(resident_id, attrs, %Actor{kind: :witness} = actor) when is_map(attrs) do
-    text = clean(attrs["text"])
+      attempt(request, 3)
+    end
+  end
 
+  defp attempt(request, tries) do
+    case read(request) do
+      {:error, %{kind: :sima_qian_repos_conflict}} -> conflict(request, tries)
+      result -> result
+    end
+  end
+
+  defp conflict(%{preamble: nil} = request, tries) when tries > 1, do: attempt(request, tries - 1)
+
+  defp conflict(%{preamble: nil}, _),
+    do: {:error, Error.new(:seshat_paste_busy, :seshat_pastes_busy)}
+
+  defp conflict(request, _) do
+    # A concurrent first add may be this very submission. Only look
+    # for its id here, never turn a failed create into an update.
+    case SimaQian.repo_read({:resident, request.id}, request.path) do
+      {:ok, content, sha} -> existing(request, content, sha)
+      {:error, %{kind: :sima_qian_repos_absent}} -> taken(request.path)
+      other -> other
+    end
+  end
+
+  defp read(request) do
+    case SimaQian.repo_read({:resident, request.id}, request.path) do
+      {:ok, content, sha} ->
+        if request.preamble || Documents.registered?(request.id, request.path),
+          do: existing(request, content, sha),
+          else: missing(request.path)
+
+      {:error, %{kind: :sima_qian_repos_absent}} ->
+        absent(request)
+
+      other ->
+        other
+    end
+  end
+
+  defp absent(%{preamble: nil} = request), do: missing(request.path)
+
+  defp absent(request) do
+    if Documents.registered?(request.id, request.path),
+      do: conflict(request, 0),
+      else: write(request, request.preamble, MessageSections.parse(request.preamble), :absent)
+  end
+
+  defp existing(request, content, sha) do
+    parsed = MessageSections.parse(content)
+
+    case MessageSections.lookup(content, parsed, request.message) do
+      {:replay, section, placement} ->
+        message = Map.put(request.message, :added, section.added)
+        bytes = MessageSections.build(message)
+
+        with {:ok, indexed} <- Documents.finish_message(request, content, bytes, note(message)) do
+          {:ok,
+           %{
+             path: request.path,
+             kind: "human-correspondence",
+             changed: false,
+             created: false,
+             replayed: true,
+             indexed: indexed,
+             section: section,
+             placement: placement
+           }}
+        end
+
+      {:used, section} ->
+        {:error,
+         Error.new(:seshat_paste_submission_used, :seshat_pastes_used,
+           shown: %{path: request.path, section: section}
+         )}
+
+      :new ->
+        extend(request, content, parsed, sha)
+    end
+  end
+
+  defp extend(request, content, parsed, sha) do
     cond do
-      text == "" ->
-        {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_no_text)}
+      request.preamble != nil ->
+        taken(request.path)
 
-      is_nil(Kinds.named(resident_id, @folder)) ->
-        {:error, Error.new(:seshat_paste_no_kind, :seshat_pastes_no_kind, kind: @folder)}
+      earlier = !request.message.confirm && MessageSections.duplicate(parsed, request.message) ->
+        details = %{from: earlier.from, written: earlier.written, path: request.path}
 
-      present?(attrs["path"]) ->
-        extend(resident_id, to_string(attrs["path"]), text, actor)
+        {:error,
+         Error.new(:seshat_paste_duplicate, :seshat_pastes_duplicate, shown: %{earlier: details})}
 
       true ->
-        start(resident_id, attrs, text, actor)
+        write(request, content, parsed, {sha, content})
     end
   end
 
-  def paste(_resident_id, _attrs, %Actor{}),
-    do: {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_witness_only)}
+  defp write(request, content, parsed, revision) do
+    added = Calendar.strftime(Clock.now(), "%Y-%m-%dT%H:%M:%S+00:00")
+    message = Map.put(request.message, :added, added)
+    {words, placement, offset, section} = MessageSections.insert(content, parsed, message)
 
-  # A new conversation: a heading, whom it is with, then the first paste.
-  defp start(resident_id, attrs, text, actor) do
-    with_whom = line(attrs["with"])
-    title = line(attrs["title"])
-    title = if title == "", do: "Conversation with #{with_whom}", else: title
+    opts = [
+      note: note(message),
+      revision: revision,
+      message_section: {offset, section},
+      kept: [{offset, offset + byte_size(section)}]
+    ]
 
-    with :ok <- bounded(with_whom, title),
-         {:ok, path} <- path_for(title),
-         :ok <- not_there(resident_id, path) do
-      content = "# #{title}\n\nWith #{with_whom}.\n" <> section(text)
-      write(resident_id, path, content, "Pasted a conversation with #{with_whom}", actor, true)
+    with {:ok, result} <- Leases.write(request.id, request.path, words, request.actor, opts) do
+      answer = Map.take(result, [:path, :kind, :changed, :indexed])
+
+      {:ok,
+       Map.merge(answer, %{
+         created: revision == :absent,
+         placement: placement,
+         section: Map.take(message, [:id, :from, :written, :added])
+       })}
     end
   end
 
-  # An ongoing conversation: what is there, then the new paste under its
-  # own dated heading (seshat#66). Read and written in one call, so the
-  # client never sends the whole document back.
-  defp extend(resident_id, path, text, actor) do
-    with :ok <- in_folder(path),
-         {:ok, %{content: content}} <- Documents.fetch(resident_id, path) do
-      content = String.trim_trailing(content) <> "\n" <> section(text)
-      write(resident_id, path, content, "Pasted more of the conversation", actor, false)
-    end
-  end
+  defp note(message), do: "Added a message from #{message.from}"
 
-  defp write(resident_id, path, content, note, actor, created) do
-    with {:ok, result} <- Leases.write(resident_id, path, content, actor, note: note) do
-      {:ok, Map.put(result, :created, created)}
-    end
-  end
+  defp missing(path),
+    do: {:error, Error.new(:seshat_no_such_document, :seshat_pastes_missing, path: path)}
 
-  # Each paste is its own section, dated by the server's clock in UTC.
-  defp section(text) do
-    stamp = Clock.now() |> DateTime.truncate(:second) |> Calendar.strftime("%Y-%m-%d %H:%M UTC")
-    "\n---\n\n## Pasted #{stamp}\n\n#{text}\n"
-  end
-
-  defp path_for(title) do
-    slug =
-      title
-      |> String.downcase()
-      |> String.replace(~r/[^a-z0-9]+/u, "-")
-      |> String.trim("-")
-      |> String.slice(0, 80)
-      |> String.trim("-")
-
-    if slug == "",
-      do: {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_no_name)},
-      else: {:ok, "#{@folder}/#{slug}.md"}
-  end
-
-  defp not_there(resident_id, path) do
-    case Documents.fetch(resident_id, path) do
-      {:error, %Error{kind: :seshat_no_such_document}} -> :ok
-      _there -> {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_taken, path: path)}
-    end
-  end
-
-  defp in_folder(path) do
-    if String.starts_with?(path, @folder <> "/"),
-      do: :ok,
-      else: {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_outside_folder, path: path)}
-  end
-
-  defp bounded(with_whom, title) do
-    cond do
-      with_whom == "" ->
-        {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_no_one)}
-
-      String.length(with_whom) > @with_max ->
-        {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_with_long)}
-
-      String.length(title) > @title_max ->
-        {:error, Error.new(:seshat_paste_invalid, :seshat_pastes_title_long)}
-
-      true ->
-        :ok
-    end
-  end
-
-  defp clean(text) when is_binary(text),
-    do: text |> String.replace("\r\n", "\n") |> String.trim()
-
-  defp clean(_other), do: ""
-
-  defp line(v) when is_binary(v), do: v |> String.replace(~r/\s+/u, " ") |> String.trim()
-  defp line(_other), do: ""
-
-  defp present?(v), do: is_binary(v) and String.trim(v) != ""
+  defp taken(path),
+    do:
+      {:error,
+       Error.new(:seshat_paste_invalid, :seshat_pastes_taken, path: path, shown: %{path: path})}
 end

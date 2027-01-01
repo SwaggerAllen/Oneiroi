@@ -1102,6 +1102,35 @@ export interface OpsResidents {
   residents: OpsResident[];
 }
 
+export interface PasteAnswer {
+  changed: boolean;
+  created: boolean;
+  /** An index run was requested */
+  indexed: boolean;
+  kind: string;
+  path: string;
+  placement: { at: 'between' | 'end'; later?: number; line?: number; reason?: 'unparseable'; };
+  replayed?: boolean;
+  section: { added: string; from: string; id: string; written: string; };
+}
+
+export interface PasteError {
+  error: { details?: { earlier?: { from: string; path: string; written: string; }; path?: string; section?: { added: string; from: string; id: string; written: string; }; }; kind: string; meaning: string; remedy: string; site: string; };
+}
+
+export interface PasteRequest {
+  confirm_duplicate?: boolean;
+  from: string;
+  link?: string;
+  path?: string;
+  submission: string;
+  text: string;
+  title?: string;
+  with?: string;
+  /** RFC 3339 with offset, seconds optional */
+  written_at: string;
+}
+
 /** The writing gate (seshat#42, seshat/library#12): pieces marked for review, approved (the reader drafts), drafted (publish on Substack) and not drafted (approve again or decline). */
 export interface Pieces {
   approved: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];

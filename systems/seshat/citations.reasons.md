@@ -117,3 +117,7 @@ The grammar's rule is that an added kind changes its version, and three addition
 
 ## #7
 Each side was held to the table, but nothing held the table to everything the server reads, so a shape added to the server alone passed both suites. Reading every text on both sides and requiring every rule and spelling to be exercised makes such a difference fail a test instead of reaching a chip. The position and count are compared because the same parts read from a different span would rewrite or link the wrong characters; one unit is named because the two sides count positions differently and agree only on ASCII text, which is why the table holds non-ASCII texts. The string without its pin is held where it exists, on the client, rather than invented on the server for a test.
+
+## #25
+
+What another person wrote to him is not his citing: respelling it would change their words, and refusing it would refuse a record of something already sent. A respelling also changes a section's length and would break its declared `bytes`. The exemption belongs to the intake and to the one section it built, not to anything shaped like a marker, so it cannot be used to slip an unresolved citation past the check in an ordinary write. A restore and the repository-wide rewrites are the other places that would respell or refuse a message, so they keep message sections as they are for the same reason. Reading stays as it is because leaving these strings out of the index would change what cited-by and memory count, which is wider than this intake.

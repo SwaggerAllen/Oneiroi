@@ -64,7 +64,8 @@ defmodule Oneiroi.Seshat.Citations.AtWrite do
   is to be stored; `{:error, %Error{kind: :seshat_citation_refused}}`
   naming each failing citation (`details[:failures]`, each `%{citation,
   reason, words}`). `previous:` the words of the version before (a
-  document's), whose strings are carried.
+  document's), whose strings are carried. `kept:` the intake's new section
+  or a restore's message sections, as half-open byte ranges (seshat/citations#25).
   """
   @spec check(Actor.t() | map(), String.t(), keyword()) :: {:ok, passed()} | {:error, Error.t()}
   def check(writer, text, opts \\ [])
@@ -211,7 +212,8 @@ defmodule Oneiroi.Seshat.Citations.AtWrite do
 
   defp checked(writer, text, opts) do
     carried = carried(opts[:previous])
-    fresh = Enum.reject(Canonical.occurrences(text), &MapSet.member?(carried, &1.string))
+    visible = Canonical.visible(text, opts[:kept] || [])
+    fresh = Enum.reject(Canonical.occurrences(visible), &MapSet.member?(carried, &1.string))
 
     {forms, failures} =
       Enum.reduce(fresh, {%{}, []}, fn occ, {forms, failures} ->
@@ -222,7 +224,7 @@ defmodule Oneiroi.Seshat.Citations.AtWrite do
       end)
 
     case Enum.reverse(failures) do
-      [] -> {:ok, noticed(respelled(text, forms), ambiguous(writer, fresh, forms))}
+      [] -> {:ok, noticed(respelled(text, visible, forms), ambiguous(writer, fresh, forms))}
       failures -> {:error, refused(failures)}
     end
   end
@@ -322,9 +324,9 @@ defmodule Oneiroi.Seshat.Citations.AtWrite do
   defp failure(occ, %{reason: reason, words: words}),
     do: %{citation: occ.string, reason: reason, words: words}
 
-  defp respelled(text, forms) do
+  defp respelled(text, visible, forms) do
     {stored, entries} =
-      Canonical.rewrite(text, fn span ->
+      Canonical.rewrite(text, visible, fn span ->
         case Map.fetch(forms, span.string) do
           {:ok, form} -> {:rewrite, form}
           :error -> :keep

@@ -5,8 +5,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   witness's publish and a piece's discussion. The file is the record,
   in the resident's repository where the backup commits it (sima-qian
   #14's classes already name every kind's folder); the event is its
-  provenance; the index runs after every write and adoption so a search
-  sees the file at once rather than tomorrow.
+  provenance; each write and adoption asks for an index run.
 
   Who writes: either party, through a document write, into a kind the
   registry marks `:resident`, and a keepsake once (seshat#29); the
@@ -29,6 +28,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Index
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.MessageSections
   alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Library.UserKinds
   alias Oneiroi.Seshat.Library.WorkFiles
@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   # leading slash. A request value reaches the filesystem only through
   # that check.
 
-  @doc "Writes a file through the flow (`core: true` for a kind the platform writes, `note:` for what the writer says of this version, seshat#54); returns the path, the kind, whether anything changed, and whether the index ran clean."
+  @doc "Writes a file through the flow (`core: true` for a kind the platform writes, `note:` for what the writer says of this version, seshat#54); returns the path, the kind, whether anything changed, and whether an index run was requested."
   def write(resident_id, path, content, %Actor{} = actor, opts \\ []) when is_binary(content) do
     with {:ok, path} <- normalize(resident_id, path),
          :ok <- not_theme(path, Keyword.get(opts, :theme, false)),
@@ -51,8 +51,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
          {:ok, kind} <-
            writable_kind(resident_id, path, Keyword.get(opts, :core, false) or run?, actor),
          :ok <- size_ok(content),
-         {:ok, files} <- SimaQian.repo_snapshot(repo(resident_id)),
-         {:ok, current} <- held_at(resident_id, files, path),
+         {:ok, current, sha} <- basis(resident_id, path, opts[:revision]),
          # Each citation new in the write resolves for its writer, or
          # nothing is written; a short form is stored canonical (seshat#148).
          # A copy by reference is its source's bytes untransformed
@@ -60,37 +59,158 @@ defmodule Oneiroi.Seshat.Library.Documents do
          {:ok, %{text: content, rewrites: rewrites}} <- cited(actor, content, current, opts),
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
-         {:ok, _events} <-
-           recorded(
-             Router.dispatch_sited(%Commands.WriteDocument{
-               actor: actor,
-               at: Clock.now(),
-               id: resident_id,
-               path: path,
-               kind: kind.kind,
-               hash: hash(content),
-               bytes: byte_size(content),
-               note: note(Keyword.get(opts, :note)),
-               edit: Keyword.get(opts, :edit),
-               # The writing turn (seshat#100): its words inherit its taint.
-               session_key: provenance(opts)[:session_key],
-               turn_ref: provenance(opts)[:turn_ref],
-               ledger: ledger(opts, actor),
-               composed_for: provenance(opts)[:composed_for],
-               source: Keyword.get(opts, :source)
-             })
-           ) do
-      # The record first, as the aggregate may refuse; then the file,
-      # through the repositories' port (sima-qian#57). The answer is the
-      # file's (seshat/library#6): changed, unchanged, or not known.
-      with {:ok, changed} <-
-             put(resident_id, path, content, current, Map.get(files, path), actor) do
-        indexed = after_commit(resident_id, [{path, content}])
-
-        {:ok,
-         %{path: path, kind: kind.kind, changed: changed, indexed: indexed, rewrites: rewrites}}
-      end
+         :ok <- verify_section(current, content, opts[:message_section]),
+         command = %Commands.WriteDocument{
+           actor: actor,
+           at: Clock.now(),
+           id: resident_id,
+           path: path,
+           kind: kind.kind,
+           hash: hash(content),
+           bytes: byte_size(content),
+           note: note(Keyword.get(opts, :note)),
+           edit: Keyword.get(opts, :edit),
+           # The writing turn (seshat#100): its words inherit its taint.
+           session_key: provenance(opts)[:session_key],
+           turn_ref: provenance(opts)[:turn_ref],
+           ledger: ledger(opts, actor),
+           composed_for: provenance(opts)[:composed_for],
+           source: Keyword.get(opts, :source)
+         },
+         {:ok, changed, indexed} <- save(command, content, current, sha, opts[:revision]) do
+      {:ok,
+       %{path: path, kind: kind.kind, changed: changed, indexed: indexed, rewrites: rewrites}}
     end
+  end
+
+  defp basis(id, path, nil) do
+    with {:ok, files} <- SimaQian.repo_snapshot(repo(id)),
+         {:ok, current} <- held_at(id, files, path),
+         do: {:ok, current, Map.get(files, path)}
+  end
+
+  defp basis(_, _, :absent), do: {:ok, nil, nil}
+  defp basis(_, _, {sha, words}), do: {:ok, words, sha}
+
+  defp verify_section(_, _, nil), do: :ok
+
+  defp verify_section(current, content, {offset, section}) do
+    # Canonicalizing a new preamble can change where its section starts.
+    offset = if current, do: offset, else: byte_size(content) - byte_size(section)
+    old = current || binary_part(content, 0, offset)
+
+    with :ok <- size_ok(content) do
+      if MessageSections.verify(old, content, offset, section),
+        do: :ok,
+        else: {:error, Error.new(:seshat_paste_bytes, :seshat_documents_section_bytes)}
+    end
+  end
+
+  defp save(command, content, current, sha, nil) do
+    with {:ok, _} <- recorded(Router.dispatch_sited(command)),
+         {:ok, changed} <- put(command.id, command.path, content, current, sha, command.actor),
+         do: {:ok, changed, after_commit(command.id, [{command.path, content}])}
+  end
+
+  # seshat/library#31. Ask the aggregate before touching the file. Only
+  # the repository can settle the condition, including an outside push
+  # after our read. No dispatch on any rejected put. Keep concurrent adds'
+  # dispatches in commit order, without holding a database connection.
+  defp save(command, content, current, sha, _revision) do
+    with_path_lock(command.id, command.path, fn ->
+      with :ok <- Router.refusal(command),
+           {:ok, changed} <- put(command.id, command.path, content, current, sha, command.actor),
+           {:ok, _} <- dispatch_add(command),
+           do: {:ok, changed, after_commit(command.id, [{command.path, content}])}
+    end)
+  end
+
+  defp dispatch_add(command) do
+    dispatch = Process.get({__MODULE__, :dispatch_add}, &Router.dispatch_sited/1)
+
+    case recorded(dispatch.(command)) do
+      {:ok, _} = ok ->
+        ok
+
+      {:error, reason} ->
+        {:error,
+         Error.caught(:seshat_write_unknown, :seshat_documents_add_dispatch, reason,
+           paths: [command.path]
+         )}
+    end
+  end
+
+  defp with_path_lock(id, path, fun), do: :global.trans({{__MODULE__, id, path}, self()}, fun)
+
+  @doc "Finish an unrecorded message on resend without putting the file again (seshat/library#31)."
+  def finish_message(request, content, section, note) do
+    %{id: id, path: path, actor: actor} = request
+
+    with_path_lock(id, path, fn ->
+      latest = library_state(id).documents[path]
+
+      # The lookup may have read the file while another add held this lock.
+      with true <- missing_act?(latest, content, section, request),
+           {:ok, ^content, _} <- SimaQian.repo_read(repo(id), path) do
+        record_message(id, path, actor, content, note)
+      else
+        false -> {:ok, false}
+        {:ok, _, _} -> {:ok, false}
+        error -> error
+      end
+    end)
+  end
+
+  defp missing_act?(nil, _, _, %{preamble: nil}), do: false
+
+  defp missing_act?(nil, content, section, request) do
+    # The first write may have expanded a short citation in the preamble.
+    preamble = request.preamble
+    original = preamble <> section
+    kept = [{byte_size(preamble), byte_size(original)}]
+
+    content == original or
+      match?({:ok, %{text: ^content}}, cited(request.actor, original, nil, kept: kept))
+  end
+
+  defp missing_act?(%{hash: previous}, content, section, _) do
+    case :binary.split(content, section) do
+      [left, right] ->
+        hash(left <> right) == previous or
+          (right == "" and added_newline?(left, previous))
+
+      [_] ->
+        false
+    end
+  end
+
+  defp added_newline?(left, previous) do
+    String.ends_with?(left, "\n") and not String.ends_with?(left, "\n\n") and
+      hash(binary_part(left, 0, byte_size(left) - 1)) == previous
+  end
+
+  defp record_message(id, path, actor, content, note) do
+    command = %Commands.WriteDocument{
+      actor: actor,
+      at: Clock.now(),
+      id: id,
+      path: path,
+      kind: "human-correspondence",
+      hash: hash(content),
+      bytes: byte_size(content),
+      note: note,
+      ledger: ledger([], actor)
+    }
+
+    with {:ok, _} <- dispatch_add(command), do: {:ok, after_commit(id, [{path, content}])}
+  end
+
+  @doc "Registration on the stream, even before a late read copy catches up."
+  def registered?(id, path) do
+    # A first put can already be visible while its dispatch is in flight.
+    with_path_lock(id, path, fn ->
+      Map.has_key?(library_state(id).documents, path)
+    end)
   end
 
   @doc """
@@ -102,18 +222,20 @@ defmodule Oneiroi.Seshat.Library.Documents do
   """
   @spec edit_applied?(String.t(), String.t(), String.t(), binary()) :: boolean()
   def edit_applied?(resident_id, path, digest, words) when is_binary(digest) do
-    stream = Router.__stream_prefix__() <> resident_id
-
-    state =
-      Commanded.aggregate_state(
-        Module.concat([Oneiroi, Commanded]),
-        Module.concat([Oneiroi, Seshat, Library, Aggregate]),
-        stream
-      )
-
+    state = library_state(resident_id)
     expected = hash(words)
 
     match?(%{edit: ^digest, hash: ^expected}, Map.get(state.documents, path))
+  end
+
+  defp library_state(resident_id) do
+    stream = Router.__stream_prefix__() <> resident_id
+
+    Commanded.aggregate_state(
+      Module.concat([Oneiroi, Commanded]),
+      Module.concat([Oneiroi, Seshat, Library, Aggregate]),
+      stream
+    )
   end
 
   @doc """
@@ -947,7 +1069,7 @@ defmodule Oneiroi.Seshat.Library.Documents do
   defp cited(actor, content, current, opts) do
     if Keyword.get(opts, :source),
       do: {:ok, %{text: content, rewrites: []}},
-      else: Citations.at_write_check(actor, content, previous: current)
+      else: Citations.at_write_check(actor, content, previous: current, kept: opts[:kept] || [])
   end
 
   # Nothing writes unclassified (kumbukumbu#134): a version no turn of

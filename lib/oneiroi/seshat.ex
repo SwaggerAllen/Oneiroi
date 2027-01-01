@@ -998,7 +998,7 @@ defmodule Oneiroi.Seshat do
     do: Provenance.ledger_of(resident_id, path, content)
   )
 
-  @doc "The witness pastes a conversation of his with another person into her human-correspondence/ (seshat#65): a new document, or appended to one there under a dated heading (seshat#66); written as him with a note, and indexed."
+  @doc "Adds one message to a witness conversation (seshat/library#25)."
   @spec paste_correspondence(String.t(), map(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(paste_correspondence(resident_id, attrs, actor),

@@ -94,7 +94,7 @@ export function Tree({
         )}
         {onPaste && (
           <button type="button" className={css.folder} onClick={onPaste}>
-            <span className={css.folderName}>+ Paste a conversation</span>
+            <span className={css.folderName}>+ Add a message</span>
           </button>
         )}
         {onBook && (

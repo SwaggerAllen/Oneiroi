@@ -6,8 +6,12 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.EventRecall
   alias Oneiroi.Seshat.Library.Events
+  alias Oneiroi.Seshat.Library.MessageSections
   alias Oneiroi.Seshat.Library.NounBook
   alias Oneiroi.Seshat.Library.Published
+
+  @impl true
+  def message_sections(text), do: MessageSections.parse(text)
 
   @impl true
   defdelegate last_changed(resident_id, path), to: Documents

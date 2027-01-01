@@ -33,6 +33,7 @@ defmodule Oneiroi.Seshat.Library.Versions do
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.Leases
+  alias Oneiroi.Seshat.Library.MessageSections
   alias Oneiroi.Seshat.Tables
   alias Oneiroi.SimaQian
 
@@ -149,11 +150,22 @@ defmodule Oneiroi.Seshat.Library.Versions do
   end
 
   defp restore_document(resident_id, path, hash, words, said, actor) do
-    case Leases.write(resident_id, path, words, actor, note: said) do
+    # Only the version read back from this path's own history gets the
+    # restore exemption (seshat/citations#25). The preamble, legacy
+    # sections and any unparseable tail still get the normal check.
+    kept = restored_messages(path, words)
+
+    case Leases.write(resident_id, path, words, actor, note: said, kept: kept) do
       {:ok, written} -> {:ok, %{path: path, version: hash, written: written}}
       other -> other
     end
   end
+
+  defp restored_messages("human-correspondence/" <> _, words) do
+    for s <- MessageSections.parse(words).sections, s.section, do: {s.start, s.stop}
+  end
+
+  defp restored_messages(_path, _words), do: []
 
   # The Files screen's path exactly (`OneiroiWeb.FileController.write/2`):
   # the write first, and the proposal only where the write answers that
