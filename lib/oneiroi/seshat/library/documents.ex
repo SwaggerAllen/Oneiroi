@@ -117,18 +117,98 @@ defmodule Oneiroi.Seshat.Library.Documents do
   # after our read. No dispatch on any rejected put. Keep concurrent adds'
   # dispatches in commit order, without holding a database connection.
   defp save(command, content, current, sha, _revision) do
-    :global.trans({{__MODULE__, command.id, command.path}, self()}, fn ->
+    with_path_lock(command.id, command.path, fn ->
       with :ok <- Router.refusal(command),
            {:ok, changed} <- put(command.id, command.path, content, current, sha, command.actor),
-           {:ok, _} <- recorded(Router.dispatch_sited(command)),
+           {:ok, _} <- dispatch_add(command),
            do: {:ok, changed, after_commit(command.id, [{command.path, content}])}
     end)
+  end
+
+  defp dispatch_add(command) do
+    dispatch = Process.get({__MODULE__, :dispatch_add}, &Router.dispatch_sited/1)
+
+    case recorded(dispatch.(command)) do
+      {:ok, _} = ok ->
+        ok
+
+      {:error, reason} ->
+        {:error,
+         Error.caught(:seshat_write_unknown, :seshat_documents_add_dispatch, reason,
+           paths: [command.path]
+         )}
+    end
+  end
+
+  defp with_path_lock(id, path, fun), do: :global.trans({{__MODULE__, id, path}, self()}, fun)
+
+  @doc "Finish an unrecorded message on resend without putting the file again (seshat/library#31)."
+  def finish_message(request, content, section, note) do
+    %{id: id, path: path, actor: actor} = request
+
+    with_path_lock(id, path, fn ->
+      latest = library_state(id).documents[path]
+
+      # The lookup may have read the file while another add held this lock.
+      with true <- missing_act?(latest, content, section, request),
+           {:ok, ^content, _} <- SimaQian.repo_read(repo(id), path) do
+        record_message(id, path, actor, content, note)
+      else
+        false -> {:ok, false}
+        {:ok, _, _} -> {:ok, false}
+        error -> error
+      end
+    end)
+  end
+
+  defp missing_act?(nil, _, _, %{preamble: nil}), do: false
+
+  defp missing_act?(nil, content, section, request) do
+    # The first write may have expanded a short citation in the preamble.
+    preamble = request.preamble
+    original = preamble <> section
+    kept = [{byte_size(preamble), byte_size(original)}]
+
+    content == original or
+      match?({:ok, %{text: ^content}}, cited(request.actor, original, nil, kept: kept))
+  end
+
+  defp missing_act?(%{hash: previous}, content, section, _) do
+    case :binary.split(content, section) do
+      [left, right] ->
+        hash(left <> right) == previous or
+          (right == "" and added_newline?(left, previous))
+
+      [_] ->
+        false
+    end
+  end
+
+  defp added_newline?(left, previous) do
+    String.ends_with?(left, "\n") and not String.ends_with?(left, "\n\n") and
+      hash(binary_part(left, 0, byte_size(left) - 1)) == previous
+  end
+
+  defp record_message(id, path, actor, content, note) do
+    command = %Commands.WriteDocument{
+      actor: actor,
+      at: Clock.now(),
+      id: id,
+      path: path,
+      kind: "human-correspondence",
+      hash: hash(content),
+      bytes: byte_size(content),
+      note: note,
+      ledger: ledger([], actor)
+    }
+
+    with {:ok, _} <- dispatch_add(command), do: {:ok, after_commit(id, [{path, content}])}
   end
 
   @doc "Registration on the stream, even before a late read copy catches up."
   def registered?(id, path) do
     # A first put can already be visible while its dispatch is in flight.
-    :global.trans({{__MODULE__, id, path}, self()}, fn ->
+    with_path_lock(id, path, fn ->
       Map.has_key?(library_state(id).documents, path)
     end)
   end

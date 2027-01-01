@@ -490,6 +490,8 @@ Two adds at once used to read the same revision and the second write carried the
 
 A refusal that leaves an event behind makes the library's record claim a version the file never had. The rule is stated as what can be observed after any refusal, so the build may choose its mechanism. Saying that an outcome is not known, rather than guessing, keeps the answer true when the repository did not answer; the id lookup makes the resend that follows safe either way.
 
+The file and the event land separately. A dispatch failure or process death between them can leave a first conversation unreachable by path. His resend can finish that write without touching the file. Checking the aggregate under the add's lock distinguishes a missing event from a late row or an add still recording. Requiring the exact prior bytes prevents assigning an outside edit to him. Without a resend the message has no act of its own because nothing scans for unfinished writes.
+
 ## #32
 
 A message pasted twice is the commonest mistake in entering a history, and the record cannot tell it from a real repeat. Asking rather than refusing leaves the choice with him: a person does send the same words twice. The window of a day either side catches a slip without catching the same greeting a week apart. The confirmation applies to one request only, so it is never a standing bypass.

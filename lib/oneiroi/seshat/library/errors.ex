@@ -259,7 +259,7 @@ defmodule Oneiroi.Seshat.Library.Errors do
       {:seshat_index_busy, "the resident's index run is under way elsewhere (seshat/library#5)",
        remedy: "nothing is needed: the run is tried again shortly"},
       {:seshat_write_unknown,
-       "it isn't known whether the file changed: the repository's answer was lost and the file, read again, is neither as it was nor as it was sent, or could not be read (seshat/library#6)",
+       "the write's outcome is unknown because the repository's answer was lost and a read could not settle it (seshat/library#6), or a message landed but its record could not be confirmed (seshat/library#31)",
        remedy: "read it before trying again"},
       {:seshat_dispatch_failed,
        "the command bus failed on a library, journal or scenes command; unless the cause is a refusal, it may have been recorded",

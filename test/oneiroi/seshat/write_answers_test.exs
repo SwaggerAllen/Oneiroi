@@ -35,7 +35,9 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
   alias Oneiroi.Seshat.Journal.SceneCommands.WriteScene
   alias Oneiroi.Seshat.Library.Documents
   alias Oneiroi.Seshat.Library.IndexWorker
+  alias Oneiroi.Seshat.Library.MessageSections
   alias Oneiroi.Seshat.Library.PublishedWorker
+  alias Oneiroi.Seshat.Library.Router
   alias Oneiroi.Seshat.Store.JournalEntry
   alias Oneiroi.Seshat.Store.Scene
   alias Oneiroi.Seshat.Store.SceneDay
@@ -59,6 +61,11 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
       case Process.get({__MODULE__, :fault}) do
         :unreadable ->
           if Process.get({__MODULE__, :written}), do: unread(), else: Local.read(repo, path)
+
+        {:notify_read, parent} ->
+          result = Local.read(repo, path)
+          send(parent, {:read, path, result})
+          result
 
         :raise_read ->
           raise "secret words of the file"
@@ -1186,7 +1193,7 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
 
     %{
       versions: versions,
-      events: Enum.to_list(stream),
+      events: if(stream == {:error, :stream_not_found}, do: [], else: Enum.to_list(stream)),
       head: Oneiroi.SimaQian.repo_head({:resident, ctx.id}),
       file: words(ctx, @sam),
       jobs: jobs(ctx.id)
@@ -1320,6 +1327,101 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
     end
   end
 
+  defp fail_dispatch do
+    Process.put({Documents, :dispatch_add}, fn command ->
+      Process.delete({Documents, :dispatch_add})
+      {:error, Router.__failed__(:timeout, command)}
+    end)
+  end
+
+  defp writes(record) do
+    for %{data: %Oneiroi.Seshat.Events.DocumentWritten{path: @sam} = event} <- record.events,
+        do: event
+  end
+
+  for {scenario, count} <- [first: 1, extension: 2] do
+    test "resend finishes #{scenario} after dispatch failure exactly once", ctx do
+      body = if unquote(count) == 1, do: sam(ctx), else: ongoing(ctx)
+      fail_dispatch()
+      assert {:error, %{kind: :seshat_write_unknown}} = send_message(ctx, body)
+      landed = words(ctx, @sam)
+      head = Oneiroi.SimaQian.repo_head({:resident, ctx.id})
+      assert {:ok, %{replayed: true, changed: false, indexed: true}} = send_message(ctx, body)
+      finished = record(ctx)
+      assert finished.file == landed
+      assert finished.head == head
+
+      assert length(MessageSections.parse(landed).sections) ==
+               unquote(count)
+
+      assert length(finished.versions) == unquote(count)
+      assert length(writes(finished)) == unquote(count)
+      last = List.last(writes(finished))
+      assert last.actor == ctx.actor
+      assert last.note == "Added a message from Sam"
+      assert last.hash == Documents.hash(landed)
+      assert {:ok, %{replayed: true, indexed: false}} = send_message(ctx, body)
+      assert record(ctx) == finished
+
+      next =
+        Map.merge(body, %{
+          "path" => @sam,
+          "text" => "Another.",
+          "submission" => Ecto.UUID.generate()
+        })
+
+      assert {:ok, %{changed: true}} = send_message(ctx, next)
+    end
+
+    test "resend leaves an outside edit after #{scenario} dispatch failure unrecorded", ctx do
+      body = if unquote(count) == 1, do: sam(ctx), else: ongoing(ctx)
+      fail_dispatch()
+      assert {:error, %{kind: :seshat_write_unknown}} = send_message(ctx, body)
+      edited = "# Outside edit\n" <> words(ctx, @sam)
+      File.write!(Path.join(ctx.dir, @sam), edited)
+      before = record(ctx)
+      assert {:ok, %{replayed: true, indexed: false}} = send_message(ctx, body)
+      assert record(ctx) == before
+      assert length(writes(before)) == unquote(count) - 1
+    end
+  end
+
+  test "resend recognizes the single newline added after a note", ctx do
+    body = ongoing(ctx)
+    edited = words(ctx, @sam) <> "\n---\n\nMy note"
+    assert {:ok, _} = Seshat.write(ctx.id, @sam, edited, ctx.actor)
+    fail_dispatch()
+    assert {:error, %{kind: :seshat_write_unknown}} = send_message(ctx, body)
+    landed = words(ctx, @sam)
+    assert {:ok, %{replayed: true, indexed: true}} = send_message(ctx, body)
+    assert words(ctx, @sam) == landed
+    assert List.last(writes(record(ctx))).hash == Documents.hash(landed)
+  end
+
+  test "resend waits for the first add between put and dispatch", ctx do
+    body = sam(ctx)
+    parent = self()
+    configure(%{{:sima_qian, :repos_client} => Repos})
+
+    Process.put({Documents, :dispatch_add}, fn command ->
+      task =
+        Task.async(fn ->
+          Oneiroi.Apsu.Clock.Fake.put(~U[2026-12-15 20:00:00.000000Z])
+          Process.put({Repos, :fault}, {:notify_read, parent})
+          send_message(ctx, body)
+        end)
+
+      assert_receive {:read, @sam, {:ok, _, _}}, 5_000
+      assert Task.yield(task, 200) == nil
+      Process.put(:resend, task)
+      Router.dispatch_sited(command)
+    end)
+
+    assert {:ok, %{created: true}} = send_message(ctx, body)
+    assert {:ok, %{replayed: true, indexed: false}} = Task.await(Process.get(:resend))
+    assert length(writes(record(ctx))) == 1
+  end
+
   test "a second add sees the recorded first add with its document row late", ctx do
     first = sam(ctx)
 
@@ -1336,6 +1438,10 @@ defmodule Oneiroi.Seshat.WriteAnswersTest do
 
     assert {:ok, %{created: true, indexed: true}} = send_message(ctx, first)
     :telemetry.detach(handler)
+    refute row(ctx, @sam)
+    before = record(ctx)
+    assert {:ok, %{replayed: true, indexed: false}} = send_message(ctx, first)
+    assert record(ctx) == before
     refute row(ctx, @sam)
 
     next =

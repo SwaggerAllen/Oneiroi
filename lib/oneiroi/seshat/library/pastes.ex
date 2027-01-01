@@ -76,17 +76,22 @@ defmodule Oneiroi.Seshat.Library.Pastes do
 
     case MessageSections.lookup(content, parsed, request.message) do
       {:replay, section, placement} ->
-        {:ok,
-         %{
-           path: request.path,
-           kind: "human-correspondence",
-           changed: false,
-           created: false,
-           replayed: true,
-           indexed: false,
-           section: section,
-           placement: placement
-         }}
+        message = Map.put(request.message, :added, section.added)
+        bytes = MessageSections.build(message)
+
+        with {:ok, indexed} <- Documents.finish_message(request, content, bytes, note(message)) do
+          {:ok,
+           %{
+             path: request.path,
+             kind: "human-correspondence",
+             changed: false,
+             created: false,
+             replayed: true,
+             indexed: indexed,
+             section: section,
+             placement: placement
+           }}
+        end
 
       {:used, section} ->
         {:error,
@@ -121,7 +126,7 @@ defmodule Oneiroi.Seshat.Library.Pastes do
     {words, placement, offset, section} = MessageSections.insert(content, parsed, message)
 
     opts = [
-      note: "Added a message from #{message.from}",
+      note: note(message),
       revision: revision,
       message_section: {offset, section},
       kept: [{offset, offset + byte_size(section)}]
@@ -138,6 +143,8 @@ defmodule Oneiroi.Seshat.Library.Pastes do
        })}
     end
   end
+
+  defp note(message), do: "Added a message from #{message.from}"
 
   defp missing(path),
     do: {:error, Error.new(:seshat_no_such_document, :seshat_pastes_missing, path: path)}

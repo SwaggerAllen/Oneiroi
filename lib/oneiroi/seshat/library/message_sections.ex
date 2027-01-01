@@ -212,7 +212,8 @@ defmodule Oneiroi.Seshat.Library.MessageSections do
   defp position(later), do: %{at: "between", later: length(later)}
   defp hand_edited(bad), do: %{at: "end", reason: "unparseable", line: bad.line}
 
-  defp build(message) do
+  @doc "The exact bytes of an insertion, also used to identify it on resend."
+  def build(message) do
     link = if message.link == "", do: "", else: message.link <> "\n"
     offset = binary_part(message.written, 19, 6)
 
