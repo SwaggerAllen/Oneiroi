@@ -23,6 +23,9 @@ defmodule Oneiroi.SimaQian.Repos.Adapter do
   # A blob's sha256 over `prefix` and its bytes, read without holding
   # them (sima-qian#100); an adapter without it is read whole.
   @callback blob_hash(Repos.repo(), String.t(), binary()) :: {:ok, binary()} | {:error, term()}
+  # A listing and the branch head read for it, in one lookup when possible.
+  @callback tree_with_head(Repos.repo()) ::
+              {:ok, [%{path: String.t(), sha: String.t()}], String.t() | nil} | {:error, term()}
   @optional_callbacks blob_hash: 3
   # The commit `main` is at, nil before the first (sima-qian#61).
   @callback head(Repos.repo()) :: {:ok, String.t() | nil} | {:error, term()}

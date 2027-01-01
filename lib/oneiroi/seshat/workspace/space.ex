@@ -28,6 +28,7 @@ defmodule Oneiroi.Seshat.Workspace.Space do
     (seshat#162), as a request's read found it (seshat#166); nil when
     nobody asked, and it is asked again.
   - `governed`: whether that same read found a classification history.
+  - `read_head`: the head held for a list, including an empty space's nil head (seshat/household#9).
   """
 
   @enforce_keys [:kind, :id, :household_id, :repo]
@@ -45,6 +46,7 @@ defmodule Oneiroi.Seshat.Workspace.Space do
     :state,
     :imported,
     :governed,
+    :read_head,
     members: [],
     policy: %{}
   ]

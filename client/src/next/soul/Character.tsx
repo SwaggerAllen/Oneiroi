@@ -1,3 +1,4 @@
+import { CopyCitation } from '../shell/CopyCitation';
 import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
@@ -32,6 +33,7 @@ export function Habits({ onBack }: { onBack: () => void }) {
         {habits.data?.length === 0 && <p className={css.note}>No habits yet.</p>}
         {(habits.data ?? []).map((h) => (
           <div key={h.number} className={css.cardHers}>
+            <CopyCitation kind="habit" target={h.number} />
             <p className={css.meta}>
               HABIT {h.number}
               {h.stance ? ` · ${h.stance.toUpperCase()}` : ''} · HABIT {pct(h.habit)} · CONNECTION {pct(h.connection)}
@@ -66,6 +68,7 @@ export function Seeds({ onBack }: { onBack: () => void }) {
         {seeds.data?.length === 0 && <p className={css.note}>No seeds yet.</p>}
         {all.map((s) => (
           <div key={s.number} className={s.state === 'open' ? css.cardHers : css.card}>
+            <CopyCitation kind="seed" target={s.number} />
             <p className={css.meta}>
               SEED {s.number} · {s.state.toUpperCase()} · PLANTED {day(s.planted_at)}
               {s.closed_at ? ` · CLOSED ${day(s.closed_at)}` : ''} · CITED {s.citations}× ON {s.days} DAYS
@@ -161,6 +164,7 @@ export function Commitments({ onBack }: { onBack: () => void }) {
         <h2 className={css.heading}>OPEN · {open.length}</h2>
         {open.map((c) => (
           <div key={c.number} className={css.cardHers}>
+            <CopyCitation kind="commitment" target={c.number} />
             <p className={css.meta}>
               #{c.number} · TO {c.to.toUpperCase()} · {day(c.made_at)}
             </p>
@@ -171,6 +175,7 @@ export function Commitments({ onBack }: { onBack: () => void }) {
         {closed.length > 0 && <h2 className={css.heading}>CLOSED · {closed.length}</h2>}
         {closed.map((c) => (
           <div key={c.number} className={css.card}>
+            <CopyCitation kind="commitment" target={c.number} />
             <p className={css.meta}>
               #{c.number} · TO {c.to.toUpperCase()} · {c.state.toUpperCase()}
               {c.closed_by_kind ? ` BY ${c.closed_by_kind === 'witness' ? 'YOU' : name.toUpperCase()}` : ''} {day(c.closed_at)}
@@ -196,6 +201,7 @@ export function Positions({ onBack }: { onBack: () => void }) {
         {all.length === 0 && positions.data && <p className={css.note}>No positions yet.</p>}
         {all.map((p) => (
           <div key={p.number} className={p.replaced_by ? css.card : css.cardHers}>
+            <CopyCitation kind="position" target={p.number} />
             <p className={css.meta}>
               POSITION {p.number} · {day(p.taken_at)}
               {p.replaces ? ` · REPLACES ${p.replaces}` : ''}
@@ -223,6 +229,7 @@ export function Predictions({ onBack }: { onBack: () => void }) {
             <h2 className={css.heading}>OPEN · {p.open.length}</h2>
             {p.open.map((x) => (
               <div key={x.number} className={css.cardHers}>
+                <CopyCitation kind="prediction" target={x.number} />
                 <p className={css.meta}>
                   #{x.number} · LOGGED {day(x.logged_at)}
                   {x.due ? ` · DUE ${day(x.due)}` : ''}
@@ -234,6 +241,7 @@ export function Predictions({ onBack }: { onBack: () => void }) {
             <h2 className={css.heading}>RESOLVED · {tallyLine(p.tally).toUpperCase()}</h2>
             {p.resolved.map((x) => (
               <div key={x.number} className={css.card}>
+                <CopyCitation kind="prediction" target={x.number} />
                 <p className={css.meta}>
                   #{x.number} · {(x.outcome ?? '').toUpperCase()} · {day(x.resolved_at)}
                 </p>
@@ -314,6 +322,7 @@ export function Letters({ onBack }: { onBack: () => void }) {
             {letters.data?.letters.length === 0 && <p className={css.note}>She hasn't written one yet.</p>}
             {(letters.data?.letters ?? []).map((l) => (
               <div key={l.number} className={css.cardHers}>
+                <CopyCitation kind="self_letter" target={l.number} />
                 <p className={css.meta}>
                   LETTER {l.number} · WRITTEN {day(l.written_at)}
                   {l.delivered_at ? ` · DELIVERED ${day(l.delivered_at)}${l.delivered_to ? ` TO ${l.delivered_to.toUpperCase()}` : ''}` : ' · NOT YET DELIVERED'}
@@ -348,6 +357,7 @@ export function SoulLines({ onBack }: { onBack: () => void }) {
         {lines.data?.length === 0 && <p className={css.note}>No lines yet.</p>}
         {(lines.data ?? []).map((l) => (
           <div key={l.number} className={css.card}>
+            <CopyCitation kind="soul" target={l.number} />
             <p className={css.meta}>
               LINE {l.number} · CITED {l.citations}× ON {l.days} DAYS
               {l.cites.length ? ` · SEEDS ${l.cites.join(', ')}` : ''}

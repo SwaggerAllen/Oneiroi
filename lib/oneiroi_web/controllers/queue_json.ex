@@ -388,7 +388,22 @@ defmodule OneiroiWeb.QueueJSON do
       type: :object,
       additionalProperties: false,
       required: Map.keys(props),
-      properties: props
+      properties: Map.put(props, :artifact_target, citation_target())
+    }
+  end
+
+  defp citation_target do
+    %Schema{
+      type: :object,
+      nullable: true,
+      additionalProperties: false,
+      description: "The stored citation's target, independent of its pin.",
+      required: [:scope, :kind, :ref],
+      properties: %{
+        scope: %Schema{type: :string},
+        kind: %Schema{type: :string},
+        ref: %Schema{type: :string}
+      }
     }
   end
 
@@ -659,6 +674,7 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "Its slot's name, an attached role (`source`), `worked on`, or `review` in review evidence."
         },
+        target: citation_target(),
         operative: pin,
         superseded: %Schema{
           type: :array,

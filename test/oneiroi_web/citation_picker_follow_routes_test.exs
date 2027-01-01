@@ -3,7 +3,7 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
   The answers the citation picker (client#46 to client#51) reads, each
   through the real route it calls, as her witness: the follow of a
   resident document pinned and unpinned (195.8: a document's follow opens
-  its commit and gives its words only when \`pinned=true\`), a bookmark, a
+  its commit, and gives its words only when \`pinned=true\`), a bookmark, a
   letter, a transcript turn and the house's task, step and question
   targets; a document's versions; the house's thread read and search;
   her search, a noun's hits in it and the reach read's hold of a noun's
@@ -22,13 +22,18 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Queue.Pulls.Fake
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.Citations.AtWrite
+  alias Oneiroi.Seshat.Citations.MigrationMark
+  alias Oneiroi.Seshat.Citations.RebuildMark
   alias Oneiroi.SimaQian
+  alias Oneiroi.SimaQian.Repos.Local
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Store.Queue, as: S
 
@@ -93,9 +98,281 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
     |> captured(name)
   end
 
+  # These are the client's copy builder's strings. Bind just the names,
+  # ids and commits minted by this run. The grammar is not used to
+  # construct the expected fields or to generate any of the strings.
+  @copies Path.expand("../fixtures/ref/copy.json", __DIR__)
+  @server "home.example"
+
+  test "Copy citation 8 — Round trip, on valid fixtures", ctx do
+    configure(%{{:apsu, :server_name} => @server})
+    copies = @copies |> File.read!() |> Jason.decode!()
+
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.andrew, %{"title" => "References", "content" => "Read these."})
+
+    binds =
+      house_targets(ctx, thread) ++
+        record_targets(ctx) ++ outside_targets(ctx) ++ workspace_target(ctx)
+
+    code_targets()
+
+    :ok = RebuildMark.put(:platform, %{"scopes" => 0})
+    :ok = MigrationMark.put({"platform", "all"}, "migrated", [])
+    assert AtWrite.enforced?()
+
+    strings =
+      Enum.map(copies, fn copy ->
+        Enum.reduce(binds, copy, fn {key, value}, result -> String.replace(result, key, value) end)
+      end)
+
+    paste(ctx, thread, strings)
+    configure(%{{:apsu, :server_name} => nil})
+    paste(ctx, thread, [Enum.find(copies, &String.contains?(&1, ":pr/"))])
+  end
+
+  defp paste(ctx, thread, strings) do
+    text = Enum.join(strings, "\n")
+
+    assert {:ok, %{rewrites: []}} =
+             Seshat.household_reply(ctx.andrew, thread, %{"content" => text})
+
+    assert {:ok, %{replies: replies}} = Seshat.household_read(ctx.andrew, thread)
+    stored = String.trim(List.last(replies).body)
+    assert stored == text
+
+    for string <- String.split(stored, "\n") do
+      [name, target] = String.split(string, ":")
+      [scope, server] = pair(name)
+      [path, pin] = pair(target)
+      [kind, ref] = String.split(path, "/", parts: 2)
+
+      assert [
+               %{
+                 target: ^string,
+                 scope: ^scope,
+                 server: ^server,
+                 kind: ^kind,
+                 ref: ^ref,
+                 pin: ^pin,
+                 malformed: nil,
+                 count: 1
+               }
+             ] = Seshat.citation_extract(string)
+
+      assert {:ok, %{opens: %{scope: ^scope} = opens, content: content}} =
+               Seshat.follow(ctx.andrew, string, pinned: true)
+
+      if pin, do: assert(opens.commit == pin)
+      assert_target(kind, ref, opens, content)
+    end
+  end
+
+  defp pair(text) do
+    case String.split(text, "@") do
+      [value] -> [value, nil]
+      parts -> parts
+    end
+  end
+
+  defp assert_target("doc", ref, opens, _),
+    do: assert(opens.path in [ref, "external/doc/" <> ref])
+
+  defp assert_target("design", ref, opens, _), do: assert(opens.path == "design/" <> ref)
+  defp assert_target("web", ref, opens, _), do: assert(opens.key == ref)
+  defp assert_target("step", ref, opens, _), do: assert(opens.act == ref)
+  defp assert_target("question", ref, opens, _), do: assert(opens.question == ref)
+  defp assert_target("noun", ref, opens, _), do: assert(opens.ref == "noun/" <> ref)
+
+  defp assert_target("thread", ref, opens, _) do
+    assert String.trim_trailing(opens.path <> "/" <> to_string(opens[:reply]), "/") ==
+             "threads/" <> ref
+  end
+
+  defp assert_target("transcript", ref, opens, _),
+    do: assert(opens.session <> "/" <> opens.turn == ref)
+
+  defp assert_target(kind, ref, _, content)
+       when kind in ~w(alias observation statement candidate),
+       do: assert(Enum.any?(Jason.decode!(content)["history"], &(&1["id"] == kind <> "/" <> ref)))
+
+  defp assert_target("decision", ref, opens, _) do
+    assert String.replace_suffix(opens.path, ".md", "") <> "/" <> to_string(opens.number) ==
+             ref
+  end
+
+  defp assert_target("section", "design/oneiroi-spec/9", _, content),
+    do: assert(content =~ "## 9")
+
+  defp assert_target(kind, ref, opens, _) when kind in ~w(task letter),
+    do: assert(to_string(opens.number) == ref)
+
+  defp assert_target(kind, ref, opens, _) when kind in ~w(pr bookmark),
+    do: assert(opens.ref == ref)
+
+  defp house_targets(ctx, "threads/" <> thread) do
+    :ok = Gaia.name_witness(ctx.account.id, "Andrew", ctx.andrew)
+    path = "human/andrew/plan.md"
+
+    {:ok, _} =
+      Seshat.household_post(ctx.andrew, %{
+        "kind" => "human",
+        "path" => path,
+        "content" => "First."
+      })
+
+    {:ok, old} = SimaQian.repo_head({:household, ctx.h})
+    {:ok, _} = Seshat.household_edit(ctx.andrew, path, %{"content" => "Second."})
+    {:ok, current} = SimaQian.repo_head({:household, ctx.h})
+    {:ok, _} = Seshat.household_reply(ctx.andrew, "threads/" <> thread, %{"content" => "Ready."})
+    {:ok, reply} = SimaQian.repo_head({:household, ctx.h})
+    n = open_task(ctx, "Read", [[step(ctx, "Draft")]])
+    q = question(ctx, n, "#{n}.1", "Proceed?")
+
+    [
+      {"house/strut@", "house/#{ctx.house}@"},
+      {"shared/lily/design/ui-spike-04-promote.md", path},
+      {"@3c1ff9fae876", "@" <> current},
+      {"@9f31c2a", "@" <> old},
+      {"task/196", "task/#{n}"},
+      {"step/196.3", "step/#{n}.1"},
+      {"question/193.1/q2", "question/#{q}"},
+      {"2026-12-13-some-ui-changes-that-i-ve-been-mulling/4", thread <> "/1"},
+      {"@45f732b", "@" <> reply}
+    ]
+  end
+
+  defp record_targets(ctx) do
+    {:ok, _} = Seshat.write(ctx.id, "design/ui-spike-07-composer.md", "Composer", ctx.lily)
+    {:ok, sha} = SimaQian.repo_head({:resident, ctx.id})
+    quote = "The lantern needs funding."
+    :ok = Kumbukumbu.tag_domain(ctx.id, ctx.chat, "t1", nil, nil, ctx.andrew)
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        ctx.chat,
+        "t1",
+        Clock.now(),
+        [
+          %{role: :user, content: quote, sent_at: Clock.now(), actor: ctx.andrew},
+          %{role: :assistant, content: "Yes.", sent_at: Clock.now(), actor: ctx.brain}
+        ],
+        ctx.brain
+      )
+
+    {:ok, b} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{session_key: ctx.chat, anchor_ref: "t1", line: "Lantern", summary: nil},
+        ctx.brain
+      )
+
+    {:ok, %{number: l}} =
+      Kumbukumbu.send_letter(ctx.id, nil, %{to: "Oneiroi chat", text: "Ready."}, ctx.andrew)
+
+    source = "transcript/#{ctx.chat}/t1"
+
+    {:ok, [create, observation, candidate]} =
+      Seshat.noun_write(
+        ctx.id,
+        %{
+          "op" => "create",
+          "kind" => "goal",
+          "text" => "Lantern",
+          "source" => source,
+          "quote" => quote
+        },
+        ctx.brain
+      )
+
+    noun = create["noun"]
+
+    {:ok, [other]} =
+      Seshat.noun_write(
+        ctx.id,
+        %{"op" => "alias", "noun" => noun, "text" => "Lamp", "source" => source},
+        ctx.brain
+      )
+
+    {:ok, [_, statement]} =
+      Seshat.noun_write(
+        ctx.id,
+        %{"op" => "confirm", "noun" => noun, "part" => candidate["id"]},
+        ctx.andrew
+      )
+
+    [
+      {"lily@", ctx.slug <> "@"},
+      {"@6488a9c", "@" <> sha},
+      {"transcript/main/t1", source},
+      {"bookmark/42", "bookmark/#{b}"},
+      {"letter/3114", "letter/#{l}"},
+      {"noun/lantern", noun},
+      {"alias/lamp", other["id"]},
+      {"observation/light", observation["id"]},
+      {"candidate/quote", candidate["id"]},
+      {"statement/plan", statement["id"]}
+    ]
+  end
+
+  defp outside_targets(ctx) do
+    for {sample, url, commit} <- [
+          {"a1b2c3d", "https://github.com/SwaggerAllen/Oneiroi/blob/main/systems/apsu.md",
+           String.duplicate("a", 40)},
+          {"d2c3b4a", "https://example.org/kept", nil}
+        ] do
+      {:ok, n, _} = Seshat.commission_external(ctx.id, nil, url, ctx.lily)
+
+      {:ok, _} =
+        Seshat.external_fetched(
+          ctx.id,
+          n,
+          %{title: "Kept", text: "Outside.", commit: commit},
+          Actor.new(:hands, "reader")
+        )
+
+      {:ok, sha} = SimaQian.repo_head({:resident, ctx.id})
+      {"@" <> sample, "@" <> sha}
+    end
+  end
+
+  defp workspace_target(ctx) do
+    {:ok, ws} =
+      Gaia.open_workspace(
+        %{
+          kind: "succession",
+          household_id: ctx.h,
+          resident_id: ctx.id,
+          episode: 7,
+          dry_run: false
+        },
+        "opened",
+        Actor.platform()
+      )
+
+    on_exit(fn -> File.rm_rf!(Local.dir({:workspace, ws})) end)
+    :ok = Gaia.admit(ws, {:witness, ctx.account.id}, "judge", Actor.platform())
+    :ok = Seshat.succession_step_open(ws, "pool")
+    {:ok, sha} = SimaQian.repo_head({:workspace, ws})
+    [{"succession/lily-7", "succession/#{ctx.slug}-7"}, {"@f1a2b3c", "@" <> sha}]
+  end
+
+  defp code_targets do
+    Fake.clear()
+    on_exit(&Fake.clear/0)
+    Fake.serve("39597c9")
+
+    for at <- [nil, "39597c9"] do
+      Fake.content(at, "systems/apsu.md", "# Apsu\n\n- **#64 Code.** Rule.\n")
+      Fake.content(at, "systems/kumbukumbu/memory.md", "# Memory\n\n- **#3 Memory.** Rule.\n")
+      Fake.content(at, "design/oneiroi-spec.md", "# The spec\n\n## 9 A section\n\nWords.\n")
+    end
+  end
+
   # ---- her document: the pinned follow and the unpinned ----
 
-  test "a document followed at its commit with pinned=true opens that commit with its words; unpinned, neither",
+  test "a document followed at its commit opens with its words only when pinned=true",
        ctx do
     words = "# Rivers\n\nThe river runs.\n"
     {:ok, _} = Seshat.write(ctx.id, "design/rivers.md", words, ctx.lily)
@@ -125,16 +402,48 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
              "citation" => ^cite,
              "resolved" => true,
              "content" => nil,
-             "opens" => %{"commit" => nil, "path" => "design/rivers.md"},
+             "opens" => %{"commit" => current_commit, "path" => "design/rivers.md"},
              "notices" => [],
              "reason" => nil,
              "words" => nil
            } = follow(ctx, cite, "follow_document_unpinned")
+
+    assert {:ok, ^commit} = SimaQian.repo_resolve({:resident, ctx.id}, current_commit)
   end
 
   # ---- her records ----
 
-  test "a bookmark's follow", ctx do
+  test "Copy citation 27 — A follow names its commit (server)", ctx do
+    url = "https://github.com/SwaggerAllen/Oneiroi/blob/main/systems/apsu.md"
+    {:ok, n, _} = Seshat.commission_external(ctx.id, nil, url, ctx.lily)
+    upstream = String.duplicate("a", 40)
+
+    {:ok, path} =
+      Seshat.external_fetched(
+        ctx.id,
+        n,
+        %{text: "# Apsu", title: "Apsu", commit: upstream},
+        Actor.new(:hands, "reader")
+      )
+
+    {:ok, copy} = SimaQian.repo_head({:resident, ctx.id})
+    {:ok, _} = Seshat.write(ctx.id, "design/river.md", "River", ctx.lily)
+    {:ok, document} = SimaQian.repo_head({:resident, ctx.id})
+    assert copy != upstream and copy != document
+
+    assert %{"opens" => %{"commit" => copy_pin, "path" => ^path}} =
+             follow(
+               ctx,
+               "#{ctx.slug}:doc/github/SwaggerAllen/Oneiroi/systems/apsu.md",
+               "follow_outside"
+             )
+
+    assert %{"opens" => %{"commit" => document_pin}} =
+             follow(ctx, "#{ctx.slug}:design/river.md", "follow_current")
+
+    assert {:ok, ^copy} = SimaQian.repo_resolve({:resident, ctx.id}, copy_pin)
+    assert {:ok, ^document} = SimaQian.repo_resolve({:resident, ctx.id}, document_pin)
+
     :ok =
       Kumbukumbu.capture(
         ctx.id,
@@ -375,6 +684,33 @@ defmodule OneiroiWeb.CitationPickerFollowRoutesTest do
              |> captured("household_reach")
 
     assert held == %{"path" => "design/none.md", "reach" => "held", "commit" => nil}
+  end
+
+  test "Copy citation 25 — The boundary (server)", ctx do
+    configure(%{{:apsu, :server_name} => @server})
+
+    {:ok, %{path: path}} =
+      Seshat.household_post(ctx.andrew, %{"title" => "Meet", "content" => "Shall we?"})
+
+    read = fn at ->
+      ctx.conn |> get("/v1/household/read", Map.put(at, :path, path)) |> json_response(200)
+    end
+
+    assert %{"commit" => a, "path" => "threads/" <> id} = read.(%{})
+    target = "house/#{ctx.house}@#{@server}:thread/#{id}"
+    {:ok, _} = Seshat.household_reply(ctx.andrew, path, %{"content" => "After lunch."})
+    assert %{"commit" => b, "replies" => [_]} = read.(%{})
+    assert a != b
+    assert %{"commit" => ^a, "replies" => []} = read.(%{at: a})
+
+    assert %{"opens" => %{"commit" => ^b}} =
+             follow(ctx, target, "thread_current")
+
+    assert %{"content" => content, "opens" => %{"commit" => ^a}} =
+             follow(ctx, "#{target}@#{a}", %{pinned: "true"}, "thread_at_a")
+
+    assert content =~ "Shall we?"
+    refute content =~ "After lunch."
   end
 
   # ---- the house: a thread with replies and its search ----

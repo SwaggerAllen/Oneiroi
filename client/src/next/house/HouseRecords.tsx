@@ -1,3 +1,5 @@
+import { threadId } from '../shell/copy';
+import { SpaceCopy } from './SpaceCopy';
 import { WithCite } from '../shell/picker/CitePlus';
 import { draftKey, useDrafts } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
@@ -90,6 +92,7 @@ function SpaceDoc({ path, onBack, space }: { path: string; onBack: () => void; s
           ‹ {folder}
         </button>
         <div className={css.meta}>{path}</div>
+        {read.data && <div className={css.meta}>{read.data.commit && 'Showing ' + read.data.commit}<SpaceCopy space={space} header kind={path.startsWith('threads/') ? 'thread' : 'doc'} target={threadId(path)} pin={read.data.commit} /></div>}
         <h1 className={css.title}>{read.data?.title ?? path.split('/').pop()?.replace(/\.md$/, '')}</h1>
         {source && <p className={css.note}>A copy of {source}, promoted by her for C0.</p>}
         {read.isPending && <p className={css.note}>Reading…</p>}
@@ -113,6 +116,7 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
+  const space = HOUSE_SPACE;
   const folder = path.includes('/') ? path.split('/')[0] : 'the house';
   // Its citation, for the one document screen's task line and thread (sunna#91, seshat#109); a thread is its own.
   // The same read, under the same key, as the charter's naming of the house.
@@ -125,6 +129,7 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
           ‹ {folder}
         </button>
         <div className={css.meta}>{path}</div>
+        {read.data && <div className={css.meta}>{read.data.commit && 'Showing ' + read.data.commit}<SpaceCopy space={space} header kind={path.startsWith('threads/') ? 'thread' : 'doc'} target={threadId(path)} pin={read.data.commit} /></div>}
         {citation && <DocumentTasks citation={citation} />}
         <h1 className={css.title}>{read.data?.title ?? path.split('/').pop()?.replace(/\.md$/, '')}</h1>
         {read.isPending && <p className={css.note}>Reading…</p>}

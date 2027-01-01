@@ -262,6 +262,32 @@ defmodule Oneiroi.Seshat.Workspace.Files do
   def head(view), do: SimaQian.repo_head(view.repo)
 
   @doc false
+  # A list's transaction holds the head it read, even when empty.
+  def at_head(%Space{read_head: {:held, head}} = w, read) do
+    with {:ok, view} <- read_view(w), do: read.(view, head)
+  end
+
+  # Outside a list a projection can advance at READ COMMITTED. Retry
+  # the read if it did. For a repository take the tree at the named SHA.
+  def at_head(%Space{} = w, read) do
+    if imported?(w) do
+      projected_at_head(w, read, nil)
+    else
+      with {:ok, files, commit} <- SimaQian.repo_snapshot_with_head(w.repo),
+           do: read.(%{repo: w.repo, files: files}, commit)
+    end
+  end
+
+  defp projected_at_head(w, read, start) do
+    with {:ok, view} <- read_view(w),
+         {:ok, commit} <- if(start, do: {:ok, start}, else: head(view)),
+         result = read.(view, commit),
+         {:ok, after_read} <- head(view) do
+      if commit == after_read, do: result, else: projected_at_head(w, read, after_read)
+    end
+  end
+
+  @doc false
   # The view as the space stood at `commit`, full or short (sima-qian#61).
   # An imported space at a commit its rows know (seshat#164): its posts
   # and files written at or before it from the rows, a thread's reacts as
