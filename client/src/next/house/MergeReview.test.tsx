@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { DocumentContext, QueueActivity, QueueCard, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage } from '../../api/types';
+import type { DocumentContext, QueueAction, QueueActivity, QueueCard, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage } from '../../api/types';
 import { Backlog } from './Backlog';
 import { DocumentScreen } from './DocumentScreen';
 import { isPrCitation, mergeWait, prReviewsAfter, prStored, returnTargets, wantsPr } from './queueText';
-import { question } from './storyData';
+import { can, cannot, closeWaits, question } from './storyData';
+import { TaskThread } from './TaskThread';
 import { ActivityPage, TaskPage } from './TaskPage';
 
 // Task #12, 2026-12-04: 12.7, the PR review, named the design document,
@@ -78,8 +79,9 @@ function withQueries(ui: ReactNode) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 }
 
-function taskPage(layers: QueueActivity[][], waivers: string[] = [], questions: QueueQuestion[] = []) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, resets: [], merge: null, counts: { chat_unread: 0, open_questions: 0 }, questions, thread: 'threads/work-task-1', gates: null } as QueueTaskPage);
+/** The task's page as Andrew reads it, with his list (sunna/queue#22): each step's actions, and the task's. */
+function taskPage(layers: QueueActivity[][], waivers: string[] = [], questions: QueueQuestion[] = [], steps: Record<string, QueueAction[]> = {}, own: QueueAction[] = []) {
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, resets: [], merge: null, counts: { chat_unread: 0, open_questions: 0 }, questions, thread: 'threads/work-task-1', actions: { task: own, steps, questions: {} }, gates: null } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -112,11 +114,12 @@ describe("a merge's review and its pull request", () => {
     expect(prReviewsAfter([[build({ status: 'active' })], [prReview({ artifact: 'slot:pr' })]], '12.6')).toEqual(['12.7']);
   });
 
-  it("offers Attach the PR in the activity's moves, and sends the attach", async () => {
-    const move = taskPage([[build()], [prReview({ status: 'pending', view: 'ready' })]]);
+  it("offers Attach the PR in the activity's moves, as the list gives it, and sends the attach", async () => {
+    const move = taskPage([[build()], [prReview({ status: 'pending', view: 'ready' })]], [], [], { '12.7': [can('block'), can('attach_pr')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
     expect(await screen.findByText(/It names no pull request, so it cannot be approved yet/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach PR' }));
     const attach = screen.getByRole('button', { name: 'Attach the PR' }) as HTMLButtonElement;
     fireEvent.change(screen.getByLabelText('The pull request (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)'), { target: { value: 'design/x.md' } });
     expect(attach.disabled).toBe(true);
@@ -127,9 +130,10 @@ describe("a merge's review and its pull request", () => {
   });
 
   it('takes the full form and the address, showing the full form it is stored as (sunna#212)', async () => {
-    const move = taskPage([[build()], [prReview({ status: 'pending', view: 'ready' })]]);
+    const move = taskPage([[build()], [prReview({ status: 'pending', view: 'ready' })]], [], [], { '12.7': [can('attach_pr')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
     fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach PR' }));
     const field = screen.getByLabelText('The pull request (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)');
     fireEvent.change(field, { target: { value: 'github:pr/179' } });
     expect(screen.getByText("Stored in its full form, github/<owner>/<repo>:pr/<n>, with the platform's repository.")).toBeTruthy();
@@ -142,10 +146,12 @@ describe("a merge's review and its pull request", () => {
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'attach_pr', { artifact: 'github/SwaggerAllen/Oneiroi:pr/179' }));
   });
 
-  it('shows the stuck review waiting on a merge it cannot see, with the attach right there, on the task page', async () => {
-    taskPage([[build()], [stuck]]);
+  it('shows the stuck review waiting on a merge it cannot see, with the attach in its moves, on the task page', async () => {
+    taskPage([[build()], [stuck]], [], [], { '12.7': [can('attach_pr')] });
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
     expect(await screen.findByText("Approved, but waiting on a merge it can't see: attach the PR")).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach PR' }));
     expect(screen.getByRole('button', { name: 'Attach the PR' })).toBeTruthy();
   });
 
@@ -165,9 +171,9 @@ describe("a merge's review and its pull request", () => {
   });
 
   it("asks the build's finish for its pull request, and sends it as the result", async () => {
-    const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ artifact: 'slot:pr', status: 'pending', view: 'waiting' })]]);
+    const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ artifact: 'slot:pr', status: 'pending', view: 'waiting' })]], [], [], { '12.6': [can('block'), can('finish')] });
     withQueries(<ActivityPage number={12} actId="12.6" names={names} overview={overview} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish…' }));
     fireEvent.change(screen.getByLabelText('Its pull request, for 12.7 (github/<owner>/<repo>:pr/<n>, its address, or github:pr/<n>)'), { target: { value: 'github:pr/179' } });
     expect(screen.getByText('Finishing attaches github:pr/179 to 12.7.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
@@ -178,8 +184,9 @@ describe("a merge's review and its pull request", () => {
 describe('a refusal and where it goes (sunna#142)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, ...more }) as unknown as QueueCard;
 
-  function screenFor(review: QueueCard, layers: QueueActivity[][]) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, binding: null, returns: null } as DocumentContext);
+  const decisions = [can('approve'), can('waive'), can('changes'), can('declined')];
+  function screenFor(review: QueueCard, layers: QueueActivity[][], reviewActions: QueueAction[] = decisions) {
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null, returns: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage(layers);
@@ -209,22 +216,27 @@ describe('a refusal and where it goes (sunna#142)', () => {
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'changes', note: 'Start over.', pin: 'abc1234', return_to: '12.5' }));
   });
 
-  it('never sends a refusal with nowhere to go', async () => {
-    const move = screenFor(card({ throwback: null }), [[prReview({ layer: 0 })]]);
+  it('never sends a refusal the list holds, saying why in its words', async () => {
+    const NOWHERE = '12.7 has nothing before it to send the work back to.';
+    const move = screenFor(card({ throwback: null }), [[prReview({ layer: 0 })]], [can('approve'), can('waive'), cannot('changes', NOWHERE), cannot('declined', NOWHERE)]);
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'No.' } });
-    expect(await screen.findByText(/Nothing comes before it in the task, so it cannot be sent back/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Decline' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Ask for changes' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText(NOWHERE)).toBeTruthy();
+    for (const name of ['Decline', 'Ask for changes']) {
+      const b = screen.getByRole('button', { name });
+      expect(b.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(b);
+    }
     expect(move).not.toHaveBeenCalled();
   });
 
-  it("refuses to approve a merge's review naming no pull request, and offers the attach", async () => {
-    screenFor(card({ throwback: '12.6', action: 'merge', artifact: DOC }), [[build()], [prReview()]]);
+  it("holds the approval of a merge's review naming no pull request as the list says, and offers the attach", async () => {
+    screenFor(card({ throwback: '12.6', action: 'merge', artifact: DOC }), [[build()], [prReview()]], [cannot('approve', '12.7 names no pull request: attach the PR first.'), can('changes'), can('declined'), can('attach_pr')]);
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Ship.' } });
-    expect(screen.getByText(/It names no pull request, so it cannot be approved yet: attach the PR first/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/It names no pull request, so it cannot be approved yet/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('12.7 names no pull request: attach the PR first.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Attach the PR' })).toBeTruthy();
   });
 });
@@ -232,8 +244,8 @@ describe('a refusal and where it goes (sunna#142)', () => {
 describe('a review waived, never approved (sunna#180–#182)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, throwback: '12.6', ...more }) as unknown as QueueCard;
 
-  function screenFor(review: QueueCard, questions: QueueQuestion[] = []) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, binding: null, returns: null } as DocumentContext);
+  function screenFor(review: QueueCard, questions: QueueQuestion[] = [], reviewActions: QueueAction[] = [can('approve'), can('waive'), can('changes'), can('declined')]) {
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null, review_actions: reviewActions, binding: null, returns: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage([[build()], [prReview()]], [], questions);
@@ -249,13 +261,18 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: true }));
   });
 
-  it('holds every decision while a question of its own is open, naming it (sunna#197)', async () => {
-    screenFor(card({}), [question({ citation: '12.7/q1', task: 12, asks: '12.7', answerer: 'resident:l' }), question({ citation: '12.6/q1', task: 12, asks: '12.6' })]);
+  it('holds every decision while a question of its own is open, as the list names it (sunna#197)', async () => {
+    const HELD = closeWaits('12.7', '12.7/q1', 'Lily');
+    screenFor(card({}), [question({ citation: '12.7/q1', task: 12, asks: '12.7', answerer: 'resident:l' }), question({ citation: '12.6/q1', task: 12, asks: '12.6' })], ['approve', 'waive', 'changes', 'declined'].map((x) => cannot(x, HELD)));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
-    expect(await screen.findByText(/^Its close waits on 12\.7\/q1 \(/)).toBeTruthy();
+    const reason = await screen.findByText(HELD);
     expect(screen.queryByText(/12\.6\/q1/)).toBeNull();
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Good.' } });
-    for (const name of ['Approve', 'Waive', 'Ask for changes', 'Decline']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
+    for (const name of ['Approve', 'Waive', 'Ask for changes', 'Decline']) {
+      const b = screen.getByRole('button', { name });
+      expect(b.getAttribute('aria-disabled')).toBe('true');
+      expect(b.getAttribute('aria-describedby')).toBe(reason.id);
+    }
   });
 
   it('Approve waives nothing else', async () => {
@@ -267,7 +284,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   });
 
   it('a waived review reads Unwaive on the document screen, which takes it back', async () => {
-    const move = screenFor(card({ awaiting_merge: true, waived_by: 'witness:a', action: 'merge', artifact: 'github:pr/179' }));
+    const move = screenFor(card({ awaiting_merge: true, waived_by: 'witness:a', action: 'merge', artifact: 'github:pr/179' }), [], [can('unwaive')]);
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Unwaive' }));
@@ -280,45 +297,51 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
   });
 
   it("waives from the review's activity page, with the later reviews too and no checkbox", async () => {
-    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]]);
+    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]], [], [], { '12.7': [can('approve'), can('changes'), can('declined'), can('waive')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
-    fireEvent.change(await screen.findByLabelText('A note for the waiver (optional)'), { target: { value: 'Fine by me.' } });
-    expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
+    fireEvent.change(screen.getByLabelText('A note (optional)'), { target: { value: 'Fine by me.' } });
+    expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
+    fireEvent.click(within(screen.getByLabelText('Waive')).getByRole('button', { name: 'Waive' }));
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Fine by me.', waive_rest: true }));
   });
 
   it('waives a review still waiting, ahead (sunna#184)', async () => {
-    const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179', status: 'pending', view: 'waiting' })]]);
+    const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179', status: 'pending', view: 'waiting' })]], [], [], { '12.7': [can('waive')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
-    expect(await screen.findByText(/Waived when it becomes ready/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
     fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
-    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: true }));
+    expect(await screen.findByText(/Waived when it becomes ready/)).toBeTruthy();
+    fireEvent.click(within(screen.getByLabelText('Waive')).getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: undefined, waive_rest: true }));
   });
 
   it('a review waived, or waived ahead, has Unwaive in place of Waive', async () => {
-    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', status: 'done', view: 'done', waived_by: 'witness:a' })]]);
+    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', status: 'done', view: 'done', waived_by: 'witness:a' })]], [], [], { '12.7': [can('unwaive')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Unwaive' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'More moves' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unwaive' }));
     expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'unwaive', {}));
     cleanup();
 
-    taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', status: 'pending', view: 'waiting' })]], ['witness:a']);
+    taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', status: 'pending', view: 'waiting' })]], ['witness:a'], [], { '12.7': [can('unwaive')] });
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
     expect(await screen.findByText(/Waived ahead: it is waived when it becomes ready/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More moves' }));
     expect(screen.getByRole('button', { name: 'Unwaive' })).toBeTruthy();
   });
 
   it('the task page waives all my reviews, and unwaives them all when held', async () => {
-    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]]);
+    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]], [], [], {}, [can('waive_all')]);
     const stand = vi.spyOn(api, 'queueStandWaiver').mockResolvedValue({ ok: true });
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Waive all my reviews' }));
     await waitFor(() => expect(stand).toHaveBeenCalledWith(12));
     cleanup();
 
-    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]], ['witness:a']);
+    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]], ['witness:a'], [], {}, [can('unwaive_all')]);
     const withdraw = vi.spyOn(api, 'queueWithdrawWaiver').mockResolvedValue({ ok: true });
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Unwaive all my reviews' }));
@@ -369,9 +392,9 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       waits_on: [],
       waiting_tasks: [],
       history: [
-        { act_id: '12.7', what: 'waived', outcome: 'waived', pin: null, note: 'Waived without a note.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T10:00:00Z' },
-        { act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
-        { act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
+        { id: 1, event_number: 1, ordinal: 0, act_id: '12.7', what: 'waived', outcome: 'waived', pin: null, note: 'Waived without a note.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T10:00:00Z' },
+        { id: 2, event_number: 2, ordinal: 0, act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
+        { id: 3, event_number: 3, ordinal: 0, act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
       ],
       counts: { chat_unread: 0, open_questions: 0 },
       questions: [],
@@ -384,9 +407,14 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       merge: null,
     } as QueueTaskPage);
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
-    expect(await screen.findByText(/12\.7 waived · Lily: Waived without a note\./)).toBeTruthy();
-    expect(screen.getByText(/12\.3 standing waiver for Lily · Lily: She waives/)).toBeTruthy();
-    expect(screen.getByText(/12\.8 auto-merge held \(ci pending\) · platform: Waiting on CI\./)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'PR review, review, done' }).textContent).toContain('waived');
+    expect((await screen.findByRole('button', { name: /^layer 2 of 2, review, you, waived: 12\.7 PR review$/ })).textContent).toContain('waived');
+    cleanup();
+    vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'threads/work-task-12', title: '', content: '' });
+    vi.spyOn(api, 'unread').mockResolvedValue({ residents: [], house: null });
+    withQueries(<TaskThread task={12} path="threads/work-task-12" overview={overview} events onJump={() => undefined} />);
+    const feed = await screen.findByRole('feed');
+    expect(feed.textContent).toContain('12.7 waived · Lily: Waived without a note.');
+    expect(feed.textContent).toContain('12.3 standing waiver for Lily · Lily: She waives');
+    expect(feed.textContent).toContain('12.8 auto-merge held (ci pending) · platform: Waiting on CI.');
   });
 });

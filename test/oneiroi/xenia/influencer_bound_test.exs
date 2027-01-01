@@ -107,7 +107,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
                c.a
              )
 
-    assert e.details[:named] =~ "bound to #{c.her}"
+    assert e.details[:named] =~ Sunna.queue_said(c.h, "bound to #{c.her}")
 
     :ok =
       Sunna.queue_define_template(
@@ -128,7 +128,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
     assert {:error, %{kind: :sunna_queue_bound_refused} = e} =
              open(c, %{template: "influencer-day", roles: %{"resident" => c.other}})
 
-    assert e.details[:named] =~ "bound to #{c.her}"
+    assert e.details[:named] =~ Sunna.queue_said(c.h, "bound to #{c.her}")
 
     assert {:error, %{kind: :sunna_queue_bound_refused}} = open(c, %{layers: [[pass(c.other)]]})
 
@@ -144,7 +144,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
     assert {:error, %{kind: :sunna_queue_bound_refused} = e} =
              Sunna.queue_assign(c.h, n, act, c.other, "her turn", c.a)
 
-    assert e.details[:named] =~ "bound to #{c.her}"
+    assert e.details[:named] =~ Sunna.queue_said(c.h, "bound to #{c.her}")
 
     assert {:error, %{kind: :sunna_queue_bound_refused}} =
              Queue.edit_layers(
@@ -208,7 +208,7 @@ defmodule Oneiroi.Xenia.InfluencerBoundTest do
     assert {:error, %{kind: :sunna_queue_bound_refused} = e} =
              Sunna.queue_reset_template(c.h, n, nil, nil, c.a)
 
-    assert e.details[:named] =~ "bound to #{c.her}"
+    assert e.details[:named] =~ Sunna.queue_said(c.h, "bound to #{c.her}")
     assert pass_holder(Sunna.queue_task(c.h, n)) == c.her
   end
 

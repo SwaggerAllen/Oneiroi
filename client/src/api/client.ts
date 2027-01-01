@@ -854,7 +854,7 @@ export type SearchResult =
   | { type: 'scene'; ref: { day: string; id: string | null; path: string }; title: string; snippet: string; at: string | null; score: number | null }
   | { type: 'letter'; ref: { number: number }; title: string; snippet: string; at: string | null; score: number | null };
 
-// ---- Task #50 (client#33 to #37): hand-written to the build's shared
+// ---- Task #50 (client#33 to #35, client#37, client#85): hand-written to the build's shared
 // contract, to be replaced by the generated shapes (`mix
 // oneiroi.client_types` → ./generated.ts) once the server's schemas carry
 // them. Every field here is the contract's; optional ones are absent on a

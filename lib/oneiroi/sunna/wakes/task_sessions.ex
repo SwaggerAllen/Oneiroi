@@ -93,6 +93,16 @@ defmodule Oneiroi.Sunna.Wakes.TaskSessions do
   def handle(%E.HeldCloseEnded{how: "returned"} = e, metadata),
     do: line(e, metadata, "returned", %{"note" => e.note})
 
+  # A wait set: one notice to each holder of a started step of the task
+  # (sunna/queue#55), naming her started steps.
+  def handle(%E.TaskWaitSet{} = e, metadata),
+    do:
+      line(Map.put(e, :act, nil), metadata, "waited", %{
+        "on" => e.on,
+        "reason" => e.reason,
+        "by" => Rules.assignee_of_actor(e.actor)
+      })
+
   def handle(%E.TaskWaitCleared{how: "dropped"} = e, metadata),
     do: line(Map.put(e, :act, nil), metadata, "unpaused", %{"on" => e.on, "note" => e.note})
 

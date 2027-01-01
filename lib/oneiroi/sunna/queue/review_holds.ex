@@ -6,13 +6,19 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   questions and its waivers, the evidence the decide route itself checks
   (`Oneiroi.Sunna.Queue.Task.Review`). The route stays the authority:
   every send is checked again there, and these words only say in advance
-  what it would refuse.
+  what it would refuse. Each decision's hold is that check's
+  (`Oneiroi.Sunna.Queue.Checks`, sunna/queue#22): a move the check
+  accepts holds nothing, one it refuses holds with its first reason in
+  the refusal's own words, and one the step's list leaves out holds with
+  what the read says of it here.
 
   The revision a review is checked against is read above the queue, by
   the brain (`Oneiroi.Brain.Queue.Reviews`), which gives it to
   `controls/2`: a hold on an approval with no revision needs it.
   """
 
+  alias Oneiroi.Actor
+  alias Oneiroi.Sunna.Queue.Checks
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Reads
   alias Oneiroi.Sunna.Queue.Task.Acts
@@ -21,6 +27,32 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
   alias Oneiroi.Sunna.Rules
 
   @controls ~w(approve changes declined waive unwaive)a
+
+  # The hold a refusal's site is named by on the screen (client#41).
+  @kinds %{
+    "sunna_questionable" => "marked",
+    "sunna_queue_step_question_open" => "question_open",
+    "sunna_queue_unwaive_moved_on" => "moved_on",
+    "sunna_queue_unwaive_not_waived" => "not_waived",
+    "sunna_queue_unwaive_none" => "not_waived",
+    "sunna_queue_waive_gated" => "gated",
+    "sunna_queue_waive_ahead_gated" => "gated",
+    "sunna_queue_decide_slot" => "no_artifact",
+    "sunna_queue_decide_not_a_pr" => "pr_required",
+    "sunna_queue_waive_not_a_pr" => "pr_required",
+    "sunna_queue_decide_return" => "no_return",
+    "sunna_queue_decide_return_not_earlier" => "no_return",
+    "sunna_queue_owed_work" => "owed_before",
+    "sunna_queue_waive_decided" => "decided"
+  }
+
+  # A refusal whose kind, whatever its site, is one hold (owed folded work
+  # is refused at several sites, sunna/queue#10).
+  @kind_holds %{
+    "sunna_queue_owed_work" => "owed_before",
+    "sunna_queue_questionable_held" => "marked",
+    "sunna_queue_waiver_moved_on" => "moved_on"
+  }
 
   @doc """
   One review activity read for `me` (sunna/queue#3): `{:ok, read}`
@@ -37,7 +69,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
          :ok <- review(a),
          :ok <- mine(a, me),
          :ok <- same_document(a, key) do
-      {:ok, of(page, a, me)}
+      {:ok, of(household_id, page, a, me)}
     else
       {:none, _hold} = none -> none
     end
@@ -68,7 +100,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       page ->
         for a <- List.flatten(page.layers),
             a.type == "review" and a.assignee == me and carried?(a),
-            do: of(page, a, me)
+            do: of(household_id, page, a, me)
     end
   end
 
@@ -90,15 +122,45 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
     state = read.state_hold
     asked = questions_hold(read)
 
-    %{
-      state: state,
-      approve:
-        state || asked || slot_hold(read) || pr_hold(read) || revision_hold(read, revision),
+    own = %{
+      approve: state || asked || slot_hold(read) || pr_hold(read),
       changes: state || asked || return_hold(read),
       declined: state || asked || return_hold(read),
       waive: waive_hold(read, asked),
       unwaive: unwaive_hold(read)
     }
+
+    Map.new(@controls, fn m -> {m, checked(read, m, own[m], revision)} end)
+    |> Map.put(:state, state)
+  end
+
+  # A move's hold from the one check (sunna/queue#22): what it refuses,
+  # in its first reason's words; nothing when it accepts, save what only
+  # the press knows, the revision an approval names; and, left out of
+  # the list, what the read says of it here.
+  defp checked(%{list: nil, act: a}, _m, _own, _revision),
+    do: hold("no_actions", "no list of moves could be read for #{a.act_id}")
+
+  defp checked(read, m, own, revision) do
+    case Enum.find(read.list, &(&1.action == Atom.to_string(m))) do
+      %{enabled: true} -> enabled_hold(read, m, own, revision)
+      %{enabled: false, reasons: [r | _]} -> refused_hold(r, own)
+      nil -> own || hold("not_here", "#{read.act.act_id} has no #{m} for you now")
+    end
+  end
+
+  # Under her standing waiver a review still to open says it will be
+  # waived when ready, whatever the check makes of a waiver now.
+  defp enabled_hold(_read, :waive, %{kind: "waived_ahead"} = own, _revision), do: own
+  defp enabled_hold(read, :approve, _own, revision), do: revision_hold(read, revision)
+  defp enabled_hold(_read, _m, _own, _revision), do: nil
+
+  defp refused_hold(%{site: site, words: words} = r, own) do
+    kind =
+      Map.get(@kinds, site) || Map.get(@kind_holds, r[:kind]) || (own && own.kind) || "refused"
+
+    named = if own && own.kind == kind, do: Map.drop(own, [:kind, :words]), else: %{}
+    Map.merge(named, %{kind: kind, words: words, site: site})
   end
 
   @doc "The decision moves a hold is read for, in the screen's order."
@@ -135,7 +197,7 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
 
   # ---- the read ----
 
-  defp of(page, a, me) do
+  defp of(household_id, page, a, me) do
     acts = List.flatten(page.layers)
     {s, task} = aggregate(page, acts)
     review = s.acts[a.act_id]
@@ -145,7 +207,8 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       act: a,
       artifact: a.artifact,
       slot: slot(a.artifact),
-      state_hold: state_hold(page, a, me),
+      # In members' names, as a refusal says it (`Checks.named/2`).
+      state_hold: said_hold(state_hold(page, a, me), Checks.names(household_id)),
       questions: Guards.open_on(%{questions: questions(page)}, a.act_id),
       gated: gated(s, task, review),
       merge_awaited: Guards.merge_awaited?(s, task, review),
@@ -158,9 +221,17 @@ defmodule Oneiroi.Sunna.Queue.ReviewHolds do
       standing: me in (page.waivers || []),
       # What later work has finished or been decided past it, by the
       # route's own rule: an unwaive is refused once anything has.
-      moved_past: Acts.moved_past(s, task, review)
+      moved_past: Acts.moved_past(s, task, review),
+      # The step's moves as the one check reads them for her (sunna/queue#22).
+      list: Checks.step(household_id, page, actor(me), a.act_id)
     }
   end
+
+  defp said_hold(%{words: words} = hold, names), do: %{hold | words: Checks.said(words, names)}
+  defp said_hold(hold, _names), do: hold
+
+  defp actor("witness:" <> id), do: Actor.new(:witness, id)
+  defp actor("resident:" <> id), do: Actor.new(:resident, id)
 
   # The task's activities and layers as the aggregate's guards read them.
   defp aggregate(page, acts) do

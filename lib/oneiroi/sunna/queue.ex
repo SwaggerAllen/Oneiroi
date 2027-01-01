@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.Queue do
   use Oneiroi.Subsystem, system: :sunna, slug: :queue
 
   alias Oneiroi.Sunna.Queue.BatchMigration
+  alias Oneiroi.Sunna.Queue.Checks
   alias Oneiroi.Sunna.Queue.Errors
   alias Oneiroi.Sunna.Queue.Household
   alias Oneiroi.Sunna.Queue.Moves
@@ -271,6 +272,14 @@ defmodule Oneiroi.Sunna.Queue do
 
   @doc "See `Reads.state/1`."
   defexport(state(household_id), do: Reads.state(household_id))
+
+  @doc "See `Reads.wait_banners/2`."
+  defexport(wait_banners(household_id, numbers \\ nil),
+    do: Reads.wait_banners(household_id, numbers)
+  )
+
+  @doc "See `Reads.waits_on/2`."
+  defexport(waits_on(household_id, number), do: Reads.waits_on(household_id, number))
 
   @doc "See `Reads.task/2`, with `Reads.with_folders/2`'s folder listings."
   defexport(task(household_id, number),
@@ -599,6 +608,20 @@ defmodule Oneiroi.Sunna.Queue do
   defexport(record_rerun(household_id, task, act, head, runs, actor),
     do: Service.record_rerun(household_id, task, act, head, runs, actor)
   )
+
+  @doc "See `Service.reopen_given_back/5`."
+  defexport(reopen_given_back(household_id, task, act, note, actor),
+    do: Service.reopen_given_back(household_id, task, act, note, actor)
+  )
+
+  @doc "See `Checks.list/3`."
+  defexport(actions(household_id, page, actor), do: Checks.list(household_id, page, actor))
+
+  @doc "See `Checks.words/1`."
+  defexport(refusal_words(error), span: false, do: Checks.words(error))
+
+  @doc "See `Checks.said/2`: the text with each member's id said by her name."
+  defexport(said(household_id, text), do: Checks.said(text, Checks.names(household_id)))
 
   @doc "See `Service.reopen/5`."
   defexport(reopen(household_id, task, act, note, actor),

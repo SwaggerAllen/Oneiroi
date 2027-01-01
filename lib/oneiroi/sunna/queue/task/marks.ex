@@ -427,8 +427,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Marks do
     %{s | tasks: Map.put(s.tasks, e.task, task), acts: acts}
   end
 
-  defp refused(m), do: error(:held, "Questionable — #{m.marker} asked #{m.question}")
+  defp refused(m),
+    do:
+      {:error,
+       Error.new(:sunna_queue_questionable_held, :sunna_questionable,
+         check: :held,
+         named: "Questionable — #{m.marker} asked #{m.question}"
+       )}
 
   defp error(check, msg),
-    do: {:error, Error.new(:sunna_queue_invalid, :sunna_questionable, check: check, named: msg)}
+    do:
+      {:error, Error.new(:sunna_queue_invalid, :sunna_queue_mark_move, check: check, named: msg)}
 end

@@ -51,14 +51,14 @@ export function AttachPr({ task, a }: { task: number; a: Review }) {
   );
 }
 
-/** An approved (or waived, sunna#180) merge's review waiting (sunna#118, #140): the line, and the attach right there when it can't see what it waits for. */
-export function MergeWaiting({ task, a, names }: { task: number; a: Review; names?: Names }) {
+/** An approved (or waived, sunna#180) merge's review waiting (sunna#118, #140): the line, and, when the caller's list offers it (`attach`, client#53), the attach right there when it can't see what it waits for. */
+export function MergeWaiting({ task, a, names, attach = false }: { task: number; a: Review; names?: Names; attach?: boolean }) {
   const line = mergeWait(a, names);
   if (!line) return null;
   return (
     <div className={css.column}>
       <p className={isPrCitation(a.artifact) ? css.note : css.refused}>{line}</p>
-      {!isPrCitation(a.artifact) && <AttachPr task={task} a={a} />}
+      {attach && !isPrCitation(a.artifact) && <AttachPr task={task} a={a} />}
     </div>
   );
 }

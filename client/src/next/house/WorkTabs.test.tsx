@@ -15,9 +15,9 @@ import { backlog, overview, queueApi, questions, questionsRead, records, shelf, 
 import { replacedDocument } from './queueText';
 import type { QueueArranged } from '../../api/types';
 
-// Task #50's client (client#33 to #37): Work's four tabs as every Work
+// Task #50's client (client#33 to #35, client#37, client#85): Work's four tabs as every Work
 // page's skeleton, its Chat, Questions and Records, and the task page's
-// three links in place of its Documents card.
+// four links in place of its Documents card.
 
 window.matchMedia ??= (query: string) =>
   ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
@@ -122,7 +122,7 @@ describe("Work's four tabs (client#33)", () => {
     expect(screen.getByRole('button', { name: 'Work, choose a subject' })).toBeTruthy();
     expect(workBar()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'New activity' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Drop the task' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Drop the task: say why first' })).toBeTruthy();
   });
 
   it("opens a task's page from Work's list, and from the house's records, under Work's header and bar", async () => {
@@ -257,20 +257,19 @@ describe("Work's tabs keep their places, as every bottom bar's do (the witness, 
   });
 });
 
-describe("the task's page (client#36)", () => {
-  it('has three links, each opening its tab filtered to the task, and no Documents card or moves', async () => {
+describe("the task's page (client#85)", () => {
+  it('has four links, each opening its tab filtered to the task, and no Documents card or moves', async () => {
     mount('#/work/task/1');
     const links = await screen.findByRole('navigation', { name: 'The task in Work' });
     const anchors = within(links).getAllByRole('link');
-    expect(anchors.map((a) => a.textContent)).toEqual(['Chat · 1 unread ›', 'Questions · 2 open ›', 'Records ›']);
-    expect(anchors.map((a) => a.getAttribute('href'))).toEqual(['#/work/chat?task=1', '#/work/questions?task=1', '#/work/records?task=1']);
+    expect(anchors.map((a) => a.textContent)).toEqual(['Chat · 1 unread ›', 'Questions · 2 open ›', 'Records ›', 'History ›']);
+    expect(anchors.map((a) => a.getAttribute('href'))).toEqual(['#/work/chat?task=1', '#/work/questions?task=1', '#/work/records?task=1', '#/work/chat/threads/work-task-1?task=1&events=1']);
     expect(screen.queryByRole('region', { name: 'Documents' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ Add a document' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Detach/ })).toBeNull();
-    // Everything else as before: its layers, waits, history.
     expect(screen.getByRole('list', { name: 'Layers' })).toBeTruthy();
-    expect(screen.getByText(/History · 2/)).toBeTruthy();
+    expect(screen.queryByText(/History ·/)).toBeNull();
   });
 
   it("opens Records scoped to the task by its Records link, with the task's moves", async () => {

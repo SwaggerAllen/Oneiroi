@@ -57,7 +57,7 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
          {:ok, review, layer} <- review_of(layers, act_id) do
       before = layers |> Enum.take(layer + 1) |> List.flatten()
 
-      with :ok <- not_spun(household_id, number),
+      with :ok <- unwaited(household_id, number),
            :ok <- reviews_done(before, review),
            {:ok, sign_off} <- sign_off(review, household_id) do
         {:ok,
@@ -73,8 +73,8 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
   end
 
   @doc """
-  The spin-offs a task waits on (sunna/queue#11): while one stands the
-  platform merges its pull request by neither route (sunna/merge_pass#3).
+  The spin-offs a task waits on (sunna/queue#55): named apart in the
+  merge's hold, which every wait shares (sunna/merge_pass#4).
   """
   @spec spin_offs(String.t(), pos_integer()) :: [pos_integer()]
   def spin_offs(household_id, number) do
@@ -89,16 +89,28 @@ defmodule Oneiroi.Sunna.MergePass.AutoMerge do
     end)
   end
 
-  defp not_spun(household_id, number) do
-    case spin_offs(household_id, number) do
+  @doc """
+  The waits a task's merge reads as it is evaluated (sunna/merge_pass#4):
+  while any wait stands, of either kind, the platform merges its pull
+  request by neither route. The one hold a spin-off's wait had is every
+  wait's, naming each and saying which is a spin-off.
+  """
+  @spec waits_line(String.t(), pos_integer()) :: :ok | {:held, String.t(), String.t()}
+  def waits_line(household_id, number) do
+    case Queue.waits_on(household_id, number) do
       [] ->
         :ok
 
       ns ->
         {:held, "spin_off",
-         "waits on its spin-off #{Enum.map_join(ns, ", ", &"##{&1}")} (sunna/queue#11)"}
+         "waits on #{wait_words(ns, spin_offs(household_id, number))} (sunna/queue#55)"}
     end
   end
+
+  defp wait_words(ns, spun),
+    do: Enum.map_join(ns, ", ", &if(&1 in spun, do: "its spin-off ##{&1}", else: "##{&1}"))
+
+  defp unwaited(household_id, number), do: waits_line(household_id, number)
 
   defp review_of(layers, act_id) do
     layers

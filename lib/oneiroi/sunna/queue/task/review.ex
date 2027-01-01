@@ -288,6 +288,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # (sunna#181). One the waiver may not waive (sunna#180) waits for her.
   def execute(%{} = s, %C.StandWaiver{} = c) do
     with {:ok, task} <- open_task(s, c.task),
+         :ok <- holds_a_review(s, task, me(c.actor)),
          :ok <- optional_words(c.note) do
       by = me(c.actor)
 
@@ -466,7 +467,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
       moved ->
         {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_queue_unwaive_moved_on,
+         Error.new(:sunna_queue_waiver_moved_on, :sunna_queue_unwaive_moved_on,
            moved: moved,
            named: "#{Enum.join(moved, ", ")} after #{act.id} #{finished_words(moved)}"
          )}
@@ -638,17 +639,18 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
   # A return that would put back a step whose plugin refuses a reopen as
   # it stands, or one skipped for having nothing to do, is refused, and
   # nothing is recorded (sunna/queue#32): the reviewer blocks her review
-  # with her reason instead.
+  # with her reason instead. Whether it may be put back is the one check
+  # the step's own Reopen asks, said in its words (sunna/queue#47).
   defp returns_allowed(s, act, returned) do
-    case Enum.find_value(returned, &((why = Rules.gates_reopen_refused(s.acts[&1])) && {&1, why})) do
+    case Enum.find_value(returned, &((e = Rules.gates_reopen_refusal(s.acts[&1])) && {&1, e})) do
       nil ->
         :ok
 
-      {id, why} ->
+      {id, reopen} ->
         {:error,
          Error.new(:sunna_queue_return_refused, :sunna_queue_decide_return_reopen_refused,
            named:
-             "#{act.id}'s return would put #{id} back to waiting, and #{id} cannot be reopened: #{why}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
+             "#{act.id}'s return would put #{id} back to waiting, and #{Keyword.fetch!(reopen.details, :named)}; if you cannot approve, block your review with your reason (queue (action: \"move\", move: \"block\")), which reaches the witness"
          )}
     end
   end
@@ -773,6 +775,28 @@ defmodule Oneiroi.Sunna.Queue.Task.Review do
 
   # A waiver is its assignee's alone (sunna#180): the owner and a witness
   # cannot give up another's review.
+  # Waive all is a reviewer's (sunna/queue#25): she holds a review on the
+  # task while one is assigned exactly to her and neither done nor
+  # skipped; a waived review is done.
+  defp holds_a_review(s, task, by) do
+    held? =
+      Enum.any?(List.flatten(task.layers), fn id ->
+        a = s.acts[id]
+
+        a.type == "review" and a.assignee == by and a.status not in ~w(done skipped) and
+          not is_binary(Map.get(a, :waived_by))
+      end)
+
+    if not is_nil(by) and held?,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_no_review_held, :sunna_queue_waive_all_none,
+           named:
+             "you hold no review on task ##{task.number}, so there is nothing of yours to waive"
+         )}
+  end
+
   defp waiver(act, actor) do
     if act.assignee == me(actor),
       do: :ok,

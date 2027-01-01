@@ -654,7 +654,9 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     assert Enum.any?(history(ctx, n), &(&1.act_id == r and &1.what == "#{q1} answered"))
   end
 
-  test "example 25: block and fail stay allowed; skip and every decision wait; a withdrawal records the lean as the decision",
+  # Failed on a review is refused from any member (sunna/queue#23), so on
+  # this review block stands for the move its question leaves open.
+  test "example 25: block stays allowed; skip and every decision wait; a withdrawal records the lean as the decision",
        ctx do
     n =
       open(
@@ -675,9 +677,9 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     assert :ok = Service.block(ctx.h, n, r, "Waiting on Andrew.", nil, ctx.scarlett)
     assert %{status: "blocked"} = act(ctx, n, r)
     :ok = Service.reopen(ctx.h, n, r, "Back.", ctx.scarlett)
-    assert :ok = Service.fail(ctx.h, n, r, "The check broke.", ctx.scarlett)
-    assert %{status: "failed"} = act(ctx, n, r)
-    :ok = Service.reopen(ctx.h, n, r, "Back.", ctx.scarlett)
+
+    assert {:error, %{site: :sunna_queue_fail_review}} =
+             Service.fail(ctx.h, n, r, "The check broke.", ctx.scarlett)
 
     assert {:error, %{site: :sunna_queue_step_question_open}} =
              Service.skip(ctx.h, n, r, "Not needed.", ctx.andrew)

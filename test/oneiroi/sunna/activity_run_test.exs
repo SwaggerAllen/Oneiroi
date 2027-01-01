@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou.WorkStopped
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
@@ -382,6 +383,60 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
   end
 
+  # screen:next-house's task page, example 10 (sunna/work#7, #8): out of
+  # runs, her Reopen is held saying a witness gives them back; the reopen
+  # her tool sends is refused with the same words and writes nothing; the
+  # witness alone has the give-back, and it reopens the step; once given
+  # back there are no runs to give back.
+  test "task page example 10: out of runs, only the witness's give-back reopens it", ctx do
+    n = ctx.n
+    act = "#{n}.1"
+    spend(ctx, act)
+    assert :blocked_spent = Loop.check(ctx.id)
+    list = fn actor -> Map.get(Sunna.queue_actions(ctx.h, n, actor).steps, act, []) end
+    reopen = Enum.find(list.(ctx.me), &(&1.action == "reopen"))
+    refute reopen.enabled
+    [%{words: words}] = reopen.reasons
+    assert words =~ "a witness gives the runs back"
+    refute Enum.find(list.(ctx.me), &(&1.action == "runs_back"))
+
+    history = length(Sunna.queue_task(ctx.h, n).history)
+    {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.h, ctx.andrew)
+
+    turn = %{
+      resident_id: ctx.id,
+      session_key: key,
+      turn_ref: "t-out-of-runs",
+      started_at: Clock.now(),
+      resident: ctx.me
+    }
+
+    said =
+      Tools.run(
+        "queue_move",
+        Jason.encode!(%{task: n, act: act, move: "reopen", note: "again"}),
+        turn
+      )
+
+    # The tool says the same check by name, in its own frame.
+    [named | _] = String.split(words, ": an activity blocked for running out")
+    assert said =~ named
+    assert length(Sunna.queue_task(ctx.h, n).history) == history
+    assert status(ctx, act) == "blocked"
+
+    # Not even a witness reopens it; his give-back does.
+    assert {:error, %{site: :sunna_queue_reopen_out_of_runs}} =
+             Sunna.queue_reopen(ctx.h, n, act, "again", ctx.andrew)
+
+    assert %{enabled: true} = Enum.find(list.(ctx.andrew), &(&1.action == "runs_back"))
+    :ok = Sunna.queue_runs_back(ctx.h, n, act, "go again", ctx.andrew)
+    refute status(ctx, act) == "blocked"
+    refute Enum.find(list.(ctx.andrew), &(&1.action == "runs_back"))
+
+    assert {:error, %{site: :sunna_work_runs_back_none}} =
+             Sunna.queue_runs_back(ctx.h, n, act, "again", ctx.andrew)
+  end
+
   # sunna#172 (the witness, 2026-12-06: "up to three retries before
   # blocking and don't consume a run unless the resident actually touches
   # it"; 25.9 spent its twenty runs twice on a prompt that raised before
@@ -554,6 +609,62 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
 
     :ok = Sunna.queue_finish(ctx.h, m, "#{m}.2", %{}, ctx.andrew)
     assert {:started, ^act} = Loop.check(ctx.id)
+  end
+
+  # 198.10 (sunna/work#7): the other ways a spent step ran again, through
+  # the line itself. Skipped while out of runs, its count starts over, and
+  # her own reopen opens it again, left as it is (198.8/q3).
+  test "skipped while out of runs, her reopen opens it and the line takes it again", ctx do
+    act = "#{ctx.n}.1"
+    spend(ctx, act)
+    assert :blocked_spent = Loop.check(ctx.id)
+
+    :ok = Sunna.queue_skip(ctx.h, ctx.n, act, "not this one", ctx.me)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+
+    :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "again", ctx.me)
+    assert {:started, ^act} = Loop.check(ctx.id)
+  end
+
+  # Sharing its layer, her spent step is not moved to a layer of its own
+  # by her, the owner, keeping its count; the give-back lets the move.
+  test "out of runs beside another step, her move to its own layer is refused", ctx do
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+    :ok = Sunna.queue_block(ctx.h, ctx.n, "#{ctx.n}.1", "not this one", nil, ctx.me)
+
+    {:ok, m} =
+      Oneiroi.Fixtures.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "own-layer-spent",
+          title: "Beside",
+          outcome: "moved",
+          layers: [
+            [%{type: "draft", assignee: her}, %{type: "notes", assignee: his}],
+            [%{type: "review", assignee: his}]
+          ]
+        },
+        ctx.me
+      )
+
+    act = "#{m}.1"
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => m, "open" => true}], ctx.andrew)
+
+    for _ <- 1..20 do
+      assert {:started, ^act} = Loop.check(ctx.id)
+      end_run(ctx.id, act, false)
+    end
+
+    assert :blocked_spent = Loop.check(ctx.id)
+
+    assert {:error, %{site: :sunna_queue_own_layer_out_of_runs}} =
+             Sunna.queue_own_layer(ctx.h, m, act, "alone", ctx.me)
+
+    assert %{activity_runs: [%{act: ^act, runs: 20}]} = Sunna.work_line(ctx.id)
+    :ok = Sunna.queue_runs_back(ctx.h, m, act, "go again", ctx.andrew)
+    :ok = Sunna.queue_own_layer(ctx.h, m, act, "alone", ctx.me)
   end
 
   defp spend(ctx, act) do

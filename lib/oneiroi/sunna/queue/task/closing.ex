@@ -20,6 +20,8 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   import Oneiroi.Sunna.Queue.Task.Acts, only: [me: 1, open_task: 2]
 
+  alias Oneiroi.Sunna.Queue.Task.Acts
+
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -120,8 +122,9 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
       # Open is not yet complete: a completed task keeps "open" in this
       # state (its completion is the event), and archiving it drops
-      # nothing (sunna#147; it had dropped it).
-      if task.status == "open" and not Rules.graph_complete?(task, s.acts) do
+      # nothing (sunna#147; it had dropped it). One finished with its
+      # completion held is open, so it is dropped first (sunna/queue#58).
+      if task.status == "open" and not Acts.over?(s, task) do
         dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
         withdrawn(s, c, "archived") ++ [dropped, archived]
       else
@@ -168,7 +171,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Closing do
 
   def apply(%{} = s, %E.TaskNoted{}), do: s
 
-  def apply(%{} = s, %E.TaskCompleted{}), do: s
+  # The completion recorded (sunna/queue#58): what every guard asking
+  # whether the task is over reads; a reopen clears it.
+  def apply(%{} = s, %E.TaskCompleted{} = e),
+    do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :completed, true))}
 
   # Its own waits as they stood at the drop (sunna/queue#19), kept for a
   # restore: a release clears a wait on a closed task meanwhile.

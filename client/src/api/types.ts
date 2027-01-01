@@ -109,7 +109,7 @@ export interface QueueAsk {
 }
 
 // No `route`: a question is routed by its own move (`routeQuestion`), and the activity route is refused (sunna#197).
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'unwaive';
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'unwaive' | 'withdraw_close';
 
 // ---- Task #56 (sunna#198 to #207) ----
 // The task, its page, its merge pass and its resets are generated

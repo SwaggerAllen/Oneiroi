@@ -685,7 +685,8 @@ defmodule Oneiroi.Sunna.QueueTest do
                ctx.lily
              )
 
-    assert named == ~s(step 2.1 "Build it" (implement\) is held by #{ctx.a_lily})
+    # The holder by her name, as every refusal names a member (sunna/queue#22).
+    assert named == ~s(step 2.1 "Build it" (implement\) is held by Lily)
 
     :ok =
       Service.define_template(
@@ -708,7 +709,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     end
 
     assert {:error, %{details: [named: named]}} = open.("x", [[draft], [build]])
-    assert named =~ ~s("Build it" (implement\) is held by #{ctx.a_lily})
+    assert named =~ ~s("Build it" (implement\) is held by Lily)
     refute named =~ "template"
 
     # A promote that lacks only its artifact is named for that, never for

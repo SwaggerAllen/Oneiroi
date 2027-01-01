@@ -82,6 +82,8 @@ A task's records were a flat list of citations whose current pin was found by re
 ## #36
 The task's page already holds the work's structure and moves; copying the tabs onto it would make two places to read one thing. Links filtered to the task reach the tabs, the Records link replaces the Documents card it duplicated, and the activity's page, where the actions are, is left as it is so nothing can be drawn away from it. The card was also where a task's documents were added, changed and detached; those moves are authorised by sunna#91 and #95 and go to Records with the reading (#35), so the page changes in its two ways only.
 
+Text until PR #489.
+
 ## #37
 A document has more than one version, Work's and each workspace's, so something has to say which one a link opens. The address already says where a person is (#30); letting it name the version means a link from outside the app opens exactly what it names, and a link made inside the app carries the frame of the screen it was on. Deciding by the showing screen rather than by the content's origin keeps a person in the place they are reading, and tasks and activities, which exist only in Work, always link there.
 
@@ -125,8 +127,11 @@ The witness talks to a resident's task session where he already reads the task's
 The router folds `//` to `/`, resolves `.` and `..` segments and drops a trailing `/` on every navigation, and a path's first `?` starts its query, so a review of a pull request stored as its address opened the document screen at another citation, where no review was open for her and nothing could be approved: the approval for a pull request was a page with no controls (found running PR #503 by hand). The values are escaped only where the address cannot carry them, rather than each as one encoded segment, because a place's path is itself encoded segment by segment, so encoding the whole value would double every escape and make every document's address unreadable for a fault only addresses and odd strings have. A thread's leading `session` is escaped because Chat's own session route would otherwise read that thread as a task's session.
 ## #182
 A review's activity page opened the document screen bound to no activity, so the screen answered the first review of hers open on the artifact: with two reviews of one document or pull request, the second one's Review it opened the first one's controls, and a decision made there decided the first (found running PR #549 by hand). The unbound screen was kept for a pull request or an external page only because the bound screen refused to approve what it could not display; binding Review it, and letting the bound screen submit a review read only on its own page at its revision, keeps that approval while making each Review it decide its own review, which is the point of binding (sunna/queue#3). The server says which reviews are read only on their own page, as it says whether one is submittable, so the screen and the card cannot disagree with it; a house or member document that cannot be displayed is not one, since its words are what is approved.
+Text until PR #489.
 ## #183
 The key was held under the chat's keys, so every notice that read the chat again sent the open again: on 2026-12-31, while her coder's conversations were opening in a loop and each moved her letters, the chat asked for the main session about once a second for thirteen minutes, each a request the server answers by reading, and on its first ask writing, the session. The key cannot change while the account is signed in, so reading it again can only cost.
+## #184
+The approved T198 proposal (§2.1) puts **Review ›** in the Now block for the review's holder, as screen 05 of its mock shows. The task and activity pages render the same block, so one control serves both pages. Opening a review is navigation, like **Open document** (client#53). A link lets the holder read even while a decision is held.
 ## #44
 Triage is the witness's daily decision, so it gets a place of its own beside the backlog it feeds, and the count in Work's header keeps a held step from going unnoticed. The card shows what each decision will do before it is made, because a fold moves waits and an accept can schedule work at once. Triage may ship before the backlog's tabs, and only the way in should differ between the two orders: one address for both keeps links and Back working, and having whichever ships second do the joining means no follow-up task is owed for it. A task in triage is not in the backlog, so its cards stay out of the backlog's rows.
 
@@ -166,6 +171,16 @@ Citing in a house reply something of hers that could be shared there is natural,
 
 ## #51
 A citation of a private but promotable document is closed to the others until the owner promotes it, so the witness needs a way to ask. A letter he confirms keeps the promotion her act and adds nothing to the server; naming the commit matters because she could otherwise promote a later draft and leave the citation still closed.
+
+## #52
+
+The page put what the viewer could do one page down, under the activity, and the links to the task's threads, records and questions in the middle; the mock puts the links in the header and what is open now above the layers, so the first screen answers what this task is, what stops it and what can be done now. The links reach the tabs rather than copying them, and the Records link replaces the Documents card it duplicated, as before. The activity's page keeps its layout, and shares the task page's action block so the two never disagree.
+
+Text until PR #510.
+
+## #53
+
+The client's own rules about who may act had drifted from the server's, offering presses the server refused and hiding ones it allows. Showing the server's list, and nothing when there is none, makes the client a view of one rule; a fallback of its own would bring the second rule back exactly when the read failed. A disabled action stays reachable so a keyboard or screen-reader user hears why, and a required field is the one judgment left to the client because it is about what is typed, not about who may act.
 
 ## #61
 The witness asked, on 2026-12-29, that a task waiting for questions or triage be obvious as needing attention, and approved this on 2026-12-30. The card and the page are where a task is looked at, and the header is where Work is entered, so the count sits beside the triage count it extends and opens the filtered list. Naming who first answers the question a reader of the card is asking (whose move is it?), and linking where it is answered saves the hunt. The screen only draws the server's read, as the priority's offer does (#59), so the card, the page, the count and the filter cannot disagree with each other or with the slot count.
@@ -219,3 +234,25 @@ The form exists to enter a history one message at a time. A batch warning, not a
 ## #191
 
 The marker and the added line's tags are for the parser and for plain-text readers of the file; shown literally, they would put a line of JSON above every message and markup around every added line. Hiding them only where the parser finds a real message section keeps what a reader sees honest: text that merely looks like a marker is someone's words and is shown.
+## #80
+A task's record was split: what happened in the History card on the task's page, oldest first at the bottom, and what people said in its thread, so the latest event meant scrolling on one page and the conversation was on another. One stream, newest first, shows the latest at once. It stays a view because the record is the event log and the thread's file; a copy would be a second record that could drift. The order is a preference kept on the device because it is how one person reads on one screen, and nothing about the task; the filter is not kept because a History link that left a viewer on Events only would hide every later post from them.
+
+## #81
+Many of the platform's lines say what a history row already says, so the merged stream would show them twice; but a line hidden without proof would hide something the viewer never sees. A number both sides already hold proves the duplicate without comparing words or times, which repeat. Everything not proved stays, so the worst case is the duplication this replaces, never a loss.
+
+## #82
+Two reads merged on a screen that refreshes need an order that cannot depend on when each read arrived, or entries would jump and pages would repeat or skip. A key made from what the entries are, and paging by that key rather than by position, keeps both. A late entry placed silently under the viewer's eyes is easy to miss, so it is said. Thirty is enough for a phone's screen and a few scrolls; the reads are whole today, so the window costs nothing on the server.
+
+## #83
+Opening a thread marked everything read; with a window and an events filter, that would mark posts read that were never shown, and a count would vanish for posts nobody saw. Marking only up to the oldest post not drawn keeps the count honest. With every counted post drawn, the mark is the newest thread entry's instant and never a history row's: the mark is the thread's, and a row newer than the thread's last entry would carry it past a post stamped earlier that had not arrived yet, which would then count as read unseen. An event is the platform's and never unread, but a reader coming back wants to see what changed, so a pill shows it without touching any count. An event can be new even when every post has been read, so the opening mark is the viewer's own for every opened thread; keeping it also stops old posts outside the window from holding back the mark when a new post arrives and is drawn.
+
+## #84
+Matching hides lines on the strength of the history read; with that read missing, hiding anything would be hiding on no proof. Saying what is missing, and never showing an empty state for a failure, keeps a failed read from looking like a quiet task. A thread that could not be read cannot be marked read, since nothing in it was shown.
+
+## #85
+The mock puts the links in the header and what is open now above the layers, so the first screen answers what this task is, what stops it and what can be done now. The links reach the tabs rather than copying them, and the Records link replaces the Documents card it duplicated. The activity's page keeps its layout, and shares the task page's action block so the two never disagree. With the history in the thread, the card would be a second place to read it. The History link reaches the thread on its events, as the card was the place to look for them. The card also held the note and the live run lines, and both stay on the page in one small card under the layers: a note is a queue move, never a reply, and the run lines say what is running now, beside the layers they belong to. The note is offered in that card only, so a page with a row of controls does not offer the same move twice. The activity's page, and a removed step's, show one step's rows, which the task's stream does not single out, so they keep their History. A succession's queue has no task threads to read it in.
+## #90
+The wait showed only on a ready step, so a task with work under way looked unblocked while what followed it was held. Showing it in every state, and saying what the wait is doing to the work, tells whoever reads the card whether to keep going, wait or stop waiting. It never offers cancel because the wait cancels nothing; Stop waiting is the way past.
+
+## #91
+A held step that reads ready, or a control hidden by a wait, looks like a missing feature or a stall nobody explains; one that names the wait says what to do. Moves the rule leaves open stay enabled, since a person may still move a step by hand.
