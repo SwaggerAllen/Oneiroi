@@ -100,11 +100,11 @@ defmodule Oneiroi.Seshat.Workspace.Model do
 
   # ---- the reads (frozen, C0) ----
 
-  # Whether the space is imported, and whether any classification act is
-  # recorded in it (seshat/household#25), in one statement: a unit row
-  # carrying its file's classification, or a legacy acts file not yet
-  # migrated.
-  def read_state(w) do
+  # Whether the space is imported, whether any classification act is
+  # recorded in it (seshat/household#25), and its head, in one statement:
+  # a unit row carrying its file's classification, or a legacy acts file
+  # not yet migrated. A list holds the head for its transaction.
+  def read_state(w, mode) do
     {kind, id} = space(w)
 
     acts =
@@ -121,14 +121,16 @@ defmodule Oneiroi.Seshat.Workspace.Model do
         select: 1
       )
 
-    platform(fn ->
-      Repo.one(
-        from(s in HouseSpace,
-          where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
-          select: {true, exists(acts) or exists(classified)}
-        )
-      ) || {false, nil}
-    end)
+    query =
+      from(s in HouseSpace,
+        where: s.space_kind == ^kind and s.space_id == ^id and not is_nil(s.imported_at),
+        select: {true, exists(acts) or exists(classified), s.head_sha}
+      )
+
+    # Hold the head for the list's transaction. Concurrent readers can
+    # share it, but a projection cannot advance it between list queries.
+    query = if mode == :list, do: from(s in query, lock: "FOR SHARE"), else: query
+    platform(fn -> Repo.one(query) || {false, nil, nil} end)
   end
 
   @doc "The houses whose rows still hold a legacy `CLASSIFICATIONS.json`, its migration owed (seshat/household#25)."

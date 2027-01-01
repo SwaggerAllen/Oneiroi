@@ -13,14 +13,15 @@ import type { ScreenKind } from '../shell/paths';
  * read, under the same key, as Records' tree). The house and Work have no
  * resident's registry, so there a resident's citation is read only for
  * her record kinds: a document kind the client doesn't know is never a
- * chip. While her registry loads, the same.
+ * chip. On her screens the folder form is known even before her
+ * registry loads, since its kind is outside that registry (client#75).
  */
 export function useCiteKinds(): Table {
   const subject = useSubject();
   const resident = isResident(subject) && !!subject.id;
   const library = useQuery({ queryKey: recordsKey(subject.id, 'library'), queryFn: () => api.library(subject.id), enabled: resident });
   const shelf = resident ? library.data?.kinds : undefined;
-  return useMemo(() => table(RECORD_KINDS, (shelf ?? []).map((k) => k.kind)), [shelf]);
+  return useMemo(() => table(RECORD_KINDS, resident ? ['folder', ...(shelf ?? []).map((k) => k.kind)] : []), [resident, shelf]);
 }
 
 /** The screen a subject's content is shown on (client#37). */

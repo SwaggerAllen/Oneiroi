@@ -1,6 +1,6 @@
 {
-  "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests. Since grammar version 2 (apsu#70): a letter and a letter to her next self are record kinds; a house's and a succession's queue takes task, step and question; code takes a numbered decision; `refs` lists which refs of those kinds are exact (a malformed ref is refused at write and shown back, never read as its nearest valid ref); `decision_documents` is the build's table of systems/ and screens/ documents a short form `<name>#<n>` names, read as a decision of the repository `pulls_repo` names and stored exactly as written. Since grammar version 3 (apsu#71): code takes a numbered `section` of a document (`section/<path without .md>/<number>`, each component without a leading zero); a resident's scope takes an outside `message` and a `reply_draft`, numbered records; a house's and a resident's `thread` ref may name one reply (`<id>/<n>`), a succession's none; `spec §<n>` is the spec's section short form, read by the docs check's own pattern as a section of the repository `pulls_repo` names and stored exactly as written; and the prose shorthand beside it yields nothing. Since grammar version 5 (apsu#91, apsu#92): a subsystem's decision `<system>/<subsystem>#<n>`, unprefixed (a `system:` or `screen:` in front reads as a resident's citation shape and is none), its system a systems/ document, is a decision of `systems/<system>/<subsystem>.md` (`systems/<system>/<subsystem>/<n>`), stored exactly as written; `T<n>` standing alone is a house task's short form, task `<n>` of the reader's own house (scope null until a caller names the house), stored exactly as written; and a bare `#<n>` is no citation (where one is expected it is refused as ambiguous, which is the callers' and held by the server's tests).",
-  "grammar_version": 5,
+  "note": "The citation grammar and the record kinds every parser reads (apsu#63, #65): Oneiroi.Ref.Grammar and Oneiroi.Ref.Kinds on the server, and each client parser (client#38). test/oneiroi/kernel/ref_test.exs holds the server to it; client/src/next/chat/cite.test.ts and the other parsers' tests hold the client. Each text lists every occurrence it yields, in order of first appearance, each distinct string once: kind, ref, scope (null for a legacy pull request whose repository is unnamed), server (null in a short form), identity (the target's identity as the grammar computes it without the database: a document's path with its extension, a record's id, a session and its turn or sequence, a thread's id, a repository and number, a repository and path), pin, anchor, canonical (the string a write stores, with `server` as this server's name; null for a malformed pin and for the ledger's sequence, which only resolution maps to its turn), count, and malformed (the reason) where the pin is malformed. A text that yields nothing says why. Outcomes that need the database (an unknown scope, an ambiguous commit, a turn not found) are resolution's and held by the server's tests. Since grammar version 2 (apsu#70): a letter and a letter to her next self are record kinds; a house's and a succession's queue takes task, step and question; code takes a numbered decision; `refs` lists which refs of those kinds are exact (a malformed ref is refused at write and shown back, never read as its nearest valid ref); `decision_documents` is the build's table of systems/ and screens/ documents a short form `<name>#<n>` names, read as a decision of the repository `pulls_repo` names and stored exactly as written. Since grammar version 3 (apsu#71): code takes a numbered `section` of a document (`section/<path without .md>/<number>`, each component without a leading zero); a resident's scope takes an outside `message` and a `reply_draft`, numbered records; a house's and a resident's `thread` ref may name one reply (`<id>/<n>`), a succession's none; `spec §<n>` is the spec's section short form, read by the docs check's own pattern as a section of the repository `pulls_repo` names and stored exactly as written; and the prose shorthand beside it yields nothing. Since grammar version 5 (apsu#91, apsu#92): a subsystem's decision `<system>/<subsystem>#<n>`, unprefixed (a `system:` or `screen:` in front reads as a resident's citation shape and is none), its system a systems/ document, is a decision of `systems/<system>/<subsystem>.md` (`systems/<system>/<subsystem>/<n>`), stored exactly as written; `T<n>` standing alone is a house task's short form, task `<n>` of the reader's own house (scope null until a caller names the house), stored exactly as written; and a bare `#<n>` is no citation (where one is expected it is refused as ambiguous, which is the callers' and held by the server's tests). At version 6 (seshat/citations#5 to #7) a folder closes with its own slash before the pin, and statement and candidate join the records. Each occurrence gives the form, spelling, zero-based position at in Unicode code points, and bare (the client string without its pin).",
+  "grammar_version": 6,
   "slug": "lily",
   "server": "home.example",
   "pulls_repo": "owner/repo",
@@ -30,7 +30,11 @@
   "document_kinds": [
     "writing",
     "keepsake",
-    "design"
+    "design",
+    "folder",
+    "thread",
+    "root",
+    "goals"
   ],
   "house_kinds": [
     "thread",
@@ -285,29 +289,58 @@
   ],
   "texts": [
     {
+      "text": "§ lily:bookmark/42",
       "citations": [
         {
           "anchor": null,
+          "at": 2,
+          "bare": "lily:bookmark/42",
+          "canonical": "lily@home.example:bookmark/42",
+          "count": 1,
+          "form": "resident",
+          "identity": "42",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "42",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:bookmark/42"
+        }
+      ]
+    },
+    {
+      "citations": [
+        {
+          "anchor": null,
+          "at": 21,
+          "bare": "lily:writing/oneiric",
           "canonical": "lily@home.example:writing/oneiric.md",
           "count": 1,
+          "form": "resident",
           "identity": "writing/oneiric.md",
           "kind": "writing",
           "pin": null,
           "ref": "oneiric",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:writing/oneiric"
         },
         {
           "anchor": null,
+          "at": 47,
+          "bare": "lily:bookmark/360",
           "canonical": "lily@home.example:bookmark/360",
           "count": 1,
+          "form": "resident",
           "identity": "360",
           "kind": "bookmark",
           "pin": null,
           "ref": "360",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:bookmark/360"
         }
       ],
@@ -317,26 +350,34 @@
       "citations": [
         {
           "anchor": null,
+          "at": 10,
+          "bare": "lily:transcript/-k3y_/t-1_",
           "canonical": "lily@home.example:transcript/-k3y_/t-1_",
           "count": 1,
+          "form": "resident",
           "identity": "-k3y_/t-1_",
           "kind": "transcript",
           "pin": null,
           "ref": "-k3y_/t-1_",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:transcript/-k3y_/t-1_"
         },
         {
           "anchor": "2",
+          "at": 42,
+          "bare": "lily:writing/the-bake-off#2",
           "canonical": "lily@home.example:writing/the-bake-off.md#2",
           "count": 1,
+          "form": "resident",
           "identity": "writing/the-bake-off.md",
           "kind": "writing",
           "pin": null,
           "ref": "the-bake-off",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:writing/the-bake-off#2"
         }
       ],
@@ -346,14 +387,18 @@
       "citations": [
         {
           "anchor": null,
+          "at": 10,
+          "bare": "scarlett:bookmark/8",
           "canonical": "scarlett@home.example:bookmark/8",
           "count": 1,
+          "form": "resident",
           "identity": "8",
           "kind": "bookmark",
           "pin": null,
           "ref": "8",
           "scope": "scarlett",
           "server": null,
+          "spelling": "short",
           "string": "scarlett:bookmark/8"
         }
       ],
@@ -363,38 +408,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 21,
+          "bare": "lily:keepsake/pocket-andrew",
           "canonical": "lily@home.example:keepsake/pocket-andrew.md",
           "count": 1,
+          "form": "resident",
           "identity": "pocket-andrew.md",
           "kind": "keepsake",
           "pin": null,
           "ref": "pocket-andrew",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:keepsake/pocket-andrew"
         },
         {
           "anchor": null,
+          "at": 55,
+          "bare": "lily:soul/3",
           "canonical": "lily@home.example:soul/3",
           "count": 1,
+          "form": "resident",
           "identity": "3",
           "kind": "soul",
           "pin": null,
           "ref": "3",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:soul/3"
         },
         {
           "anchor": null,
+          "at": 68,
+          "bare": "lily:web/7:anchor",
           "canonical": "lily@home.example:web/7:anchor",
           "count": 1,
+          "form": "resident",
           "identity": "7:anchor",
           "kind": "web",
           "pin": null,
           "ref": "7:anchor",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:web/7:anchor"
         }
       ],
@@ -404,50 +461,66 @@
       "citations": [
         {
           "anchor": null,
+          "at": 32,
+          "bare": "lily:design/x.md",
           "canonical": "lily@home.example:design/x.md@abc1234",
           "count": 1,
+          "form": "resident",
           "identity": "design/x.md",
           "kind": "design",
           "pin": "abc1234",
           "ref": "x.md",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/x.md@abc1234"
         },
         {
           "anchor": null,
+          "at": 58,
+          "bare": "lily:design/x.md",
           "canonical": "lily@home.example:design/x.md@def5678",
           "count": 1,
+          "form": "resident",
           "identity": "design/x.md",
           "kind": "design",
           "pin": "def5678",
           "ref": "x.md",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/x.md@def5678"
         },
         {
           "anchor": null,
+          "at": 84,
+          "bare": "lily:design/x",
           "canonical": "lily@home.example:design/x.md",
           "count": 2,
+          "form": "resident",
           "identity": "design/x.md",
           "kind": "design",
           "pin": null,
           "ref": "x",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/x"
         },
         {
           "anchor": "Intro",
+          "at": 102,
+          "bare": "lily:design/x.md#Intro",
           "canonical": "lily@home.example:design/x.md#Intro",
           "count": 1,
+          "form": "resident",
           "identity": "design/x.md",
           "kind": "design",
           "pin": null,
           "ref": "x.md",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/x.md#Intro"
         }
       ],
@@ -457,50 +530,66 @@
       "citations": [
         {
           "anchor": "Goals",
+          "at": 8,
+          "bare": "house/strut@home.example:doc/plans/a.md#Goals",
           "canonical": "house/strut@home.example:doc/plans/a.md@abcdef1#Goals",
           "count": 1,
+          "form": "house",
           "identity": "plans/a.md",
           "kind": "doc",
           "pin": "abcdef1",
           "ref": "plans/a.md",
           "scope": "house/strut",
           "server": "home.example",
+          "spelling": "canonical",
           "string": "house/strut@home.example:doc/plans/a.md@abcdef1#Goals"
         },
         {
           "anchor": null,
+          "at": 63,
+          "bare": "succession/lily-1:thread/t-9",
           "canonical": "succession/lily-1@home.example:thread/t-9",
           "count": 1,
+          "form": "succession",
           "identity": "t-9",
           "kind": "thread",
           "pin": null,
           "ref": "t-9",
           "scope": "succession/lily-1",
           "server": null,
+          "spelling": "short",
           "string": "succession/lily-1:thread/t-9"
         },
         {
           "anchor": null,
+          "at": 93,
+          "bare": "house/strut:doc/plans/a",
           "canonical": "house/strut@home.example:doc/plans/a.md",
           "count": 1,
+          "form": "house",
           "identity": "plans/a.md",
           "kind": "doc",
           "pin": null,
           "ref": "plans/a",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:doc/plans/a"
         },
         {
           "anchor": null,
+          "at": 121,
+          "bare": "scarlett@home.example:writing/b.md",
           "canonical": "scarlett@home.example:writing/b.md",
           "count": 1,
+          "form": "resident",
           "identity": "writing/b.md",
           "kind": "writing",
           "pin": null,
           "ref": "b.md",
           "scope": "scarlett",
           "server": "home.example",
+          "spelling": "canonical",
           "string": "scarlett@home.example:writing/b.md"
         }
       ],
@@ -510,62 +599,82 @@
       "citations": [
         {
           "anchor": null,
+          "at": 6,
+          "bare": "github/owner/repo:pr/12",
           "canonical": "github/owner/repo:pr/12",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/12",
           "kind": "pr",
           "pin": null,
           "ref": "12",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:pr/12"
         },
         {
           "anchor": null,
+          "at": 31,
+          "bare": "https://github.com/owner/repo/pull/12",
           "canonical": "github/owner/repo:pr/12",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/12",
           "kind": "pr",
           "pin": null,
           "ref": "12",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "address",
           "string": "https://github.com/owner/repo/pull/12"
         },
         {
           "anchor": null,
+          "at": 70,
+          "bare": "github:pr/12",
           "canonical": "github/owner/repo:pr/12",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/12",
           "kind": "pr",
           "pin": null,
           "ref": "12",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "legacy",
           "string": "github:pr/12"
         },
         {
           "anchor": "L3-L9",
+          "at": 84,
+          "bare": "github/owner/repo:file/lib/a.ex#L3-L9",
           "canonical": "github/owner/repo:file/lib/a.ex@abcdef0#L3-L9",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/lib/a.ex",
           "kind": "file",
           "pin": "abcdef0",
           "ref": "lib/a.ex",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:file/lib/a.ex@abcdef0#L3-L9"
         },
         {
           "anchor": "L3",
+          "at": 134,
+          "bare": "https://github.com/owner/repo/blob/abcdef0/lib/a.ex#L3",
           "canonical": "github/owner/repo:file/lib/a.ex@abcdef0#L3",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/lib/a.ex",
           "kind": "file",
           "pin": "abcdef0",
           "ref": "lib/a.ex",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "address",
           "string": "https://github.com/owner/repo/blob/abcdef0/lib/a.ex#L3"
         }
       ],
@@ -575,50 +684,66 @@
       "citations": [
         {
           "anchor": null,
+          "at": 7,
+          "bare": "lily:transcript/Qk3-_x9/t-12_",
           "canonical": "lily@home.example:transcript/Qk3-_x9/t-12_",
           "count": 1,
+          "form": "resident",
           "identity": "Qk3-_x9/t-12_",
           "kind": "transcript",
           "pin": null,
           "ref": "Qk3-_x9/t-12_",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:transcript/Qk3-_x9/t-12_"
         },
         {
           "anchor": null,
+          "at": 38,
+          "bare": "lily:transcript/Qk3-_x9#t-12_",
           "canonical": "lily@home.example:transcript/Qk3-_x9/t-12_",
           "count": 1,
+          "form": "resident",
           "identity": "Qk3-_x9/t-12_",
           "kind": "transcript",
           "pin": null,
           "ref": "Qk3-_x9",
           "scope": "lily",
           "server": null,
+          "spelling": "turn_anchor",
           "string": "lily:transcript/Qk3-_x9#t-12_"
         },
         {
           "anchor": null,
+          "at": 69,
+          "bare": "lily:transcript/Qk3-_x9/44",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "Qk3-_x9/44",
           "kind": "transcript",
           "pin": null,
           "ref": "Qk3-_x9/44",
           "scope": "lily",
           "server": null,
+          "spelling": "sequence",
           "string": "lily:transcript/Qk3-_x9/44"
         },
         {
           "anchor": null,
+          "at": 110,
+          "bare": "lily:transcript/Qk3-_x9",
           "canonical": "lily@home.example:transcript/Qk3-_x9",
           "count": 1,
+          "form": "resident",
           "identity": "Qk3-_x9",
           "kind": "transcript",
           "pin": null,
           "ref": "Qk3-_x9",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:transcript/Qk3-_x9"
         }
       ],
@@ -628,8 +753,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 16,
+          "bare": "lily:design/x",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "design/x.md",
           "kind": "design",
           "malformed": "malformed pin",
@@ -637,12 +765,16 @@
           "ref": "x",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/x@"
         },
         {
           "anchor": null,
+          "at": 32,
+          "bare": "lily:design/y",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "design/y.md",
           "kind": "design",
           "malformed": "malformed pin",
@@ -650,12 +782,16 @@
           "ref": "y",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/y@xyz"
         },
         {
           "anchor": null,
+          "at": 51,
+          "bare": "lily:design/z",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "design/z.md",
           "kind": "design",
           "malformed": "malformed pin",
@@ -663,12 +799,16 @@
           "ref": "z",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/z@12"
         },
         {
           "anchor": null,
+          "at": 69,
+          "bare": "lily:bookmark/3",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "3",
           "kind": "bookmark",
           "malformed": "malformed pin",
@@ -676,12 +816,16 @@
           "ref": "3",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:bookmark/3@abcdef0"
         },
         {
           "anchor": null,
+          "at": 97,
+          "bare": "lily:transcript/Qk3",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "Qk3",
           "kind": "transcript",
           "malformed": "malformed pin",
@@ -689,6 +833,7 @@
           "ref": "Qk3",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:transcript/Qk3@abcdef0"
         }
       ],
@@ -698,38 +843,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 33,
+          "bare": "lily:bookmark/4",
           "canonical": "lily@home.example:bookmark/4",
           "count": 1,
+          "form": "resident",
           "identity": "4",
           "kind": "bookmark",
           "pin": null,
           "ref": "4",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:bookmark/4"
         },
         {
           "anchor": null,
+          "at": 56,
+          "bare": "lily:design/z.md",
           "canonical": "lily@home.example:design/z.md",
           "count": 1,
+          "form": "resident",
           "identity": "design/z.md",
           "kind": "design",
           "pin": null,
           "ref": "z.md",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:design/z.md"
         },
         {
           "anchor": null,
+          "at": 78,
+          "bare": "lily:soul/2",
           "canonical": "lily@home.example:soul/2",
           "count": 1,
+          "form": "resident",
           "identity": "2",
           "kind": "soul",
           "pin": null,
           "ref": "2",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:soul/2"
         }
       ],
@@ -764,38 +921,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 80,
+          "bare": "kumbukumbu#173",
           "canonical": "kumbukumbu#173",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/kumbukumbu/173",
           "kind": "decision",
           "pin": null,
           "ref": "systems/kumbukumbu/173",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_decision",
           "string": "kumbukumbu#173"
         },
         {
           "anchor": null,
+          "at": 97,
+          "bare": "lily:letter/12",
           "canonical": "lily@home.example:letter/12",
           "count": 1,
+          "form": "resident",
           "identity": "12",
           "kind": "letter",
           "pin": null,
           "ref": "12",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:letter/12"
         },
         {
           "anchor": null,
+          "at": 118,
+          "bare": "lily@home.example:self_letter/3",
           "canonical": "lily@home.example:self_letter/3",
           "count": 1,
+          "form": "resident",
           "identity": "3",
           "kind": "self_letter",
           "pin": null,
           "ref": "3",
           "scope": "lily",
           "server": "home.example",
+          "spelling": "canonical",
           "string": "lily@home.example:self_letter/3"
         }
       ],
@@ -805,50 +974,66 @@
       "citations": [
         {
           "anchor": null,
+          "at": 17,
+          "bare": "house/strut:task/66",
           "canonical": "house/strut@home.example:task/66",
           "count": 1,
+          "form": "house",
           "identity": "66",
           "kind": "task",
           "pin": null,
           "ref": "66",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:task/66"
         },
         {
           "anchor": null,
+          "at": 47,
+          "bare": "house/strut:step/66.8",
           "canonical": "house/strut@home.example:step/66.8",
           "count": 1,
+          "form": "house",
           "identity": "66.8",
           "kind": "step",
           "pin": null,
           "ref": "66.8",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:step/66.8"
         },
         {
           "anchor": null,
+          "at": 84,
+          "bare": "house/strut:question/54.8/q1",
           "canonical": "house/strut@home.example:question/54.8/q1",
           "count": 1,
+          "form": "house",
           "identity": "54.8/q1",
           "kind": "question",
           "pin": null,
           "ref": "54.8/q1",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:question/54.8/q1"
         },
         {
           "anchor": null,
+          "at": 146,
+          "bare": "house/strut:step/54.9",
           "canonical": "house/strut@home.example:step/54.9",
           "count": 1,
+          "form": "house",
           "identity": "54.9",
           "kind": "step",
           "pin": null,
           "ref": "54.9",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:step/54.9"
         }
       ],
@@ -858,14 +1043,18 @@
       "citations": [
         {
           "anchor": null,
+          "at": 26,
+          "bare": "succession/lily-2:step/3.1",
           "canonical": "succession/lily-2@home.example:step/3.1",
           "count": 1,
+          "form": "succession",
           "identity": "3.1",
           "kind": "step",
           "pin": null,
           "ref": "3.1",
           "scope": "succession/lily-2",
           "server": null,
+          "spelling": "short",
           "string": "succession/lily-2:step/3.1"
         }
       ],
@@ -875,26 +1064,34 @@
       "citations": [
         {
           "anchor": null,
+          "at": 28,
+          "bare": "github/owner/repo:decision/systems/sunna/151",
           "canonical": "github/owner/repo:decision/systems/sunna/151",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/sunna/151",
           "kind": "decision",
           "pin": null,
           "ref": "systems/sunna/151",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:decision/systems/sunna/151"
         },
         {
           "anchor": null,
+          "at": 86,
+          "bare": "github/owner/repo:decision/systems/sunna/151",
           "canonical": "github/owner/repo:decision/systems/sunna/151@abc1234",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/sunna/151",
           "kind": "decision",
           "pin": "abc1234",
           "ref": "systems/sunna/151",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:decision/systems/sunna/151@abc1234"
         }
       ],
@@ -904,38 +1101,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 17,
+          "bare": "sunna#151",
           "canonical": "sunna#151",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/sunna/151",
           "kind": "decision",
           "pin": null,
           "ref": "systems/sunna/151",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_decision",
           "string": "sunna#151"
         },
         {
           "anchor": null,
+          "at": 28,
+          "bare": "system:apsu#70",
           "canonical": "system:apsu#70",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/apsu/70",
           "kind": "decision",
           "pin": null,
           "ref": "systems/apsu/70",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_decision",
           "string": "system:apsu#70"
         },
         {
           "anchor": null,
+          "at": 47,
+          "bare": "screen:next-house#4",
           "canonical": "screen:next-house#4",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/screens/next-house/4",
           "kind": "decision",
           "pin": null,
           "ref": "screens/next-house/4",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_decision",
           "string": "screen:next-house#4"
         }
       ],
@@ -950,8 +1159,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 17,
+          "bare": "lily:letter/12",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "12",
           "kind": "letter",
           "malformed": "malformed pin",
@@ -959,6 +1171,7 @@
           "ref": "12",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:letter/12@abc1234"
         }
       ],
@@ -968,8 +1181,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 16,
+          "bare": "house/strut:step/54",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "54",
           "kind": "step",
           "malformed": "malformed ref",
@@ -977,12 +1193,16 @@
           "ref": "54",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:step/54"
         },
         {
           "anchor": null,
+          "at": 37,
+          "bare": "house/strut:step/54.8.2",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "54.8.2",
           "kind": "step",
           "malformed": "malformed ref",
@@ -990,12 +1210,16 @@
           "ref": "54.8.2",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:step/54.8.2"
         },
         {
           "anchor": null,
+          "at": 62,
+          "bare": "house/strut:step/066.1",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "066.1",
           "kind": "step",
           "malformed": "malformed ref",
@@ -1003,12 +1227,16 @@
           "ref": "066.1",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:step/066.1"
         },
         {
           "anchor": null,
+          "at": 86,
+          "bare": "house/strut:question/54.8",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "54.8",
           "kind": "question",
           "malformed": "malformed ref",
@@ -1016,12 +1244,16 @@
           "ref": "54.8",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:question/54.8"
         },
         {
           "anchor": null,
+          "at": 116,
+          "bare": "house/strut:question/54.8.2/q1",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "54.8.2/q1",
           "kind": "question",
           "malformed": "malformed ref",
@@ -1029,6 +1261,7 @@
           "ref": "54.8.2/q1",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:question/54.8.2/q1"
         }
       ],
@@ -1048,38 +1281,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 10,
+          "bare": "github/owner/repo:section/design/oneiroi-spec/6.3",
           "canonical": "github/owner/repo:section/design/oneiroi-spec/6.3",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/6.3",
           "kind": "section",
           "pin": null,
           "ref": "design/oneiroi-spec/6.3",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/design/oneiroi-spec/6.3"
         },
         {
           "anchor": null,
+          "at": 61,
+          "bare": "github/owner/repo:section/design/oneiroi-spec/0",
           "canonical": "github/owner/repo:section/design/oneiroi-spec/0@abcdef1",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/0",
           "kind": "section",
           "pin": "abcdef1",
           "ref": "design/oneiroi-spec/0",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/design/oneiroi-spec/0@abcdef1"
         },
         {
           "anchor": "Body",
+          "at": 121,
+          "bare": "github/owner/repo:section/systems/seshat/1.2.10#Body",
           "canonical": "github/owner/repo:section/systems/seshat/1.2.10#Body",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/seshat/1.2.10",
           "kind": "section",
           "pin": null,
           "ref": "systems/seshat/1.2.10",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/systems/seshat/1.2.10#Body"
         }
       ],
@@ -1089,38 +1334,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 23,
+          "bare": "spec §6.3",
           "canonical": "spec §6.3",
           "count": 2,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/6.3",
           "kind": "section",
           "pin": null,
           "ref": "design/oneiroi-spec/6.3",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_section",
           "string": "spec §6.3"
         },
         {
           "anchor": null,
+          "at": 34,
+          "bare": "spec §0",
           "canonical": "spec §0",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/0",
           "kind": "section",
           "pin": null,
           "ref": "design/oneiroi-spec/0",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_section",
           "string": "spec §0"
         },
         {
           "anchor": null,
+          "at": 46,
+          "bare": "spec § 14.1.2",
           "canonical": "spec § 14.1.2",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/14.1.2",
           "kind": "section",
           "pin": null,
           "ref": "design/oneiroi-spec/14.1.2",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_section",
           "string": "spec § 14.1.2"
         }
       ],
@@ -1130,8 +1387,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 20,
+          "bare": "github/owner/repo:section/design/oneiroi-spec/6.03",
           "canonical": null,
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/6.03",
           "kind": "section",
           "malformed": "malformed ref",
@@ -1139,12 +1399,16 @@
           "ref": "design/oneiroi-spec/6.03",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/design/oneiroi-spec/6.03"
         },
         {
           "anchor": null,
+          "at": 72,
+          "bare": "github/owner/repo:section/design/oneiroi-spec/06",
           "canonical": null,
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec/06",
           "kind": "section",
           "malformed": "malformed ref",
@@ -1152,12 +1416,16 @@
           "ref": "design/oneiroi-spec/06",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/design/oneiroi-spec/06"
         },
         {
           "anchor": null,
+          "at": 125,
+          "bare": "github/owner/repo:section/design/oneiroi-spec",
           "canonical": null,
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/design/oneiroi-spec",
           "kind": "section",
           "malformed": "malformed ref",
@@ -1165,6 +1433,7 @@
           "ref": "design/oneiroi-spec",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "full",
           "string": "github/owner/repo:section/design/oneiroi-spec"
         }
       ],
@@ -1174,32 +1443,43 @@
       "citations": [
         {
           "anchor": null,
+          "at": 16,
+          "bare": "lily:message/12",
           "canonical": "lily@home.example:message/12",
           "count": 1,
+          "form": "resident",
           "identity": "12",
           "kind": "message",
           "pin": null,
           "ref": "12",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:message/12"
         },
         {
           "anchor": null,
+          "at": 33,
+          "bare": "lily@home.example:reply_draft/3",
           "canonical": "lily@home.example:reply_draft/3",
           "count": 1,
+          "form": "resident",
           "identity": "3",
           "kind": "reply_draft",
           "pin": null,
           "ref": "3",
           "scope": "lily",
           "server": "home.example",
+          "spelling": "canonical",
           "string": "lily@home.example:reply_draft/3"
         },
         {
           "anchor": null,
+          "at": 66,
+          "bare": "lily:message/012",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "012",
           "kind": "message",
           "malformed": "malformed ref",
@@ -1207,12 +1487,16 @@
           "ref": "012",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:message/012"
         },
         {
           "anchor": null,
+          "at": 87,
+          "bare": "lily:reply_draft/0",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "0",
           "kind": "reply_draft",
           "malformed": "malformed ref",
@@ -1220,6 +1504,7 @@
           "ref": "0",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:reply_draft/0"
         }
       ],
@@ -1229,8 +1514,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 16,
+          "bare": "lily:message/12",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "12",
           "kind": "message",
           "malformed": "malformed pin",
@@ -1238,12 +1526,16 @@
           "ref": "12",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:message/12@abcdef1"
         },
         {
           "anchor": null,
+          "at": 44,
+          "bare": "lily:reply_draft/3",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "3",
           "kind": "reply_draft",
           "malformed": "malformed pin",
@@ -1251,6 +1543,7 @@
           "ref": "3",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:reply_draft/3@abcdef1"
         }
       ],
@@ -1260,38 +1553,50 @@
       "citations": [
         {
           "anchor": null,
+          "at": 9,
+          "bare": "house/strut:thread/t-9/3",
           "canonical": "house/strut@home.example:thread/t-9/3",
           "count": 1,
+          "form": "house",
           "identity": "t-9/3",
           "kind": "thread",
           "pin": null,
           "ref": "t-9/3",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/t-9/3"
         },
         {
           "anchor": null,
+          "at": 35,
+          "bare": "house/strut@home.example:thread/t-9/14",
           "canonical": "house/strut@home.example:thread/t-9/14@abcdef1",
           "count": 1,
+          "form": "house",
           "identity": "t-9/14",
           "kind": "thread",
           "pin": "abcdef1",
           "ref": "t-9/14",
           "scope": "house/strut",
           "server": "home.example",
+          "spelling": "canonical",
           "string": "house/strut@home.example:thread/t-9/14@abcdef1"
         },
         {
           "anchor": null,
+          "at": 86,
+          "bare": "lily:thread/t-2/1",
           "canonical": "lily@home.example:thread/t-2/1",
           "count": 1,
+          "form": "resident",
           "identity": "t-2/1",
           "kind": "thread",
           "pin": null,
           "ref": "t-2/1",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:thread/t-2/1"
         }
       ],
@@ -1301,8 +1606,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 19,
+          "bare": "house/strut:thread/t-9/0",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "t-9/0",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1310,12 +1618,16 @@
           "ref": "t-9/0",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/t-9/0"
         },
         {
           "anchor": null,
+          "at": 45,
+          "bare": "house/strut:thread/t-9/03",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "t-9/03",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1323,12 +1635,16 @@
           "ref": "t-9/03",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/t-9/03"
         },
         {
           "anchor": null,
+          "at": 72,
+          "bare": "house/strut:thread/t-9/3/4",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "t-9/3/4",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1336,12 +1652,16 @@
           "ref": "t-9/3/4",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/t-9/3/4"
         },
         {
           "anchor": null,
+          "at": 100,
+          "bare": "lily:thread/t-2/a",
           "canonical": null,
           "count": 1,
+          "form": "resident",
           "identity": "t-2/a",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1349,12 +1669,16 @@
           "ref": "t-2/a",
           "scope": "lily",
           "server": null,
+          "spelling": "short",
           "string": "lily:thread/t-2/a"
         },
         {
           "anchor": null,
+          "at": 122,
+          "bare": "house/strut:thread/t-9/3/",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "t-9/3/",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1362,6 +1686,7 @@
           "ref": "t-9/3/",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/t-9/3/"
         }
       ],
@@ -1371,8 +1696,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 34,
+          "bare": "succession/lily-1:thread/t-9/3",
           "canonical": null,
           "count": 1,
+          "form": "succession",
           "identity": "t-9/3",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1380,6 +1708,7 @@
           "ref": "t-9/3",
           "scope": "succession/lily-1",
           "server": null,
+          "spelling": "short",
           "string": "succession/lily-1:thread/t-9/3"
         }
       ],
@@ -1389,8 +1718,11 @@
       "citations": [
         {
           "anchor": null,
+          "at": 29,
+          "bare": "house/strut:thread/a/b",
           "canonical": null,
           "count": 1,
+          "form": "house",
           "identity": "a/b",
           "kind": "thread",
           "malformed": "malformed ref",
@@ -1398,6 +1730,7 @@
           "ref": "a/b",
           "scope": "house/strut",
           "server": null,
+          "spelling": "short",
           "string": "house/strut:thread/a/b"
         }
       ],
@@ -1417,30 +1750,509 @@
       "citations": [
         {
           "anchor": null,
+          "at": 5,
+          "bare": "T12",
           "canonical": "T12",
           "count": 2,
+          "form": "house",
           "identity": "12",
           "kind": "task",
           "pin": null,
           "ref": "12",
           "scope": null,
           "server": null,
+          "spelling": "short_task",
           "string": "T12"
         },
         {
           "anchor": null,
+          "at": 18,
+          "bare": "sunna/queue#3",
           "canonical": "sunna/queue#3",
           "count": 1,
+          "form": "code",
           "identity": "owner/repo/systems/sunna/queue/3",
           "kind": "decision",
           "pin": null,
           "ref": "systems/sunna/queue/3",
           "scope": "github/owner/repo",
           "server": null,
+          "spelling": "short_decision",
           "string": "sunna/queue#3"
         }
       ],
       "text": "Task T12 waits on sunna/queue#3; T12 again. Prose: T012, AT12, T12x, T-1, `T7`, #12, system:sunna/queue#3, screen:sunna/queue#3 and nosuch/queue#3."
+    },
+    {
+      "text": "lily:folder/work/influencer/task-12/@a1b2c3d",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:folder/work/influencer/task-12/",
+          "canonical": "lily@home.example:folder/work/influencer/task-12/@a1b2c3d",
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/work/influencer/task-12/",
+          "kind": "folder",
+          "pin": "a1b2c3d",
+          "ref": "work/influencer/task-12/",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:folder/work/influencer/task-12/@a1b2c3d"
+        }
+      ]
+    },
+    {
+      "text": "lily:folder/work/influencer/task-12/",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:folder/work/influencer/task-12/",
+          "canonical": "lily@home.example:folder/work/influencer/task-12/",
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/work/influencer/task-12/",
+          "kind": "folder",
+          "pin": null,
+          "ref": "work/influencer/task-12/",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:folder/work/influencer/task-12/"
+        }
+      ]
+    },
+    {
+      "text": "lily:folder/x/@xyz",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:folder/x/",
+          "canonical": null,
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/x/",
+          "kind": "folder",
+          "malformed": "malformed pin",
+          "pin": null,
+          "ref": "x/",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:folder/x/@xyz"
+        }
+      ]
+    },
+    {
+      "text": "lily@home.example:folder/work/influencer/task-12/@a1b2c3d",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily@home.example:folder/work/influencer/task-12/",
+          "canonical": "lily@home.example:folder/work/influencer/task-12/@a1b2c3d",
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/work/influencer/task-12/",
+          "kind": "folder",
+          "pin": "a1b2c3d",
+          "ref": "work/influencer/task-12/",
+          "scope": "lily",
+          "server": "home.example",
+          "spelling": "canonical",
+          "string": "lily@home.example:folder/work/influencer/task-12/@a1b2c3d"
+        }
+      ]
+    },
+    {
+      "text": "— lily:design/x",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 2,
+          "bare": "lily:design/x",
+          "canonical": "lily@home.example:design/x.md",
+          "count": 1,
+          "form": "resident",
+          "identity": "design/x.md",
+          "kind": "design",
+          "pin": null,
+          "ref": "x",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:design/x"
+        }
+      ]
+    },
+    {
+      "text": "🦋 lily:bookmark/42",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 2,
+          "bare": "lily:bookmark/42",
+          "canonical": "lily@home.example:bookmark/42",
+          "count": 1,
+          "form": "resident",
+          "identity": "42",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "42",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:bookmark/42"
+        }
+      ]
+    },
+    {
+      "text": "é lily:bookmark/42",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 3,
+          "bare": "lily:bookmark/42",
+          "canonical": "lily@home.example:bookmark/42",
+          "count": 1,
+          "form": "resident",
+          "identity": "42",
+          "kind": "bookmark",
+          "pin": null,
+          "ref": "42",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:bookmark/42"
+        }
+      ]
+    },
+    {
+      "text": "lily@home.example:thread/t-2 lily@home.example:thread/t-2/1",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily@home.example:thread/t-2",
+          "canonical": "lily@home.example:thread/t-2.md",
+          "count": 1,
+          "form": "resident",
+          "identity": "thread/t-2.md",
+          "kind": "thread",
+          "pin": null,
+          "ref": "t-2",
+          "scope": "lily",
+          "server": "home.example",
+          "spelling": "short",
+          "string": "lily@home.example:thread/t-2"
+        },
+        {
+          "anchor": null,
+          "at": 29,
+          "bare": "lily@home.example:thread/t-2/1",
+          "canonical": "lily@home.example:thread/t-2/1",
+          "count": 1,
+          "form": "resident",
+          "identity": "t-2/1",
+          "kind": "thread",
+          "pin": null,
+          "ref": "t-2/1",
+          "scope": "lily",
+          "server": "home.example",
+          "spelling": "canonical",
+          "string": "lily@home.example:thread/t-2/1"
+        }
+      ]
+    },
+    {
+      "text": "lily:position/1 lily:prediction/2 lily:habit/3 lily:seed/4 lily:figure/5 lily:commitment/6 lily:date/7",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:position/1",
+          "canonical": "lily@home.example:position/1",
+          "count": 1,
+          "form": "resident",
+          "identity": "1",
+          "kind": "position",
+          "pin": null,
+          "ref": "1",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:position/1"
+        },
+        {
+          "anchor": null,
+          "at": 16,
+          "bare": "lily:prediction/2",
+          "canonical": "lily@home.example:prediction/2",
+          "count": 1,
+          "form": "resident",
+          "identity": "2",
+          "kind": "prediction",
+          "pin": null,
+          "ref": "2",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:prediction/2"
+        },
+        {
+          "anchor": null,
+          "at": 34,
+          "bare": "lily:habit/3",
+          "canonical": "lily@home.example:habit/3",
+          "count": 1,
+          "form": "resident",
+          "identity": "3",
+          "kind": "habit",
+          "pin": null,
+          "ref": "3",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:habit/3"
+        },
+        {
+          "anchor": null,
+          "at": 47,
+          "bare": "lily:seed/4",
+          "canonical": "lily@home.example:seed/4",
+          "count": 1,
+          "form": "resident",
+          "identity": "4",
+          "kind": "seed",
+          "pin": null,
+          "ref": "4",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:seed/4"
+        },
+        {
+          "anchor": null,
+          "at": 59,
+          "bare": "lily:figure/5",
+          "canonical": "lily@home.example:figure/5",
+          "count": 1,
+          "form": "resident",
+          "identity": "5",
+          "kind": "figure",
+          "pin": null,
+          "ref": "5",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:figure/5"
+        },
+        {
+          "anchor": null,
+          "at": 73,
+          "bare": "lily:commitment/6",
+          "canonical": "lily@home.example:commitment/6",
+          "count": 1,
+          "form": "resident",
+          "identity": "6",
+          "kind": "commitment",
+          "pin": null,
+          "ref": "6",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:commitment/6"
+        },
+        {
+          "anchor": null,
+          "at": 91,
+          "bare": "lily:date/7",
+          "canonical": "lily@home.example:date/7",
+          "count": 1,
+          "form": "resident",
+          "identity": "7",
+          "kind": "date",
+          "pin": null,
+          "ref": "7",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:date/7"
+        }
+      ]
+    },
+    {
+      "text": "lily:noun/n lily:alias/a lily:observation/o lily:statement/s lily:candidate/c",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:noun/n",
+          "canonical": "lily@home.example:noun/n",
+          "count": 1,
+          "form": "resident",
+          "identity": "n",
+          "kind": "noun",
+          "pin": null,
+          "ref": "n",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:noun/n"
+        },
+        {
+          "anchor": null,
+          "at": 12,
+          "bare": "lily:alias/a",
+          "canonical": "lily@home.example:alias/a",
+          "count": 1,
+          "form": "resident",
+          "identity": "a",
+          "kind": "alias",
+          "pin": null,
+          "ref": "a",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:alias/a"
+        },
+        {
+          "anchor": null,
+          "at": 25,
+          "bare": "lily:observation/o",
+          "canonical": "lily@home.example:observation/o",
+          "count": 1,
+          "form": "resident",
+          "identity": "o",
+          "kind": "observation",
+          "pin": null,
+          "ref": "o",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:observation/o"
+        },
+        {
+          "anchor": null,
+          "at": 44,
+          "bare": "lily:statement/s",
+          "canonical": "lily@home.example:statement/s",
+          "count": 1,
+          "form": "resident",
+          "identity": "s",
+          "kind": "statement",
+          "pin": null,
+          "ref": "s",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:statement/s"
+        },
+        {
+          "anchor": null,
+          "at": 61,
+          "bare": "lily:candidate/c",
+          "canonical": "lily@home.example:candidate/c",
+          "count": 1,
+          "form": "resident",
+          "identity": "c",
+          "kind": "candidate",
+          "pin": null,
+          "ref": "c",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:candidate/c"
+        }
+      ]
+    },
+    {
+      "text": "lily:root/abc.md lily:goals/goals.md",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily:root/abc.md",
+          "canonical": "lily@home.example:root/abc.md",
+          "count": 1,
+          "form": "resident",
+          "identity": "abc.md",
+          "kind": "root",
+          "pin": null,
+          "ref": "abc.md",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:root/abc.md"
+        },
+        {
+          "anchor": null,
+          "at": 17,
+          "bare": "lily:goals/goals.md",
+          "canonical": "lily@home.example:goals/goals.md",
+          "count": 1,
+          "form": "resident",
+          "identity": "goals.md",
+          "kind": "goals",
+          "pin": null,
+          "ref": "goals.md",
+          "scope": "lily",
+          "server": null,
+          "spelling": "short",
+          "string": "lily:goals/goals.md"
+        }
+      ]
+    },
+    {
+      "text": "`lily:folder/work/influencer/task-12/@a1b2c3d`",
+      "why": "A folder inside a code span is plain text.",
+      "citations": []
+    },
+    {
+      "text": "lily@home.example:folder/work/x/",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily@home.example:folder/work/x/",
+          "canonical": "lily@home.example:folder/work/x/",
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/work/x/",
+          "kind": "folder",
+          "pin": null,
+          "ref": "work/x/",
+          "scope": "lily",
+          "server": "home.example",
+          "spelling": "canonical",
+          "string": "lily@home.example:folder/work/x/"
+        }
+      ]
+    },
+    {
+      "text": "lily@home.example:folder/work/a.b/",
+      "citations": [
+        {
+          "anchor": null,
+          "at": 0,
+          "bare": "lily@home.example:folder/work/a.b/",
+          "canonical": "lily@home.example:folder/work/a.b/",
+          "count": 1,
+          "form": "resident",
+          "identity": "folder/work/a.b/",
+          "kind": "folder",
+          "pin": null,
+          "ref": "work/a.b/",
+          "scope": "lily",
+          "server": "home.example",
+          "spelling": "canonical",
+          "string": "lily@home.example:folder/work/a.b/"
+        }
+      ]
     }
   ],
   "document_paths": [

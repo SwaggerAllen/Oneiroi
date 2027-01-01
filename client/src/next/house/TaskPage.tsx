@@ -1,3 +1,4 @@
+import { QueueCopy, SlotCopy } from './SpaceCopy';
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -54,7 +55,7 @@ function activityAdditions(names?: string[], by?: string | null) {
  * glyph and type, its name, who holds it and its state. A box opens the
  * activity.
  */
-export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: DrawnLayer[]; names: Names; me: string; onOpen: (id: string) => void; hold?: (a: DrawnLayer['acts'][number]) => string }) {
+export function LayersDrawn({ layers, names, me, onOpen, hold, steps }: { layers: DrawnLayer[]; steps?: boolean; names: Names; me: string; onOpen: (id: string) => void; hold?: (a: DrawnLayer['acts'][number]) => string }) {
   return (
     <ol className={w.layers} aria-label="Layers">
       {layers.map((l, i) => (
@@ -74,21 +75,24 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
             <span className={l.state === 'open' ? w.layerLabelOpen : w.layerLabel}>{l.label}</span>
             <div className={w.boxes}>
               {l.acts.map((a) => (
-                <button key={a.id} type="button" className={w.box} data-state={a.view} onClick={() => onOpen(a.id)} aria-label={`${a.name}, ${a.type}, ${a.view}`}>
-                  <span className={w.boxHead}>
-                    <span>
-                      {a.glyph} {a.type}
-                      {a.slot ? ` · ${a.slot}` : ''}
+                <div key={a.id}>
+                  <button type="button" className={w.box} data-state={a.view} onClick={() => onOpen(a.id)} aria-label={`${a.name}, ${a.type}, ${a.view}`}>
+                    <span className={w.boxHead}>
+                      <span>
+                        {a.glyph} {a.type}
+                        {a.slot ? ` · ${a.slot}` : ''}
+                      </span>
+                      {a.gated && <span className={w.gated}>gated</span>}
                     </span>
-                    {a.gated && <span className={w.gated}>gated</span>}
-                  </span>
-                  <span className={w.boxName}>{a.name}</span>
-                  {a.surfaceAdditions?.length ? <span className={w.meta}>{activityAdditions(a.surfaceAdditions, a.surfaceAdditionsBy)}</span> : null}
-                  <span className={w.boxFoot}>
-                    {hold ? <span className={w.meta}>{hold(a)}</span> : <Who assignee={a.assignee} names={names} me={me} />}
-                    {a.view && <span className={w.stateWord[a.view as keyof typeof w.stateWord] ?? w.meta}>{stateWord(a.view, a.waived)}</span>}
-                  </span>
-                </button>
+                    <span className={w.boxName}>{a.name}</span>
+                    {a.surfaceAdditions?.length ? <span className={w.meta}>{activityAdditions(a.surfaceAdditions, a.surfaceAdditionsBy)}</span> : null}
+                    <span className={w.boxFoot}>
+                      {hold ? <span className={w.meta}>{hold(a)}</span> : <Who assignee={a.assignee} names={names} me={me} />}
+                      {a.view && <span className={w.stateWord[a.view as keyof typeof w.stateWord] ?? w.meta}>{stateWord(a.view, a.waived)}</span>}
+                    </span>
+                  </button>
+                  {steps && <QueueCopy kind="step" target={a.id} />}
+                </div>
               ))}
             </div>
           </div>
@@ -129,6 +133,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
       </span>
       <h1 className={w.pageTitle}>{task.title}</h1>
+      <QueueCopy header kind="task" target={task.number} />
       {!scheduled && <TaskClassification key={number} page={page.data} overview={overview} names={names} />}
       {scheduled && history.filter((line) => line.what === 'check-in start' && line.note?.includes('end unrecorded')).map((line) => (
         <p key={line.act_id} className={css.text}>{line.note}</p>
@@ -159,7 +164,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
             </button>
           )}
         </div>
-        <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
+        <LayersDrawn steps layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
         {/* Questions beside their asking steps, by citation, never as rows in the layers (sunna#197); a removed step's kept under its id. */}
         {questionsByStep(layers, page.data.questions).map((g) => {
           const step = layers.flat().find((a) => a.act_id === g.step);
@@ -357,6 +362,13 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {glyph(a.type)} {a.type}
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
+      <QueueCopy header kind="step" target={a.act_id} />
+      {a.artifact && isPrCitation(a.artifact) && (
+        <div className={css.row}>
+          <span className={w.meta}>{a.artifact}</span>
+          <SlotCopy target={a.artifact_target} />
+        </div>
+      )}
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {a.view === 'ready' && mine ? 'Ready for you' : `${a.view[0].toUpperCase()}${a.view.slice(1)}`}
@@ -479,6 +491,7 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
       </span>
       <span className={w.typeWord}>{glyph('question')} question</span>
       <h1 className={w.pageTitle}>{decisionWords(q)}</h1>
+      <QueueCopy header kind="question" target={q.citation} />
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {STATUS_WORD[q.status]}

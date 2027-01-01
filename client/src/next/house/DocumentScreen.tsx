@@ -1,3 +1,7 @@
+import { CopyCitation } from '../shell/CopyCitation';
+import { documentParts, threadId } from '../shell/copy';
+import { SpaceCopy } from './SpaceCopy';
+import { HOUSE_SPACE } from './space';
 import { WithCite } from '../shell/picker/CitePlus';
 import { WithMentions } from './mentions/Mentions';
 import { draftKey, useDraft } from '../state/drafts';
@@ -82,7 +86,8 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const [opened, setOpened] = useState<string | null>(null);
   const addressed = pinOf(citation);
   if (bound && binding.revision && opened === null) setOpened(addressed && !sameCommit(addressed, binding.revision) ? addressed : binding.revision);
-  const pinned = bound && binding.readable && !!opened;
+  const revision = bound ? opened : addressed;
+  const pinned = !!revision && (!bound || binding.readable);
   // Read only on its own page (client#182: another repository's pull request, an external page): nothing is read
   // here, and its decision is submitted at the revision opened, the one its activity's decision is checked against.
   const ownPage = bound && !binding.readable && binding.own_page && !!opened;
@@ -90,10 +95,10 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const unread = bound && !pinned && !ownPage;
   const waits = !!review && !context.data;
   // The same reads, under the same keys, as Records' own views of it; a pinned read under its commit too.
-  const at = pinned ? ['at', opened] : [];
+  const at = pinned ? ['at', revision] : [];
   const house = useQuery({
     queryKey: [...houseThreadKey(place?.path ?? ''), ...at],
-    queryFn: () => (pinned ? api.householdRead(place?.path ?? '', opened) : api.householdRead(place?.path ?? '')),
+    queryFn: () => (pinned ? api.householdRead(place?.path ?? '', revision) : api.householdRead(place?.path ?? '')),
     enabled: !!place?.house && !waits && !unread && !ownPage,
     // The author's session may settle use-citations after the document's write notice; a pinned read's head may move.
     refetchInterval: PUSHED_FALLBACK_MS,
@@ -101,7 +106,7 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   });
   const hers = useQuery({
     queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full', ...at),
-    queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), opened) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
+    queryFn: () => (pinned ? api.documentRead(residentId as string, withMd(place?.path ?? ''), revision) : api.documentRead(residentId as string, withMd(place?.path ?? ''))),
     enabled: !!place && !place.house && !!residentId && !waits && !unread && !ownPage,
     refetchInterval: PUSHED_FALLBACK_MS,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
@@ -110,9 +115,9 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
   const answered = read.data ? (read.data as { commit?: string | null }).commit ?? null : null;
   const head = read.data ? (read.data as { head?: string | null }).head ?? null : null;
   // Said as shown only once the read answered that commit (client#41); a review read on its own page, at the revision opened.
-  const shown = pinned && sameCommit(answered, opened) ? opened : ownPage ? opened : null;
+  const shown = pinned && sameCommit(answered, revision) ? revision : ownPage ? opened : null;
   const refused = pinned && !shown && (read.isError || !!read.data);
-  const headNow = shown && head && !sameCommit(head, opened) ? head : null;
+  const headNow = bound && shown && head && !sameCommit(head, opened) ? head : null;
   const moved = bound && opened && binding.revision && !sameCommit(binding.revision, opened) ? binding.revision : null;
   // Reread at head (client#42): the context again for the same activity, and the words at the revision it now names.
   const reread = () =>
@@ -128,7 +133,13 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
       <WorkBack parent="" onPrevious={onBack} />
       <div className={w.citation}>
         {unpinned(citation)}
-        {pin ? ` @${short(pin)}` : ''}
+        {pin ? ` @${short(pin)}` : answered ? ` @${short(answered)}` : ''}
+        {place?.house && house.data && (
+          <SpaceCopy space={HOUSE_SPACE} header kind="doc" target={house.data.path} pin={pin ? shown : answered} />
+        )}
+        {place && !place.house && hers.data && (
+          <CopyCitation header scope={place.slug} {...documentParts(hers.data.document.path, hers.data.content)} pin={pin ? shown : answered} />
+        )}
       </div>
       <DocumentTasks citation={citation} review={review} />
       <h1 className={w.pageTitle}>{title}</h1>
@@ -141,10 +152,10 @@ export function DocumentScreen({ citation, review = null, onBack }: { citation: 
           {binding.unreadable ?? (binding.revision ? 'The screen cannot display it.' : 'The review names no revision to read.')} The revision could not be shown here, so it cannot be approved from this screen.
         </p>
       )}
-      {refused && opened && (
+      {refused && revision && (
         <p className={css.refused}>
-          The revision at {short(opened)} could not be shown
-          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}. Approval at it stays off.
+          The revision at {short(revision)} could not be shown
+          {read.isError ? `: ${whyFailed(read.error)}` : answered ? `: the read answered ${short(answered)} instead` : ': the read named no commit'}.{bound && ' Approval at it stays off.'}
         </p>
       )}
       {headNow && opened && <HeadMoved head={headNow} opened={opened} before={read.data?.content ?? ''} path={place?.path ?? ''} house={!!place?.house} residentId={residentId} onReread={reread} />}
@@ -313,6 +324,7 @@ type Space = 'mine' | 'house';
 
 /** One post of either thread, as the sheet and the bar read it. */
 interface Post {
+  number?: number | null;
   key: string;
   by: string;
   at: string;
@@ -323,12 +335,12 @@ interface Post {
 
 function postsOfMine(t: ResidentThread | undefined): Post[] {
   if (!t) return [];
-  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
+  return [...(t.trunk ? [t.trunk] : []), ...t.replies].map((p, i) => ({ number: p.number, key: `${i}`, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
 function postsOfHouse(d: HouseDoc | undefined): Post[] {
   if (!d) return [];
-  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
+  return [...(d.trunk ? [{ ...d.trunk, path: 'trunk' }] : []), ...(d.replies ?? [])].map((p) => ({ number: p.meta.reply ? Number(p.meta.reply) : null, key: p.path, by: p.meta.by ?? '', at: p.meta.at ?? p.meta.posted_at ?? '', body: p.body, meta: p.meta, useCitations: p.use_citations }));
 }
 
 /** The threads a document has, each read whole and kept current by the channels. */
@@ -346,7 +358,15 @@ function useThreads(citation: string, readOpenThread = false, review: string | n
     refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false,
   });
   const house = useQuery({ queryKey: houseThreadKey(housePath ?? ''), queryFn: () => api.householdRead(housePath as string), enabled: !!housePath, refetchInterval: readOpenThread ? PUSHED_FALLBACK_MS : false });
-  return { context: c, mine: postsOfMine(mine.data), house: postsOfHouse(house.data) };
+  function control(space: Space, post?: Post) {
+    const path = space === 'mine' ? mine.data?.path : house.data?.path;
+    if (!path || (space === 'mine' && !post) || (post && !post.number)) return null;
+    const target = threadId(path) + (post ? '/' + post.number : '');
+    return space === 'mine'
+      ? <CopyCitation scope={placeOf(citation)?.slug ?? ''} kind="thread" target={target} />
+      : <SpaceCopy space={HOUSE_SPACE} kind="thread" target={target} pin={house.data?.commit} header={!post} />;
+  }
+  return { control, context: c, mine: postsOfMine(mine.data), house: postsOfHouse(house.data) };
 }
 
 /**
@@ -358,7 +378,7 @@ function useThreads(citation: string, readOpenThread = false, review: string | n
 export function ThreadBar({ citation, review = null, bound = null }: { citation: string; review?: string | null; bound?: Bound | null }) {
   const overview = useOverview();
   useHouseLive(overview.data?.household_id);
-  const { context, mine, house } = useThreads(citation, false, review);
+  const { context, mine, house, control } = useThreads(citation, false, review);
   // A bound review's decision (client#42) outlives its controls: decided, the context holds it and the controls go.
   const decision = useReviewDecision(citation, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
@@ -371,6 +391,7 @@ export function ThreadBar({ citation, review = null, bound = null }: { citation:
   const both = !!context.house && !place?.house;
   return (
     <div className={w.floatBar}>
+      {control(posts === house ? 'house' : 'mine')}
       <button type="button" className={w.threadRow} onClick={() => setOpen(true)} aria-label="Open the thread">
         <span className={w.threadCount}>Thread · {posts.length}</span>
         <span className={w.threadLast}>{last ? `${postKind(last.meta, me.data?.account_id) === 'mine' ? 'you' : last.by || 'someone'}: ${last.body.trim().split('\n')[0]}` : place?.house ? 'No thread yet · Start one' : 'No thread yet · Start one with her'}</span>
@@ -828,7 +849,7 @@ function Held({ hold, children }: { hold: ReviewHold | null; children: (describe
  * shows as the channel says it was written.
  */
 export function ThreadSheet({ citation, review = null, onClose }: { citation: string; review?: string | null; onClose: () => void }) {
-  const { context, mine, house } = useThreads(citation, true, review);
+  const { context, mine, house, control } = useThreads(citation, true, review);
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const place = placeOf(citation);
   const spaces: Space[] = place?.house ? ['house'] : context?.house ? ['mine', 'house'] : ['mine'];
@@ -850,7 +871,7 @@ export function ThreadSheet({ citation, review = null, onClose }: { citation: st
       <div className={w.sheet} role="dialog" aria-modal="true" aria-label="The document's thread" onClick={(e) => e.stopPropagation()}>
         <div className={w.sheetHead}>
           <div className={w.sheetTop}>
-            <h2 className={w.sheetTitle}>Thread · {title}</h2>
+            <h2 className={w.sheetTitle}>Thread · {title}</h2>{control(space)}
             <button type="button" className={css.quiet} onClick={onClose}>
               Close ✕
             </button>
@@ -875,14 +896,14 @@ export function ThreadSheet({ citation, review = null, onClose }: { citation: st
             if (kind === 'platform')
               return (
                 <div key={p.key} className={w.platform}>
-                  {p.body.trim()}
+                  {p.body.trim()}{control(space, p)}
                   <div className={w.byline}>{when(p.at)}</div>
                 </div>
               );
             return (
               <div key={p.key} style={{ display: 'flex', flexDirection: 'column', alignItems: kind === 'mine' ? 'flex-end' : 'flex-start' }}>
                 <div className={kind === 'mine' ? w.bubbleMine : w.bubbleHers}>
-                  {p.body.trim()}
+                  {p.body.trim()}{control(space, p)}
                   {p.meta.by_kind === 'resident' && <UseCitations citations={p.useCitations} />}
                 </div>
                 <span className={w.byline}>

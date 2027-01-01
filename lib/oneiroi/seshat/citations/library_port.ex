@@ -10,6 +10,9 @@ defmodule Oneiroi.Seshat.Citations.LibraryPort do
 
   alias Oneiroi.Seshat.Citations.Ports
 
+  @doc "The last commit of her repository that changed this path."
+  @callback last_changed(String.t(), String.t()) :: String.t() | nil
+
   @doc "Her public commits, from the publications' rows (`Library.Published.all/1`, seshat/library#20)."
   @callback published(resident_id :: String.t()) :: [map()]
 

@@ -11,6 +11,9 @@ defmodule Oneiroi.Seshat.Library.CitationPort do
   alias Oneiroi.Seshat.Library.Published
 
   @impl true
+  defdelegate last_changed(resident_id, path), to: Documents
+
+  @impl true
   def published(resident_id), do: Published.all(resident_id)
 
   @impl true

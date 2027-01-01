@@ -428,11 +428,11 @@ defmodule Oneiroi.Seshat.HouseClassificationFrontMatterTest do
   # Whether the house has a classification recorded: the read model's
   # answer for an imported house, its files' for one not yet imported.
   defp governed(c) do
-    case Model.read_state(c.w) do
-      {true, governed} ->
+    case Model.read_state(c.w, :read) do
+      {true, governed, _head} ->
         governed
 
-      {false, nil} ->
+      {false, nil, nil} ->
         {:ok, view} = Core.read_view(c.w)
         Units.governed?(c.w, view)
     end

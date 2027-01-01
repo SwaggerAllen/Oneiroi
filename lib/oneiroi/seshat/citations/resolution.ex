@@ -742,7 +742,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
       {:ok, %{found: found, text: text}} ->
         ok(
           external_label(x, found, text),
-          opens(r.slug, c.kind, x.path, key: x.key),
+          opens(r.slug, c.kind, x.path, key: x.key, commit: library().last_changed(r.id, x.path)),
           if(refetched?, do: [notice(:refetched, facts)], else: [])
         )
 
@@ -952,7 +952,9 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
     ok(
       row.title || at,
-      opens(r.slug, row.kind, at, commit: read? && pin),
+      opens(r.slug, row.kind, at,
+        commit: if(read?, do: pin, else: library().last_changed(r.id, at))
+      ),
       notices,
       if(read?, do: then)
     )
@@ -972,7 +974,9 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
         ok(
           doc.title || row.other_path,
-          opens(r.slug, doc.kind, row.other_path, commit: read? && pin),
+          opens(r.slug, doc.kind, row.other_path,
+            commit: if(read?, do: pin, else: library().last_changed(r.id, row.other_path))
+          ),
           [notice(:archived, facts)],
           if(is_binary(then), do: then)
         )
@@ -1161,7 +1165,7 @@ defmodule Oneiroi.Seshat.Citations.Resolution do
 
       ok(
         "#{doc.title || doc.path} (#{scope}, #{doc.kind})",
-        opens(c.slug, doc.kind, doc.path, commit: read? && pin),
+        opens(c.slug, doc.kind, doc.path, commit: if(read?, do: pin, else: doc.commit)),
         notices,
         if(read?, do: doc.content)
       )

@@ -66,3 +66,6 @@ Two steps would be broken by talk: judges who could compare notes before the rev
 ## janus#140
 Closing at the nomination meant the steps after it, which now have threads (janus#138), would have opened already closed. The boundary that matters is the succession's end: while it runs there is something to talk about, and afterwards the threads are its record.
 Text until PR #422.
+
+## #4
+A step's thread is a real thread of the workspace, but its view held neither its path nor a commit, so nothing on it could be cited.

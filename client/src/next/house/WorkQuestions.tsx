@@ -1,3 +1,4 @@
+import { QueueCopy } from './SpaceCopy';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import type { QueueOverview, QueueQuestionListed, QueueQuestionStatus } from '../../api/types';
@@ -72,7 +73,7 @@ export function WorkQuestions({ overview: q, names }: { overview: QueueOverview;
       {rows.length > 0 && (
         <ul className={w.docs} aria-label="Questions">
           {rows.map((x) => (
-            <li key={`${x.task}/${x.citation}`} className={w.docRow}>
+            <li key={`${x.task}/${x.citation}`} className={w.docRow}><QueueCopy kind="question" target={x.citation} />
               <div className={w.docMain}>
                 <a className={css.linkButton} href={workHref(workPath.activity(x.task, x.citation))}>
                   {decisionWords(x)}

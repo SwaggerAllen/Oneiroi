@@ -321,18 +321,19 @@ defmodule Oneiroi.Janus.Workspace.Service do
     with :ok <- thread_step_ok(step),
          {:ok, row} <- may_read(resident_id, step, viewer) do
       names = names(resident_id)
-      entries = Enum.map(entries_of(resident_id, row, step), &entry_view(&1, names))
+      thread = thread_of(resident_id, row, step)
+      entries = Enum.map(thread.entries, &entry_view(&1, names))
       ws = step_workspace(resident_id, row, step)
       open = ws != nil and ThreadPort.open?(ws, thread_path(step))
 
       {:ok,
-       %{
+       Map.merge(thread, %{
          thread: true,
          entries: entries,
          recipients: if(open, do: ThreadPort.recipients(ws, thread_path(step)), else: []),
          round: round(ws, step, names),
          open: open
-       }}
+       })}
     end
   end
 
@@ -702,17 +703,23 @@ defmodule Oneiroi.Janus.Workspace.Service do
   # moved (or of a succession with no workspace). Each `seq` is its place
   # in the thread as read, so nothing is folded by a number two sources
   # share.
-  defp entries_of(resident_id, row, step) do
+  defp entries_of(resident_id, row, step), do: thread_of(resident_id, row, step).entries
+
+  defp thread_of(resident_id, row, step) do
     table = Scope.resident(resident_id, fn -> Store.thread(row.episode, step) end)
 
     if step == "deliberation" do
-      table
+      %{entries: table}
     else
       ws = Roster.workspace_id(resident_id, row.episode)
+      thread = Seshat.succession_step_thread(ws, step)
 
-      (table ++ Seshat.succession_step_entries(ws, step))
-      |> Enum.with_index(1)
-      |> Enum.map(fn {e, n} -> Map.put(e, :seq, n) end)
+      entries =
+        (table ++ thread.entries)
+        |> Enum.with_index(1)
+        |> Enum.map(fn {e, n} -> Map.put(e, :seq, n) end)
+
+      %{thread | entries: entries}
     end
   end
 
