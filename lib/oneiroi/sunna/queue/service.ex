@@ -555,15 +555,19 @@ defmodule Oneiroi.Sunna.Queue.Service do
     case opts[:from_session] do
       key when is_binary(key) ->
         binder().with_handoff_slot(household_id, task, act, fn ->
-          take_bound(household_id, task, act, actor, opts[:head], key)
+          take_bound(household_id, task, act, actor, opts, key)
         end)
 
       _none ->
-        take_bound(household_id, task, act, actor, opts[:head], nil)
+        take_bound(household_id, task, act, actor, opts, nil)
     end
   end
 
-  defp take_bound(household_id, task, act, actor, head, key) do
+  # `line: true`: the work line's claim, which the task refuses while it
+  # waits (sunna/queue#56).
+  defp take_bound(household_id, task, act, actor, opts, key) do
+    head = opts[:head]
+
     bind =
       case key && binder().binding_for_take(household_id, task, act, key, actor) do
         {:ok, bind} -> bind
@@ -594,7 +598,8 @@ defmodule Oneiroi.Sunna.Queue.Service do
       runtime: bind[:runtime],
       session_key: bind[:session_key],
       title: bind[:title],
-      letters: letters
+      letters: letters,
+      line: opts[:line] == true
     })
   end
 

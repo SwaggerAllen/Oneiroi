@@ -139,6 +139,10 @@ defmodule Oneiroi.Sunna.Checkins.Steps do
     end
   end
 
+  # A task waiting on another starts nothing here until the last wait
+  # clears (sunna/queue#56).
+  def advance(%{waits_on: [_ | _]}), do: :ok
+
   def advance(%{task: %{status: "open", household_id: h} = task, layers: layers}) do
     backlog? = Queue.backlog_place?(task)
 

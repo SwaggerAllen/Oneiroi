@@ -151,6 +151,12 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def advance(h, n) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
+        # A task waiting on another, its waits read as the platform acts
+        # (sunna/queue#56): nothing skipped or started until the last
+        # clears, when the next pass brings it up to date.
+        %{waits_on: [_ | _]} ->
+          :ok
+
         %{task: %{status: "open"} = t} = page
         when not is_map_key(t, :triage) or t.triage != "open" ->
           advance_open(h, n, page)
@@ -179,6 +185,9 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   def start_step(h, n, act_id) do
     Queue.locked(h, fn ->
       case Queue.task(h, n) do
+        %{waits_on: [_ | _]} ->
+          :ok
+
         %{task: %{status: "open"} = t} = page
         when not is_map_key(t, :triage) or t.triage != "open" ->
           start_found(h, page, find(page, act_id), act_id)
@@ -197,7 +206,7 @@ defmodule Oneiroi.Sunna.Work.StepRuns do
   """
   def start_from_line(h, n, act_id) do
     Queue.locked(h, fn ->
-      with %{task: %{status: "open"} = t} = page
+      with %{task: %{status: "open"} = t, waits_on: []} = page
            when not is_map_key(t, :triage) or t.triage != "open" <-
              Queue.task(h, n),
            %{view: view} = a when view in ["ready", "active"] <- find(page, act_id) do

@@ -4,7 +4,7 @@ import { PENDING, fail } from '../../stories/mockApi';
 import type { QueueSortPreview } from '../../api/types';
 import { DependencySort } from './DependencySort';
 import { Backlog } from './Backlog';
-import { backlog, cards, overview, reviewEntries, waitingOverview } from './storyData';
+import { backlog, blockedOverview, cards, overview, reviewEntries, waitingOverview } from './storyData';
 
 // The backlog: the house's batches in order, for everyone or one person.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -24,6 +24,8 @@ export const Everyone: Story = { parameters };
 export const WaitingOnInput: Story = { args: { overview: waitingOverview }, parameters };
 /** Filtered to Waiting on input (client#61): the tasks the server says wait on someone. */
 export const FilteredToWaitingOnInput: Story = { args: { overview: { ...waitingOverview, tasks: [...waitingOverview.tasks.slice(0, 1), ...overview.tasks.slice(1)], waiting_on_input: { count: 1, tasks: [1] } }, status: 'input' }, parameters };
+/** Waits on other tasks on each card (client#90): a step going on, a review's approval held, a completion held with a stuck step beside it. */
+export const Blocked: Story = { args: { overview: blockedOverview }, parameters };
 export const Mine: Story = { args: { whose: 'witness:a1' }, parameters };
 export const NarrowedToLily: Story = { args: { whose: 'resident:r1' }, parameters };
 export const AsAResident: Story = { args: { overview: { ...overview, me: 'resident:r1' } }, parameters };

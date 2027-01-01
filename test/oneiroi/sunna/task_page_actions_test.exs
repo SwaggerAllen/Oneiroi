@@ -317,8 +317,49 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
         n = plain(c)
         :ok = Service.set_task_wait(c.h, n, c.spare, "after it", c.l)
         n
+      end,
+      # The waits sunna/queue#55 to #58 hold, each read through the same
+      # completion guards the commands use (Acts.over?/2, completed?/1).
+      "wait set late on a started step" => fn c ->
+        n = plain(c)
+        :ok = Service.take(c.h, n, id(n, 1), c.s)
+        :ok = Service.set_task_wait(c.h, n, c.spare, "after it", c.w)
+        n
+      end,
+      "close held by a wait" => fn c ->
+        n = open(c, [[draft(c.a_s)]])
+        :ok = Service.take(c.h, n, id(n, 1), c.s)
+        :ok = Service.set_task_wait(c.h, n, c.spare, "after it", c.w)
+        :ok = Service.finish(c.h, n, id(n, 1), %{note: "done"}, c.s)
+        n
+      end,
+      "completion held by a wait" => fn c -> completion_held(c) end,
+      "completion held by a wait, marked" => fn c ->
+        n = completion_held(c)
+
+        {:ok, _} =
+          Sunna.queue_action(
+            c.h,
+            "mark",
+            %{"task" => n, "question" => "Still needed?", "answerer" => c.a_w},
+            c.s
+          )
+
+        n
       end
     }
+  end
+
+  # Every step done while the task waits, by its release settling at
+  # main after the wait was set: the completion held (sunna/queue#58).
+  defp completion_held(c) do
+    n = open(c, [[draft(c.a_s)], [%{name: "Ship", type: "release", assignee: c.a_w}]])
+    :ok = Service.finish(c.h, n, id(n, 1), %{note: "done"}, c.s)
+    :ok = Service.set_task_wait(c.h, n, c.spare, "after it", c.w)
+    :ok = Service.settle_release(c.h, n, id(n, 2), "feed601aaaa", Actor.platform())
+    %{state: "completion_held"} = Map.fetch!(Reads.wait_banners(c.h, [n]), n)
+    %{status: "open"} = Reads.task(c.h, n).task
+    n
   end
 
   # ---- the real commands, with valid inputs ----
@@ -714,12 +755,46 @@ defmodule Oneiroi.Sunna.TaskPageActionsTest do
               "coder step",
               "coder step, another's task",
               "question open",
-              "waits on a task"
+              "waits on a task",
+              "wait set late on a started step",
+              "close held by a wait",
+              "completion held by a wait",
+              "completion held by a wait, marked"
             ] do
       @tag fixture: name
       test "on #{name}", c do
         build = Map.fetch!(fixtures(), unquote(name))
         assert disagreements(c, unquote(name), build) == []
+      end
+    end
+  end
+
+  # sunna/queue#22 against sunna/queue#55 to #60: a wait holds what the
+  # platform offers and does, never a person's move, so no reason the
+  # list gives for any viewer names the task waited on.
+  describe "a waiting task's list" do
+    for name <- [
+          "waits on a task",
+          "wait set late on a started step",
+          "close held by a wait",
+          "completion held by a wait",
+          "completion held by a wait, marked"
+        ] do
+      test "gives no reason that is the wait, on #{name}", c do
+        n = Map.fetch!(fixtures(), unquote(name)).(c)
+        on = ~r/(?<![\w.])##{c.spare}\b/
+
+        said =
+          for {who, actor} <- viewers(c),
+              list = Sunna.queue_actions(c.h, n, actor),
+              entries = list.task ++ Enum.flat_map(list.steps, &elem(&1, 1)),
+              %{reasons: reasons, action: action} <- entries,
+              %{words: words} <- reasons,
+              Regex.match?(on, words),
+              do: {who, action, words}
+
+        assert said == []
+        assert "stop_waiting" in names(Sunna.queue_actions(c.h, n, c.w).task)
       end
     end
   end

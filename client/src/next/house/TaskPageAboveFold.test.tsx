@@ -47,6 +47,8 @@ import {
   tenLayerPage,
   witnessOnTheirsPage,
   closeWaits,
+  markedWaitingWitness,
+  completionHeldWitness,
 } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
 import * as w from './work.css';
@@ -510,5 +512,38 @@ describe('the task page above the fold: activity page and the open step', () => 
     expect(actionsIn(stands)).toEqual(['Ask a question…', 'Block…', 'Finish…']);
     expect(within(stands).queryByRole('link', { name: 'Open step ›' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Draft the second part' })).toBeTruthy();
+  });
+});
+
+describe("the wait's banner on the task's page (client#90, client#85)", () => {
+  it('sits in Blockers after the mark and before the wait line, above Now, with no Stop waiting of its own; the line keeps its own', async () => {
+    taskAs(ANDREW, markedWaitingWitness);
+    const blockers = await screen.findByRole('region', { name: 'Blockers' });
+    const mark = within(blockers).getByLabelText('Questionable');
+    const banner = within(blockers).getByRole('status', { name: 'Task #1 is blocked' });
+    const line = within(blockers).getByLabelText('Waits on task #2');
+    expect(banner.textContent).toContain('Blocked by #2. Review keeps going');
+    expect(before(mark, banner)).toBe(true);
+    expect(before(banner, line)).toBe(true);
+    expect(before(blockers, screen.getByRole('region', { name: 'Now' }))).toBe(true);
+    expect(within(banner).queryByText('Stop waiting…')).toBeNull();
+    expect(within(line).getByRole('button', { name: 'Stop waiting' })).toBeTruthy();
+    expect(within(blockers).getAllByRole('button', { name: 'Stop waiting' })).toHaveLength(1);
+  });
+
+  it('draws a held completion: no open step, the banner saying it completes when the wait clears, and Stop waiting from the list', async () => {
+    taskAs(ANDREW, completionHeldWitness);
+    const blockers = await screen.findByRole('region', { name: 'Blockers' });
+    expect(within(blockers).getByRole('status', { name: 'Task #1 is blocked' }).textContent).toContain('Everything here is done; the task completes when #2 clears.');
+    const line = within(blockers).getByLabelText('Waits on task #2');
+    expect(within(line).getByRole('button', { name: 'Stop waiting' }).getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByLabelText(/^Now \d/)).toBeNull();
+  });
+
+  it("keeps the banner under the activity page's title, with Stop waiting… leading to the task's page", async () => {
+    activityAs(ANDREW, markedWaitingWitness, '1.2');
+    const banner = await screen.findByRole('status', { name: 'Task #1 is blocked' });
+    expect(before(screen.getByRole('heading', { level: 1 }), banner)).toBe(true);
+    expect(within(banner).getByRole('link', { name: 'Stop waiting…' }).getAttribute('href')).toContain('task');
   });
 });

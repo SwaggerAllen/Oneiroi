@@ -40,6 +40,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   alias Oneiroi.Sunna.Commands.Queue, as: C
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue.Task.Acts
   alias Oneiroi.Sunna.Queue.Task.Binding
   alias Oneiroi.Sunna.Queue.Task.Gates
   alias Oneiroi.Sunna.Rules
@@ -76,6 +77,7 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   def execute(%{} = s, %C.TakeActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- ready(s, task, act),
+         :ok <- line_unwaited(task, c),
          :ok <- may_work(task, act, c.actor) do
       unless_lapsed(lapsed(s, task, act, c.head, c), fn -> taken_binding(act, c) end)
     end
@@ -117,34 +119,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
   # one act, the platform's alone, each step checked on the state the
   # skips before it leave, so a review is skipped only once the gated step
   # it guards is; nothing is recorded as approved.
+  # While the task waits the platform skips nothing (sunna/queue#56): read
+  # here, as the skip acts.
   def execute(%{} = s, %C.SkipNothingToDo{actor: %{kind: :job, id: "plugins"}} = c) do
-    c.skips
-    |> List.wrap()
-    |> Enum.reduce_while({s, []}, fn %{"act" => act, "words" => words}, {state, events} ->
-      with {:ok, task, a} <- activity(state, c.task, act),
-           :ok <- unfinished(a),
-           :ok <- not_guarding(state, task, a),
-           :ok <- close_waits(state, a) do
-        skipped = %E.ActivitySkipped{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          task: c.task,
-          act: act,
-          note: "Nothing to do: " <> words,
-          nothing_to_do: words
-        }
-
-        {:cont, {apply(state, skipped), events ++ [skipped]}}
-      else
-        refused -> {:halt, refused}
-      end
-    end)
-    |> case do
-      {_state, []} -> []
-      {_state, events} -> completing(s, events, c, &apply/2)
-      refused -> refused
-    end
+    if Acts.waiting?(s.tasks[c.task]), do: [], else: skip_each(s, c)
   end
 
   def execute(%{}, %C.SkipNothingToDo{}),
@@ -206,6 +184,36 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     end
   end
 
+  defp skip_each(s, c) do
+    c.skips
+    |> List.wrap()
+    |> Enum.reduce_while({s, []}, fn %{"act" => act, "words" => words}, {state, events} ->
+      with {:ok, task, a} <- activity(state, c.task, act),
+           :ok <- unfinished(a),
+           :ok <- not_guarding(state, task, a),
+           :ok <- close_waits(state, a) do
+        skipped = %E.ActivitySkipped{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act,
+          note: "Nothing to do: " <> words,
+          nothing_to_do: words
+        }
+
+        {:cont, {apply(state, skipped), events ++ [skipped]}}
+      else
+        refused -> {:halt, refused}
+      end
+    end)
+    |> case do
+      {_state, []} -> []
+      {_state, events} -> completing(s, events, c, &apply/2)
+      refused -> refused
+    end
+  end
+
   # ---- apply ----
 
   # A finish under a drop, folded here for the completion read after it;
@@ -230,8 +238,10 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
     end
   end
 
-  def apply(%{} = s, %E.ActivityReopened{} = e),
-    do:
+  # A task it had completed opens again, its recorded completion
+  # cleared (sunna/queue#47, #58).
+  def apply(%{} = s, %E.ActivityReopened{} = e) do
+    s =
       put_act(s, e.act,
         status: "pending",
         waits_on: nil,
@@ -243,6 +253,15 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         waived_from: nil,
         nothing_to_do: nil
       )
+
+    case s.acts[e.act] do
+      %{task: n} when is_map_key(s.tasks, n) ->
+        %{s | tasks: Map.update!(s.tasks, n, &Map.put(&1, :completed, false))}
+
+      _none ->
+        s
+    end
+  end
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),
     do:
@@ -468,6 +487,26 @@ defmodule Oneiroi.Sunna.Queue.Task.Work do
         {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_reopen_act_absent)}
     end
   end
+
+  # The work line's claim reads the task's waits as it takes the step
+  # (sunna/queue#56): a wait landed since the line read it refuses the
+  # claim, naming it. A person's take is never refused for a wait.
+  defp line_unwaited(task, %C.TakeActivity{line: true}) do
+    case Acts.waits(task) do
+      [] ->
+        :ok
+
+      ons ->
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_take_task_waits,
+           waits: true,
+           named:
+             "task ##{task.number} waits on #{Enum.map_join(ons, ", ", &"##{&1}")}: the line claims none of its steps until that clears"
+         )}
+    end
+  end
+
+  defp line_unwaited(_task, _c), do: :ok
 
   # Stuck work (blocked or failed) reopens for whoever may work it. A
   # finished one (done or skipped) reopens for a witness or the task's

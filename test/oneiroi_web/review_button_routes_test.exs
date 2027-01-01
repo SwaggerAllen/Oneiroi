@@ -360,7 +360,7 @@ defmodule OneiroiWeb.ReviewButtonRoutesTest do
     assert s["words"] == "task waits on ##{blocker}"
 
     # The wait is said, never a hold (198.8/q2's lean): the decide route
-    # takes a review of a waiting task by hand (sunna/queue#8), and the
+    # takes a review of a waiting task by hand (sunna/queue#55), and the
     # controls are its one check's (sunna/queue#22).
     held = context(ctx, ctx.other, "#{m}.1")["binding"]["controls"]
     assert held["approve"] == nil and held["waive"] == nil

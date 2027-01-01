@@ -935,7 +935,8 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
       :ok = Service.set_task_wait(ctx.h, s, f, "needs it", ctx.lily)
       assert kind(ctx, s, f) == true
       approve_at(ctx, s, "aaaa1111")
-      assert %{held_close: %{"why" => "spin_off"}} = act(ctx, s, "#{s}.2")
+      # Every wait holds alike, its close held as a wait's (sunna/queue#55).
+      assert %{held_close: %{"why" => "wait"}} = act(ctx, s, "#{s}.2")
       pull_head(pr, "bbbb2222")
 
       case how do
@@ -1050,8 +1051,8 @@ defmodule Oneiroi.Sunna.QueueTriageExamplesTest do
     :ok = Service.set_task_wait(ctx.h, c, a, "needs it", ctx.lily)
     approve_at(ctx, c, "aaaa1111")
     approve_at(ctx, a, "aaaa1111")
-    assert %{held_close: %{"why" => "spin_off"}} = act(ctx, c, "#{c}.2")
-    assert %{held_close: %{"why" => "spin_off"}} = act(ctx, a, "#{a}.2")
+    assert %{held_close: %{"why" => "wait"}} = act(ctx, c, "#{c}.2")
+    assert %{held_close: %{"why" => "wait"}} = act(ctx, a, "#{a}.2")
 
     # b completes: a's close is taken up and a completes, which frees c's.
     complete(ctx, b)

@@ -16,6 +16,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { mayStopWaiting, WaitBanner } from './WaitBanner';
 import { CoderStep, hasCoderFacts } from './CoderStep';
 import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -281,11 +282,13 @@ function TaskHeader({ page, names, overview, titleRef }: { page: QueueTaskPage; 
  */
 function Blockers({ page, names, overview }: { page: QueueTaskPage; names: Names; overview: QueueOverview }) {
   const { task, waits_on: waitsOn } = page;
-  if (!task.mark && waitsOn.length === 0) return null;
+  if (!task.mark && waitsOn.length === 0 && !task.blocked) return null;
   return (
     <section className={css.card} aria-label="Blockers">
       <h2 className={css.heading}>Blockers</h2>
       <MarkBlocker page={page} overview={overview} names={names} />
+      {/* What its waits are doing (client#90), between the mark and the waits it names; Stop waiting stays on each wait's line. */}
+      <WaitBanner task={task} />
       {waitsOn.map((t) => (
         <WaitLine key={t.number} task={task.number} t={t} stop={actionOf(taskList(page), 'stop_waiting', t.number)} />
       ))}
@@ -610,6 +613,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
       </span>
       <h1 className={w.pageTitle}>{actName(a)}</h1>
       <QueueCopy header kind="step" target={a.act_id} />
+      {/* The task's waits, the same banner as its page and its card (client#90), Stop waiting on the task's page. */}
+      <WaitBanner task={task} stopWaiting={mayStopWaiting(task, overview.me)} />
       {a.artifact && isPrCitation(a.artifact) && (
         <div className={css.row}>
           <span className={w.meta}>{a.artifact}</span>

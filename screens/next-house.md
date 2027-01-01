@@ -718,7 +718,25 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
   for its owner or a witness **Wait on it** (a task and a reason) and
   **Stop waiting** (with a note); while it waits its steps not yet
   started are offered to no line and read "waits on task #n", and anyone
-  may still move them. The tasks waiting on this one, with their reasons;
+  may still move them. Built on PR #509 (client#90, client#91,
+  sunna/queue#55 to #61): every wait holds the same, a
+  spin-off's or any other, and the same whenever it was set: its steps
+  are offered to no line and no platform step, a close that would
+  complete the task or open its release is recorded and reads that it
+  takes effect when the wait clears, and the platform merges, releases
+  and completes nothing of it; a person may still move a step by hand.
+  The card and the pages carry the wait's banner in every state of the
+  open step, in words that say what the wait is doing ("Blocked by #n.
+  Unstarted steps wait.", "… keeps going; what follows it waits until #n
+  clears. Nothing was cancelled.", a close held, a fact settled from
+  outside, a release held, a completion held), a stuck step's block
+  beside it and styled apart, each waited task linked, and for its owner
+  or a witness **Stop waiting…**, leading to this page, never offering
+  cancel. On this page the banner sits in the blockers, after the
+  questionable mark and before each wait's line (client#85), the banner
+  offering no Stop waiting of its own; on an activity's page, under its
+  title.
+  The tasks waiting on this one, with their reasons;
   its
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
@@ -890,10 +908,11 @@ dependency sort's disabled Apply reads "Only a witness applies a sort."
     page again.
   - *Blockers.* The questionable mark first (its question, marker,
     answerer, concerns, referral and merges recorded while marked, and
-    its answer moves for whoever the list lets make them), then one line
+    its answer moves for whoever the list lets make them), then the
+    wait's banner (client#90) in the server's words, offering no Stop
+    waiting of its own, then one line
     for each task it waits on with the reason, **Stop waiting** on each
-    for the owner or a witness opening its own reason field. T200's
-    words for a late blocker go here when it lands.
+    for the owner or a witness opening its own reason field.
   - *Layers.* The mock's compact list: one line a layer, or one a step
     where a layer has several, each with its id, verb, name, holder,
     state, and *gate* on a review that is one; the open layer bold; the

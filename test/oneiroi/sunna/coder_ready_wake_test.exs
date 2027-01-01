@@ -208,6 +208,32 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     {n, "#{n}.1"}
   end
 
+  # sunna/queue#61 example 8 (sunna/queue#56): her coder's step ready for
+  # her handoff when the wait lands is handed off by no check, and a step
+  # already handed off keeps its binding, no new run started for it.
+  test "61 example 8: a wait landing on her coder's ready step stops its handoff; a bound step keeps its conversation",
+       ctx do
+    first = task(ctx, [[%{type: "draft", assignee: ctx.him}]])
+    n = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
+    :ok = Sunna.queue_task_wait(ctx.h, n, first, "needs it", ctx.andrew)
+    assert {:rested, _} = Loop.check(ctx.id)
+    refute "#{n}.1" in runs(ctx)
+
+    assert %{handed_off: false} =
+             Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == "#{n}.1"))
+
+    {m, act} = handed(ctx)
+    bound = Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == act))
+    :ok = Sunna.queue_task_wait(ctx.h, m, first, "needs it", ctx.andrew)
+    after_wait = Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == act))
+
+    assert Map.take(after_wait, [:status, :handed_off, :binding_state, :binding_session_key]) ==
+             Map.take(bound, [:status, :handed_off, :binding_state, :binding_session_key])
+
+    refute match?({:started, ^act}, Loop.check(ctx.id))
+    clear_jobs()
+  end
+
   describe "every move that can make her coder's step eligible asks her check (sunna#117)" do
     test "a review approved", ctx do
       n = coder_after(ctx, %{type: "review", assignee: ctx.him})
@@ -289,6 +315,17 @@ defmodule Oneiroi.Sunna.CoderReadyWakeTest do
     test "a task's wait released", ctx do
       first = task(ctx, [[%{type: "draft", assignee: ctx.him}]])
       n = task(ctx, [[%{name: "Build", type: "implement", assignee: ctx.cc}]])
+      :ok = Sunna.queue_task_wait(ctx.h, n, first, "after the first", ctx.andrew)
+      resting(ctx)
+      :ok = Sunna.queue_task_unwait(ctx.h, n, first, "not needed", ctx.andrew)
+      handed_off_after_ask(ctx, "#{n}.1")
+    end
+
+    # sunna/queue#59: what the wait offered to no one is offered again, so
+    # its clearing asks the line of a resident holding a step herself too.
+    test "a task's wait released, her own step", ctx do
+      first = task(ctx, [[%{type: "draft", assignee: ctx.him}]])
+      n = task(ctx, [[%{name: "Draft", type: "draft", assignee: ctx.her}]])
       :ok = Sunna.queue_task_wait(ctx.h, n, first, "after the first", ctx.andrew)
       resting(ctx)
       :ok = Sunna.queue_task_unwait(ctx.h, n, first, "not needed", ctx.andrew)

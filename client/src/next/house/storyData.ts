@@ -285,6 +285,21 @@ export const waitingOverview: QueueOverview = {
   waiting_on_input: { count: 3, tasks: [1, 2, 3] },
 };
 
+/**
+ * Waits on other tasks (client#90, sunna/queue#55 to #58): task 1 waits on
+ * #7 with its step started, task 2 on its spin-off #212 with its review's
+ * approval held, task 3 on #7 with every step done and its completion
+ * held, a stuck step beside it. The server's words.
+ */
+export const blockedOverview: QueueOverview = {
+  ...overview,
+  tasks: [
+    task(1, 'On rivers', { blocked: { state: 'started', words: 'Blocked by #7. Draft keeps going; what follows it waits until #7 clears. Nothing was cancelled.', waits: [{ number: 7, title: 'The weir', spin_off: false }], steps: ['1.1'], stuck: [] } }),
+    task(2, 'The herons', { blocked: { state: 'close_held', words: 'Blocked by its spin-off #212. Review is finished; it takes effect when its spin-off #212 clears.', waits: [{ number: 212, title: 'Heron counts', spin_off: true }], steps: ['2.2'], stuck: [] } }),
+    task(3, 'Spec the succession page', { owner: 'witness:a1', blocked: { state: 'completion_held', words: 'Blocked by #7. Everything here is done; the task completes when #7 clears.', waits: [{ number: 7, title: 'The weir', spin_off: false }], steps: [], stuck: [{ act: '3.1', words: 'Stuck: the key is missing (3.1)' }] } }),
+  ],
+};
+
 export const cards: QueueCard[] = [
   card(1, 'On rivers', 'resident:r1', 'ready'),
   card(1, 'On rivers', 'witness:a1', 'waiting', 1),
@@ -1406,6 +1421,25 @@ const complete = (steps: Record<string, QueueAction[]>, task: QueueAction[] = []
 /** Example 17: a complete task: a witness's Reopen… on the last layer's steps; a member who is not the owner sees the line alone. */
 export const completeWitness = complete({ '1.2': [can('reopen', { returns: [] })], '1.3': [cannot('reopen', '1.3 was skipped after 1.2 was decided: reopen 1.2 first.'), can('own_layer')] }, [can('archive')]);
 export const completeOther = complete({});
+
+// A task's wait on the task's page (client#90 under client#85): marked and
+// waiting, its banner between the mark and the wait's line; and every step
+// done with its completion held by the wait (sunna/queue#58), still open.
+const WAIT_ON_2 = [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }];
+const startedOn2 = { state: 'started' as const, words: 'Blocked by #2. Review keeps going; what follows it waits until #2 clears. Nothing was cancelled.', waits: [{ number: 2, title: 'On lakes', spin_off: false }], steps: ['1.2'], stuck: [] };
+/** Marked questionable and waiting on #2, read by a witness: the mark, then the banner, then the wait's line with its Stop waiting. */
+export const markedWaitingWitness = withActions(
+  { ...lilysPage({ status: 'active', view: 'active' }), task: { ...taskPage.task, mark: MARK, blocked: startedOn2 }, waits_on: WAIT_ON_2 },
+  { '1.2': [can('block'), can('skip'), can('assign')] },
+  [...witnessTaskActions([2]), can('mark_proceed'), can('mark_concern')],
+);
+const completionHeldOn2 = { state: 'completion_held' as const, words: 'Blocked by #2. Everything here is done; the task completes when #2 clears.', waits: [{ number: 2, title: 'On lakes', spin_off: false }], steps: [], stuck: [] };
+/** Every step done and the completion held by the wait on #2 (sunna/queue#58): an open task with no open step, read by a witness. */
+export const completionHeldWitness = withActions(
+  { ...taskPage, waits_on: WAIT_ON_2, task: { ...taskPage.task, status: 'open', open_layer: null, completed_at: null, blocked: completionHeldOn2 }, layers: completeLayers },
+  { '1.2': [can('reopen', { returns: [] })], '1.3': [can('own_layer')] },
+  witnessTaskActions([2]),
+);
 
 const checkin = (list: QueueAction[]): QueueTaskPage =>
   withActions(
